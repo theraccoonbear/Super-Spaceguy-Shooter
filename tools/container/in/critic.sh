@@ -31,7 +31,7 @@ case "$cmd" in
         lines="${1:-$vc/gate-lines.txt}" out="${2:-builds/voicecritic/gate}"
         export VOICECRITIC_MODEL_DIR="$(bash "$vc/fetch-model.sh" --path)"
         if [ ! -x builds/voicerender ] || [ -n "$(find tools/voicerender.bas src assets/speech_dict.txt \
-                assets/config/speech.ini -type f -newer builds/voicerender -print -quit)" ]; then
+                assets/config/speech.ini assets/config/speech_formants.ini -type f -newer builds/voicerender -print -quit)" ]; then
             ./tools/buildqb tools/voicerender.bas > /dev/null
         fi
         builds/voicerender "$lines" "$out"

@@ -18,9 +18,11 @@ $CONSOLE:ONLY
 '$INCLUDE:'../src/sys/dims.bas'
 
 $EMBED:'assets/speech_dict.txt':'SPEECHDICT'
+$EMBED:'assets/config/speech_formants.ini':'SPKFORMANTS'
 
 Sub DBG_Print(sxDbgMsg As String) : End Sub
 
+'$INCLUDE:'../src/sys/config.bas'
 '$INCLUDE:'../src/audio/speech.bas'
 
 Dim Shared sxPassed As Integer, sxFailed As Integer

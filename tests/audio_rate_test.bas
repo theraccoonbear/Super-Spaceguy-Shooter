@@ -26,6 +26,7 @@ $CONSOLE:ONLY
 $EMBED:'assets/music.mus':'MUSICDATA'
 $EMBED:'assets/sequence.txt':'SEQTXT'
 $EMBED:'assets/speech_dict.txt':'SPEECHDICT'
+$EMBED:'assets/config/speech_formants.ini':'SPKFORMANTS'
 
 
 Sub DBG_Print (arMsg As String) : End Sub
@@ -34,6 +35,7 @@ Sub DBG_Print (arMsg As String) : End Sub
 '$INCLUDE:'../src/sys/audiorate.bas'
 '$INCLUDE:'../src/engine3d.bi'
 '$INCLUDE:'../src/sys/dims.bas'
+'$INCLUDE:'../src/sys/config.bas'
 '$INCLUDE:'../src/audio/speech.bas'
 '$INCLUDE:'../src/audio/snd.bas'
 '$INCLUDE:'../src/audio/music.bas'

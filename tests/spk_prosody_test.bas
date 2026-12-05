@@ -18,6 +18,7 @@ $CONSOLE:ONLY
 '$INCLUDE:'../src/sys/dims.bas'
 
 $EMBED:'assets/speech_dict.txt':'SPEECHDICT'
+$EMBED:'assets/config/speech_formants.ini':'SPKFORMANTS'
 $EMBED:'assets/config/speech.ini':'CFGSPEECH'
 
 Sub DBG_Print(spDbgMsg As String) : End Sub

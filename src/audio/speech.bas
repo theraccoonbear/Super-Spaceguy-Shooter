@@ -156,44 +156,46 @@ DIM SHARED spkWordText$(0 TO SPK_MAX_WORDS - 1)
 DIM SHARED spkWordOcc(0 TO SPK_MAX_WORDS - 1) AS INTEGER  ' 0-based occurrence index of this word among same-text words
 DIM SHARED spkWordCount AS INTEGER
 
+' Synthesis tables as data (#440): every value comes from assets/config/speech_formants.ini, which
+' SPK_Init reads (SPK_FmRead%) and SPK_FormantsLoad% / SPK_FormantsLoadFile% override at run time.
+' spkFm holds them as Double, the type of the literals they replaced, so the voice is bit for bit
+' the one from before. Per-phoneme keys come first, then the scalars.
+CONST SPK_FM_NV = 29            ' phonemes 0-28 (AA to G) have formants
+CONST SPK_FM_F1 = 0             ' + phoneme: F1, F2, F3 (Hz)
+CONST SPK_FM_F2 = 29
+CONST SPK_FM_F3 = 58
+CONST SPK_FM_NOISEPH = "P B T D K G S Z SH ZH CH JH"   ' phonemes with a noise resonator
+CONST SPK_FM_NFC = 87           ' + slot in SPK_FM_NOISEPH: resonator centre (Hz)
+CONST SPK_FM_NBW = 99           ' + slot: resonator bandwidth (Hz)
+CONST SPK_FM_HPPH = "DH V Z ZH F S SH TH HH P T K"     ' phonemes with a high-pass noise coefficient
+CONST SPK_FM_HP = 111           ' + slot in SPK_FM_HPPH
+CONST SPK_FM_SCALAR = 123       ' the scalars below, in the order of SPK_FmScalarKey$
+CONST SPK_FM_Q1 = 123, SPK_FM_Q2 = 124, SPK_FM_Q3 = 125, SPK_FM_F3W = 126
+CONST SPK_FM_F4 = 127, SPK_FM_F4Q = 128, SPK_FM_F4L = 129
+CONST SPK_FM_LN = 130, SPK_FM_LNQ = 131, SPK_FM_LND = 132
+CONST SPK_FM_DUR = 133          ' + 0..9: vowel unstressed/primary/secondary, sonorant, voiced fricative,
+'                                 voiced stop, voiceless fricative, voiceless stop, affricate, silence
+CONST SPK_FM_RELPTK = 143, SPK_FM_RELBDG = 144, SPK_FM_RELAFF = 145
+CONST SPK_FM_FADE = 146, SPK_FM_GLIDE = 147, SPK_FM_BURST = 148, SPK_FM_BURSTV = 149
+CONST SPK_FM_GVOW = 150, SPK_FM_GNAS = 151, SPK_FM_GLIQ = 152, SPK_FM_GVST = 153, SPK_FM_NASLP = 154
+CONST SPK_FM_LVFB = 155, SPK_FM_LVFN = 156, SPK_FM_LZN = 157, SPK_FM_LFN = 158, SPK_FM_LSN = 159
+CONST SPK_FM_LSHN = 160, SPK_FM_LVB = 161, SPK_FM_LVBU = 162, SPK_FM_LBU = 163, SPK_FM_LBUD = 164
+CONST SPK_FM_LASP = 165, SPK_FM_LASPD = 166, SPK_FM_LAFN = 167, SPK_FM_LJHV = 168, SPK_FM_LAFO = 169
+CONST SPK_FM_LOUT = 170
+CONST SPK_FM_N = 171
+DIM SHARED spkFm(0 TO SPK_FM_N - 1) AS DOUBLE      ' current values
+DIM SHARED spkFmDef(0 TO SPK_FM_N - 1) AS DOUBLE   ' the shipped (embedded) values
+DIM SHARED spkFmKey(0 TO SPK_FM_N - 1) AS STRING
+DIM SHARED spkFmLo(0 TO SPK_FM_N - 1) AS DOUBLE, spkFmHi(0 TO SPK_FM_N - 1) AS DOUBLE
+DIM SHARED spkFmErr AS STRING                      ' "" or why the last read of a formants ini failed
+DIM SHARED spkHpK(0 TO 39) AS DOUBLE               ' one-pole high-pass coefficient per phoneme
+DIM SHARED spkPhErr AS STRING                      ' SPK_SayPhones: "" or the first token it did not know
+
 ' ============================================================
 SUB SPK_Init()
-    DIM i AS INTEGER
-    SPK_FADE = AUD_N&(441)
-
-    ' Vowels 0-14: duration driven by stress
-    ' Typical English stressed vowel ~150-200ms, unstressed ~70-90ms
-    FOR i = 0 TO 14
-        spkDur(i, 0) = 3969   ' ~90ms  unstressed
-        spkDur(i, 1) = 8820   ' ~200ms primary
-        spkDur(i, 2) = 6174   ' ~140ms secondary
-    NEXT i
-    ' Sonorants 15-21 (L M N NG R W Y): ~120ms
-    FOR i = 15 TO 21
-        spkDur(i, 0) = 5292 : spkDur(i, 1) = 5292 : spkDur(i, 2) = 5292
-    NEXT i
-    ' Voiced fricatives 22-25 (DH V Z ZH): ~110ms
-    FOR i = 22 TO 25
-        spkDur(i, 0) = 4851 : spkDur(i, 1) = 4851 : spkDur(i, 2) = 4851
-    NEXT i
-    ' Voiced stops 26-28 (B D G): ~80ms -- shorter, burst is perceptual cue
-    FOR i = 26 TO 28
-        spkDur(i, 0) = 3528 : spkDur(i, 1) = 3528 : spkDur(i, 2) = 3528
-    NEXT i
-    ' Unvoiced fricatives 29-33 (F S SH TH HH): ~140ms -- need length to register
-    FOR i = 29 TO 33
-        spkDur(i, 0) = 6174 : spkDur(i, 1) = 6174 : spkDur(i, 2) = 6174
-    NEXT i
-    ' Unvoiced stops 34-36 (P T K): ~75ms
-    FOR i = 34 TO 36
-        spkDur(i, 0) = 3307 : spkDur(i, 1) = 3307 : spkDur(i, 2) = 3307
-    NEXT i
-    ' Affricates 37-38 (CH JH): ~130ms
-    FOR i = 37 TO 38
-        spkDur(i, 0) = 5733 : spkDur(i, 1) = 5733 : spkDur(i, 2) = 5733
-    NEXT i
-    ' Silence 39: ~100ms inter-word gap
-    spkDur(39, 0) = 5733 : spkDur(39, 1) = 5733 : spkDur(39, 2) = 5733
+    ' the synthesis tables (assets/config/speech_formants.ini, embedded as SPKFORMANTS); spkFmErr says why on failure
+    SPK_FmDefine
+    IF SPK_FmRead%(_EMBEDDED$("SPKFORMANTS"), -1) = 0 THEN spkFmErr = "speech_formants.ini: " + spkFmErr
 
     ' Letter-name phoneme sequences (for unknown-word fallback)
     spkLetterSeq(0)  = "EY1"                   ' A
@@ -223,58 +225,6 @@ SUB SPK_Init()
     spkLetterSeq(24) = "W AY1"                ' Y
     spkLetterSeq(25) = "Z IY1"                ' Z
 
-    ' ---- Formant frequency table (F1, F2 in Hz) ----
-    ' Vowels 0-14: Peterson & Barney (1952) male mean values
-    spkF1(SPK_AA)=730 : spkF2(SPK_AA)=1090   ' father
-    spkF1(SPK_AE)=660 : spkF2(SPK_AE)=1720   ' cat
-    spkF1(SPK_AH)=520 : spkF2(SPK_AH)=1190   ' cut
-    spkF1(SPK_AO)=570 : spkF2(SPK_AO)= 840   ' caught
-    spkF1(SPK_AW)=760 : spkF2(SPK_AW)=1290   ' cow (onset)
-    spkF1(SPK_AY)=740 : spkF2(SPK_AY)=1640   ' bite (onset)
-    spkF1(SPK_EH)=530 : spkF2(SPK_EH)=1840   ' bed
-    spkF1(SPK_ER)=490 : spkF2(SPK_ER)=1350   ' bird
-    spkF1(SPK_EY)=440 : spkF2(SPK_EY)=2060   ' bait (onset)
-    spkF1(SPK_IH)=390 : spkF2(SPK_IH)=1990   ' bit
-    spkF1(SPK_IY)=270 : spkF2(SPK_IY)=2290   ' beat
-    spkF1(SPK_OW)=470 : spkF2(SPK_OW)= 830   ' boat (onset)
-    spkF1(SPK_OY)=570 : spkF2(SPK_OY)= 840   ' boy (onset)
-    spkF1(SPK_UH)=440 : spkF2(SPK_UH)=1020   ' book
-    spkF1(SPK_UW)=310 : spkF2(SPK_UW)= 870   ' boot
-    ' Sonorants 15-21: Klatt (1980) approximations
-    spkF1(SPK_L) =360 : spkF2(SPK_L) =1200   ' lateral (raised F2 + anti-res in wavetable)
-    spkF1(SPK_M) =280 : spkF2(SPK_M) = 900   ' bilabial nasal
-    spkF1(SPK_N) =280 : spkF2(SPK_N) =1700   ' alveolar nasal
-    spkF1(SPK_NG)=280 : spkF2(SPK_NG)=2300   ' velar nasal
-    spkF1(SPK_R) =490 : spkF2(SPK_R) =1350   ' rhotic (like ER)
-    spkF1(SPK_W) =290 : spkF2(SPK_W) = 610   ' glide
-    spkF1(SPK_YW)=270 : spkF2(SPK_YW)=2200   ' palatal glide
-    ' Voiced fricatives / stops 22-28: light buzz formants
-    spkF1(SPK_DH)=300 : spkF2(SPK_DH)=1800
-    spkF1(SPK_V) =300 : spkF2(SPK_V) =1200
-    spkF1(SPK_Z) =300 : spkF2(SPK_Z) =1800
-    spkF1(SPK_ZH)=300 : spkF2(SPK_ZH)=2000
-    spkF1(SPK_B) =300 : spkF2(SPK_B) = 800
-    spkF1(SPK_D) =300 : spkF2(SPK_D) =1700
-    spkF1(SPK_G) =300 : spkF2(SPK_G) =2200
-    ' Unvoiced + affricates + silence: zeros (wavetable unused for these)
-    ' (array default-initialises to 0; no explicit assignment needed)
-
-    ' F3 formant (Hz) — critical for R/ER rhotic quality (uniquely low F3=1830Hz)
-    ' Vowels: Peterson & Barney (1952) male mean
-    spkF3(SPK_AA)=2440 : spkF3(SPK_AE)=2600 : spkF3(SPK_AH)=2400
-    spkF3(SPK_AO)=2410 : spkF3(SPK_AW)=2500 : spkF3(SPK_AY)=2600
-    spkF3(SPK_EH)=2550 : spkF3(SPK_ER)=1830 : spkF3(SPK_EY)=2700
-    spkF3(SPK_IH)=2550 : spkF3(SPK_IY)=3010 : spkF3(SPK_OW)=2500
-    spkF3(SPK_OY)=2500 : spkF3(SPK_UH)=2240 : spkF3(SPK_UW)=2240
-    ' Sonorants: Klatt (1980); R shares ER's low F3 (retroflexion)
-    spkF3(SPK_L) =2700 : spkF3(SPK_M) =2200 : spkF3(SPK_N) =2300
-    spkF3(SPK_NG)=2700 : spkF3(SPK_R) =1830 : spkF3(SPK_W) =2200
-    spkF3(SPK_YW)=3000
-    ' Voiced stops / fricatives
-    spkF3(SPK_DH)=2700 : spkF3(SPK_V) =2200 : spkF3(SPK_Z) =2700
-    spkF3(SPK_ZH)=2600 : spkF3(SPK_B) =2200 : spkF3(SPK_D) =2700
-    spkF3(SPK_G) =2600
-
     ' Diphthong glide targets: blend from onset wavetable to target vowel over phoneme duration
     DIM spkDiI AS INTEGER
     FOR spkDiI = 0 TO 39 : spkDiEnd(spkDiI) = -1 : NEXT spkDiI
@@ -288,14 +238,6 @@ SUB SPK_Init()
         spkLvF0(4) = 116.5 : spkLvF0(5) = 123 : spkLvF0(6) = 130 : spkLvF0(7) = 138
         spkLvF0(8) = 146 : spkLvF0(9) = 155 : spkLvF0(10) = 164 : spkLvF0(11) = 174
         FOR spkDiI = 0 TO SPK_FX_N - 1 : spkFx(spkDiI) = -1 : NEXT spkDiI
-        spkGLIDE = AUD_N&(1323) : spkBURST = AUD_N&(290) : spkBURSTV = AUD_N&(200)
-        spkNasC = AUD_Smooth!(0.0755)   ' one-pole low-pass at ~600 Hz
-        SPK_SetReso SPK_P, 900, 1400 : SPK_SetReso SPK_B, 900, 1400
-        SPK_SetReso SPK_T, 4200, 2000 : SPK_SetReso SPK_D, 4200, 2000
-        SPK_SetReso SPK_K, 2200, 700 : SPK_SetReso SPK_G, 2200, 700
-        SPK_SetReso SPK_S, 5500, 3000 : SPK_SetReso SPK_Z, 5500, 3000
-        SPK_SetReso SPK_SH, 2800, 1500 : SPK_SetReso SPK_ZH, 2800, 1500
-        SPK_SetReso SPK_CH, 2800, 1500 : SPK_SetReso SPK_JH, 2800, 1500
         SPK_PkDefine SPK_PK_STEP, "step_semitones", 1, 0.25, 4, 0.25
         SPK_PkDefine SPK_PK_DECL, "declination_per_word", 0.25, 0, 1.5, 0.05
         SPK_PkDefine SPK_PK_ACC, "accent_semitones", 1.5, 0, 6, 0.5
@@ -325,7 +267,15 @@ SUB SPK_Init()
     ' Variant 0 at steps 3, 6 and 9 is the original math, unchanged; the rest use a sine lookup.
     ' ============================================================
     SUB SPK_BuildAllWaves()
-        DIM bwPhone AS INTEGER, bwLv AS INTEGER, bwVar AS INTEGER, bwK AS INTEGER, bwI AS INTEGER
+        DIM baPhone AS INTEGER
+        FOR baPhone = 0 TO 39 : SPK_BuildPhoneWaves baPhone : NEXT baPhone
+    END SUB
+
+    ' Every wavetable of one phoneme (both variants, every pitch step), from spkF1/F2/F3 and the
+    ' table.* and L.notch* values: after changing one phoneme's formants only its tables need this.
+    ' The Double locals stand where Double literals were, so the tables are the ones from before #440.
+    SUB SPK_BuildPhoneWaves(bwPhone AS INTEGER)
+        DIM bwLv AS INTEGER, bwVar AS INTEGER, bwK AS INTEGER, bwI AS INTEGER
         DIM bwF0 AS SINGLE, bwF1 AS SINGLE, bwF2 AS SINGLE, bwF3 AS SINGLE
         DIM bwHf AS SINGLE, bwR1 AS SINGLE, bwR2 AS SINGLE, bwR3 AS SINGLE, bwR4 AS SINGLE
         DIM bwG1 AS SINGLE, bwG2 AS SINGLE, bwG3 AS SINGLE, bwG4 AS SINGLE, bwG AS SINGLE
@@ -333,7 +283,11 @@ SUB SPK_Init()
         DIM bwRa AS SINGLE, bwGa AS SINGLE  ' anti-resonance (L lateral notch)
         DIM bwNH AS INTEGER, bwClassic AS INTEGER, bwTop AS SINGLE
         DIM bwGain(1 TO 255) AS SINGLE, bwSin(0 TO SPK_WAVE_LEN - 1) AS SINGLE
-        CONST bwQ1 = 9.0 : CONST bwQ2 = 12.0 : CONST bwQ3 = 10.0
+        DIM bwQ1 AS DOUBLE, bwQ2 AS DOUBLE, bwQ3 AS DOUBLE, bwW3 AS DOUBLE
+        DIM bwF4 AS DOUBLE, bwQ4 AS DOUBLE, bwL4 AS DOUBLE, bwFn AS DOUBLE, bwQn AS DOUBLE, bwDn AS DOUBLE
+        bwQ1 = spkFm(SPK_FM_Q1) : bwQ2 = spkFm(SPK_FM_Q2) : bwQ3 = spkFm(SPK_FM_Q3) : bwW3 = spkFm(SPK_FM_F3W)
+        bwF4 = spkFm(SPK_FM_F4) : bwQ4 = spkFm(SPK_FM_F4Q) : bwL4 = spkFm(SPK_FM_F4L)
+        bwFn = spkFm(SPK_FM_LN) : bwQn = spkFm(SPK_FM_LNQ) : bwDn = spkFm(SPK_FM_LND)
 
         FOR bwI = 0 TO SPK_WAVE_LEN - 1 : bwSin(bwI) = SIN(6.283185307179586# * bwI / SPK_WAVE_LEN) : NEXT bwI
         bwTop = 0.45 * SAMPLE_RATE : IF bwTop > 5000 THEN bwTop = 5000
@@ -348,65 +302,63 @@ SUB SPK_Init()
                     bwNH = INT(bwTop / bwF0) : IF bwNH > 255 THEN bwNH = 255
                     IF bwNH < 1 THEN bwNH = 1
                 END IF
-                FOR bwPhone = 0 TO 39
-                    bwF1 = spkF1(bwPhone) : bwF2 = spkF2(bwPhone) : bwF3 = spkF3(bwPhone)
-                    FOR bwK = 1 TO bwNH
-                        bwHf = bwK * bwF0
-                        IF bwF1 > 0 THEN
-                            bwR1 = bwHf / bwF1
-                            bwG1 = 1.0 / SQR(1.0 + bwQ1*bwQ1*(bwR1 - 1.0/bwR1)*(bwR1 - 1.0/bwR1))
-                        ELSE
-                            bwG1 = 0.5
-                        END IF
-                        IF bwF2 > 0 THEN
-                            bwR2 = bwHf / bwF2
-                            bwG2 = 1.0 / SQR(1.0 + bwQ2*bwQ2*(bwR2 - 1.0/bwR2)*(bwR2 - 1.0/bwR2))
-                        ELSE
-                            bwG2 = 0.5
-                        END IF
-                        IF bwF3 > 0 THEN
-                            bwR3 = bwHf / bwF3
-                            bwG3 = 1.0 / SQR(1.0 + bwQ3*bwQ3*(bwR3 - 1.0/bwR3)*(bwR3 - 1.0/bwR3))
-                        ELSE
-                            bwG3 = 0.0
-                        END IF
-                        bwG = (bwG1 + bwG2 + bwG3 * 0.5) / bwK
-                        IF bwVar = 1 AND bwF1 > 0 THEN
-                            ' HB: a fixed F4 at 3.5 kHz for presence
-                            bwR4 = bwHf / 3500.0
-                            bwG4 = 1.0 / SQR(1.0 + 100.0*(bwR4 - 1.0/bwR4)*(bwR4 - 1.0/bwR4))
-                            bwG = bwG + bwG4 * 0.25 / bwK
-                        END IF
-                        ' L: subtract anti-resonance notch ~1800Hz for lateral quality
-                        IF bwPhone = SPK_L THEN
-                            bwRa = bwHf / 1800.0
-                            bwGa = 1.0 / SQR(1.0 + 10.0*10.0*(bwRa - 1.0/bwRa)*(bwRa - 1.0/bwRa))
-                            bwG = bwG - bwGa * 0.35 : IF bwG < 0.0 THEN bwG = 0.0
-                        END IF
-                        bwGain(bwK) = bwG
-                    NEXT bwK
-                    FOR bwI = 0 TO SPK_WAVE_LEN - 1
-                        bwS = 0.0
-                        IF bwClassic THEN
-                            bwPh = 6.2832 * bwI / SPK_WAVE_LEN
-                            FOR bwK = 1 TO bwNH
-                                bwS = bwS + SIN(bwK * bwPh) * bwGain(bwK)
-                            NEXT bwK
-                        ELSE
-                            FOR bwK = 1 TO bwNH
-                                bwS = bwS + bwSin((bwK * bwI) AND (SPK_WAVE_LEN - 1)) * bwGain(bwK)
-                            NEXT bwK
-                        END IF
-                        spkWaveLib(bwVar, bwPhone, bwLv, bwI) = bwS
-                    NEXT bwI
-                    bwPk = 0.001
-                    FOR bwI = 0 TO SPK_WAVE_LEN - 1
-                        IF ABS(spkWaveLib(bwVar, bwPhone, bwLv, bwI)) > bwPk THEN bwPk = ABS(spkWaveLib(bwVar, bwPhone, bwLv, bwI))
-                    NEXT bwI
-                    FOR bwI = 0 TO SPK_WAVE_LEN - 1
-                        spkWaveLib(bwVar, bwPhone, bwLv, bwI) = spkWaveLib(bwVar, bwPhone, bwLv, bwI) / bwPk
-                    NEXT bwI
-                NEXT bwPhone
+                bwF1 = spkF1(bwPhone) : bwF2 = spkF2(bwPhone) : bwF3 = spkF3(bwPhone)
+                FOR bwK = 1 TO bwNH
+                    bwHf = bwK * bwF0
+                    IF bwF1 > 0 THEN
+                        bwR1 = bwHf / bwF1
+                        bwG1 = 1.0 / SQR(1.0 + bwQ1*bwQ1*(bwR1 - 1.0/bwR1)*(bwR1 - 1.0/bwR1))
+                    ELSE
+                        bwG1 = 0.5
+                    END IF
+                    IF bwF2 > 0 THEN
+                        bwR2 = bwHf / bwF2
+                        bwG2 = 1.0 / SQR(1.0 + bwQ2*bwQ2*(bwR2 - 1.0/bwR2)*(bwR2 - 1.0/bwR2))
+                    ELSE
+                        bwG2 = 0.5
+                    END IF
+                    IF bwF3 > 0 THEN
+                        bwR3 = bwHf / bwF3
+                        bwG3 = 1.0 / SQR(1.0 + bwQ3*bwQ3*(bwR3 - 1.0/bwR3)*(bwR3 - 1.0/bwR3))
+                    ELSE
+                        bwG3 = 0.0
+                    END IF
+                    bwG = (bwG1 + bwG2 + bwG3 * bwW3) / bwK
+                    IF bwVar = 1 AND bwF1 > 0 THEN
+                        ' HB: a fixed F4 (3.5 kHz) for presence
+                        bwR4 = bwHf / bwF4
+                        bwG4 = 1.0 / SQR(1.0 + bwQ4*bwQ4*(bwR4 - 1.0/bwR4)*(bwR4 - 1.0/bwR4))
+                        bwG = bwG + bwG4 * bwL4 / bwK
+                    END IF
+                    ' L: subtract an anti-resonance notch (~1800 Hz) for lateral quality
+                    IF bwPhone = SPK_L THEN
+                        bwRa = bwHf / bwFn
+                        bwGa = 1.0 / SQR(1.0 + bwQn*bwQn*(bwRa - 1.0/bwRa)*(bwRa - 1.0/bwRa))
+                        bwG = bwG - bwGa * bwDn : IF bwG < 0.0 THEN bwG = 0.0
+                    END IF
+                    bwGain(bwK) = bwG
+                NEXT bwK
+                FOR bwI = 0 TO SPK_WAVE_LEN - 1
+                    bwS = 0.0
+                    IF bwClassic THEN
+                        bwPh = 6.2832 * bwI / SPK_WAVE_LEN
+                        FOR bwK = 1 TO bwNH
+                            bwS = bwS + SIN(bwK * bwPh) * bwGain(bwK)
+                        NEXT bwK
+                    ELSE
+                        FOR bwK = 1 TO bwNH
+                            bwS = bwS + bwSin((bwK * bwI) AND (SPK_WAVE_LEN - 1)) * bwGain(bwK)
+                        NEXT bwK
+                    END IF
+                    spkWaveLib(bwVar, bwPhone, bwLv, bwI) = bwS
+                NEXT bwI
+                bwPk = 0.001
+                FOR bwI = 0 TO SPK_WAVE_LEN - 1
+                    IF ABS(spkWaveLib(bwVar, bwPhone, bwLv, bwI)) > bwPk THEN bwPk = ABS(spkWaveLib(bwVar, bwPhone, bwLv, bwI))
+                NEXT bwI
+                FOR bwI = 0 TO SPK_WAVE_LEN - 1
+                    spkWaveLib(bwVar, bwPhone, bwLv, bwI) = spkWaveLib(bwVar, bwPhone, bwLv, bwI) / bwPk
+                NEXT bwI
             NEXT bwLv
         NEXT bwVar
     END SUB
@@ -421,6 +373,221 @@ SUB SPK_Init()
         srA1 = 2# * srR * COS(srW) : srA2 = srR * srR
         srP = (1# + srA2) / ((1# - srA2) * ((1# + srA2) * (1# + srA2) - srA1 * srA1))
         spkRsA1(srPh) = srA1 : spkRsA2(srPh) = srA2 : spkRsG(srPh) = 1# / SQR(srP)
+    END SUB
+
+    ' The SPK_NAMES token of a phoneme ID ("Y" for SPK_YW).
+    FUNCTION SPK_PhName$(pnId AS INTEGER)
+        DIM pnP AS INTEGER, pnQ AS INTEGER, pnK AS INTEGER
+        pnP = 1
+        FOR pnK = 1 TO pnId : pnP = INSTR(pnP, SPK_NAMES, " ") + 1 : NEXT pnK
+        pnQ = INSTR(pnP, SPK_NAMES, " ") : IF pnQ = 0 THEN pnQ = LEN(SPK_NAMES) + 1
+        SPK_PhName$ = MID$(SPK_NAMES, pnP, pnQ - pnP)
+    END FUNCTION
+
+    ' The phoneme ID in slot fpSlot (0-based) of a space-separated list of phoneme names.
+    FUNCTION SPK_FmPhone%(fpList AS STRING, fpSlot AS INTEGER)
+        DIM fpP AS INTEGER, fpQ AS INTEGER, fpK AS INTEGER, fpId AS INTEGER, fpSt AS INTEGER
+        fpP = 1
+        FOR fpK = 1 TO fpSlot : fpP = INSTR(fpP, fpList, " ") + 1 : NEXT fpK
+        fpQ = INSTR(fpP, fpList, " ") : IF fpQ = 0 THEN fpQ = LEN(fpList) + 1
+        SPK_ParsePhone MID$(fpList, fpP, fpQ - fpP), fpId, fpSt
+        SPK_FmPhone% = fpId
+    END FUNCTION
+
+    SUB SPK_FmKeyDef(fkI AS INTEGER, fkKey AS STRING, fkLo AS DOUBLE, fkHi AS DOUBLE)
+        spkFmKey(fkI) = fkKey : spkFmLo(fkI) = fkLo : spkFmHi(fkI) = fkHi
+    END SUB
+
+    ' The keys of speech_formants.ini and the range each value must be in.
+    SUB SPK_FmDefine()
+        DIM fdI AS INTEGER, fdN AS STRING
+        FOR fdI = 0 TO SPK_FM_NV - 1
+            fdN = SPK_PhName$(fdI)
+            SPK_FmKeyDef SPK_FM_F1 + fdI, fdN + ".f1", 50, 6000
+            SPK_FmKeyDef SPK_FM_F2 + fdI, fdN + ".f2", 50, 6000
+            SPK_FmKeyDef SPK_FM_F3 + fdI, fdN + ".f3", 50, 6000
+        NEXT fdI
+        FOR fdI = 0 TO 11
+            fdN = SPK_PhName$(SPK_FmPhone%(SPK_FM_NOISEPH, fdI))
+            SPK_FmKeyDef SPK_FM_NFC + fdI, fdN + ".noise_fc", 100, 12000
+            SPK_FmKeyDef SPK_FM_NBW + fdI, fdN + ".noise_bw", 20, 8000
+            SPK_FmKeyDef SPK_FM_HP + fdI, SPK_PhName$(SPK_FmPhone%(SPK_FM_HPPH, fdI)) + ".hp", 0, 0.999
+        NEXT fdI
+        SPK_FmKeyDef SPK_FM_Q1, "table.q1", 1, 60
+        SPK_FmKeyDef SPK_FM_Q2, "table.q2", 1, 60
+        SPK_FmKeyDef SPK_FM_Q3, "table.q3", 1, 60
+        SPK_FmKeyDef SPK_FM_F3W, "table.f3_weight", 0, 2
+        SPK_FmKeyDef SPK_FM_F4, "table.f4", 1000, 8000
+        SPK_FmKeyDef SPK_FM_F4Q, "table.f4_q", 1, 60
+        SPK_FmKeyDef SPK_FM_F4L, "table.f4_level", 0, 2
+        SPK_FmKeyDef SPK_FM_LN, "L.notch", 500, 5000
+        SPK_FmKeyDef SPK_FM_LNQ, "L.notch_q", 1, 60
+        SPK_FmKeyDef SPK_FM_LND, "L.notch_depth", 0, 2
+        SPK_FmKeyDef SPK_FM_DUR + 0, "dur.vowel.unstressed", 200, 30000
+        SPK_FmKeyDef SPK_FM_DUR + 1, "dur.vowel.primary", 200, 30000
+        SPK_FmKeyDef SPK_FM_DUR + 2, "dur.vowel.secondary", 200, 30000
+        SPK_FmKeyDef SPK_FM_DUR + 3, "dur.sonorant", 200, 30000
+        SPK_FmKeyDef SPK_FM_DUR + 4, "dur.voiced_fricative", 200, 30000
+        SPK_FmKeyDef SPK_FM_DUR + 5, "dur.voiced_stop", 200, 30000
+        SPK_FmKeyDef SPK_FM_DUR + 6, "dur.voiceless_fricative", 200, 30000
+        SPK_FmKeyDef SPK_FM_DUR + 7, "dur.voiceless_stop", 200, 30000
+        SPK_FmKeyDef SPK_FM_DUR + 8, "dur.affricate", 200, 30000
+        SPK_FmKeyDef SPK_FM_DUR + 9, "dur.silence", 200, 30000
+        SPK_FmKeyDef SPK_FM_RELPTK, "release.voiceless_stop", 0.05, 0.95
+        SPK_FmKeyDef SPK_FM_RELBDG, "release.voiced_stop", 0.05, 0.95
+        SPK_FmKeyDef SPK_FM_RELAFF, "release.affricate", 0.05, 0.95
+        SPK_FmKeyDef SPK_FM_FADE, "fade", 1, 2000
+        SPK_FmKeyDef SPK_FM_GLIDE, "glide", 0, 10000
+        SPK_FmKeyDef SPK_FM_BURST, "burst", 1, 5000
+        SPK_FmKeyDef SPK_FM_BURSTV, "burst_voiced", 1, 5000
+        SPK_FmKeyDef SPK_FM_GVOW, "gain.vowel", 0, 2
+        SPK_FmKeyDef SPK_FM_GNAS, "gain.nasal", 0, 2
+        SPK_FmKeyDef SPK_FM_GLIQ, "gain.liquid", 0, 2
+        SPK_FmKeyDef SPK_FM_GVST, "gain.voiced_stop", 0, 2
+        SPK_FmKeyDef SPK_FM_NASLP, "nasal_lowpass", 0.001, 1
+        SPK_FmKeyDef SPK_FM_LVFB, "level.voiced_fric_buzz", 0, 4
+        SPK_FmKeyDef SPK_FM_LVFN, "level.voiced_fric_noise", 0, 4
+        SPK_FmKeyDef SPK_FM_LZN, "level.z_noise", 0, 4
+        SPK_FmKeyDef SPK_FM_LFN, "level.fric_noise", 0, 4
+        SPK_FmKeyDef SPK_FM_LSN, "level.s_noise", 0, 4
+        SPK_FmKeyDef SPK_FM_LSHN, "level.sh_noise", 0, 4
+        SPK_FmKeyDef SPK_FM_LVB, "level.voice_bar", 0, 4
+        SPK_FmKeyDef SPK_FM_LVBU, "level.voiced_burst", 0, 4
+        SPK_FmKeyDef SPK_FM_LBU, "level.burst", 0, 4
+        SPK_FmKeyDef SPK_FM_LBUD, "level.burst_decay", 0, 1
+        SPK_FmKeyDef SPK_FM_LASP, "level.aspiration", 0, 4
+        SPK_FmKeyDef SPK_FM_LASPD, "level.aspiration_decay", 0, 4
+        SPK_FmKeyDef SPK_FM_LAFN, "level.affricate_noise", 0, 4
+        SPK_FmKeyDef SPK_FM_LJHV, "level.jh_voicing", 0, 4
+        SPK_FmKeyDef SPK_FM_LAFO, "level.affricate_onset", 0, 8
+        SPK_FmKeyDef SPK_FM_LOUT, "level.output", 0, 4
+    END SUB
+
+    ' A plain decimal number: optional minus, digits, optional point and digits.
+    FUNCTION SPK_FmIsNum%(fnT AS STRING)
+        DIM fnI AS INTEGER, fnC AS STRING, fnDig AS INTEGER, fnDot AS INTEGER
+        SPK_FmIsNum% = 0
+        FOR fnI = 1 TO LEN(fnT)
+            fnC = MID$(fnT, fnI, 1)
+            IF fnC >= "0" AND fnC <= "9" THEN
+                fnDig = -1
+            ELSEIF fnC = "." AND fnDot = 0 THEN
+                fnDot = -1
+            ELSEIF fnC = "-" AND fnI = 1 THEN
+            ELSE
+                EXIT FUNCTION
+            END IF
+        NEXT fnI
+        SPK_FmIsNum% = fnDig
+    END FUNCTION
+
+    ' Read formants ini text: each key it holds over the shipped values (spkFmDef). frFull: the
+    ' embedded file at SPK_Init, which must hold every key and becomes the shipped values (the tables
+    ' are built after it). Otherwise the wavetables of the phonemes whose formants changed are rebuilt
+    ' (all of them when a table.* or L.notch* value changed). 0 and spkFmErr on an unknown key, a
+    ' missing key (frFull), or a value that is not a number or out of range; nothing changes then.
+    FUNCTION SPK_FmRead%(frSrc AS STRING, frFull AS INTEGER)
+        DIM frStore AS STRING, frP AS LONG, frQ AS LONG, frZ AS LONG, frKey AS STRING, frTxt AS STRING
+        DIM frK AS INTEGER, frV AS DOUBLE, frI AS INTEGER, frAll AS INTEGER
+        DIM frNew(0 TO SPK_FM_N - 1) AS DOUBLE, frSeen(0 TO SPK_FM_N - 1) AS INTEGER, frCh(0 TO 39) AS INTEGER
+        SPK_FmRead% = 0 : spkFmErr = ""
+        FOR frI = 0 TO SPK_FM_N - 1 : frNew(frI) = spkFmDef(frI) : NEXT frI
+        frStore = CFG_Parse$(frSrc)
+        frP = 1
+        DO WHILE frP <= LEN(frStore)
+            frQ = INSTR(frP, frStore, CHR$(1)) : IF frQ = 0 THEN EXIT DO
+            frZ = INSTR(frQ + 1, frStore, CHR$(2)) : IF frZ = 0 THEN frZ = LEN(frStore) + 1
+            frKey = MID$(frStore, frP, frQ - frP) : frTxt = MID$(frStore, frQ + 1, frZ - frQ - 1)
+            frP = frZ + 1
+            frK = -1
+            FOR frI = 0 TO SPK_FM_N - 1
+                IF spkFmKey(frI) = frKey THEN frK = frI : EXIT FOR
+            NEXT frI
+            IF frK < 0 THEN spkFmErr = "unknown key " + frKey : EXIT FUNCTION
+            IF SPK_FmIsNum%(frTxt) = 0 THEN spkFmErr = frKey + ": not a number" : EXIT FUNCTION
+            frV = VAL(frTxt)
+            IF frV < spkFmLo(frK) OR frV > spkFmHi(frK) THEN
+                spkFmErr = frKey + ":" + STR$(spkFmLo(frK)) + " to" + STR$(spkFmHi(frK)) : EXIT FUNCTION
+            END IF
+            frNew(frK) = frV : frSeen(frK) = -1
+        LOOP
+        IF frFull THEN
+            FOR frI = 0 TO SPK_FM_N - 1
+                IF frSeen(frI) = 0 THEN spkFmErr = "missing key " + spkFmKey(frI) : EXIT FUNCTION
+            NEXT frI
+            FOR frI = 0 TO SPK_FM_N - 1 : spkFmDef(frI) = frNew(frI) : NEXT frI
+        END IF
+        FOR frI = SPK_FM_Q1 TO SPK_FM_LND
+            IF frNew(frI) <> spkFm(frI) THEN frAll = -1
+        NEXT frI
+        FOR frI = 0 TO SPK_FM_NV - 1
+            IF frNew(SPK_FM_F1 + frI) <> spkFm(SPK_FM_F1 + frI) OR frNew(SPK_FM_F2 + frI) <> spkFm(SPK_FM_F2 + frI) OR frNew(SPK_FM_F3 + frI) <> spkFm(SPK_FM_F3 + frI) THEN frCh(frI) = -1
+        NEXT frI
+        FOR frI = 0 TO SPK_FM_N - 1 : spkFm(frI) = frNew(frI) : NEXT frI
+        SPK_FmApply
+        IF frFull = 0 THEN
+            IF frAll THEN
+                SPK_BuildAllWaves
+            ELSE
+                FOR frI = 0 TO 39
+                    IF frCh(frI) THEN SPK_BuildPhoneWaves frI
+                NEXT frI
+            END IF
+        END IF
+        SPK_FmRead% = -1
+    END FUNCTION
+
+    ' Formants ini text over the shipped values (a key it leaves out keeps the shipped value), for
+    ' tuning: only the wavetables that change are rebuilt. 0 and spkFmErr if it is refused.
+    FUNCTION SPK_FormantsLoad%(flSrc AS STRING)
+        SPK_FormantsLoad% = SPK_FmRead%(flSrc, 0)
+    END FUNCTION
+
+    ' The same, from a file. 0 and spkFmErr if it is missing or refused.
+    FUNCTION SPK_FormantsLoadFile%(ffPath AS STRING)
+        SPK_FormantsLoadFile% = 0
+        IF _FILEEXISTS(ffPath) = 0 THEN spkFmErr = "no file " + ffPath : EXIT FUNCTION
+        SPK_FormantsLoadFile% = SPK_FmRead%(_READFILE$(ffPath), 0)
+    END FUNCTION
+
+    ' Set the synthesis tables from spkFm (the wavetables themselves are built by the caller).
+    SUB SPK_FmApply()
+        DIM faI AS INTEGER, faJ AS INTEGER, faPh AS INTEGER, faRow AS INTEGER
+        DIM faFc AS SINGLE, faBw AS SINGLE, faN AS LONG, faS AS SINGLE
+        FOR faI = 0 TO SPK_FM_NV - 1
+            spkF1(faI) = spkFm(SPK_FM_F1 + faI) : spkF2(faI) = spkFm(SPK_FM_F2 + faI) : spkF3(faI) = spkFm(SPK_FM_F3 + faI)
+        NEXT faI
+        FOR faI = 0 TO 39
+            SELECT CASE faI
+            CASE SPK_AA TO SPK_UW
+                FOR faJ = 0 TO 2 : spkDur(faI, faJ) = spkFm(SPK_FM_DUR + faJ) : NEXT faJ
+            CASE ELSE
+                SELECT CASE faI
+                CASE SPK_L TO SPK_YW : faRow = 3
+                CASE SPK_DH TO SPK_ZH : faRow = 4
+                CASE SPK_B TO SPK_G : faRow = 5
+                CASE SPK_F TO SPK_HH : faRow = 6
+                CASE SPK_P TO SPK_K : faRow = 7
+                CASE SPK_CH, SPK_JH : faRow = 8
+                CASE ELSE : faRow = 9
+                END SELECT
+                FOR faJ = 0 TO 2 : spkDur(faI, faJ) = spkFm(SPK_FM_DUR + faRow) : NEXT faJ
+            END SELECT
+        NEXT faI
+        faN = spkFm(SPK_FM_FADE) : SPK_FADE = AUD_N&(faN)
+        faN = spkFm(SPK_FM_GLIDE) : spkGLIDE = AUD_N&(faN)
+        faN = spkFm(SPK_FM_BURST) : spkBURST = AUD_N&(faN)
+        faN = spkFm(SPK_FM_BURSTV) : spkBURSTV = AUD_N&(faN)
+        faS = spkFm(SPK_FM_NASLP) : spkNasC = AUD_Smooth!(faS)   ' one-pole low-pass at ~600 Hz
+        FOR faI = 0 TO 11
+            faPh = SPK_FmPhone%(SPK_FM_NOISEPH, faI)
+            faFc = spkFm(SPK_FM_NFC + faI) : faBw = spkFm(SPK_FM_NBW + faI)
+            SPK_SetReso faPh, faFc, faBw
+        NEXT faI
+        ' the high-pass of the plain noise; CH JH and the voiced sounds never use theirs
+        FOR faI = 0 TO 39 : spkHpK(faI) = 0.900# : NEXT faI
+        spkHpK(SPK_CH) = 0.774# : spkHpK(SPK_JH) = 0.774#
+        FOR faI = 0 TO 11 : spkHpK(SPK_FmPhone%(SPK_FM_HPPH, faI)) = spkFm(SPK_FM_HP + faI) : NEXT faI
     END SUB
 
     ' One IN prosody knob: its speech.ini key, default (also its value until the ini is read), range, nudge step.
@@ -480,10 +647,10 @@ SUB SPK_Init()
     ' Level of a phoneme's voiced buzz (vowels and sonorants; B/D/G at their release).
     FUNCTION SPK_Gain!(gnPh AS INTEGER)
         SELECT CASE gnPh
-        CASE SPK_M, SPK_N, SPK_NG : IF spkFx(SPK_FX_NL) THEN SPK_Gain! = 0.40 ELSE SPK_Gain! = 0.50
-        CASE SPK_L, SPK_R, SPK_W, SPK_YW : IF spkFx(SPK_FX_NL) THEN SPK_Gain! = 0.44 ELSE SPK_Gain! = 0.50
-        CASE SPK_B, SPK_D, SPK_G : SPK_Gain! = 0.35
-        CASE ELSE : SPK_Gain! = 0.50
+        CASE SPK_M, SPK_N, SPK_NG : IF spkFx(SPK_FX_NL) THEN SPK_Gain! = spkFm(SPK_FM_GNAS) ELSE SPK_Gain! = spkFm(SPK_FM_GVOW)
+        CASE SPK_L, SPK_R, SPK_W, SPK_YW : IF spkFx(SPK_FX_NL) THEN SPK_Gain! = spkFm(SPK_FM_GLIQ) ELSE SPK_Gain! = spkFm(SPK_FM_GVOW)
+        CASE SPK_B, SPK_D, SPK_G : SPK_Gain! = spkFm(SPK_FM_GVST)
+        CASE ELSE : SPK_Gain! = spkFm(SPK_FM_GVOW)
         END SELECT
     END FUNCTION
 
@@ -574,22 +741,13 @@ SUB SPK_Init()
         END IF
         spkCurLv = bwLv : spkCurVar = bwVar
 
-        SELECT CASE phoneID
-        CASE SPK_S, SPK_Z              : spkHpCoeff = AUD_Decay#(0.607#)
-        CASE SPK_SH, SPK_ZH, SPK_CH, SPK_JH : spkHpCoeff = AUD_Decay#(0.774#)
-        CASE SPK_F, SPK_V, SPK_TH, SPK_DH   : spkHpCoeff = AUD_Decay#(0.843#)
-        CASE SPK_HH                    : spkHpCoeff = AUD_Decay#(0.958#)
-        CASE SPK_P                     : spkHpCoeff = AUD_Decay#(0.870#)  ' bilabial burst fc~800Hz
-        CASE SPK_T                     : spkHpCoeff = AUD_Decay#(0.607#)  ' alveolar burst fc~3500Hz (hissy)
-        CASE SPK_K                     : spkHpCoeff = AUD_Decay#(0.720#)  ' velar burst fc~2000Hz
-        CASE ELSE                      : spkHpCoeff = AUD_Decay#(0.900#)
-        END SELECT
+        spkHpCoeff = AUD_Decay#(spkHpK(phoneID))
         spkHpX1 = 0.0 : spkHpY1 = 0.0
         spkRA1 = spkRsA1(phoneID) : spkRA2 = spkRsA2(phoneID) : spkRG = spkRsG(phoneID) : spkRY1 = 0 : spkRY2 = 0
         SELECT CASE phoneID
-        CASE SPK_P, SPK_T, SPK_K : spkRelAt = CLNG(bwDur * 0.55)
-        CASE SPK_B, SPK_D, SPK_G : spkRelAt = CLNG(bwDur * 0.60)
-        CASE SPK_CH, SPK_JH : spkRelAt = CLNG(bwDur * 0.40)
+        CASE SPK_P, SPK_T, SPK_K : spkRelAt = CLNG(bwDur * spkFm(SPK_FM_RELPTK))
+        CASE SPK_B, SPK_D, SPK_G : spkRelAt = CLNG(bwDur * spkFm(SPK_FM_RELBDG))
+        CASE SPK_CH, SPK_JH : spkRelAt = CLNG(bwDur * spkFm(SPK_FM_RELAFF))
         CASE ELSE : spkRelAt = 0
         END SELECT
         spkNasal = spkFx(SPK_FX_NL) AND (phoneID = SPK_M OR phoneID = SPK_N OR phoneID = SPK_NG)
@@ -964,20 +1122,94 @@ SUB SPK_Init()
     ' Do NOT call with a string literal — all spoken strings must
     ' live in gametext.txt so bake_speech_dict picks them up automatically.
     ' ============================================================
+    ' Empty the queue for a new utterance, at natural speed (the crawl applies the narration preset after).
+    SUB SPK_SayReset()
+        DIM srI AS INTEGER
+        SPK_SetSpeed 1.0
+        spkPhoneCount = 0 : spkPhoneIdx = 0 : spkSamplePos = 0 : spkClkIdx = 0 : spkClkPos = 0 : spkClkTotal = 0 : spkSayBase = spkSynthTotal
+        spkWavePhase = 0.0 : spkPrevPhoneID = SPK_SIL
+        FOR srI = 0 TO SPK_PHONE_MAX - 1 : spkBrk(srI) = 0 : NEXT srI
+        spkWordCount = 0
+    END SUB
+
+    ' A clause break (ppBrk 1: , ; :, two extra pauses, ~100 ms) or a sentence break (2: . ! and a
+    ' paragraph, 3: ?, six extra pauses, ~300 ms), as SPK_PlanPitch reads them.
+    SUB SPK_PushPause(ppBrk AS INTEGER)
+        DIM ppK AS INTEGER, ppN AS INTEGER
+        IF spkPhoneCount < SPK_PHONE_MAX THEN spkBrk(spkPhoneCount) = ppBrk
+        IF ppBrk = 1 THEN ppN = 2 ELSE ppN = 6
+        FOR ppK = 1 TO ppN : SPK_Push SPK_SIL, 0 : NEXT ppK
+    END SUB
+
+    ' The word just queued from spkWStart: its trailing pause and its word record (for the highlight).
+    SUB SPK_EndWord(ewStart AS INTEGER, ewText AS STRING)
+        DIM ewI AS INTEGER, ewN AS INTEGER
+        SPK_Push SPK_SIL, 0
+        IF spkWordCount < SPK_MAX_WORDS THEN
+            spkWordStart(spkWordCount) = ewStart
+            spkWordEnd(spkWordCount) = spkPhoneCount - 1
+            spkWordText$(spkWordCount) = ewText
+            FOR ewI = 0 TO spkWordCount - 1
+                IF spkWordText$(ewI) = ewText THEN ewN = ewN + 1
+            NEXT ewI
+            spkWordOcc(spkWordCount) = ewN
+            spkWordCount = spkWordCount + 1
+        END IF
+    END SUB
+
+    ' ============================================================
+    ' Queue a raw ARPAbet sequence, bypassing the dictionary: "B IH1 T | B EH1 T ." (vowels carry
+    ' their stress digit, 0 when left out). | ends a word, and , ; : . ! ? are SPK_Say's clause and
+    ' sentence breaks, so the pitch is planned as SPK_Say plans it. For tuning and testing the voice;
+    ' the game speaks through SPK_Say. spkPhErr: "" or the first token that is not a phoneme (left out).
+    ' ============================================================
+    SUB SPK_SayPhones(sphText AS STRING)
+        DIM sphS AS STRING, sphI AS INTEGER, sphC AS STRING, sphRest AS STRING, sphP AS INTEGER
+        DIM sphTok AS STRING, sphId AS INTEGER, sphSt AS INTEGER, sphW0 AS INTEGER, sphWTxt AS STRING
+        SPK_SayReset
+        spkPhErr = ""
+        FOR sphI = 1 TO LEN(sphText)
+            sphC = MID$(sphText, sphI, 1)
+            IF INSTR("|,;:.!?", sphC) > 0 THEN sphS = sphS + " " + sphC + " " ELSE sphS = sphS + UCASE$(sphC)
+        NEXT sphI
+        sphRest = sphS + " |"
+        sphW0 = -1
+        DO WHILE LEN(sphRest) > 0
+            sphRest = LTRIM$(sphRest)
+            sphP = INSTR(sphRest, " ")
+            IF sphP > 0 THEN sphTok = LEFT$(sphRest, sphP - 1) : sphRest = MID$(sphRest, sphP + 1) ELSE sphTok = sphRest : sphRest = ""
+            IF LEN(sphTok) > 0 THEN
+                IF INSTR("|,;:.!?", sphTok) > 0 THEN
+                    IF sphW0 >= 0 THEN SPK_EndWord sphW0, sphWTxt : sphW0 = -1
+                    SELECT CASE sphTok
+                    CASE ",", ";", ":" : SPK_PushPause 1
+                    CASE ".", "!" : SPK_PushPause 2
+                    CASE "?" : SPK_PushPause 3
+                    END SELECT
+                ELSE
+                    SPK_ParsePhone sphTok, sphId, sphSt
+                    IF sphId = SPK_SIL OR sphSt > 2 OR (sphId > SPK_UW AND sphSt > 0) THEN
+                        IF spkPhErr = "" THEN spkPhErr = sphTok
+                    ELSE
+                        IF sphW0 < 0 THEN sphW0 = spkPhoneCount : sphWTxt = ""
+                        SPK_Push sphId, sphSt
+                        IF LEN(sphWTxt) > 0 THEN sphWTxt = sphWTxt + " "
+                        sphWTxt = sphWTxt + sphTok
+                    END IF
+                END IF
+            END IF
+        LOOP
+        SPK_PlanPitch
+    END SUB
+
     SUB SPK_Say(text AS STRING)
         DIM wrd AS STRING, rest AS STRING, p AS INTEGER, uc AS STRING
         DIM idx AS INTEGER, pi AS INTEGER
         DIM spkPpI AS INTEGER, spkPpOut AS STRING
-        DIM spkPI2 AS INTEGER, spkPI3 AS INTEGER, spkPI4 AS INTEGER
         DIM spkWStart AS INTEGER
-        DIM spkWOccI AS INTEGER, spkWOccN AS INTEGER
         DIM spkStem AS STRING, spkStemIdx AS INTEGER, spkStemFound AS INTEGER, spkLastPh AS INTEGER
 
-        SPK_SetSpeed 1.0  ' every utterance starts at natural speed; the crawl applies the narration preset after this
-        spkPhoneCount = 0 : spkPhoneIdx = 0 : spkSamplePos = 0 : spkClkIdx = 0 : spkClkPos = 0 : spkClkTotal = 0 : spkSayBase = spkSynthTotal
-        spkWavePhase = 0.0 : spkPrevPhoneID = SPK_SIL
-        FOR spkPI2 = 0 TO SPK_PHONE_MAX - 1 : spkBrk(spkPI2) = 0 : NEXT spkPI2
-        spkWordCount = 0
+        SPK_SayReset
         DIM spkTs AS LONG : spkTs = CLNG(TIMER * 1000) MOD 3600000  ' ms since last hour
 
         ' Pre-pass: replace punctuation with pause tokens before alpha stripping.
@@ -1033,35 +1265,10 @@ SUB SPK_Init()
             IF LEN(wrd) = 0 THEN GOTO nextWord
 
             ' Punctuation pause tokens — inject silence instead of doing dict lookup
-            IF wrd = "CMAPAUSE" THEN
-                IF spkPhoneCount < SPK_PHONE_MAX THEN spkBrk(spkPhoneCount) = 1
-                FOR spkPI2 = 1 TO 2  ' ~100ms extra pause at comma/semicolon/colon
-                    IF spkPhoneCount < SPK_PHONE_MAX THEN
-                        spkPhones(spkPhoneCount) = SPK_SIL : spkStress(spkPhoneCount) = 0 : spkPhoneCount = spkPhoneCount + 1
-                    END IF
-                NEXT spkPI2
-                GOTO nextWord
-            END IF
-            IF wrd = "STOPPAUSE" OR wrd = "QSTPAUSE" THEN
-                IF spkPhoneCount < SPK_PHONE_MAX THEN
-                    IF wrd = "QSTPAUSE" THEN spkBrk(spkPhoneCount) = 3 ELSE spkBrk(spkPhoneCount) = 2
-                END IF
-                FOR spkPI3 = 1 TO 6  ' ~300ms extra pause at sentence end
-                    IF spkPhoneCount < SPK_PHONE_MAX THEN
-                        spkPhones(spkPhoneCount) = SPK_SIL : spkStress(spkPhoneCount) = 0 : spkPhoneCount = spkPhoneCount + 1
-                    END IF
-                NEXT spkPI3
-                GOTO nextWord
-            END IF
-            IF wrd = "PARSPAUSE" THEN
-                IF spkPhoneCount < SPK_PHONE_MAX THEN spkBrk(spkPhoneCount) = 2
-                FOR spkPI4 = 1 TO 6  ' ~300ms extra pause at paragraph break
-                    IF spkPhoneCount < SPK_PHONE_MAX THEN
-                        spkPhones(spkPhoneCount) = SPK_SIL : spkStress(spkPhoneCount) = 0 : spkPhoneCount = spkPhoneCount + 1
-                    END IF
-                NEXT spkPI4
-                GOTO nextWord
-            END IF
+            IF wrd = "CMAPAUSE" THEN SPK_PushPause 1 : GOTO nextWord
+            IF wrd = "STOPPAUSE" THEN SPK_PushPause 2 : GOTO nextWord
+            IF wrd = "QSTPAUSE" THEN SPK_PushPause 3 : GOTO nextWord
+            IF wrd = "PARSPAUSE" THEN SPK_PushPause 2 : GOTO nextWord  ' paragraph break
             IF wrd = "POSSZ" THEN
                 ' the possessive suffix joins the word just queued, before its trailing silence
                 IF spkWordCount > 0 AND spkPhoneCount > 1 THEN
@@ -1124,26 +1331,7 @@ SUB SPK_Init()
                 IF spkStemFound = 0 THEN SPK_SpellWord wrd
             END IF
 
-            ' inter-word silence
-            IF spkPhoneCount < SPK_PHONE_MAX THEN
-                spkPhones(spkPhoneCount) = SPK_SIL
-                spkStress(spkPhoneCount) = 0
-                spkPhoneCount = spkPhoneCount + 1
-            END IF
-
-            ' word boundary record (includes the trailing SIL so indicator stays up)
-            IF spkWordCount < SPK_MAX_WORDS THEN
-                spkWordStart(spkWordCount) = spkWStart
-                spkWordEnd(spkWordCount) = spkPhoneCount - 1
-                spkWordText$(spkWordCount) = wrd
-                ' count how many times this exact word appeared earlier in this utterance
-                spkWOccN = 0
-                FOR spkWOccI = 0 TO spkWordCount - 1
-                    IF spkWordText$(spkWOccI) = wrd THEN spkWOccN = spkWOccN + 1
-                NEXT spkWOccI
-                spkWordOcc(spkWordCount) = spkWOccN
-                spkWordCount = spkWordCount + 1
-            END IF
+            SPK_EndWord spkWStart, wrd   ' inter-word silence and the word boundary record (it includes the trailing SIL so the indicator stays up)
 
             nextWord:
         LOOP
@@ -1271,30 +1459,30 @@ SUB SPK_Init()
             nx = RNG!(RNG_AUDIO) * 2.0 - 1.0
             IF spkFx(SPK_FX_FR) AND (phoneID = SPK_Z OR phoneID = SPK_ZH) THEN
                 ry = spkRG * nx + spkRA1 * spkRY1 - spkRA2 * spkRY2 : spkRY2 = spkRY1 : spkRY1 = ry
-                s = buzz * 0.18 + ry * 0.11
+                s = buzz * spkFm(SPK_FM_LVFB) + ry * spkFm(SPK_FM_LZN)
             ELSE
                 hy = (1.0 + spkHpCoeff) * 0.5 * (nx - spkHpX1) + spkHpCoeff * spkHpY1
                 spkHpX1 = nx : spkHpY1 = hy
-                s = buzz * 0.18 + hy * 0.10
+                s = buzz * spkFm(SPK_FM_LVFB) + hy * spkFm(SPK_FM_LVFN)
             END IF
         CASE SPK_B, SPK_D, SPK_G
             IF spkFx(SPK_FX_BU) = 0 THEN
                 t = spkSamplePos / dur
                 IF t < 0.60 THEN
-                    s = buzz * 0.05
+                    s = buzz * spkFm(SPK_FM_LVB)
                 ELSE
-                    s = buzz * 0.35
+                    s = buzz * spkFm(SPK_FM_GVST)
                 END IF
             ELSEIF spkSamplePos < spkRelAt THEN
-                s = buzz * 0.05   ' voice bar during the closure
+                s = buzz * spkFm(SPK_FM_LVB)   ' voice bar during the closure
             ELSE
                 ' BU: a short place-shaped release burst, voicing straight after it (short VOT)
-                s = buzz * 0.35
+                s = buzz * spkFm(SPK_FM_GVST)
                 rel = spkSamplePos - spkRelAt
                 IF rel < spkBURSTV THEN
                     nx = RNG!(RNG_AUDIO) * 2.0 - 1.0
                     ry = spkRG * nx + spkRA1 * spkRY1 - spkRA2 * spkRY2 : spkRY2 = spkRY1 : spkRY1 = ry
-                    s = s + ry * 0.25 * (1.0 - rel / spkBURSTV)
+                    s = s + ry * spkFm(SPK_FM_LVBU) * (1.0 - rel / spkBURSTV)
                 END IF
             END IF
         CASE SPK_F, SPK_S, SPK_SH, SPK_TH, SPK_HH
@@ -1303,11 +1491,11 @@ SUB SPK_Init()
             IF spkFx(SPK_FX_FR) AND (phoneID = SPK_S OR phoneID = SPK_SH) THEN
                 ' FR: S peaks at ~5.5 kHz, SH at ~2.8 kHz
                 ry = spkRG * nx + spkRA1 * spkRY1 - spkRA2 * spkRY2 : spkRY2 = spkRY1 : spkRY1 = ry
-                IF phoneID = SPK_S THEN s = ry * 0.20 ELSE s = ry * 0.22
+                IF phoneID = SPK_S THEN s = ry * spkFm(SPK_FM_LSN) ELSE s = ry * spkFm(SPK_FM_LSHN)
             ELSE
                 hy = (1.0 + spkHpCoeff) * 0.5 * (nx - spkHpX1) + spkHpCoeff * spkHpY1
                 spkHpX1 = nx : spkHpY1 = hy
-                s = hy * 0.20
+                s = hy * spkFm(SPK_FM_LFN)
             END IF
         CASE SPK_P, SPK_T, SPK_K
             ' Closure (0-55%) → silence; release (55-100%) → aspirated HP-filtered noise.
@@ -1333,12 +1521,12 @@ SUB SPK_Init()
                 rel = spkSamplePos - spkRelAt
                 IF rel < spkBURST THEN
                     ry = spkRG * nx + spkRA1 * spkRY1 - spkRA2 * spkRY2 : spkRY2 = spkRY1 : spkRY1 = ry
-                    s = ry * 0.40 * (1.0 - 0.5 * rel / spkBURST)
+                    s = ry * spkFm(SPK_FM_LBU) * (1.0 - spkFm(SPK_FM_LBUD) * rel / spkBURST)
                 ELSE
                     hy = (1.0 + spkHpCoeff) * 0.5 * (nx - spkHpX1) + spkHpCoeff * spkHpY1
                     spkHpX1 = nx : spkHpY1 = hy
                     gt = (rel - spkBURST) / (dur - spkRelAt - spkBURST + 1)
-                    s = hy * (0.20 - 0.08 * gt)
+                    s = hy * (spkFm(SPK_FM_LASP) - spkFm(SPK_FM_LASPD) * gt)
                 END IF
             END IF
         CASE SPK_CH, SPK_JH
@@ -1352,18 +1540,18 @@ SUB SPK_Init()
                 nx = RNG!(RNG_AUDIO) * 2.0 - 1.0
                 IF spkFx(SPK_FX_FR) THEN
                     ry = spkRG * nx + spkRA1 * spkRY1 - spkRA2 * spkRY2 : spkRY2 = spkRY1 : spkRY1 = ry
-                    s = ry * 0.20
-                    IF phoneID = SPK_JH THEN s = s + buzz * 0.12
+                    s = ry * spkFm(SPK_FM_LAFN)
+                    IF phoneID = SPK_JH THEN s = s + buzz * spkFm(SPK_FM_LJHV)
                 ELSE
-                    s = nx * 0.20
+                    s = nx * spkFm(SPK_FM_LAFN)
                 END IF
-                IF spkFx(SPK_FX_BU) AND spkSamplePos - spkRelAt < spkBURST THEN s = s * 1.8
+                IF spkFx(SPK_FX_BU) AND spkSamplePos - spkRelAt < spkBURST THEN s = s * spkFm(SPK_FM_LAFO)
             END IF
         CASE ELSE
             s = 0.0
         END SELECT
 
-        spkSampleOut = s * env * 0.45
+        spkSampleOut = s * env * spkFm(SPK_FM_LOUT)
 
         spkSynthTotal = spkSynthTotal + 1
         spkSamplePos = spkSamplePos + 1
