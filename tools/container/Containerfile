@@ -39,6 +39,11 @@ RUN useradd -m qbbuild \
  && ln -s /opt/qb64pe/qb64pe /usr/local/bin/qb64pe \
  && userdel -r qbbuild
 
+# Pre-build the QB64-PE runtime objects (libqb variants, audio, image codecs, game controller)
+# the game, tests and tools need, so each tools/dev container and test worker starts warm (#442).
+COPY warm /tmp/warm
+RUN bash /tmp/warm/build.sh /opt/qb64pe && rm -rf /tmp/warm
+
 # The repo is mounted with the host user's uid; don't let git balk at it.
 RUN git config --system --add safe.directory '*'
 
