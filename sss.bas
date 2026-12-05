@@ -9,6 +9,7 @@
 ' Enemies and asteroids spawn around the player's current Y/Z and fly toward the player in X.
 ' ============================================================
 OPTION _EXPLICIT
+'$INCLUDE:'src/sys/failfast.bi'
 $Resize:stretch
 $IF WIN THEN
     $CONSOLE
@@ -42,6 +43,8 @@ $EMBED:'assets/32px/tractor_beam.png':'DKARTTRACTORBEAM'
 $EMBED:'assets/32px/twin_cannons.png':'DKARTTWINCANNONS'
 $EMBED:'assets/models.e3d':'MODELS'
 $EMBED:'assets/models_enemies_v2.e3d':'NEWMODELS'
+$EMBED:'assets/models_ships_v2.e3d':'SHIPMODELS'
+$EMBED:'assets/models_asteroids_v2.e3d':'ASTMODELS'
 $EMBED:'assets/gametext.txt':'GAMETEXT'
 $EMBED:'assets/gamevalues.ini':'GAMEVALUES'
 $EMBED:'assets/config/economy.ini':'CFGECONOMY'
@@ -51,6 +54,7 @@ $EMBED:'assets/config/powerups.ini':'CFGPOWERUPS'
 $EMBED:'assets/config/waves.ini':'CFGWAVES'
 $EMBED:'assets/config/bosses.ini':'CFGBOSSES'
 $EMBED:'assets/config/thruster.ini':'CFGTHRUSTER'
+$EMBED:'assets/config/enemies.ini':'CFGENEMIES'
 $EMBED:'assets/config/difficulty.ini':'CFGDIFFICULTY'
 $EMBED:'assets/speech_dict.txt':'SPEECHDICT'
 $EMBED:'assets/music.mus':'MUSICDATA'
@@ -119,8 +123,9 @@ $ELSE
     dbgTtyFail:
     RESUME dbgTtyDone
     dbgTtyDone:
-    ON ERROR GOTO 0
+    ON ERROR GOTO SSS_FailFast
 $END IF
+IF debugMode AND telemRule <> "" THEN DBG_Print "TELEM: " + telemRule
 IF ioReadOnly THEN
     DBG_Print "IO: no writable settings folder (tried " + ioDirs(1) + " and " + _STARTDIR$ + "); settings won't be saved this session"
 ELSE
@@ -151,6 +156,7 @@ cfgWaves     = CFG_Parse$(_EMBEDDED$("CFGWAVES"))
 cfgBosses    = CFG_Parse$(_EMBEDDED$("CFGBOSSES"))
 cfgThruster  = CFG_Parse$(_EMBEDDED$("CFGTHRUSTER"))
 THR_Load cfgThruster
+IF EAT_Load%(_EMBEDDED$("CFGENEMIES")) = 0 THEN GAME_Usage eatLoadErr
 ' every level must load, not just the one this run starts on
 DIM dlvBootI AS INTEGER
 FOR dlvBootI = 1 TO DLV_Count%
@@ -249,6 +255,7 @@ END IF
 DIM fsKeyWas AS INTEGER
 DO
     dbgT0 = TIMER
+    IF gameState <> GS_CONTROLS AND gameState <> GS_REMAP THEN spkHold = 0  ' the pause menu sets it again this frame; Controls and Remap opened from it keep it
     BENCH_FrameBegin
     IF _EXIT THEN GAME_Quit
     IF cliFrames > 0 AND gameFrame >= cliFrames THEN BENCH_Report : DBG_MilestoneWrite LTRIM$(STR$(gameFrame)) + " EXIT" : TELEM_FlushCsv : SYSTEM
@@ -335,7 +342,7 @@ DO
     IF uiSfx THEN SND_UiPlay uiSfx : uiSfx = 0
     spkAudioLock = (iscActive = 0)  ' scripted runs keep the frame clock so they stay deterministic (#329)
     IF spkAudioLock THEN spkBuffered = CLNG(_SNDRAWLEN * SAMPLE_RATE)
-    SPK_Tick
+    IF musHold = 0 AND spkHold = 0 THEN SPK_Tick
 
     DBG_Overlay
 

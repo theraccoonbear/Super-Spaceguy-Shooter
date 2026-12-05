@@ -19,7 +19,7 @@ Sub WAVE_Spawn
     Dim wvOK       As Integer
     Dim wvCount    As Integer, wvMember As Integer
     Dim wvType     As Integer
-    Dim wvPoolSize As Integer
+    Dim wvRoll       As Single
     Dim wvCX As Single, wvCY As Single, wvCZ As Single, wvVX As Single
     Dim wvDX(0 To 4) As Single, wvDY(0 To 4) As Single, wvDZ(0 To 4) As Single
     Dim wvI As Integer
@@ -90,21 +90,21 @@ Sub WAVE_Spawn
     If spawnTimer > WVT_GapTicks!(waveStageN, diffScale, levelNum) And wvOK Then
         spawnTimer = 0
 
-        ' formation type pool grows each level: harder types unlock as stages progress
-        Select Case levelNum
-        Case 1   : wvPoolSize = 4  ' solo, arrow, hline, vcol
-        Case 2   : wvPoolSize = 5  ' + pincer
-        Case Else: wvPoolSize = 6  ' + vwedge
-        End Select
+        If waveStageN = 0 Then ROS_Enter seqRoster, seqPrevRoster
 
-        ' run 1-2 of the same formation type, then switch
+        ' each wave is one formation type of the level's roster, never the previous wave's
+        ' while another is left; the first wave of a level that introduces a type is that type
         If waveCount <= 0 Then
-            Do
-                waveType = Int(RNG!(RNG_GAME) * wvPoolSize)
-            Loop While waveType = wavePrev
+            If waveStageN = 0 And ROS_FirstDebut% >= 0 Then
+                waveType = ROS_FirstDebut%
+            Else
+                wvRoll = RNG!(RNG_GAME)
+                waveType = ROS_Pick%(wavePrev, eatDebutW, wvRoll)
+            End If
             wavePrev  = waveType
             waveCount = 1
         End If
+
         wvType    = waveType
         waveCount = waveCount - 1
 
@@ -185,7 +185,6 @@ Sub WAVE_Spawn
         For wvI = 1 To MAX_ASTEROIDS
             If asteroids(wvI).active = 0 Then
                 asteroids(wvI).active  = -1
-                asteroids(wvI).meshIdx = MESH_ASTEROID
                 asteroids(wvI).px  = player.px + 45 + RNG!(RNG_GAME) * 20
                 asteroids(wvI).py  = player.py + (RNG!(RNG_GAME) * 140) - 70
                 asteroids(wvI).pz  = player.pz + (RNG!(RNG_GAME) * 180) - 90
@@ -194,6 +193,7 @@ Sub WAVE_Spawn
                 asteroids(wvI).vz         = 0
                 asteroids(wvI).drx        = (RNG!(RNG_GAME) - 0.5) * 2
                 asteroids(wvI).dry        = (RNG!(RNG_GAME) - 0.5) * 2
+                asteroids(wvI).meshIdx = astShapeMesh(AST_ShapeFor%(asteroids(wvI).dry))
                 asteroids(wvI).drz        = (RNG!(RNG_GAME) - 0.5) * 2
                 asteroids(wvI).scl        = 0.7 + RNG!(RNG_GAME) * 0.9
                 asteroids(wvI).life       = 0  ' combat: expire by px < -5 only
@@ -341,7 +341,6 @@ Sub WAVE_SpawnAsteroidField
         For wvafI = 1 To MAX_ASTEROIDS
             If asteroids(wvafI).active = 0 Then
                 asteroids(wvafI).active     = -1
-                asteroids(wvafI).meshIdx    = MESH_ASTEROID
                 asteroids(wvafI).px         = wvafCX + wvafXO(wvafJ)
                 If wvafErratic Then asteroids(wvafI).px = asteroids(wvafI).px + 50
                 asteroids(wvafI).py         = wvafCY + wvafYO(wvafJ)
@@ -355,6 +354,7 @@ Sub WAVE_SpawnAsteroidField
                 asteroids(wvafI).vz         = wvafVZ
                 asteroids(wvafI).drx        = (RNG!(RNG_GAME) - 0.5) * 2
                 asteroids(wvafI).dry        = (RNG!(RNG_GAME) - 0.5) * 2
+                asteroids(wvafI).meshIdx    = astShapeMesh(AST_ShapeFor%(asteroids(wvafI).dry))
                 asteroids(wvafI).drz        = (RNG!(RNG_GAME) - 0.5) * 2
                 asteroids(wvafI).scl        = wvafScl
                 asteroids(wvafI).life = 0  ' expire by position (px < player.px-20), not timer

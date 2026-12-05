@@ -34,7 +34,7 @@ Sub CLI_Parse()
     $END IF
 
     debugMode   = (InStr(cliLine, "--debug") > 0)
-    telemOn     = (InStr(cliLine, "--no-telem") = 0)
+    telemOn     = CLI_TelemDecision%(cliLine, telemRule)
 
     ' A release build has no dev-only flags at all, not just hidden ones (#275).
     $IF RELEASEBUILD = 1 THEN
@@ -58,6 +58,7 @@ Sub CLI_Parse()
     cliBackdropDev = (InStr(cliLine, "--backdrop-dev") > 0)
     cliExplosionDev = (InStr(cliLine, "--explosion-dev") > 0)
     cliThrusterDev = (InStr(cliLine, "--thruster-dev") > 0)
+    cliEnemyDev = (InStr(cliLine, "--enemy-dev") > 0)
     cliVal = CLI_Value$(cliLine, "--explode ")
     If cliVal <> "" Or InStr(cliLine, "--explode") > 0 Then
         If XP_ParseExplode%(cliVal) = 0 Then GAME_Usage(XP_ExplodeError$)

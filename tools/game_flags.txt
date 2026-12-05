@@ -8,6 +8,7 @@
 --difficulty
 --debug
 --no-telem
+--telem
 --input-script
 --script-override
 --leaderboard-file
@@ -27,3 +28,4 @@
 --fuel
 --pup
 --screenshot-at
+--enemy-dev

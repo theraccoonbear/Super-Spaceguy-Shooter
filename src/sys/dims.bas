@@ -59,7 +59,14 @@ CONST MESH_EBULLET      = 12
 CONST MESH_BOSS         = 13
 CONST MESH_PUP_FUEL     = 14
 CONST MESH_PUP_POINTS   = 15
-CONST MESH_COUNT        = 15
+CONST MESH_BOSS2        = 16
+CONST MESH_BOSS3        = 17
+CONST MESH_AST_CHUNK   = 18   ' asteroid shapes (#436), in AST_ShapeFor% order
+CONST MESH_AST_SHARD   = 19
+CONST MESH_AST_CRATER  = 20
+CONST MESH_AST_SPLIT   = 21
+CONST MESH_COUNT        = 21
+CONST AST_SHAPES        = 4    ' shapes; MESH_ASTEROID (the old one) stays loaded, unspawned, and its box is still the hit box (#433)
 
 ' --- boss / stage globals ---
 CONST NERF_FACTOR       = 0.1                        ' all nerf-mode quantities are this fraction of normal
@@ -232,6 +239,11 @@ DIM SHARED optLfRpt    AS INTEGER
 DIM SHARED optRtRpt    AS INTEGER
 DIM SHARED optEscWas   AS INTEGER
 DIM SHARED optAboutWas AS INTEGER
+DIM SHARED optReturn   AS INTEGER   ' 0 = Settings opened from the title; else the in-run state (GS_PLAYING, GS_PLANET, GS_CINEMATIC, the dock, a crawl) whose pause dialog opened it
+DIM SHARED optSavedImg AS LONG      ' the frame under the pause dialog, put back when Settings closes
+DIM SHARED musHold     AS INTEGER   ' -1 while Settings is open mid-run: MUS_Fill makes only UI blips, music and narration stand still
+DIM SHARED musHoldVol  AS SINGLE    ' gain of the UI blips under musHold: the volume of the Settings row being adjusted
+DIM SHARED spkHold     AS INTEGER   ' -1 while the pause menu is up: SPK_Advance mixes no speech and SPK_Tick stands still, so narration resumes at the sample it stopped on (music keeps playing)
 
 DIM SHARED thrusterScale AS SINGLE
 
@@ -256,6 +268,7 @@ DIM SHARED waveType AS INTEGER, waveCount AS INTEGER, wavePrev AS INTEGER
 DIM SHARED waveStageN AS INTEGER   ' waves spawned so far in this combat stage (wavetiming.bas)
 DIM SHARED stageClearT AS LONG    ' frames into the clear-out after a combat stage's kill target (0 = not clearing)
 DIM SHARED bossCfgHp AS INTEGER, bossMaxHP AS INTEGER, bossShieldT AS LONG
+DIM SHARED bossModel AS STRING, bossMeshIdx AS INTEGER   ' the fight model= key (sequence.txt) and the mesh slot it picks (BHP_ModelMesh%)
 DIM SHARED held(0 TO 32767) AS INTEGER
 DIM SHARED fireTimer AS SINGLE
 
@@ -310,6 +323,7 @@ DIM SHARED telemBatch        AS STRING  ' accumulates JSON objects for bulk HTTP
 DIM SHARED telemBatchRows    AS LONG    ' rows in telemBatch, flushed at TELEM_MAX_ROWS
 DIM SHARED telemT0           AS LONG    ' gameFrame at session start: ev_time and secs count frames from here, so scripted runs agree
 DIM SHARED telemFlags        AS STRING  ' dev flags in use, comma-separated (empty in a release build)
+DIM SHARED telemRule          AS STRING  'the rule that decided telemOn when a flag was involved (#418), else empty
 DIM SHARED telemExitReason   AS STRING  ' "death", "quit", "win" or "stranded" -- set before TELEM_SessionEnd
 DIM SHARED telemLegFuel      AS SINGLE  ' fuel burned this leg (stage_clear telemetry, #277)
 DIM SHARED telemLegFrames    AS LONG    ' frames flown this leg
@@ -347,6 +361,7 @@ DIM SHARED titleEscConfirm AS INTEGER
 DIM SHARED titleConSel     AS INTEGER  ' COMMAND CONSOLE row the cursor is on (0 ABOUT .. 6 CANCEL)
 DIM SHARED escCWas         AS INTEGER  ' ABORT MISSION dialog: C (controls) debounce
 DIM SHARED escKWas         AS INTEGER  ' ABORT MISSION dialog: K (remap controls) debounce
+DIM SHARED escSWas         AS INTEGER  ' ABORT MISSION dialog: S (settings) debounce
 DIM SHARED escConfirm      AS INTEGER
 DIM SHARED escYWas         AS INTEGER
 DIM SHARED escNWas         AS INTEGER
@@ -360,6 +375,7 @@ DIM SHARED cliGateTutorial AS INTEGER  ' --gate-tutorial (dev): the first-play t
 DIM SHARED cliBackdropDev  AS INTEGER  ' --backdrop-dev (dev): painting coordinates under the mouse, R reloads assets/backdrops.txt
 DIM SHARED cliExplosionDev AS INTEGER  ' --explosion-dev (dev): Z cycles, X detonates, C reloads assets/explosions.txt, V stress test, in play
 DIM SHARED cliThrusterDev AS INTEGER  ' --thruster-dev (dev): keys 1-0 nudge the engine sound, \ reloads assets/config/thruster.ini, in play
+DIM SHARED cliEnemyDev AS INTEGER  '--enemy-dev (dev): T picks an enemy type, F a value, - and = nudge it, L reloads assets/config/enemies.ini, in play
 DIM SHARED cliExplode      AS STRING   ' --explode name@frame,...: spawn these explosions ahead of the ship on those frames
 DIM SHARED cliCrawls       AS INTEGER  ' --crawls: open the crawl browser instead of the game
 DIM SHARED cliFrames       AS LONG     ' --frames N: quit after N frames (0 = never)
@@ -394,6 +410,8 @@ DIM SHARED bossSeekStr       AS SINGLE   ' bullet homing strength per frame (0=s
 ' --- debug ---
 DIM SHARED dbgOverlay  AS INTEGER
 DIM SHARED dbgGraveWas AS INTEGER
+DIM SHARED dbgTraj    AS INTEGER
+DIM SHARED dbgF9Was   AS INTEGER
 DIM SHARED dbgT0       AS DOUBLE
 DIM SHARED dbgMlogPath AS STRING    ' SSS_MILESTONE_LOG file ("" = off), see DBG_MilestoneInit
 DIM SHARED dbgMlogState AS INTEGER, dbgMlogSeq AS INTEGER
@@ -402,6 +420,7 @@ DIM SHARED dbgMlogNarr AS INTEGER   ' crawl paragraphs already logged (crawlSaid
 ' --- engine / render ---
 DIM SHARED vpMat AS E3D_Matrix4
 DIM SHARED boxLib(1 TO MESH_COUNT) AS E3D_AABB
+DIM SHARED astShapeMesh(0 TO AST_SHAPES - 1) AS Integer   ' mesh slot of each asteroid shape
 DIM SHARED cam          AS E3D_Camera
 DIM SHARED projMat      AS E3D_Matrix4
 DIM SHARED viewMat      AS E3D_Matrix4

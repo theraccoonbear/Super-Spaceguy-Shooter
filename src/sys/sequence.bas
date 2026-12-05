@@ -61,6 +61,7 @@ Dim Shared seqJumpTo    As Integer   ' task SEQ_JumpToScene wants SEQ_Advance to
 Dim Shared seqLoadErr   As String    ' first problem SEQ_Load hit (overflow, bad header, task outside a block); "" = clean
 Dim Shared seqCount     As Integer
 Dim Shared seqIdx       As Integer
+Dim Shared seqRoster As String, seqPrevRoster As String   ' the combat level's roster= and the previous combat level's (roster.bas)
 Dim Shared seqLastError As String
 Dim Shared seqRunActive As Integer   ' -1 from a run's first PLAY until the run ends: reaching TITLE only ends a run that started (#331)
 
@@ -279,6 +280,20 @@ Sub SEQ_SplitCSV(sscSrc As String, sscOut() As String, sscCnt As Integer)
     Loop
 End Sub
 
+' The roster= of the closest combat PLAY before task seqprAt (not a scripted one), "" if none.
+Function SEQ_PrevRoster$(seqprAt As Integer)
+    Dim seqprI As Integer
+    SEQ_PrevRoster$ = ""
+    For seqprI = seqprAt - 1 To 0 Step -1
+        If seqKind(seqprI) = SEQ_PLAY Then
+            If LCase$(SEQ_GetKV$(seqSval$(seqprI), "type")) = "combat" And Len(SEQ_GetKV$(seqSval$(seqprI), "script")) = 0 Then
+                SEQ_PrevRoster$ = SEQ_GetKV$(seqSval$(seqprI), "roster")
+                Exit Function
+            End If
+        End If
+    Next seqprI
+End Function
+
 ' Extract value for key from a "key=val key2=val2 ..." string.
 Function SEQ_GetKV$(seqgSval As String, seqgKey As String)
     Dim seqgSearch As String, seqgI As Integer, seqgStart As Integer, seqgEnd As Integer
@@ -402,6 +417,16 @@ Sub SEQ_RewindToTitle()
         If seqKind(seqrI) = SEQ_TITLE Then seqIdx = seqrI : Exit Sub
     Next seqrI
 End Sub
+
+' seqIdx is past the first TITLE waypoint: the title has launched the run, so the in-run menu applies
+' (the intro crawl and emperor card come before it).
+Function SEQ_PastTitle%
+    Dim seqpI As Integer
+    SEQ_PastTitle% = 0
+    For seqpI = 0 To seqCount - 1
+        If seqKind(seqpI) = SEQ_TITLE Then SEQ_PastTitle% = (seqIdx > seqpI) : Exit Function
+    Next seqpI
+End Function
 
 ' Jump to a named scene. Spec format: crawlN, playingN, bossN, title, emperor.
 '   crawl0   -> CRAWL task in label "crawl0"  (intro crawl)
@@ -699,6 +724,8 @@ Sub SEQ_Advance()
                     stageKills      = 0
                     spawnTimer      = 0
                     waveStageN      = 0
+                    seqRoster       = SEQ_GetKV$(seqSval$(seqIdx), "roster")
+                    seqPrevRoster   = SEQ_PrevRoster$(seqIdx)
                     planetTimer     = 0   ' an unfinished arrival must not draw last chapter's planet here (#168)
                     planetBgR       = 3.0
                     planetBgAlpha   = 245.0
@@ -728,6 +755,7 @@ Sub SEQ_Advance()
                     SEQ_SplitCSV SEQ_GetKV$(seqSval$(seqIdx), "speech"), bossSpeechList$(), bossSpeechCnt
                     bossSeekStr = Val(SEQ_GetKV$(seqSval$(seqIdx), "seek"))   ' bullet homing strength
                     bossCfgHp   = Val(SEQ_GetKV$(seqSval$(seqIdx), "hp"))     ' 0 = bosses.ini boss_hp_default
+                    bossModel   = SEQ_GetKV$(seqSval$(seqIdx), "model")      ' bastion (none), hydra or orbiter
                     SEQ_SplitCSV UCase$(SEQ_GetKV$(seqSval$(seqIdx), "attack")), bossAttackList$(), bossAttackCnt
                 Case "asteroid"
                     levelNum       = levelNum + 1

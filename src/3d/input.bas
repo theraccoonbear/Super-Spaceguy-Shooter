@@ -183,12 +183,12 @@ Function E3D_KeyFixed% (kfAct As Integer)
 End Function
 
 ' Keys that can't be bound: ESC, the arrows (menus and movement), R/P (camera reset, start game),
-' backtick (debug), F11 (fullscreen), and anything outside held()'s range.
+' backtick and F9 (debug), F11 (fullscreen), and anything outside held()'s range.
 Function E3D_KeyReserved% (krCode As Long)
     E3D_KeyReserved% = -1
     If krCode < 8 Or krCode > 32767 Then Exit Function
     Select Case krCode
-        Case E3D_KEY_ESCAPE, E3D_KEY_LEFT, E3D_KEY_RIGHT, E3D_KEY_UP, E3D_KEY_DOWN, 96, 34048
+        Case E3D_KEY_ESCAPE, E3D_KEY_LEFT, E3D_KEY_RIGHT, E3D_KEY_UP, E3D_KEY_DOWN, 96, 17152, 34048
             Exit Function
         Case 114, 112, 82, 80
             Exit Function
@@ -328,15 +328,16 @@ Sub E3D_BindsParse (bpKind As Integer, bpStr As String)
     Next bpI
 End Sub
 
-' Writes the bindings into the open settings file: keys=<binds>, then one
+' The bindings as settings lines (LF-terminated): keys=<binds>, then one
 ' padbind=<pad name>|<binds> line per pad seen.
-Sub E3D_BindsWrite (bwFH As Integer)
-    Dim bwI As Integer
-    Print #bwFH, "keys=" + E3D_BindsStr$(E3D_BIND_KEY)
-    For bwI = 1 To padSavedN
-        Print #bwFH, "padbind=" + padSavedName$(bwI) + "|" + padSavedBinds$(bwI)
-    Next bwI
-End Sub
+Function E3D_BindsLines$ ()
+    Dim blnI As Integer, blnOut As String
+    blnOut = "keys=" + E3D_BindsStr$(E3D_BIND_KEY) + Chr$(10)
+    For blnI = 1 To padSavedN
+        blnOut = blnOut + "padbind=" + padSavedName$(blnI) + "|" + padSavedBinds$(blnI) + Chr$(10)
+    Next blnI
+    E3D_BindsLines$ = blnOut
+End Function
 
 ' One settings line (key, value) -> bindings. -1 if it was a binding line.
 Function E3D_BindsLoadLine% (blKey As String, blRaw As String)
