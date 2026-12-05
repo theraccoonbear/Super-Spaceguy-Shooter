@@ -73,6 +73,17 @@ How the defaults were chosen, measured in the container with its cgroup counters
 | `tools/dev build` (`tools/buildqb sss.bas` + smoke test) | 164 s | 1.9 GiB | 18 | 288 s (about 1.8 CPUs busy) |
 | `tools/dev test`, 3 workers (48 tests, 6 tools, HTTP test) | 282 s | 1.9 GiB | 53 | 899 s (about 3.2 CPUs busy) |
 
+Effect of the pre-built runtime objects (#442), same machine (8 logical CPUs, default `SSS_DEV_CPUS=3` and `SSS_DEV_JOBS`, 3 workers for the tests), runs alternated between the images, `builds/sss` removed first so every build compiles `sss.bas`:
+
+| Run | `sss-dev:latest` (before) | `sss-dev:prebuild-442` (after) | Saving |
+|---|---|---|---|
+| `tools/dev build`, run 1 | 109.9 s | 71.8 s | |
+| `tools/dev build`, run 2 | 99.7 s | 73.1 s | |
+| `tools/dev build`, mean | 104.8 s | 72.5 s | 32.3 s (31%) |
+| `tools/dev test` | 350.1 s | 164.0 s | 186.1 s (53%) |
+
+Both images pass the smoke test and the full suite. The first table above was measured in an earlier session, so its absolute numbers are not comparable with this one.
+
 The peak is mostly page cache of the QB64-PE copies and the compiled objects, which the kernel reclaims under a limit, so 4 GiB is about twice what a run holds. Three workers keep about three cores busy; with two slots at most six of eight logical CPUs are in use and the desktop keeps the rest. Raise `SSS_DEV_JOBS` together with `SSS_DEV_MEMORY` and `SSS_DEV_CPUS` on a bigger machine. The process limit is about ten times the measured peak.
 
 **Runtime errors end the run.** QB64-PE shows an unhandled runtime error as a dialog, or with no display as `Continue? y/n` on stdin, and at end of input it asks again forever. Every program the suite builds includes `src/sys/failfast.bi`, which exits 1 with `Runtime error N: message (line L)` instead (see [Testing](testing.md)). `tools/dev test` runs `tests/failfast_test.sh` first, and the test runner closes stdin and applies a per-test time limit as well.
