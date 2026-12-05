@@ -4,7 +4,7 @@ An offline critic for the formant speech synth (`src/audio/speech.bas`): render 
 real synth, transcribe them to phonemes with an offline recognizer, and score the phoneme error
 rate (PER) against the phonemes the synth meant to say. Phase 1 was the measurement; phase 2 made
 the synth's tables data (`assets/config/speech_formants.ini`), added a corpus and reference voices;
-a later phase adds an optimizer.
+phase 3 added the tuner.
 
 ```bash
 tools/dev critic gate                       # build tools/voicerender.bas, render gate-lines.txt, score it
@@ -13,6 +13,7 @@ tools/dev critic render <lines> <dir> [--formants F] [--prosody F]   # render wi
 tools/dev critic refs <dir> [voice,...]     # flite reference voices for a rendered set (default rms)
 tools/dev critic corpus                     # regenerate corpus/ from the game text
 tools/dev critic baseline [voice,...]       # render + refs + score for train, holdout and phonemes
+tools/dev critic tune [--run NAME] [--max-minutes M]   # the tuner, resumable (see Tuner below)
 tools/dev critic recognize <wav>...         # recognized ARPAbet per file, JSON
 tools/dev critic test                       # typecheck + Vitest
 tools/dev critic --image                    # rebuild the critic image
@@ -88,3 +89,41 @@ sets and overall (21.1% over the three sets).
 
 **Human recordings** go in `refs/human/<speaker>/<id>.wav` (gitignored except its README, which
 gives the naming); `score` includes every speaker found there.
+
+## Tuner (`tools/dev critic tune`, `src/tune.ts`)
+
+Searches `speech_formants.ini` (every key but `level.output`, which only moves clipping once the
+recognizer normalises the level) and the ten prosody knobs of `speech.ini` for values the recognizer
+understands better. The `feature_*` switches stay on. Output goes to `builds/voicecritic/tune/<run>/`:
+`speech_formants.ini` (the full shipped file with the candidate's values), `speech.ini` (only if a
+knob moved), `report.md` and `state.json`. Nothing under `assets/` is written: adopting a candidate is
+a separate decision, made after listening to it (`tools/dev speechtune --formants
+builds/voicecritic/tune/<run>/speech_formants.ini`; **A** switches between the shipped voice and the
+candidate, see `docs/cli.md`).
+
+- **Objective**: stress-stripped PER pooled over train and the phoneme set (the phoneme set's phonemes
+  weighted by `--phoneme-weight`, default 0.5) plus `--lambda` (default 0.005) times the drift: each
+  parameter's move from its shipped value over half its bounds' width, squared and summed. One
+  parameter at the edge of its bounds costs 0.5 PER points, so a move has to fix several errors.
+- **Bounds** (`RULES` in `src/params.ts`, the only place they are declared): formants within +-25%
+  (F3 +-20%) and inside 150-1000 / 500-2900 / 1400-3600 Hz for F1 / F2 / F3, kept in order; durations
+  +-30%; levels +-60%; gains +-40%; noise centres +-30%, bandwidths +-50%; release fractions +-0.15;
+  prosody knobs within the ranges `SPK_PkDefine` registers (a test checks they match `speech.bas`).
+  Values are rounded to a per-key grid (5 or 10 Hz, 1 sample, 0.01, ...).
+- **Search**: confusion-guided. A proposal moves one to three parameters tied to one of the ten
+  phonemes with the most errors (55%), to both sides of one of the ten top confusions (30%), or global
+  ones (wavetable shape, fade and glide, prosody; 15%), by a normal step whose size adapts per
+  parameter. An accepted step is tried again in the same direction. A proposal is rendered first on the
+  `--subset-lines` (8) lines richest in its phonemes; only if the objective would improve there is the
+  rest rendered, and it is accepted only if the full objective improves.
+- **Holdout** is never used to accept: it is scored at the start, every `--holdout-every` (5) accepted
+  steps and when the run ends (a plateau, or an invocation with `--final`). The `rms` reference is
+  scored once, for context.
+- **Repeatable and resumable**: seeded RNG (`--seed`), seeded renders, a deterministic recognizer;
+  `state.json` is written after every proposal. An invocation stops before `--max-minutes` (default 8)
+  runs out, leaving time to write the candidate and the report; rerunning the same command carries
+  on with the proposals an unbroken run would make. A run ends after `--plateau` (120) rejections in a
+  row, or with `--final` (no more proposals; the holdout is scored). `--report-only` rewrites
+  `report.md` from the state.
+- **Speed**: about a minute per full evaluation on 3 CPUs. `SSS_DEV_CPUS=6 tools/dev critic tune ...`
+  gives the container, and the recognizer's threads, more.

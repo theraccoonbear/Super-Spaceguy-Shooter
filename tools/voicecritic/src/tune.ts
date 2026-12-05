@@ -8,17 +8,18 @@
 //   weighted stress-stripped PER (train, phoneme set at --phoneme-weight) + lambda x drift
 // where drift sums each parameter's squared move over half its bounds' width (src/params.ts holds
 // the bounds). The holdout is never used to accept: it is scored at the start, every
-// --holdout-every accepted steps and at the end of each invocation. Deterministic: seeded RNG,
-// seeded renders, deterministic recognizer.
+// --holdout-every accepted steps and when the run ends (a plateau, or an invocation with --final).
+// Deterministic: seeded RNG, seeded renders, deterministic recognizer.
 //
 // Runs in chunks: state.json is written after every proposal and an invocation stops before
 // --max-minutes runs out (writing the candidate and report.md first); the same command resumes.
+// --final ends the run: no more proposals, the holdout is scored for the final candidate.
 // Output in builds/voicecritic/tune/<run>/: speech_formants.ini, speech.ini (only if a prosody knob
 // moved), report.md, state.json. Nothing under assets/ is written.
 //
 // Usage (through tools/dev): tools/dev critic tune [--run NAME] [--max-minutes M] [--lambda L]
 //   [--seed N] [--phoneme-weight W] [--subset-lines N] [--holdout-every N] [--plateau N] [--step S]
-//   [--report-only]
+//   [--report-only] [--final]
 // The search settings apply when a run starts; a resumed run keeps the ones it started with.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -57,6 +58,7 @@ const run = opt("--run") ?? "default";
 if (!/^[A-Za-z0-9._-]+$/.test(run)) throw new Error(`--run: letters, digits, . _ - only: ${run}`);
 const budgetMs = num("--max-minutes", 8) * 60000;
 const reportOnly = argv.includes("--report-only");
+const final = argv.includes("--final");
 const askedConfig: Config = {
   seed: num("--seed", DEFAULT_CONFIG.seed),
   lambda: num("--lambda", DEFAULT_CONFIG.lambda),
@@ -222,8 +224,8 @@ async function main(): Promise<void> {
   const tuning = linesOf("train", "phonemes");
   const nFull = tally(cfg, tuning, state.current).n;
   while (!state.done) {
-    const needed = state.timing.fullMs * 1.2 + state.timing.holdoutMs + 15000;
-    if (elapsed() + needed > budgetMs) break;
+    if (final) state.done = "ended with --final";
+    if (state.done || elapsed() + state.timing.fullMs * 1.2 + 10000 > budgetMs) break;
     const tProp = performance.now();
     const stats = errorStats(cfg, tuning, state.current);
     const prop = propose(cfg, params, state.values, stats, state.search);
@@ -272,7 +274,7 @@ async function main(): Promise<void> {
     if (state.counts.rejectStreak >= cfg.plateau) state.done = `plateau: ${cfg.plateau} proposals in a row rejected`;
     checkpoint(wallBase);
   }
-  if (JSON.stringify(state.valuesAtHoldout) !== JSON.stringify(state.values)) await scoreHoldout();
+  if (state.done && JSON.stringify(state.valuesAtHoldout) !== JSON.stringify(state.values)) await scoreHoldout();
   checkpoint(wallBase);
   finish();
   console.log(`${state.done || "budget used"}: ${state.counts.proposals} proposals, ${state.counts.accepted} accepted, objective ${state.objective.toFixed(4)}, wall ${(state.timing.wallMs / 60000).toFixed(1)} min`);
