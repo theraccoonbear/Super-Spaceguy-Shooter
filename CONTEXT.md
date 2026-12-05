@@ -58,7 +58,7 @@ A cinematic rail-shooter written entirely in QB64-PE (QBasic). No game framework
 | *(shared state)* | `src/sys/dims.bas` | All `DIM SHARED` global state — the game's shared memory layout (QB64-PE has no module-private state). Every module reads/writes these. |
 | `E3D_` | `src/3d/*.bas` | Software 3D engine (mesh, matrix, poly, camera, scene batching, collision, starfield); see `src/engine3d.md` |
 | `AUD_` | `src/sys/audiorate.bas` | The synthesis rate. Audio is synthesized at the sound device's rate (`SAMPLE_RATE`, set once from `_SNDRATE` by `AUD_SetRate` before `SND_Init`), with every tuned value reinterpreted against `AUTHOR_RATE` = 48000 Hz (see below) |
-| `SPK_` | `src/audio/speech.bas` | Phoneme formant TTS synthesizer; see `src/sys/README-speech.md`. `speechcfg.bas` reads and writes `assets/config/speech.ini` (knobs and clarity switches, with their full names); `speechrender.bas` renders a line to a sample buffer with a movable playhead for `tools/speechtune.bas` (`tools/dev speechtune`) |
+| `SPK_` | `src/audio/speech.bas` | Phoneme formant TTS synthesizer; see `src/sys/README-speech.md`. Its formant, duration and level tables are `assets/config/speech_formants.ini` (read by `SPK_Init`; `SPK_FormantsLoadFile%` overrides them for tuning). `speechcfg.bas` reads and writes `assets/config/speech.ini` (knobs and clarity switches, with their full names); `speechrender.bas` renders a line to a sample buffer with a movable playhead for `tools/speechtune.bas` (`tools/dev speechtune`) |
 | `SND_` | `src/audio/snd.bas` | Sound effect triggers and real-time software mixer |
 | `MUSIC_` | `src/audio/music.bas` | Pattern-based music engine (pseudo-MIDI, no files) |
 | `BEH_` | `src/gameplay/behavior.bas` | Enemy AI update functions |
