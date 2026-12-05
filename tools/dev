@@ -47,7 +47,8 @@
 #                  own dev-only image (tools/container/Containerfile.critic: the dev image plus
 #                  Node.js; built on first use, --image rebuilds it). Commands: fetch, recognize
 #                  <wav>..., gate [lines] [outdir], score <dir>, render <lines> <outdir> [--formants F]
-#                  [--prosody F], refs <dir> [voices], corpus, baseline [voices], test
+#                  [--prosody F], refs <dir> [voices], corpus, baseline [voices], tune [--run NAME]
+#                  [--max-minutes M] (the voice tuner, resumable), test
 #                  (tools/container/in/critic.sh). The model
 #                  is cached in $SSS_CRITIC_CACHE (default ~/.cache/sss/voicecritic)
 #   completion     print a bash completion function for tools/dev; enable it with
@@ -90,7 +91,7 @@ IMAGE="${SSS_IMAGE:-localhost/sss-dev:latest}"
 CONTAINER_DIR="$REPO/tools/container"
 
 usage() {
-    sed -n "2,83p" "$0" | sed 's/^# \{0,1\}//'
+    sed -n "2,85p" "$0" | sed 's/^# \{0,1\}//'
 }
 
 DRYRUN="${SSS_DEV_DRYRUN:-}"
@@ -519,6 +520,8 @@ cmd_critic() {
     [ "$DRYRUN" = 1 ] || mkdir -p "$cache"
     RUN_TIMEOUT="$LIM_TIMEOUT"
     RUN_EXTRA+=(-v "$cache:/tmp/voicecritic-cache:z" -e VOICECRITIC_CACHE=/tmp/voicecritic-cache)
+    # The recognizer uses as many threads as the container has CPUs (SSS_DEV_CPUS).
+    limit_on "$LIM_CPUS" && RUN_EXTRA+=(-e "VOICECRITIC_THREADS=$LIM_CPUS")
     IMAGE="$critic_image"
     run_in tools/container/in/critic.sh "$@"
 }

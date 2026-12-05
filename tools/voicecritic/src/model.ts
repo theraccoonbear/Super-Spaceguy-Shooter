@@ -38,7 +38,7 @@ export async function loadRecognizer(dir = modelDir()): Promise<Recognizer> {
   const blankId = byToken["[PAD]"];
   if (blankId === undefined) throw new Error("vocab.json has no [PAD] token");
   const session = await ort.InferenceSession.create(join(dir, "model.int8.onnx"), {
-    intraOpNumThreads: Number(process.env.VOICECRITIC_THREADS ?? 3),
+    intraOpNumThreads: Math.max(1, Math.floor(Number(process.env.VOICECRITIC_THREADS ?? 3))),
   });
   return { session, vocab, blankId, inputName: session.inputNames[0], outputName: session.outputNames[0] };
 }

@@ -13,6 +13,9 @@
 #   refs <dir> [voice,...]  reference voices (ffmpeg flite) for the lines of a rendered set
 #   corpus                write tools/voicecritic/corpus/ (train, holdout, phoneme set) from the game text
 #   baseline [voices]     render the corpus sets into builds/voicecritic/<set>, their references, and score each
+#   tune [options]        search speech_formants.ini (and the prosody knobs) for a clearer voice, in
+#                         resumable chunks (--run NAME, --max-minutes M; see tools/voicecritic/src/tune.ts);
+#                         writes builds/voicecritic/tune/<run>/, never assets/
 #   test                  typecheck and run the Vitest tests
 # Installs tools/voicecritic/node_modules (npm ci) when it is missing or package-lock.json changed.
 # The model lives under $VOICECRITIC_CACHE, which tools/dev mounts from the host.
@@ -68,9 +71,13 @@ case "$cmd" in
             echo "=== $set ==="
             node "$vc/src/gate.ts" "builds/voicecritic/$set" --brief
         done ;;
+    tune)
+        export VOICECRITIC_MODEL_DIR="$(bash "$vc/fetch-model.sh" --path)"
+        build_voicerender
+        node "$vc/src/tune.ts" "$@" ;;
     test)
         cd "$vc" && npm test ;;
     *)
-        sed -n '4,16p' "$0" | sed 's/^# \{0,1\}//' >&2
+        sed -n '4,19p' "$0" | sed 's/^# \{0,1\}//' >&2
         exit 1 ;;
 esac
