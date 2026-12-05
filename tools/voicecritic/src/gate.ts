@@ -1,99 +1,82 @@
-// gate.ts -- the phase 1 measurement (#440): recognize the WAVs builds/voicerender wrote and
-// score them against the phonemes the synth queued. Prints a markdown table, the mean phoneme
-// error rate (with and without stress digits), the most frequent confusions and timings, and
-// writes <dir>/results.json. The seed of the later scorer.
-// Usage (through tools/dev): tools/dev critic gate [lines] [outdir]
-import { readFileSync, statSync, writeFileSync } from "node:fs";
+// gate.ts -- score a rendered set (#440): recognize the WAVs builds/voicerender wrote and score them
+// against the phonemes the synth queued. Prints the per-line table, pooled phoneme error rates (with
+// and without stress digits), the most frequent confusions and the error rate per phoneme.
+// Then the same for every reference present, each next to the synth on the same lines:
+//   <dir>/ref/<voice>/<id>.wav               reference voices (tools/dev critic refs <dir>; generated)
+//   tools/voicecritic/refs/human/<speaker>/<id>.wav   human recordings (gitignored; see README.md)
+// Writes <dir>/results.json.
+// Usage (through tools/dev): tools/dev critic score <dir> [--brief]
+import { writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { performance } from "node:perf_hooks";
-import { loadPcm16k, MODEL_RATE } from "./audio.ts";
-import { loadRecognizer, recognizePcm } from "./model.ts";
-import { align, stripStress } from "./per.ts";
+import { loadRecognizer } from "./model.ts";
+import {
+  addLine, emptyScore, pct, perBare, perStress, phoneRates, readManifest, scoreDir, toJson, topConfusions, wavDirs,
+  type SetScore,
+} from "./score.ts";
 
-const dir = process.argv[2];
+const args = process.argv.slice(2);
+const brief = args.includes("--brief");
+const dir = args.find((a) => !a.startsWith("--"));
 if (!dir) {
-  console.error("usage: gate.ts <dir with manifest.tsv>");
+  console.error("usage: gate.ts <dir with manifest.tsv> [--brief]");
   process.exit(1);
 }
-const rows = readFileSync(join(dir, "manifest.tsv"), "utf8")
-  .split("\n")
-  .slice(1)
-  .filter((l) => l.trim() !== "")
-  .map((l) => {
-    const [wav, text, phonemes] = l.split("\t");
-    return { wav, text, expected: phonemes.trim().split(/\s+/) };
-  });
+const humanDir = fileURLToPath(new URL("../refs/human/", import.meta.url));
+const rows = readManifest(dir);
 
 const t0 = performance.now();
 const r = await loadRecognizer();
-const loadMs = performance.now() - t0;
-console.log(`model: input ${r.inputName}, output ${r.outputName}, vocab ${r.vocab.length}, blank ${r.blankId} (${r.vocab[r.blankId]})`);
-console.log(`model load: ${loadMs.toFixed(0)} ms`);
+console.log(`model: input ${r.inputName}, output ${r.outputName}, vocab ${r.vocab.length}, blank ${r.blankId} (${r.vocab[r.blankId]}); load ${(performance.now() - t0).toFixed(0)} ms`);
 
-const confusions = new Map<string, number>();
-const bump = (k: string) => confusions.set(k, (confusions.get(k) ?? 0) + 1);
-const results = [];
-let sumStress = 0;
-let sumBare = 0;
-let refTotal = 0;
-let errStress = 0;
-let errBare = 0;
-let audioSecs = 0;
-let recMs = 0;
-for (const row of rows) {
-  const pcm = loadPcm16k(join(dir, row.wav));
-  const t = performance.now();
-  const rec = await recognizePcm(r, pcm);
-  const ms = performance.now() - t;
-  const secs = pcm.length / MODEL_RATE;
-  audioSecs += secs;
-  recMs += ms;
-  const s = align(row.expected, rec.phonemes);
-  const b = align(stripStress(row.expected), stripStress(rec.phonemes));
-  for (const op of b.ops) {
-    if (op.op === "sub") bump(`${op.ref} -> ${op.hyp}`);
-    else if (op.op === "del") bump(`${op.ref} -> (missed)`);
-    else if (op.op === "ins") bump(`(extra) -> ${op.hyp}`);
-  }
-  const perS = s.distance / row.expected.length;
-  const perB = b.distance / row.expected.length;
-  sumStress += perS;
-  sumBare += perB;
-  refTotal += row.expected.length;
-  errStress += s.distance;
-  errBare += b.distance;
-  results.push({
-    wav: row.wav,
-    text: row.text,
-    expected: row.expected.join(" "),
-    recognized: rec.phonemes.join(" "),
-    tokens: rec.tokens.join(" "),
-    perStress: perS,
-    perBare: perB,
-    seconds: secs,
-    recognizeMs: ms,
-    meanLogProb: rec.meanLogProb,
-  });
+const synth = await scoreDir(r, "synth", rows, dir);
+if (!brief) {
+  console.log("");
+  console.log("| id | line | expected | recognized | PER | PER (no stress) |");
+  console.log("|---|---|---|---|---|---|");
+  for (const x of synth.lines) console.log(`| ${x.id} | ${x.text} | ${x.expected} | ${x.recognized} | ${pct(x.perStress)} | ${pct(x.perBare)} |`);
 }
-
-const pct = (x: number) => `${(100 * x).toFixed(1)}%`;
 console.log("");
-console.log("| # | line | expected | recognized | PER | PER (no stress) | ms |");
-console.log("|---|---|---|---|---|---|---|");
-results.forEach((x, i) =>
-  console.log(`| ${i + 1} | ${x.text} | ${x.expected} | ${x.recognized} | ${pct(x.perStress)} | ${pct(x.perBare)} | ${x.recognizeMs.toFixed(0)} |`),
-);
-console.log("");
-console.log(`mean PER over lines: ${pct(sumStress / results.length)} with stress, ${pct(sumBare / results.length)} without`);
-console.log(`pooled PER (errors / expected phonemes): ${pct(errStress / refTotal)} with stress (${errStress}/${refTotal}), ${pct(errBare / refTotal)} without (${errBare}/${refTotal})`);
-console.log(`recognize: ${(recMs / results.length).toFixed(0)} ms per clip, ${audioSecs.toFixed(1)} s of audio in ${(recMs / 1000).toFixed(1)} s (${(audioSecs / (recMs / 1000)).toFixed(1)}x real time)`);
+console.log(`synth: ${synth.lines.length} lines, ${synth.phonemes} phonemes; pooled PER ${pct(perBare(synth))} without stress (${synth.errBare}/${synth.phonemes}), ${pct(perStress(synth))} with stress (${synth.errStress}/${synth.phonemes})`);
+console.log(`recognize: ${synth.audioSecs.toFixed(1)} s of audio in ${(synth.recMs / 1000).toFixed(1)} s`);
 console.log("");
 console.log("most frequent confusions (stress stripped):");
-[...confusions.entries()]
-  .sort((a, b) => b[1] - a[1])
-  .slice(0, 20)
-  .forEach(([k, n]) => console.log(`  ${String(n).padStart(3)}  ${k}`));
+for (const [k, n] of topConfusions(synth, 20)) console.log(`  ${String(n).padStart(3)}  ${k}`);
+console.log("");
+console.log("error rate per expected phoneme (stress stripped; substitutions and misses), worst first:");
+console.log("  " + phoneRates(synth).map(([p, n, e]) => `${p} ${pct(e)} (${n})`).join(", "));
+
+// The synth's score on just the lines a reference has.
+function sameLines(ref: SetScore): SetScore {
+  const ids = new Set(ref.lines.map((l) => l.id));
+  const s = emptyScore("synth");
+  if (ids.size === synth.lines.length) return synth;
+  for (const l of synth.lines) {
+    if (!ids.has(l.id)) continue;
+    const row = rows.find((x) => x.id === l.id)!;
+    addLine(s, row, l.recognized === "" ? [] : l.recognized.split(" "));
+  }
+  return s;
+}
+
+const refs: SetScore[] = [];
+for (const v of wavDirs(join(dir, "ref"))) refs.push(await scoreDir(r, `flite ${v}`, rows, join(dir, "ref", v)));
+for (const h of wavDirs(humanDir)) refs.push(await scoreDir(r, `human ${h}`, rows, join(humanDir, h)));
+const refOut = [];
+if (refs.length > 0) {
+  console.log("");
+  console.log("| voice | lines | phonemes | PER (no stress) | PER (stressed) | synth on the same lines (no stress) |");
+  console.log("|---|---|---|---|---|---|");
+  for (const s of refs) {
+    if (s.lines.length === 0) continue;
+    const syn = sameLines(s);
+    console.log(`| ${s.name} | ${s.lines.length} | ${s.phonemes} | ${pct(perBare(s))} | ${pct(perStress(s))} | ${pct(perBare(syn))} |`);
+    refOut.push({ ...toJson(s), synthSameLinesPerBare: perBare(syn) });
+    if (!brief) console.log(`|   top confusions | ${topConfusions(s, 6).map(([k, n]) => `${k} ${n}`).join("; ")} | | | | |`);
+  }
+}
 
 const out = join(dir, "results.json");
-writeFileSync(out, JSON.stringify({ modelLoadMs: loadMs, model: statSync(join(process.env.VOICECRITIC_MODEL_DIR ?? "", "model.int8.onnx")).size, results }, null, 2));
+writeFileSync(out, JSON.stringify({ synth: toJson(synth), references: refOut }, null, 2));
 console.log(`\nwrote ${out}`);

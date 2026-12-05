@@ -46,7 +46,9 @@
 #   critic [--image] <command> [args]  the offline voice critic (tools/voicecritic, #440) in its
 #                  own dev-only image (tools/container/Containerfile.critic: the dev image plus
 #                  Node.js; built on first use, --image rebuilds it). Commands: fetch, recognize
-#                  <wav>..., gate [lines] [outdir], score <dir>, test (tools/container/in/critic.sh). The model
+#                  <wav>..., gate [lines] [outdir], score <dir>, render <lines> <outdir> [--formants F]
+#                  [--prosody F], refs <dir> [voices], corpus, baseline [voices], test
+#                  (tools/container/in/critic.sh). The model
 #                  is cached in $SSS_CRITIC_CACHE (default ~/.cache/sss/voicecritic)
 #   completion     print a bash completion function for tools/dev; enable it with
 #                  source <(path/to/tools/dev completion) in ~/.bashrc

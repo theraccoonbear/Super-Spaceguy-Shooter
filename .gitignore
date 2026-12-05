@@ -48,3 +48,7 @@ memory/
 # Cloudflare Worker backend (server/)
 server/node_modules/
 server/.wrangler/
+
+# Voice critic human reference recordings (#440): local only
+tools/voicecritic/refs/human/*
+!tools/voicecritic/refs/human/README.md
