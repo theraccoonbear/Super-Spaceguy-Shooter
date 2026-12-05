@@ -91,6 +91,7 @@ TOOLS=(
   musicplayer
   tools/musrender
   tools/speechtune
+  tools/gen_asteroid_models
 )
 
 RUN_HTTP=1

@@ -52,3 +52,4 @@ audio_rate_test
 enemy_attack_test
 roster_test
 speechtune_test
+asteroid_models_test
