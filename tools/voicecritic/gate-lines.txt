@@ -1,0 +1,14 @@
+# Phase 1 gate lines (#440): short game lines from assets/gametext.txt, spoken as the game says them.
+SUPER SPACE GUY SHOOTER
+WARNING BOSS INCOMING
+SHIELDS FAILING. LINK UNSTABLE.
+ALL SYSTEMS CRITICAL. OPERATOR OVERRIDE.
+GAME OVER
+ZERO ONE TWO THREE FOUR FIVE SIX SEVEN EIGHT NINE
+Box one. Move the ship. Any direction will do.
+Shots logged. A hostile drone is approaching. Please shoot it.
+Drone down. Nobody was aboard. Nobody ever is.
+Camera confirmed. You may now look at things, officially.
+Holding one direction gets you hit. Change it. Dodge two.
+Evasion logged. Being hit is free today. Enjoy it.
+Three down. Form satisfied. The drones declined to comment.

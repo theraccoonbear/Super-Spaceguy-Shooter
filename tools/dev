@@ -43,6 +43,11 @@
 #                  (e.g. --scene boss3 --god). Plays its own binary,
 #                  builds/record/sss, built with assets/.env masked, so it never
 #                  sends telemetry; builds/sss and assets/.env are left alone.
+#   critic [--image] <command> [args]  the offline voice critic (tools/voicecritic, #440) in its
+#                  own dev-only image (tools/container/Containerfile.critic: the dev image plus
+#                  Node.js; built on first use, --image rebuilds it). Commands: fetch, recognize
+#                  <wav>..., gate [lines] [outdir], score <dir>, test (tools/container/in/critic.sh). The model
+#                  is cached in $SSS_CRITIC_CACHE (default ~/.cache/sss/voicecritic)
 #   completion     print a bash completion function for tools/dev; enable it with
 #                  source <(path/to/tools/dev completion) in ~/.bashrc
 #
@@ -83,7 +88,7 @@ IMAGE="${SSS_IMAGE:-localhost/sss-dev:latest}"
 CONTAINER_DIR="$REPO/tools/container"
 
 usage() {
-    sed -n "2,75p" "$0" | sed 's/^# \{0,1\}//'
+    sed -n "2,83p" "$0" | sed 's/^# \{0,1\}//'
 }
 
 DRYRUN="${SSS_DEV_DRYRUN:-}"
@@ -493,6 +498,27 @@ cmd_record() {
     [ "$DRYRUN" = 1 ] && exit 0
     mv -f "$rec_tmp" "$rec_out"
     echo ">>> wrote $rec_out ($((SECONDS - rec_start))s)"
+}
+# The voice critic (#440) runs in its own image, the dev image plus Node.js, so the dev image CI
+# mirrors stays as it is. The model cache is a host directory shared by every worktree.
+cmd_critic() {
+    local critic_image="${SSS_CRITIC_IMAGE:-localhost/sss-critic:latest}"
+    local cache="${SSS_CRITIC_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/sss/voicecritic}"
+    pick_engine; acquire_slot; ensure_image
+    if [ "${1:-}" = --image ] || { [ "$DRYRUN" != 1 ] && ! "$ENGINE" image inspect "$critic_image" > /dev/null 2>&1; }; then
+        [ "${1:-}" = --image ] && shift
+        if [ "$DRYRUN" != 1 ]; then
+            echo ">>> Building $critic_image from $IMAGE with $ENGINE..."
+            "$ENGINE" build -t "$critic_image" --build-arg "BASE=$IMAGE" \
+                -f "$CONTAINER_DIR/Containerfile.critic" "$CONTAINER_DIR"
+        fi
+        [ $# -gt 0 ] || return 0
+    fi
+    [ "$DRYRUN" = 1 ] || mkdir -p "$cache"
+    RUN_TIMEOUT="$LIM_TIMEOUT"
+    RUN_EXTRA+=(-v "$cache:/tmp/voicecritic-cache:z" -e VOICECRITIC_CACHE=/tmp/voicecritic-cache)
+    IMAGE="$critic_image"
+    run_in tools/container/in/critic.sh "$@"
 }
 cmd_help() {
     usage
