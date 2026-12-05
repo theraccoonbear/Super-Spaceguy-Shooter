@@ -57,11 +57,14 @@ sss [options]
 | Left / Right | change the selected setting down / up (hold repeats); on an on/off row (the six switches and Glide pitch) off / on; on the preset Slow / Normal / Fast |
 | `S` | save the settings and clarity switches to `assets/config/speech.ini`, keeping its comments (rewrites each value in place; check with `git diff assets/config/speech.ini`) |
 | `R` | reload the settings from `assets/config/speech.ini` |
+| `A` | with `--formants` / `--prosody`: switch between the shipped voice and the candidate, re-rendering the line (the header says which is playing) |
 | Esc or `Q` | quit |
 
 A row drawn dim has no effect under the current switches (for example the intonation knobs with Intonation off, or Glide pitch with Glides off); it stays selectable and keeps its value, and when selected it shows the reason in its description column.
 
 `speech.ini` carries the ten knobs and six `feature_*` switches (all on is the shipped voice); the game reads both at startup. The Slow / Normal / Fast speed preset is a player setting, so it is not saved. `tools/dev speechtune --screenshot <png> [--line N]` draws one frame headless (Xvfb, no audio) into a repo-relative PNG and exits.
+
+**Auditioning a tuning candidate (#440):** `tools/dev speechtune --formants <ini> [--prosody <ini>]` lays a candidate `speech_formants.ini` over the shipped tables (and reads a candidate `speech.ini`), for example a run of the voice tuner (`tools/dev critic tune`, see [the voice critic](../tools/voicecritic/README.md)): `--formants builds/voicecritic/tune/<run>/speech_formants.ini`. Paths are relative to the repo root. The tool starts on the candidate; **A** switches to the shipped voice and back and re-renders the line at the same playhead, so the same syllable can be compared. Without `--prosody`, **A** swaps only the tables and keeps the settings as they are; with it, each side reads its own `speech.ini` (unsaved setting changes are dropped on a switch), and **S** / **R** act on the file of the side that is playing. A refused candidate (an unknown key or a value out of range) leaves the shipped voice playing and says why.
 
 **Tutorial:** `--scene tutorial` starts the tutorial: the pilot orientation, one guided flight in which nothing is recorded and nothing can fail you (see [the tutorial run](../src/sys/README-sequence.md)). It is also in the title screen's command console (**T**), and the first New Game on a fresh install starts it. `--scene` and `--input-script` runs never start it on their own (so scripted playtests, and `tests/playthrough/expected.txt`, are not affected); `--gate-tutorial` keeps the gate on for them, which `tests/tutorial/run.sh gated` uses. `tests/tutorial/run.sh` plays it from a script.
 
