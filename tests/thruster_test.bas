@@ -9,6 +9,7 @@ $CONSOLE:ONLY
 '$INCLUDE:'../src/sys/failfast.bi'
 $EMBED:'assets/music.mus':'MUSICDATA'
 $EMBED:'assets/sequence.txt':'SEQTXT'
+$EMBED:'assets/config/thruster.ini':'THRINI'
 
 Sub DBG_Print (dpMsg As String) : End Sub
 '$INCLUDE:'../src/sys/rng.bas'
@@ -22,6 +23,8 @@ Dim Shared spkSampleOut As Single
 Sub SPK_Advance () : End Sub
 
 '$INCLUDE:'../src/audio/snd.bas'
+'$INCLUDE:'../src/sys/config.bas'
+'$INCLUDE:'../src/audio/thruster_ini.bas'
 '$INCLUDE:'../src/audio/music.bas'
 
 Dim Shared ttPassed As Integer, ttFailed As Integer
@@ -138,6 +141,69 @@ ttRmsLo = TT_Run!(200, ttStepA)
 spkSampleOut = 0.3
 ttRmsHi = TT_Run!(200, ttStepA)
 TT_Assert ttRmsHi < ttRmsLo * 0.6, "the rumble is ducked while narration speaks (" + Str$(ttRmsLo) + " -> " + Str$(ttRmsHi) + ")"
+
+' thruster.ini rewrite (the --thruster-dev save) and the row table
+Dim ttNl As String, ttSrc As String, ttOut As String, ttRow As Integer, ttGot As Single
+Dim ttWant(0 To THR_ROWS - 1) As Single, ttStore As String
+ttNl = Chr$(10)
+thrAttackMs = 150 : thrReleaseMs = 90 : thrSpeedW = 0.4 : thrAccelW = 0.65
+thrHumPitchMin = 60.5 : thrHumPitchMax = 410 : thrHumAmpIdle = 0.05 : thrHumAmpMax = 0.18
+thrRumbleLevel = 0.45 : thrRumbleIdle = 0.15 : thrCutMin = 140.3 : thrCutMax = 880.7
+thrDuck = 0.55 : thrSmoothMs = 9 : SND_ThrusterTimbre 2
+ttSrc = "; header comment" + ttNl + "attack_ms=121" + ttNl + ttNl + "mystery=keep me" + ttNl + "; timbre note" + ttNl + "timbre=jet" + ttNl + "release_ms=120"
+ttOut = THR_IniRewrite$(ttSrc)
+TT_Assert InStr(ttOut, "; header comment" + ttNl + "attack_ms=150" + ttNl + ttNl + "mystery=keep me" + ttNl + "; timbre note" + ttNl + "timbre=saw" + ttNl + "release_ms=90" + ttNl) = 1, "ini rewrite: values replaced in place, comments, blank lines, unknown keys and order kept"
+TT_Assert InStr(ttOut, "rumble_level=0.45" + ttNl) > 0 And InStr(ttOut, "smooth_ms=9" + ttNl) > 0 And InStr(ttOut, "cutoff_min=140.3" + ttNl) > 0, "ini rewrite: a tunable missing from the file is appended"
+TT_Assert Right$(Left$(ttOut, InStr(ttOut, "rumble_level") - 1), 1) = ttNl, "ini rewrite: an appended key starts on its own line when the file had no final newline"
+TT_Assert THR_IniRewrite$(ttOut) = ttOut, "ini rewrite: a second save of the same values changes nothing"
+ttOut = THR_IniRewrite$("attack_ms=1" + Chr$(13) + ttNl + "  hum_amp_max = 9" + Chr$(13) + ttNl)
+TT_Assert Left$(ttOut, 15) = "attack_ms=150" + Chr$(13) + ttNl, "ini rewrite: CRLF line endings kept"
+TT_Assert InStr(ttOut, "  hum_amp_max =0.18" + Chr$(13) + ttNl) > 0, "ini rewrite: only the text after = is replaced"
+TT_Assert Left$(THR_IniRewrite$(""), 13) = "rumble_level=" And InStr(THR_IniRewrite$(""), "smooth_ms=9" + ttNl) > 0, "ini rewrite: an empty file gets every key"
+
+' save -> parse -> THR_Load restores every row, for the real shipped file as the base
+ttSrc = _EMBEDDED$("THRINI")
+TT_Assert Len(ttSrc) > 0, "assets/config/thruster.ini is embedded"
+For ttRow = 0 To THR_ROWS - 1 : ttWant(ttRow) = THR_Get!(ttRow) : Next ttRow
+ttOut = THR_IniRewrite$(ttSrc)
+thrAttackMs = 1 : thrReleaseMs = 1 : thrSpeedW = 0 : thrAccelW = 0 : thrHumPitchMin = 1 : thrHumPitchMax = 1
+thrHumAmpIdle = 0 : thrHumAmpMax = 0 : thrRumbleLevel = 0 : thrRumbleIdle = 0 : thrCutMin = 1 : thrCutMax = 1
+thrDuck = 0 : thrSmoothMs = 1 : SND_ThrusterTimbre 0
+ttStore = CFG_Parse$(ttOut)
+THR_Load ttStore
+For ttRow = 0 To THR_ROWS - 1
+    ttGot = THR_Get!(ttRow)
+    TT_Assert ttGot = ttWant(ttRow), "ini round trip: " + THR_RowKey$(ttRow) + " = " + THR_ValueText$(ttRow)
+Next ttRow
+TT_Assert CFG_Count%(ttStore) = THR_ROWS, "ini round trip: the shipped file holds exactly the tunables"
+
+' nudges: step, clamp, order of the low and high ends, and the timbre wrapping both ways
+thrCutMin = 100 : thrCutMax = 100.5
+THR_Nudge 1, 1
+TT_Assert thrCutMin = 100.5, "nudge: CO min stops at CO max (" + Str$(thrCutMin) + ")"
+thrCutMin = 100 : thrCutMax = 100
+THR_Nudge 2, -1
+TT_Assert thrCutMax = 100, "nudge: CO max cannot go under CO min"
+thrCutMin = 100 : THR_Nudge 1, 1
+TT_Assert thrCutMin = 100 And thrCutMax = 100, "nudge: CO min up is blocked at CO max"
+thrCutMax = 900 : thrCutMin = 100 : THR_Nudge 2, 1
+TT_Assert thrCutMax = 954 And thrCutMin = 100, "nudge: CO max moves by 6 percent on its own (" + Str$(thrCutMax) + ")"
+thrHumPitchMin = 70 : thrHumPitchMax = 75 : THR_Nudge 3, 1 : THR_Nudge 3, 1
+TT_Assert thrHumPitchMin = 75, "nudge: HP min stops at HP max (" + Str$(thrHumPitchMin) + ")"
+THR_Nudge 4, -1
+TT_Assert thrHumPitchMax = 75, "nudge: HP max cannot go under HP min"
+thrHumPitchMin = 10 : THR_Nudge 3, -1
+TT_Assert thrHumPitchMin = 10, "nudge: HP min stops at 10 Hz"
+thrSpeedW = 0.95 : THR_Nudge 8, 1 : THR_Nudge 8, 1
+TT_Assert thrSpeedW = 1, "nudge: speed_weight stops at 1"
+thrRumbleLevel = 0.3 : THR_Nudge 0, 1 : THR_Nudge 0, 1 : THR_Nudge 0, 1
+TT_Assert thrRumbleLevel = 0.45 And THR_ValueText$(0) = "0.45", "nudge: RL steps cleanly (" + THR_ValueText$(0) + ")"
+SND_ThrusterTimbre 0 : THR_Nudge THR_ROW_TIMBRE, -1
+TT_Assert thrTimbre = THR_TIMBRES - 1 And THR_ValueText$(THR_ROW_TIMBRE) = "saw", "nudge: timbre wraps down to saw"
+THR_Nudge THR_ROW_TIMBRE, 1
+TT_Assert thrTimbre = 0 And THR_ValueText$(THR_ROW_TIMBRE) = "brn", "nudge: timbre wraps up to brn"
+thrSmoothMs = 1 : THR_Nudge 14, -1
+TT_Assert thrSmoothMs = 1, "nudge: smooth_ms stops at 1"
 
 Print
 Print Str$(ttPassed) + " passed," + Str$(ttFailed) + " failed"

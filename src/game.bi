@@ -63,6 +63,7 @@
 '$INCLUDE:'gameplay/cuts.bas'
 '$INCLUDE:'gameplay/devour.bas'
 '$INCLUDE:'gameplay/player.bas'
+'$INCLUDE:'audio/thruster_ini.bas'
 '$INCLUDE:'audio/thruster.bas'
 '$INCLUDE:'2d/enemydev.bas'
 '$INCLUDE:'gameplay/enemy.bas'

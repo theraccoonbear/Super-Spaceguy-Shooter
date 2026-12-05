@@ -1,61 +1,35 @@
-' thruster.bas -- the player's engine sound: thrust demand, config and --thruster-dev (#402)
+' thruster.bas -- the player's engine sound: thrust demand and --thruster-dev (#402)
 '
 ' The voice itself (hum, body timbres, smoothing) lives in snd.bas (SND_ThrusterFrame,
-' SND_RumbleNext!) so the mixer tests need nothing from the game. This file feeds it:
-'   THR_Load       read assets/config/thruster.ini (cfgThruster) into the thr* values
+' SND_RumbleNext!) so the mixer tests need nothing from the game. This file feeds it; the
+' tunables, their steps and assets/config/thruster.ini in and out are in thruster_ini.bas:
 '   THR_Update     once per frame of play: the thrust demand from the ship's speed and how fast
 '                  that speed is changing, handed to SND_ThrusterFrame
-'   THR_DevFrame / THR_DevDraw   --thruster-dev: nudge keys, reload from disk, on-screen readout
+'   THR_DevFrame / THR_DevDraw   --thruster-dev: cursor and nudge keys, reload, save, on-screen readout
 '
-' --thruster-dev keys (in play), each nudge repeats while held:
-'   1 / 2  rumble level - / +        3 / 4  rumble cutoff range - / +
-'   5 / 6  hum pitch range - / +     7 / 8  attack - / +      9 / 0  release - / +
-'   \      re-read assets/config/thruster.ini from disk
-'   =      next timbre (BRN brown noise + sub, JET band-passed whoosh, SAW detuned saws)
-'   readout: one line per tunable, left edge: RL body level, CO cutoff, HP hum pitch, AT attack, RE release, TB timbre
+' --thruster-dev keys (in play), the cursor and nudge keys repeat while held:
+'   [ / ]   move the > cursor up / down the rows       , / .   nudge the selected row down / up
+'   \       re-read assets/config/thruster.ini from disk (drops unsaved changes)
+'   /       write the live values into that file, keeping its comments and other keys
+'   A * marks a row changed since the last save or reload. DM is the demand and has no key.
 '
 ' Local variable prefix: thr*
 
 Const THR_DEV_FILE = "assets/config/thruster.ini"
-Const THR_NOTE_FRAMES = 90
+Const THR_NOTE_FRAMES = 240
 Const THR_DEV_TOP = 24
 Const THR_REPEAT_DELAY = 20
 Const THR_REPEAT_EVERY = 3
+Const THR_KEYS = 4
 
 Dim Shared cfgThruster As String
 Dim Shared thrPrevVY As Single, thrPrevVZ As Single
-Dim Shared thrHeld(0 To 11) As Integer
+Dim Shared thrHeld(0 To 5) As Integer
 Dim Shared thrMsg As String, thrMsgAt As Long
 Dim Shared thrRaw As Single
-
-Sub THR_Num (thnStore As String, thnKey As String, thnV As Single)
-    Dim thnS As String
-    thnS = CFG_Get$(thnStore, thnKey)
-    If thnS <> "" Then thnV = Val(thnS)
-End Sub
-
-' Set every thr* value from a parsed thruster.ini; a missing key keeps its current value.
-Sub THR_Load (thlStore As String)
-    Dim thlT As String
-    THR_Num thlStore, "attack_ms", thrAttackMs
-    THR_Num thlStore, "release_ms", thrReleaseMs
-    THR_Num thlStore, "speed_weight", thrSpeedW
-    THR_Num thlStore, "accel_weight", thrAccelW
-    THR_Num thlStore, "hum_pitch_min", thrHumPitchMin
-    THR_Num thlStore, "hum_pitch_max", thrHumPitchMax
-    THR_Num thlStore, "hum_amp_idle", thrHumAmpIdle
-    THR_Num thlStore, "hum_amp_max", thrHumAmpMax
-    THR_Num thlStore, "rumble_level", thrRumbleLevel
-    THR_Num thlStore, "rumble_idle", thrRumbleIdle
-    THR_Num thlStore, "cutoff_min", thrCutMin
-    THR_Num thlStore, "cutoff_max", thrCutMax
-    THR_Num thlStore, "speech_duck", thrDuck
-    THR_Num thlStore, "smooth_ms", thrSmoothMs
-    thlT = LCase$(CFG_Get$(thlStore, "timbre"))
-    If thlT = "brn" Then SND_ThrusterTimbre 0
-    If thlT = "jet" Then SND_ThrusterTimbre 1
-    If thlT = "saw" Then SND_ThrusterTimbre 2
-End Sub
+Dim Shared thrSel As Integer
+Dim Shared thrBase(0 To THR_ROWS - 1) As Single
+Dim Shared thrBaseSet As Integer
 
 ' The frame's raw thrust demand (0..1) for a ship moving at (thdVY, thdVZ) that changed by
 ' (thdDY, thdDZ) since the last frame, and whether that change is a sudden direction change.
@@ -96,63 +70,77 @@ Function THR_DevPath$ ()
     THR_DevPath$ = ""
 End Function
 
+' The live values become the baseline the * marks compare against.
+Sub THR_DevMark
+    Dim thmI As Integer
+    For thmI = 0 To THR_ROWS - 1
+        thrBase(thmI) = THR_Get!(thmI)
+    Next thmI
+    thrBaseSet = -1
+End Sub
+
+Sub THR_DevNote (thnMsg As String)
+    thrMsg = thnMsg
+    thrMsgAt = gameFrame
+End Sub
+
 Sub THR_DevReload
     Dim thrPath As String
     thrPath = THR_DevPath$
     If thrPath = "" Then
-        thrMsg = "\: " + THR_DEV_FILE + " not found (launch from the repository folder)"
+        THR_DevNote "\: " + THR_DEV_FILE + " not found (launch from the repository folder)"
     Else
         THR_Load CFG_Parse$(_ReadFile$(thrPath))
-        thrMsg = "reloaded from disk"
+        THR_DevMark
+        THR_DevNote "reloaded " + thrPath
     End If
-    thrMsgAt = gameFrame
 End Sub
 
-Function THR_Clamp! (thcV As Single, thcLo As Single, thcHi As Single)
-    If thcV < thcLo Then thcV = thcLo
-    If thcV > thcHi Then thcV = thcHi
-    THR_Clamp! = thcV
-End Function
-
-' Apply one nudge (thnDir -1 or +1) for key group thnGrp.
-Sub THR_Nudge (thnGrp As Integer, thnDir As Integer)
-    Select Case thnGrp
-    Case 0: thrRumbleLevel = THR_Clamp!(thrRumbleLevel + 0.05 * thnDir, 0, 3)
-    Case 1
-        thrCutMin = THR_Clamp!(thrCutMin * (1 + 0.06 * thnDir), 10, 2000)
-        thrCutMax = THR_Clamp!(thrCutMax * (1 + 0.06 * thnDir), 10, 4000)
-    Case 2: thrHumPitchMax = THR_Clamp!(thrHumPitchMax + 5 * thnDir, thrHumPitchMin, 600)
-    Case 3: thrAttackMs = THR_Clamp!(thrAttackMs + 10 * thnDir, 1, 2000)
-    Case 4: thrReleaseMs = THR_Clamp!(thrReleaseMs + 20 * thnDir, 1, 4000)
-    End Select
+Sub THR_DevSave
+    Dim thsPath As String
+    thsPath = THR_DevPath$
+    If thsPath = "" Then
+        THR_DevNote "/: " + THR_DEV_FILE + " not found (launch from the repository folder)"
+    Else
+        _WriteFile thsPath, THR_IniRewrite$(_ReadFile$(thsPath))
+        THR_DevMark
+        THR_DevNote "saved " + thsPath
+    End If
 End Sub
 
 ' Once per frame of play.
 Sub THR_DevFrame
-    Dim thfI As Integer, thfDown As Integer, thfGrp As Integer, thfDir As Integer, thfFire As Integer
-    Dim thfCode As Integer
+    Dim thfI As Integer, thfCode As Integer, thfFire As Integer
     If cliThrusterDev = 0 Then Exit Sub
-    For thfI = 0 To 9
-        thfGrp = thfI \ 2
-        thfDir = -1 + 2 * (thfI Mod 2)
-        thfCode = 49 + thfI
-        If thfI = 9 Then thfCode = 48
-        thfDown = KEY_Down%(thfCode)
+    If thrBaseSet = 0 Then THR_DevMark
+    For thfI = 0 To THR_KEYS + 1
+        Select Case thfI
+        Case 0: thfCode = 91
+        Case 1: thfCode = 93
+        Case 2: thfCode = 44
+        Case 3: thfCode = 46
+        Case 4: thfCode = 92
+        Case 5: thfCode = 47
+        End Select
         thfFire = 0
-        If thfDown Then
+        If KEY_Down%(thfCode) Then
             thrHeld(thfI) = thrHeld(thfI) + 1
             If thrHeld(thfI) = 1 Then thfFire = -1
-            If thrHeld(thfI) > THR_REPEAT_DELAY And (thrHeld(thfI) - THR_REPEAT_DELAY) Mod THR_REPEAT_EVERY = 0 Then thfFire = -1
+            If thfI < THR_KEYS And thrHeld(thfI) > THR_REPEAT_DELAY And (thrHeld(thfI) - THR_REPEAT_DELAY) Mod THR_REPEAT_EVERY = 0 Then thfFire = -1
         Else
             thrHeld(thfI) = 0
         End If
-        If thfFire Then THR_Nudge thfGrp, thfDir
+        If thfFire Then
+            Select Case thfI
+            Case 0: thrSel = (thrSel + THR_ROWS - 1) Mod THR_ROWS
+            Case 1: thrSel = (thrSel + 1) Mod THR_ROWS
+            Case 2: THR_Nudge thrSel, -1
+            Case 3: THR_Nudge thrSel, 1
+            Case 4: THR_DevReload
+            Case 5: THR_DevSave
+            End Select
+        End If
     Next thfI
-    thfDown = KEY_Down%(92)
-    If thfDown Then thrHeld(10) = thrHeld(10) + 1 Else thrHeld(10) = 0
-    If thrHeld(10) = 1 Then THR_DevReload
-    If KEY_Down%(61) Then thrHeld(11) = thrHeld(11) + 1 Else thrHeld(11) = 0
-    If thrHeld(11) = 1 Then SND_ThrusterTimbre thrTimbre + 1
 End Sub
 
 Function THR_F$ (thfV As Single, thfPlaces As Integer)
@@ -170,15 +158,26 @@ Sub THR_DevLine (thlRow As Integer, thlTxt As String)
 End Sub
 
 Sub THR_DevDraw
+    Dim thdI As Integer, thdLine As String, thdTxt As String, thdN As Integer, thdW As Integer
     If cliThrusterDev = 0 Then Exit Sub
     _Dest backBuffer
-    THR_DevLine 0, "DM " + THR_F$(thrDemand, 2)
-    THR_DevLine 1, "RL 1/2 " + THR_F$(thrRumbleLevel, 2)
-    THR_DevLine 2, "CO 3/4 " + THR_F$(thrCutMin, 0) + "-" + THR_F$(thrCutMax, 0)
-    THR_DevLine 3, "HP 5/6 " + THR_F$(thrHumPitchMin, 0) + "-" + THR_F$(thrHumPitchMax, 0)
-    THR_DevLine 4, "AT 7/8 " + THR_F$(thrAttackMs, 0)
-    THR_DevLine 5, "RE 9/0 " + THR_F$(thrReleaseMs, 0)
-    THR_DevLine 6, "TB = " + Mid$("BRNJETSAW", thrTimbre * 3 + 1, 3)
-    THR_DevLine 7, "\ reload"
-    If Len(thrMsg) > 0 And gameFrame - thrMsgAt < THR_NOTE_FRAMES Then UI_Text 10, thrMsg, 1, THR_DEV_TOP + 8 * FONT_CHAR_H, 255
+    THR_DevLine 0, "   DM " + THR_F$(thrDemand, 2)
+    For thdI = 0 To THR_ROWS - 1
+        thdLine = "  "
+        If thdI = thrSel Then Mid$(thdLine, 1, 1) = ">"
+        If THR_Get!(thdI) <> thrBase(thdI) Then Mid$(thdLine, 2, 1) = "*"
+        thdLine = thdLine + THR_RowLabel$(thdI) + " " + THR_ValueText$(thdI)
+        THR_DevLine 1 + thdI, thdLine
+    Next thdI
+    THR_DevLine THR_ROWS + 1, "[ ] row  , . nudge  / save  \ reload"
+    If Len(thrMsg) > 0 And gameFrame - thrMsgAt < THR_NOTE_FRAMES Then
+        thdW = (scrW \ FONT_CHAR_W) - 2
+        thdTxt = thrMsg
+        thdN = 0
+        Do While Len(thdTxt) > 0 And thdN < 4
+            UI_Text 10, Left$(thdTxt, thdW), 1, THR_DEV_TOP + (THR_ROWS + 2 + thdN) * FONT_CHAR_H, 255
+            thdTxt = Mid$(thdTxt, thdW + 1)
+            thdN = thdN + 1
+        Loop
+    End If
 End Sub
