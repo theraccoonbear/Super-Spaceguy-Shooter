@@ -1,9 +1,11 @@
 ' voicerender.bas -- render lines of text to WAV with the game's speech synth, for the offline
 ' voice critic (tools/voicecritic, #440). Console only, deterministic (TUNE_Render reseeds the RNG).
 '
-' Usage: voicerender [--formants <ini>] [--prosody <ini>] <lines.txt> <outdir>
+' Usage: voicerender [--formants <ini>] [--prosody <ini>] [--timings] <lines.txt> <outdir>
 '   --formants <ini>  a speech_formants.ini laid over the shipped tables (SPK_FormantsLoadFile%)
 '   --prosody <ini>   a speech.ini read in place of the shipped one (SPK_ProsodyLoad%)
+'   --timings         a fifth manifest column, timings: "start:end" in samples for each phoneme of the
+'                     phonemes column (pauses left out, so a gap between two phonemes is a pause; #447)
 '
 ' Each non-blank line of the input file (a line starting with # is a comment) is spoken at the
 ' NORMAL narration preset and written to <outdir>/<id>.wav (16-bit mono PCM at SAMPLE_RATE). A line
@@ -47,12 +49,15 @@ Const VR_PRESET = 2   ' NORMAL narration speed
 
 Dim vrArgs As String, vrIn As String, vrDir As String, vrP As Integer, vrTok As String, vrPos As Integer
 Dim vrFm As String, vrPr As String, vrId As String, vrUtt As String, vrT As Integer, vrSay As String
+Dim vrTim As Integer
 Dim vrF As Integer, vrM As Integer, vrLine As String, vrN As Integer, vrName As String, vrPh As String
 vrArgs = LTrim$(RTrim$(Command$))
 Do While Len(vrArgs) > 0
     vrP = InStr(vrArgs, " ")
     If vrP = 0 Then vrTok = vrArgs : vrArgs = "" Else vrTok = Left$(vrArgs, vrP - 1) : vrArgs = LTrim$(Mid$(vrArgs, vrP + 1))
-    If vrTok = "--formants" Or vrTok = "--prosody" Then
+    If vrTok = "--timings" Then
+        vrTim = -1
+    ElseIf vrTok = "--formants" Or vrTok = "--prosody" Then
         vrP = InStr(vrArgs, " ")
         If vrP = 0 Then Print "voicerender: " + vrTok + " needs a file" : System 1
         If vrTok = "--formants" Then vrFm = VR_Abs$(Left$(vrArgs, vrP - 1)) Else vrPr = VR_Abs$(Left$(vrArgs, vrP - 1))
@@ -65,7 +70,7 @@ Do While Len(vrArgs) > 0
         vrPos = 3
     End If
 Loop
-If vrPos <> 2 Then Print "usage: voicerender [--formants <ini>] [--prosody <ini>] <lines.txt> <outdir>" : System 1
+If vrPos <> 2 Then Print "usage: voicerender [--formants <ini>] [--prosody <ini>] [--timings] <lines.txt> <outdir>" : System 1
 If Right$(vrDir, 1) = "/" Then vrDir = Left$(vrDir, Len(vrDir) - 1)
 If _FileExists(vrIn) = 0 Then Print "voicerender: no file " + vrIn : System 1
 VR_MkDirs vrDir
@@ -86,7 +91,11 @@ vrF = FreeFile
 Open vrIn For Input As #vrF
 vrM = FreeFile
 Open vrDir + "/manifest.tsv" For Output As #vrM
-Print #vrM, "wav" + Chr$(9) + "text" + Chr$(9) + "phonemes" + Chr$(9) + "say"
+If vrTim Then
+    Print #vrM, "wav" + Chr$(9) + "text" + Chr$(9) + "phonemes" + Chr$(9) + "say" + Chr$(9) + "timings"
+Else
+    Print #vrM, "wav" + Chr$(9) + "text" + Chr$(9) + "phonemes" + Chr$(9) + "say"
+End If
 Do While Not EOF(vrF)
     Line Input #vrF, vrLine
     vrLine = LTrim$(RTrim$(vrLine))
@@ -111,7 +120,11 @@ Do While Not EOF(vrF)
         vrName = vrId + ".wav"
         vrPh = VR_Phonemes$
         VR_WriteWav vrDir + "/" + vrName
-        Print #vrM, vrName + Chr$(9) + vrUtt + Chr$(9) + vrPh + Chr$(9) + vrSay
+        If vrTim Then
+            Print #vrM, vrName + Chr$(9) + vrUtt + Chr$(9) + vrPh + Chr$(9) + vrSay + Chr$(9) + VR_Timings$
+        Else
+            Print #vrM, vrName + Chr$(9) + vrUtt + Chr$(9) + vrPh + Chr$(9) + vrSay
+        End If
         Print vrName + Str$(tnLen) + " samples  " + vrPh
     End If
 Loop
@@ -181,3 +194,19 @@ Sub VR_MkDirs (vmPath As String)
         If _DirExists(Left$(vmPath, vmP - 1)) = 0 Then MkDir Left$(vmPath, vmP - 1)
     Loop While vmP < Len(vmPath)
 End Sub
+
+' Each queued phoneme's samples as "start:end" (end exclusive), pauses left out, in the order of
+' VR_Phonemes$. The offsets add up SPK_PhoneDur& the way TUNE_Render does, so they are the samples
+' SPK_AdvanceOne spent on each phoneme.
+Function VR_Timings$ ()
+    Dim vtI As Integer, vtAt As Long, vtD As Long, vtOut As String
+    For vtI = 0 To spkPhoneCount - 1
+        vtD = SPK_PhoneDur&(spkPhones(vtI), spkStress(vtI))
+        If spkPhones(vtI) <> SPK_SIL Then
+            If Len(vtOut) > 0 Then vtOut = vtOut + " "
+            vtOut = vtOut + LTrim$(Str$(vtAt)) + ":" + LTrim$(Str$(vtAt + vtD))
+        End If
+        vtAt = vtAt + vtD
+    Next vtI
+    VR_Timings$ = vtOut
+End Function
