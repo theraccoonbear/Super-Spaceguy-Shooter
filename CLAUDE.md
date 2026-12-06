@@ -10,6 +10,7 @@
 ## Build requirement
 - Always do a test build after any code change. Fix all errors before reporting back.
 - Build command: from the repo root, run `./tools/buildqb sss.bas`  (script auto-creates `qb64pe-dir/assets → repo/assets` symlink so `$EMBED:'assets/...'` resolves correctly from QB64-PE's binary dir)
+- Speech synth changes: iterate with `tools/dev voicerender` / `tools/dev critic render|eval` (seconds, speech-only build); run the full game build only for the PR checklist below.
 - After building, always smoke-test: run `builds/sss --version` and confirm it prints the version and exits cleanly. This catches launch crashes without needing a display.
 - No native QB64-PE? `tools/dev build` / `tools/dev test` run the same build, smoke test, and full suite in a Podman/Docker container (see [`docs/container.md`](docs/container.md)).
 - After any change to `assets/gametext.txt` or `assets/gamevalues.ini`: run `bash tools/bake_speech_dict` from the repo root and commit the updated `assets/speech_dict.txt`. CI will fail otherwise.

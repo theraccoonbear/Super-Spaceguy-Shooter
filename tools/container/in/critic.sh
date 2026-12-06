@@ -32,9 +32,9 @@ if [ ! -f "$vc/node_modules/.package-lock.json" ] || [ "$vc/package-lock.json" -
 fi
 
 
+. tools/speech_stale.sh
 build_voicerender() {
-    if [ ! -x builds/voicerender ] || [ -n "$(find tools/voicerender.bas src assets/speech_dict.txt \
-            assets/config/speech.ini assets/config/speech_formants.ini -type f -newer builds/voicerender -print -quit)" ]; then
+    if [ -n "$(speech_stale . builds/voicerender tools/voicerender.bas assets/config/speech.ini)" ]; then
         ./tools/buildqb tools/voicerender.bas > /dev/null
     fi
 }

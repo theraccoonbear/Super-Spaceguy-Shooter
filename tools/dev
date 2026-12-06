@@ -24,6 +24,9 @@
 #                  (--rebuild forces it, --build-only stops after the build), then open the voice-tuning tool on your display and audio
 #                  (settings list, scrubbing player, saves assets/config/speech.ini); `speechtune --screenshot <png> [--line N]` draws one
 #                  frame headless into a repo-relative PNG and exits
+#   voicerender [--rebuild] [--build-only] [args]  the speech-only dev loop: build tools/voicerender.bas (about 15 s, against
+#                  the full game's 90 to 120 s) only when it or its sources changed, then run it on a lines file
+#                  (`voicerender <lines> <outdir>`: one WAV per line); no display needed
 #   bench [--repeat N] [--script F] [args]  frame-time bench: plays F (default tests/bench/bench.txt) headless,
 #                  unthrottled, N times (default 5); prints avg, p95 and worst
 #                  per phase (simulation, backdrop, scene build, raster, particles,
@@ -89,9 +92,11 @@ set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 IMAGE="${SSS_IMAGE:-localhost/sss-dev:latest}"
 CONTAINER_DIR="$REPO/tools/container"
+# shellcheck source=tools/speech_stale.sh
+. "$REPO/tools/speech_stale.sh"
 
 usage() {
-    sed -n "2,85p" "$0" | sed 's/^# \{0,1\}//'
+    sed -n "2,88p" "$0" | sed 's/^# \{0,1\}//'
 }
 
 DRYRUN="${SSS_DEV_DRYRUN:-}"
@@ -371,18 +376,14 @@ cmd_viewer() {
     gui_args
     run_in bash -c './tools/buildqb viewer.bas && exec builds/viewer "$@"' viewer "$@"
 }
-# The first input newer than builds/speechtune (or "builds/speechtune" if it is missing): the
-# tool's source, everything under src/, and the assets it embeds.
+# The first input newer than builds/speechtune (or "builds/speechtune" if it is missing); the input
+# list is shared with the other speech tools (tools/speech_stale.sh).
 speechtune_stale() {
-    local bin="$REPO/builds/speechtune" newer
-    if [ ! -x "$bin" ]; then
-        echo builds/speechtune
-        return
-    fi
-    newer="$(cd "$REPO" && find tools/speechtune.bas src assets/speech_dict.txt assets/gametext.txt \
-        assets/gamevalues.ini -type f \( -name '*.bas' -o -name '*.bi' -o -name '*.txt' -o -name '*.ini' \) \
-        -newer "$bin" -print -quit)"
-    echo "$newer"
+    speech_stale "$REPO" builds/speechtune tools/speechtune.bas
+}
+# The same for builds/voicerender, which also embeds assets/config/speech.ini.
+voicerender_stale() {
+    speech_stale "$REPO" builds/voicerender tools/voicerender.bas assets/config/speech.ini
 }
 cmd_speechtune() {
     local force=0 build_only=0 why
@@ -409,6 +410,26 @@ cmd_speechtune() {
     NOTTY_EXEMPT=1
     gui_args
     run_in builds/speechtune "$@"
+}
+cmd_voicerender() {
+    local force=0 build_only=0 why
+    while [ "${1:-}" = --rebuild ] || [ "${1:-}" = --build-only ]; do
+        if [ "$1" = --rebuild ]; then force=1; else build_only=1; fi
+        shift
+    done
+    pick_engine; ensure_image
+    why="$(voicerender_stale)"
+    if [ "$force" = 1 ]; then
+        why="--rebuild"
+    fi
+    if [ -n "$why" ]; then
+        echo ">>> Building tools/voicerender.bas (changed: $why)..."
+        run_in ./tools/buildqb tools/voicerender.bas || exit 1
+    else
+        echo ">>> voicerender up to date"
+    fi
+    [ "$build_only" = 1 ] && return
+    run_in builds/voicerender "$@"
 }
 cmd_bench() {
     pick_engine; acquire_slot; ensure_image
