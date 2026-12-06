@@ -107,7 +107,7 @@ DIM SHARED spkProto(0 TO SPK_PR_N - 1) AS INTEGER, spkPrDef(0 TO SPK_PR_N - 1) A
 CONST SPK_TR_MAX = 64        ' keyframes per phoneme
 CONST SPK_TR_STEPS = 16      ' at most this many keyframe steps between two knots
 CONST SPK_TR_MINSEG = 32     ' and at least this many samples per step
-CONST SPK_TR_GLIDE = 0.5    ' glides (liquid ones too) at this fraction of the shipped length, so the sweeps are short; not next to P T K
+CONST SPK_TR_GLIDE = 0.5    ' glides (liquid ones too) at this fraction of the shipped length, so the sweeps are short; not next to P T K (but into a vowel after P T, #461)
 DIM SHARED spkTrOn AS INTEGER, spkTrN AS INTEGER, spkTrSeg AS INTEGER, spkTrCur AS INTEGER
 DIM SHARED spkTrVar AS INTEGER, spkTrLv AS INTEGER
 DIM SHARED spkTrPos(0 TO SPK_TR_MAX - 1) AS LONG
@@ -450,7 +450,7 @@ SUB SPK_Init()
     END SUB
 
     ' Knot tlI at sample tlPos: the onset of consonant tlC next to the formants of knot tlV. F1 stays at
-    ' the locus table's (low, as at a closure); F2 and F3 are pulled toward the vowel by SPK_TrPull!.
+    ' the locus table's (low, as at a closure; not after P T K, below); F2 and F3 are pulled toward the vowel by SPK_TrPull!.
     SUB SPK_TrLocusKnot(tlI AS INTEGER, tlPos AS LONG, tlC AS INTEGER, tlV AS INTEGER)
         DIM tlLo AS INTEGER, tlA AS SINGLE
         tlLo = SPK_Locus%(tlC) : tlA = SPK_TrPull!(tlC)
@@ -459,6 +459,9 @@ SUB SPK_Init()
         spkTrKf(tlI, 1) = spkF2(tlLo) + tlA * (spkTrKf(tlV, 1) - spkF2(tlLo))
         spkTrKf(tlI, 2) = spkF3(tlLo) + tlA * (spkTrKf(tlV, 2) - spkF3(tlLo))
         spkTrKf(tlI, 3) = 0
+        ' #461: after an aspirated P T K, voicing starts at the vowel's F1 (F1 cutback): a low F1 at voice
+        ' onset is a voiced-stop cue, and K was heard as G. The knot at sample 0 is the onset of a glide in.
+        IF tlPos = 0 AND (tlC = SPK_P OR tlC = SPK_T OR tlC = SPK_K) THEN spkTrKf(tlI, 0) = spkTrKf(tlV, 0)
     END SUB
 
     ' Keyframes between two knots: one per formant bandwidth moved (each peak then overlaps the next
@@ -955,7 +958,7 @@ SUB SPK_Init()
         bwDur = SPK_PhoneDur&(phoneID, stress)
         bwGlMax = spkGLIDE : IF spkProto(SPK_PR_TR) AND spkFx(SPK_FX_GL) THEN bwGlMax = CLNG(spkGLIDE * SPK_TR_GLIDE)
         bwGl = bwGlMax : IF bwGl > bwDur \ 2 THEN bwGl = bwDur \ 2
-        bwGlPtk = spkGLIDE : IF bwGlPtk > bwDur \ 2 THEN bwGlPtk = bwDur \ 2   ' #452: next to P T K the glide keeps its length (their place cue)
+        bwGlPtk = spkGLIDE : IF bwGlPtk > bwDur \ 2 THEN bwGlPtk = bwDur \ 2   ' #452: next to P T K the glide keeps its length (their place cue), except into a vowel after P T (#461)
 
         spkFadeIn = -1 : spkFadeOut = -1 : spkGlIn = 0 : spkGlOut = 0
         spkGainB = SPK_Gain!(phoneID)
@@ -980,7 +983,7 @@ SUB SPK_Init()
             END IF
             IF bwSrc THEN
                 spkGlIn = bwGl
-                IF spkPrevPhoneID = SPK_P OR spkPrevPhoneID = SPK_T OR spkPrevPhoneID = SPK_K THEN spkGlIn = bwGlPtk
+                IF spkPrevPhoneID = SPK_K THEN spkGlIn = bwGlPtk   ' #461: after P and T the glide in is halved too, after K it is not
                 IF spkFx(SPK_FX_NL) AND (spkPrevPhoneID = SPK_L OR spkPrevPhoneID = SPK_R OR spkPrevPhoneID = SPK_W OR spkPrevPhoneID = SPK_YW) THEN
                     spkGlIn = CLNG(spkPk(SPK_PK_LIQ) * bwGlMax) : IF spkGlIn > bwDur \ 2 THEN spkGlIn = bwDur \ 2
                 END IF

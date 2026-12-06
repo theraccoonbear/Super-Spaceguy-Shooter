@@ -2,8 +2,10 @@
 '
 ' The switch is on by default and in the shipped speech.ini, loads from a proto_formant_transitions key
 ' and is saved back. With it on (and glides on) a line sounds different but lasts as long; with glides off
-' it changes nothing. With it on, glides are half as long except next to P T K. A vowel after T moves its F2
-' from the alveolar locus (P T K are not pulled toward the vowel) up to IY's in steps, and a
+' it changes nothing. With it on, glides are half as long except next to P T K (a vowel's glide in after P T
+' is halved too, #461). A vowel after T moves its F2
+' from the alveolar locus (P T K are not pulled toward the vowel) up to IY's in steps, with F1 at the vowel's
+' from voice onset (F1 cutback after P T K, #461; into a closure it still falls), and a
 ' B D G release from the onset into the vowel. A table half way between two F2s has one peak in the
 ' middle, where a 50/50 crossfade of the two end tables has two at the ends. A long line never plans
 ' more keyframes than the arrays hold.
@@ -131,16 +133,26 @@ spkProto(SPK_PR_TR) = -1
 SPK_SayPhones "T IY1"
 ST_PlayInto SPK_IY
 ST_Assert spkTrOn And spkTrN > 2, "IY after T glides in through keyframes (" + Str$(spkTrN) + ")"
-ST_Assert spkGlIn = spkGLIDE, "over the shipped glide length next to P T K (" + Str$(spkGlIn) + " samples)"
+ST_Assert spkGlIn = CLNG(spkGLIDE * SPK_TR_GLIDE), "over the halved glide length after T (#461: " + Str$(spkGlIn) + " samples)"
 stOk = -1
 For stI = 1 To spkTrN - 1
     If spkTrF(stI, 1) < spkTrF(stI - 1, 1) Or spkTrPos(stI) < spkTrPos(stI - 1) Then stOk = 0
 Next stI
 ST_Assert stOk, "F2 rises step by step, in time order"
 ST_Assert spkTrF(0, 1) = spkF2(SPK_D) And spkTrF(0, 2) = spkF3(SPK_D), "from the alveolar locus itself: a voiceless stop is not pulled toward the vowel (" + Str$(spkTrF(0, 1)) + " Hz)"
-ST_Assert spkTrF(0, 0) = spkF1(SPK_D), "F1 starts at the locus's"
+ST_Assert spkTrF(0, 0) = spkF1(SPK_IY), "F1 starts at the vowel's, not the locus's low F1 (#461: F1 cutback after an aspirated stop)"
 ST_Assert spkTrF(spkTrN - 1, 1) = spkF2(SPK_IY) And spkTrLib(spkTrN - 1) = SPK_IY, "and ends on IY's own table"
 ST_Assert SPK_TrPull!(SPK_P) = 0 And SPK_TrPull!(SPK_T) = 0 And SPK_TrPull!(SPK_K) = 0, "P T K are never pulled"
+
+SPK_SayPhones "K AA1"
+ST_PlayInto SPK_AA
+ST_Assert spkTrOn And spkGlIn = spkGLIDE, "AA after K glides in over the shipped glide length (" + Str$(spkGlIn) + " samples)"
+ST_Assert spkTrF(0, 1) = spkF2(SPK_G) And spkTrF(0, 2) = spkF3(SPK_G), "from K's velar locus unmoved (" + Str$(spkTrF(0, 1)) + " Hz)"
+ST_Assert spkTrF(0, 0) = spkF1(SPK_AA), "with F1 at AA's from voice onset (#461: a low F1 there was heard as G)"
+
+SPK_SayPhones "AA1 K"
+ST_PlayInto SPK_AA
+ST_Assert spkTrOn And spkTrF(spkTrN - 1, 0) = spkF1(SPK_G), "into K's closure F1 still falls to the locus's (" + Str$(spkTrF(spkTrN - 1, 0)) + " Hz)"
 
 SPK_SayPhones "S IY1 Z"
 ST_PlayInto SPK_IY
