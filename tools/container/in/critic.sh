@@ -16,6 +16,10 @@
 #   tune [options]        search speech_formants.ini (and the prosody knobs) for a clearer voice, in
 #                         resumable chunks (--run NAME, --max-minutes M; see tools/voicecritic/src/tune.ts);
 #                         writes builds/voicecritic/tune/<run>/, never assets/
+#   eval <outdir> [--refs] [voicerender options]   render train, holdout and phonemes with --timings into
+#                         outdir/<set> (--refs: the rms reference too), then diagnose outdir (#447)
+#   diagnose <dir>        errors by class, neighbour and posteriors for the sets in dir: dir/diagnosis.md, summary.json
+#   compare <base> <dir>... [--phones P,Q]   pooled and per-class PER of evaluated configurations against base
 #   test                  typecheck and run the Vitest tests
 # Installs tools/voicecritic/node_modules (npm ci) when it is missing or package-lock.json changed.
 # The model lives under $VOICECRITIC_CACHE, which tools/dev mounts from the host.
@@ -75,9 +79,27 @@ case "$cmd" in
         export VOICECRITIC_MODEL_DIR="$(bash "$vc/fetch-model.sh" --path)"
         build_voicerender
         node "$vc/src/tune.ts" "$@" ;;
+    eval)
+        [ $# -ge 1 ] || { echo "usage: critic eval <outdir> [--refs] [voicerender options]" >&2; exit 1; }
+        out="$1"; shift
+        refs=0
+        if [ "${1:-}" = --refs ]; then refs=1; shift; fi
+        export VOICECRITIC_MODEL_DIR="$(bash "$vc/fetch-model.sh" --path)"
+        build_voicerender
+        for set in train holdout phonemes; do
+            rm -rf "$out/$set"
+            builds/voicerender --timings "$@" "$vc/corpus/$set.txt" "$out/$set" > /dev/null
+            if [ "$refs" = 1 ]; then node "$vc/src/reference.ts" "$out/$set" > /dev/null; fi
+        done
+        node "$vc/src/diagnose.ts" "$out" ;;
+    diagnose)
+        export VOICECRITIC_MODEL_DIR="$(bash "$vc/fetch-model.sh" --path)"
+        node "$vc/src/diagnose.ts" "$@" ;;
+    compare)
+        node "$vc/src/compare.ts" "$@" ;;
     test)
         cd "$vc" && npm test ;;
     *)
-        sed -n '4,19p' "$0" | sed 's/^# \{0,1\}//' >&2
+        sed -n '4,23p' "$0" | sed 's/^# \{0,1\}//' >&2
         exit 1 ;;
 esac
