@@ -5,6 +5,8 @@
 '                                 spkCfgErr on an unknown or out-of-range value (defaults kept)
 '   out$ = SPK_ProsodySave$(src$) src$ with every knob and feature switch rewritten to its current
 '                                 value in place (comments and layout stay; a missing key is appended)
+'   SPK_PrKey$(p), SPK_PrName$(p), SPK_PrDesc$(p)   the prototype switches spkProto (#447): proto_* keys,
+'                                 off when missing, and appended on save only when on
 '   SPK_PkName$(k), SPK_PkDesc$(k), SPK_FxName$(f), SPK_FxDesc$(f)   full names and one-line help
 '   SPK_Num$(v)                   a value as short text (at most two decimals)
 '   SPK_PkInactive$(k)            "" or the reason knob k has no effect under the current switches and knobs
@@ -81,6 +83,37 @@ Function SPK_FxDesc$ (spyF As Integer)
     End Select
 End Function
 
+' The speech.ini key of prototype switch spkProto(sprP) (#447: dev-only experiments, off unless set)
+Function SPK_PrKey$ (sprP As Integer)
+    Select Case sprP
+        Case SPK_PR_HH: SPK_PrKey$ = "proto_hh_vowel"
+        Case SPK_PR_BDG: SPK_PrKey$ = "proto_bdg_release"
+        Case SPK_PR_ASP: SPK_PrKey$ = "proto_aspiration_vowel"
+        Case SPK_PR_NAS: SPK_PrKey$ = "proto_nasal_place"
+        Case Else: SPK_PrKey$ = ""
+    End Select
+End Function
+
+Function SPK_PrName$ (spqP As Integer)
+    Select Case spqP
+        Case SPK_PR_HH: SPK_PrName$ = "Proto: HH as vowel"
+        Case SPK_PR_BDG: SPK_PrName$ = "Proto: B D G release"
+        Case SPK_PR_ASP: SPK_PrName$ = "Proto: P T K aspiration"
+        Case SPK_PR_NAS: SPK_PrName$ = "Proto: N NG brighter"
+        Case Else: SPK_PrName$ = ""
+    End Select
+End Function
+
+Function SPK_PrDesc$ (spuP As Integer)
+    Select Case spuP
+        Case SPK_PR_HH: SPK_PrDesc$ = "HH is the next vowel whispered (dev only, #447)"
+        Case SPK_PR_BDG: SPK_PrDesc$ = "B D G glide into the vowel at release (dev only)"
+        Case SPK_PR_ASP: SPK_PrDesc$ = "P T K aspiration shaped by the next vowel (dev only)"
+        Case SPK_PR_NAS: SPK_PrDesc$ = "N NG murmur keeps more F2 than M (dev only)"
+        Case Else: SPK_PrDesc$ = ""
+    End Select
+End Function
+
 Function SPK_Num$ (spmV As Single)
     Dim spmS As String
     spmS = LTrim$(Str$(Int(spmV * 100 + 0.5) / 100))
@@ -113,7 +146,7 @@ End Function
 
 Function SPK_ProsodyLoad% (splSrc As String)
     Dim splStore As String, splI As Integer, splTxt As String, splV As Single, splNew(0 To SPK_PK_N - 1) As Single
-    Dim splFx(0 To SPK_FX_N - 1) As Integer
+    Dim splFx(0 To SPK_FX_N - 1) As Integer, splPr(0 To SPK_PR_N - 1) As Integer
     SPK_ProsodyLoad% = 0
     spkCfgErr = ""
     splStore = CFG_Parse$(splSrc)
@@ -140,24 +173,37 @@ Function SPK_ProsodyLoad% (splSrc As String)
             splFx(splI) = (splTxt = "1")
         End If
     Next splI
+    For splI = 0 To SPK_PR_N - 1
+        splTxt = CFG_Get$(splStore, SPK_PrKey$(splI))
+        If Len(splTxt) > 0 Then
+            If splTxt <> "0" And splTxt <> "1" Then
+                spkCfgErr = "speech.ini " + SPK_PrKey$(splI) + ": 0 or 1"
+                Exit Function
+            End If
+            splPr(splI) = (splTxt = "1")
+        End If
+    Next splI
     For splI = 0 To SPK_PK_N - 1 : spkPk(splI) = splNew(splI) : Next splI
     For splI = 0 To SPK_FX_N - 1 : spkFx(splI) = splFx(splI) : Next splI
+    For splI = 0 To SPK_PR_N - 1 : spkProto(splI) = splPr(splI) : Next splI
     SPK_PlanPitch
     SPK_ProsodyLoad% = -1
 End Function
 
-' The line "key=value" for knob or feature slot spsI (knobs first, then the features)
+' The line "key=value" for knob, feature or prototype slot spiI (knobs first, then the features, then the prototypes)
 Function SPK_IniLine$ (spiI As Integer)
     If spiI < SPK_PK_N Then
         SPK_IniLine$ = spkPkKey(spiI) + "=" + SPK_Num$(spkPk(spiI))
-    Else
+    ElseIf spiI < SPK_PK_N + SPK_FX_N Then
         SPK_IniLine$ = SPK_FxKey$(spiI - SPK_PK_N) + "=" + LTrim$(Str$(-(spkFx(spiI - SPK_PK_N) <> 0)))
+    Else
+        SPK_IniLine$ = SPK_PrKey$(spiI - SPK_PK_N - SPK_FX_N) + "=" + LTrim$(Str$(-(spkProto(spiI - SPK_PK_N - SPK_FX_N) <> 0)))
     End If
 End Function
 
 Function SPK_ProsodySave$ (spsSrc As String)
     Dim spsP As Long, spsQ As Long, spsL As String, spsT As String, spsE As Integer, spsI As Integer
-    Dim spsOut As String, spsKey As String, spsCr As String, spsDone(0 To SPK_PK_N + SPK_FX_N - 1) As Integer
+    Dim spsOut As String, spsKey As String, spsCr As String, spsDone(0 To SPK_PK_N + SPK_FX_N + SPK_PR_N - 1) As Integer
     spsP = 1
     Do While spsP <= Len(spsSrc)
         spsQ = InStr(spsP, spsSrc, Chr$(10))
@@ -170,7 +216,7 @@ Function SPK_ProsodySave$ (spsSrc As String)
         spsE = InStr(spsT, "=")
         If Left$(spsT, 1) <> ";" And spsE > 1 Then
             spsKey = RTrim$(Left$(spsT, spsE - 1))
-            For spsI = 0 To SPK_PK_N + SPK_FX_N - 1
+            For spsI = 0 To SPK_PK_N + SPK_FX_N + SPK_PR_N - 1
                 If Left$(SPK_IniLine$(spsI), Len(spsKey) + 1) = spsKey + "=" And spsDone(spsI) = 0 Then
                     spsL = SPK_IniLine$(spsI) : spsDone(spsI) = -1
                     Exit For
@@ -179,8 +225,9 @@ Function SPK_ProsodySave$ (spsSrc As String)
         End If
         spsOut = spsOut + spsL + spsCr + Chr$(10)
     Loop
-    For spsI = 0 To SPK_PK_N + SPK_FX_N - 1
-        If spsDone(spsI) = 0 Then spsOut = spsOut + SPK_IniLine$(spsI) + Chr$(10)
+    ' a prototype switch that is off and not in the file stays out of it
+    For spsI = 0 To SPK_PK_N + SPK_FX_N + SPK_PR_N - 1
+        If spsDone(spsI) = 0 And (spsI < SPK_PK_N + SPK_FX_N Or Right$(SPK_IniLine$(spsI), 2) = "=1") Then spsOut = spsOut + SPK_IniLine$(spsI) + Chr$(10)
     Next spsI
     SPK_ProsodySave$ = spsOut
 End Function

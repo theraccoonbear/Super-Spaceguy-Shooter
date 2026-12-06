@@ -14,19 +14,30 @@ export interface Row {
   text: string; // what the synth was given (text, or /ARPAbet)
   say: string; // text a reference voice or a person reads; "" when there is none (nonsense, or "-": a made-up name)
   expected: string[];
+  // voicerender --timings: [start, end) in samples at the WAV's rate, one per expected phoneme (#447)
+  timings?: [number, number][];
 }
 
-/** manifest.tsv from tools/voicerender.bas: wav, text, phonemes[, say]. */
+/** manifest.tsv from tools/voicerender.bas: wav, text, phonemes[, say[, timings]]. */
 export function readManifest(dir: string): Row[] {
   return readFileSync(join(dir, "manifest.tsv"), "utf8")
     .split("\n")
     .slice(1)
     .filter((l) => l.trim() !== "")
     .map((l) => {
-      const [wav, text, phonemes, say] = l.split("\t");
+      const [wav, text, phonemes, say, timings] = l.split("\t");
       const s = (say ?? "").trim();
       const sayText = s === "-" ? "" : s !== "" ? s : text.startsWith("/") ? "" : text;
-      return { id: wav.replace(/\.wav$/, ""), wav, text, say: sayText, expected: phonemes.trim().split(/\s+/) };
+      const expected = phonemes.trim().split(/\s+/);
+      const row: Row = { id: wav.replace(/\.wav$/, ""), wav, text, say: sayText, expected };
+      if (timings !== undefined && timings.trim() !== "") {
+        row.timings = timings.trim().split(/\s+/).map((t): [number, number] => {
+          const [a, b] = t.split(":").map(Number);
+          return [a, b];
+        });
+        if (row.timings.length !== expected.length) throw new Error(`${wav}: ${row.timings.length} timings for ${expected.length} phonemes`);
+      }
+      return row;
     });
 }
 

@@ -41,10 +41,12 @@ Sub DBG_Print (tkDbgMsg As String) : End Sub
 '$INCLUDE:'../src/audio/speechrender.bas'
 
 Const TK_W = 960
-Const TK_H = 672
+Const TK_ROWS = SPK_PK_N + SPK_FX_N + SPK_PR_N + 1   ' knobs, clarity features, prototype switches (#447), the preset
+Const TK_ROW_PRESET = SPK_PK_N + SPK_FX_N + SPK_PR_N
+Const TK_ROW_PROTO = SPK_PK_N + SPK_FX_N
+Const TK_HELP_Y = 270 + TK_ROWS * 18   ' the message line, then the help
+Const TK_H = TK_HELP_Y + 96
 Const TK_INI = "assets/config/speech.ini"
-Const TK_ROWS = SPK_PK_N + SPK_FX_N + 1   ' knobs, clarity features, the preset
-Const TK_ROW_PRESET = SPK_PK_N + SPK_FX_N
 Const TK_HOLD = 20       ' frames a key is held before it repeats
 Const TK_REPEAT = 4      ' frames between repeats
 Const TK_QUEUE = 0.06    ' seconds of audio kept queued in the device
@@ -275,9 +277,11 @@ Sub TK_Nudge (tnD As Integer)
         Else
             SPK_PkSet tkSel, spkPk(tkSel) + tnD * spkPkInc(tkSel)
         End If
-    ElseIf tkSel < TK_ROW_PRESET Then
+    ElseIf tkSel < TK_ROW_PROTO Then
         tnF = tkSel - SPK_PK_N
         spkFx(tnF) = (tnD > 0)
+    ElseIf tkSel < TK_ROW_PRESET Then
+        spkProto(tkSel - TK_ROW_PROTO) = (tnD > 0)
     Else
         tkPreset = tkPreset + tnD
         If tkPreset < 1 Then tkPreset = 1
@@ -289,6 +293,8 @@ End Sub
 ' "" when row trR is in play with the current settings, else why it has no effect
 Function TK_RowInactive$ (triR As Integer)
     If triR < SPK_PK_N Then TK_RowInactive$ = SPK_PkInactive$(triR) Else TK_RowInactive$ = ""
+    If (triR = TK_ROW_PROTO + SPK_PR_BDG Or triR = TK_ROW_PROTO + SPK_PR_ASP) And spkFx(SPK_FX_BU) = 0 Then TK_RowInactive$ = "no effect: needs Stop bursts on"
+    If triR = TK_ROW_PROTO + SPK_PR_NAS And spkFx(SPK_FX_NL) = 0 Then TK_RowInactive$ = "no effect: needs Nasals and liquids on"
 End Function
 
 Sub TK_Keys
@@ -390,8 +396,10 @@ End Function
 Function TK_Value$ (tvR As Integer)
     If tvR < SPK_PK_N Then
         If tvR = SPK_PK_GPITCH Then TK_Value$ = TK_OnOff$(spkPk(tvR) >= 0.5) Else TK_Value$ = SPK_Num$(spkPk(tvR))
-    ElseIf tvR < TK_ROW_PRESET Then
+    ElseIf tvR < TK_ROW_PROTO Then
         TK_Value$ = TK_OnOff$(spkFx(tvR - SPK_PK_N))
+    ElseIf tvR < TK_ROW_PRESET Then
+        TK_Value$ = TK_OnOff$(spkProto(tvR - TK_ROW_PROTO))
     Else
         TK_Value$ = TK_PresetName$(tkPreset)
     End If
@@ -410,8 +418,10 @@ End Function
 Function TK_Name$ (tnR As Integer)
     If tnR < SPK_PK_N Then
         TK_Name$ = SPK_PkName$(tnR)
-    ElseIf tnR < TK_ROW_PRESET Then
+    ElseIf tnR < TK_ROW_PROTO Then
         TK_Name$ = SPK_FxName$(tnR - SPK_PK_N)
+    ElseIf tnR < TK_ROW_PRESET Then
+        TK_Name$ = SPK_PrName$(tnR - TK_ROW_PROTO)
     Else
         TK_Name$ = "Speed preset"
     End If
@@ -430,8 +440,10 @@ End Function
 Function TK_Desc$ (tdR As Integer)
     If tdR < SPK_PK_N Then
         TK_Desc$ = SPK_PkDesc$(tdR)
-    ElseIf tdR < TK_ROW_PRESET Then
+    ElseIf tdR < TK_ROW_PROTO Then
         TK_Desc$ = SPK_FxDesc$(tdR - SPK_PK_N)
+    ElseIf tdR < TK_ROW_PRESET Then
+        TK_Desc$ = SPK_PrDesc$(tdR - TK_ROW_PROTO)
     Else
         TK_Desc$ = "How fast the line is spoken (narration setting)"
     End If
@@ -562,11 +574,11 @@ Sub TK_Draw
         If tdI = tkSel And Len(tdWhy) > 0 Then TK_Text 504, tdY, tdWhy, tdRowCol Else TK_Text 504, tdY, TK_Desc$(tdI), tdRowCol
     Next tdI
     ' message and help
-    If Timer < tkMsgUntil Then TK_Text 24, 576, tkMsg, tkCol(4) Else TK_Text 24, 576, "", tkCol(3)
-    TK_Text 24, 598, "Space play/pause   Enter restart   , . scrub 1 s (Shift: 0.25 s)   [ ] loop start/end   L loop on/off", tkCol(3)
-    TK_Text 24, 614, "Up/Down pick a setting (or Tab)   Left/Right change it (off/on, Slow/Normal/Fast)   PgUp/PgDn line   T type a line", tkCol(3)
-    TK_Text 24, 630, "Dim rows have no effect with the current switches   S save speech.ini   R reload speech.ini   Esc quit", tkCol(3)
-    TK_Text 24, 646, "A shipped voice / candidate (--formants, --prosody: a tools/dev critic tune run)", tkCol(3)
+    If Timer < tkMsgUntil Then TK_Text 24, TK_HELP_Y, tkMsg, tkCol(4) Else TK_Text 24, TK_HELP_Y, "", tkCol(3)
+    TK_Text 24, TK_HELP_Y + 22, "Space play/pause   Enter restart   , . scrub 1 s (Shift: 0.25 s)   [ ] loop start/end   L loop on/off", tkCol(3)
+    TK_Text 24, TK_HELP_Y + 38, "Up/Down pick a setting (or Tab)   Left/Right change it (off/on, Slow/Normal/Fast)   PgUp/PgDn line   T type a line", tkCol(3)
+    TK_Text 24, TK_HELP_Y + 54, "Dim rows have no effect with the current switches   S save speech.ini   R reload speech.ini   Esc quit", tkCol(3)
+    TK_Text 24, TK_HELP_Y + 70, "A shipped voice / candidate (--formants, --prosody: a tools/dev critic tune run)", tkCol(3)
 End Sub
 
 ' After typing, keys still held (Enter, Esc) must be let go before they act as commands.

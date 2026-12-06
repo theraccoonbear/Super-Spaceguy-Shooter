@@ -51,14 +51,29 @@ export function cleanTokens(tokens: string[]): string[] {
   return tokens.filter(isPhoneme).map((t) => t.replace("*", ""));
 }
 
-export async function recognizePcm(r: Recognizer, pcm16k: Float32Array): Promise<Recognized> {
+export interface Logits {
+  data: Float32Array; // frames x vocabSize, frame-major, raw (not softmaxed)
+  frames: number;
+  vocabSize: number;
+}
+
+/** The model's raw per-frame logits for 16 kHz audio (one frame per 20 ms). */
+export async function logitsPcm(r: Recognizer, pcm16k: Float32Array): Promise<Logits> {
   const x = normalize(pcm16k);
   const out = await r.session.run({ [r.inputName]: new ort.Tensor("float32", x, [1, x.length]) });
   const logits = out[r.outputName];
   const [, frames, vocabSize] = logits.dims;
-  const dec = ctcGreedyDecode(logits.data as Float32Array, frames, vocabSize, r.blankId);
+  return { data: logits.data as Float32Array, frames, vocabSize };
+}
+
+export function decodeLogits(r: Recognizer, l: Logits): Recognized {
+  const dec = ctcGreedyDecode(l.data, l.frames, l.vocabSize, r.blankId);
   const tokens = dec.ids.map((id) => r.vocab[id] ?? `<${id}>`);
-  return { tokens, phonemes: cleanTokens(tokens), frames, meanLogProb: dec.meanLogProb };
+  return { tokens, phonemes: cleanTokens(tokens), frames: l.frames, meanLogProb: dec.meanLogProb };
+}
+
+export async function recognizePcm(r: Recognizer, pcm16k: Float32Array): Promise<Recognized> {
+  return decodeLogits(r, await logitsPcm(r, pcm16k));
 }
 
 export async function recognizeFile(r: Recognizer, path: string): Promise<Recognized> {

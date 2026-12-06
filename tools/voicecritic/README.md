@@ -15,11 +15,14 @@ tools/dev critic corpus                     # regenerate corpus/ from the game t
 tools/dev critic baseline [voice,...]       # render + refs + score for train, holdout and phonemes
 tools/dev critic tune [--run NAME] [--max-minutes M]   # the tuner, resumable (see Tuner below)
 tools/dev critic recognize <wav>...         # recognized ARPAbet per file, JSON
+tools/dev critic eval <outdir> [--refs] [voicerender options]   # render the corpus sets with timings, then diagnose
+tools/dev critic diagnose <dir>             # errors by class, neighbour and posteriors (#447)
+tools/dev critic compare <base> <dir>... [--phones P,Q]   # evaluated configurations against a baseline
 tools/dev critic test                       # typecheck + Vitest
 tools/dev critic --image                    # rebuild the critic image
 ```
 
-- **Rendering** is QB64: `tools/voicerender.bas [--formants F] [--prosody F] <lines.txt> <outdir>`
+- **Rendering** is QB64: `tools/voicerender.bas [--formants F] [--prosody F] [--timings] <lines.txt> <outdir>`
   writes `<id>.wav` (16-bit mono at the synth's `SAMPLE_RATE`, NORMAL preset, seeded) and
   `manifest.tsv` (wav, text, the ARPAbet phonemes read back from the synth's phoneme queue, and the
   text a reference reads). A line is `<id><TAB><utterance>[<TAB><say>]` or a bare utterance (id
@@ -127,3 +130,18 @@ candidate, see `docs/cli.md`).
   `report.md` from the state.
 - **Speed**: about a minute per full evaluation on 3 CPUs. `SSS_DEV_CPUS=6 tools/dev critic tune ...`
   gives the container, and the recognizer's threads, more.
+
+## Diagnosis (#447)
+
+`tools/dev critic eval <outdir> [--refs] [voicerender options]` renders train, holdout and phonemes into
+`<outdir>/<set>` with `voicerender --timings` (each phoneme's `start:end` samples as a fifth manifest
+column), with `--refs` also the `rms` reference, then runs `diagnose`. `src/diagnose.ts` recognizes every
+clip once and writes `<outdir>/diagnosis.md` and `summary.json`: error rate per phoneme class
+(`src/breakdown.ts`), substitutions vs deletions, the rate by previous and next neighbour (vowel,
+sonorant, obstruent, pause), per phoneme, and the recognizer's posteriors over each phoneme's known
+segment (mean probability of the expected phoneme and of the blank, its peak within 30 ms of the
+segment, the strongest rival, a five-point trajectory). With references, the same error breakdown for
+`rms` next to the synth on the lines it reads. `src/compare.ts` sets evaluated configurations against a
+baseline: pooled PER per set and the change per class; 3 points pooled on holdout counts as a signal.
+The configurations of the #447 sweep are in `experiments/447/` and the findings in
+[`diagnosis-447.md`](diagnosis-447.md).
