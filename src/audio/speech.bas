@@ -82,7 +82,7 @@ DIM SHARED spkWaveB(0 TO SPK_WAVE_LEN - 1) AS SINGLE     ' diphthong glide targe
 DIM SHARED spkWaveNext(0 TO SPK_WAVE_LEN - 1) AS SINGLE  ' GL: locus of the next obstruent, glided toward at the end
 
 ' Clarity features (#236), each switchable live by --speech-dev; SPK_Init turns them all on.
-' With all of them off the output is the voice from before #236, sample for sample.
+' With all of them off the output is the voice from before #236 (with the tables in speech_formants.ini).
 CONST SPK_FX_N = 6
 CONST SPK_FX_GL = 0   ' glides: no level notch between voiced sounds, formant glides into and out of consonants
 CONST SPK_FX_BU = 1   ' stop bursts shaped by place, aspiration, B/D/G release bursts
@@ -238,6 +238,7 @@ SUB SPK_Init()
         spkLvF0(4) = 116.5 : spkLvF0(5) = 123 : spkLvF0(6) = 130 : spkLvF0(7) = 138
         spkLvF0(8) = 146 : spkLvF0(9) = 155 : spkLvF0(10) = 164 : spkLvF0(11) = 174
         FOR spkDiI = 0 TO SPK_FX_N - 1 : spkFx(spkDiI) = -1 : NEXT spkDiI
+        spkFx(SPK_FX_IN) = 0   ' phrase intonation off by default: per-syllable stress pitch (110/130/155 Hz)
         SPK_PkDefine SPK_PK_STEP, "step_semitones", 1, 0.25, 4, 0.25
         SPK_PkDefine SPK_PK_DECL, "declination_per_word", 0.25, 0, 1.5, 0.05
         SPK_PkDefine SPK_PK_ACC, "accent_semitones", 1.5, 0, 6, 0.5
