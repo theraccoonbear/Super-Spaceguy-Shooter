@@ -4,8 +4,8 @@
 ' keys it holds, rebuilds the wavetables of just the phonemes whose formants changed (the same
 ' tables a full SPK_BuildAllWaves gives), rebuilds them all when a table.* value changes, and an
 ' empty override puts the shipped voice back exactly. An unknown key, a value that is not a number
-' and an out-of-range value are refused and change nothing. (That the shipped values reproduce the
-' voice from before is tests/audio_rate_test.bas's golden hashes.)
+' and an out-of-range value are refused and change nothing. (That the shipped values give the
+' expected voice is tests/audio_rate_test.bas's golden hashes.)
 '
 ' Build: ./tools/buildqb tests/spk_formants_test.bas
 ' Run:   ./builds/spk_formants_test    (exit 0 = pass, exit 1 = any failure)

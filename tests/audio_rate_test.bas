@@ -6,8 +6,8 @@
 ' the real modules from a fixed seed and reduced to a length and an FNV-1a hash of the raw Single
 ' bits. The golden table at the end was captured on Linux (the CI container) from the code before #400 and must be reproduced
 ' bit for bit at 48000 Hz. The two speech lines are rendered twice: with every clarity feature off
-' (speechNatural, speechFast: still the pre-#400 hashes, so "off" is the old voice exactly) and with all of
-' them on (speechClear, speechClearFast: captured from the #236 code). The hashes are only compared on Linux (_OS$ also reports [LINUX] on macOS, hence the [MAC check): sin and exp round differently in the Windows and macOS math libraries,
+' (speechNatural, speechFast) and with all of them on (speechClear, speechClearFast); all four were
+' re-captured when the tuned tables of #449 were adopted. The hashes are only compared on Linux (_OS$ also reports [LINUX] on macOS, hence the [MAC check): sin and exp round differently in the Windows and macOS math libraries,
 ' so the lengths and the rate-to-rate checks are all that run there.
 '
 ' At 44100, 96000 and 192000 Hz the same renders must last as long (within a sample), sound at the
@@ -194,7 +194,7 @@ Sub AR_Run
     AR_Record "musSwitch"
 
     ' speech: two fixed lines, one at natural speed and one at the FAST narration preset, first with every
-    ' clarity feature off (#236: the voice from before, bit for bit), then with all of them on
+    ' clarity feature off, then with all of them on
     RNG_Seed 4242
     SPK_Init
     For arI = 0 To SPK_FX_N - 1 : spkFx(arI) = 0 : Next arI
@@ -388,7 +388,7 @@ GoldenTable:
     Data "musGame", 120000, 745643780
     Data "musBoss3", 60000, 587591859
     Data "musSwitch", 101500, 3518089085
-    Data "speechNatural", 571752, 1302666785
-    Data "speechFast", 170178, 771496315
-    Data "speechClear", 571752, 3123539111
-    Data "speechClearFast", 170178, 2594939230
+    Data "speechNatural", 569058, 3739728972
+    Data "speechFast", 167406, 3002427260
+    Data "speechClear", 569058, 3366211953
+    Data "speechClearFast", 167406, 2812541866

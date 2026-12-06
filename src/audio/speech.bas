@@ -82,7 +82,7 @@ DIM SHARED spkWaveB(0 TO SPK_WAVE_LEN - 1) AS SINGLE     ' diphthong glide targe
 DIM SHARED spkWaveNext(0 TO SPK_WAVE_LEN - 1) AS SINGLE  ' GL: locus of the next obstruent, glided toward at the end
 
 ' Clarity features (#236), each switchable live by --speech-dev; SPK_Init turns them all on.
-' With all of them off the output is the voice from before #236, sample for sample.
+' With all of them off the output is the voice from before #236 (with the tables in speech_formants.ini).
 CONST SPK_FX_N = 6
 CONST SPK_FX_GL = 0   ' glides: no level notch between voiced sounds, formant glides into and out of consonants
 CONST SPK_FX_BU = 1   ' stop bursts shaped by place, aspiration, B/D/G release bursts
