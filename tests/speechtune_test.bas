@@ -97,6 +97,7 @@ Dim stFx(0 To SPK_FX_N - 1) As Integer, stPk(0 To SPK_PK_N - 1) As Single
 Dim stSrc As String, stOut As String, stBad As String
 
 Print "--- render ---"
+spkFx(SPK_FX_IN) = -1   ' off by default; the knob checks below need it on
 TUNE_NewLine ST_LINE, 2
 stH1 = ST_Hash# : stLen1 = tnLen
 ST_Assert tnLen > 20000 And ST_Peak! > 0.05, "a line renders to audible samples (" + LTrim$(Str$(tnLen)) + ")"

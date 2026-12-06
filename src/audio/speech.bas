@@ -238,6 +238,7 @@ SUB SPK_Init()
         spkLvF0(4) = 116.5 : spkLvF0(5) = 123 : spkLvF0(6) = 130 : spkLvF0(7) = 138
         spkLvF0(8) = 146 : spkLvF0(9) = 155 : spkLvF0(10) = 164 : spkLvF0(11) = 174
         FOR spkDiI = 0 TO SPK_FX_N - 1 : spkFx(spkDiI) = -1 : NEXT spkDiI
+        spkFx(SPK_FX_IN) = 0   ' phrase intonation off by default: per-syllable stress pitch (110/130/155 Hz)
         SPK_PkDefine SPK_PK_STEP, "step_semitones", 1, 0.25, 4, 0.25
         SPK_PkDefine SPK_PK_DECL, "declination_per_word", 0.25, 0, 1.5, 0.05
         SPK_PkDefine SPK_PK_ACC, "accent_semitones", 1.5, 0, 6, 0.5
