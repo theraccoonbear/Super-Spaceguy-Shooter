@@ -91,14 +91,14 @@ CONST SPK_FX_NL = 3   ' nasal murmur (low-passed, quieter M/N/NG), liquids sligh
 CONST SPK_FX_HB = 4   ' bright tables: harmonics to ~5 kHz plus a fixed F4
 CONST SPK_FX_IN = 5   ' phrase intonation on the pitch-step ladder
 DIM SHARED spkFx(0 TO SPK_FX_N - 1) AS INTEGER
-' Prototype consonant sources (#447): dev-only experiments for the voice critic, all off unless
-' speech.ini (proto_* keys) or tools/speechtune turns one on. Off, the voice is the shipped one, bit for bit.
+' Consonant sources (#447, #453): SPK_Init turns HH, B D G and P T K on (spkPrDef), N NG stays off;
+' speech.ini (proto_* keys) and tools/speechtune switch each one. All four off is the voice from before #447.
 CONST SPK_PR_N = 4
 CONST SPK_PR_HH = 0    ' HH: noise through resonators at the next sound's F1-F3 (a whispered vowel)
 CONST SPK_PR_BDG = 1   ' B D G (with BU): after the release, glide from the locus straight into the next sound at its level
 CONST SPK_PR_ASP = 2   ' P T K (with BU): aspiration through resonators at the next sound's F1-F3
 CONST SPK_PR_NAS = 3   ' N NG (with NL): the murmur's low-pass at about four times the cutoff, so F2 survives
-DIM SHARED spkProto(0 TO SPK_PR_N - 1) AS INTEGER
+DIM SHARED spkProto(0 TO SPK_PR_N - 1) AS INTEGER, spkPrDef(0 TO SPK_PR_N - 1) AS INTEGER
 DIM SHARED spkPrOn AS INTEGER, spkPrRel AS INTEGER     ' this phoneme uses the HH / P T K resonators, the B D G release glide
 DIM SHARED spkPrA1(0 TO 2) AS SINGLE, spkPrA2(0 TO 2) AS SINGLE, spkPrG(0 TO 2) AS SINGLE
 DIM SHARED spkPrY1(0 TO 2) AS SINGLE, spkPrY2(0 TO 2) AS SINGLE, spkPrW(0 TO 2) AS SINGLE
@@ -251,6 +251,8 @@ SUB SPK_Init()
         spkLvF0(8) = 146 : spkLvF0(9) = 155 : spkLvF0(10) = 164 : spkLvF0(11) = 174
         FOR spkDiI = 0 TO SPK_FX_N - 1 : spkFx(spkDiI) = -1 : NEXT spkDiI
         spkFx(SPK_FX_IN) = 0   ' phrase intonation off by default: per-syllable stress pitch (110/130/155 Hz)
+        spkPrDef(SPK_PR_HH) = -1 : spkPrDef(SPK_PR_BDG) = -1 : spkPrDef(SPK_PR_ASP) = -1 : spkPrDef(SPK_PR_NAS) = 0
+        FOR spkDiI = 0 TO SPK_PR_N - 1 : spkProto(spkDiI) = spkPrDef(spkDiI) : NEXT spkDiI
         SPK_PkDefine SPK_PK_STEP, "step_semitones", 1, 0.25, 4, 0.25
         SPK_PkDefine SPK_PK_DECL, "declination_per_word", 0.25, 0, 1.5, 0.05
         SPK_PkDefine SPK_PK_ACC, "accent_semitones", 1.5, 0, 6, 0.5

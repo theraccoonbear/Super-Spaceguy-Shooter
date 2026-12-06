@@ -81,6 +81,15 @@ Six features, each a flag in `spkFx()` that `SPK_Init` turns on (all but IN, whi
 - **IN intonation.** Off by default (`feature_intonation=0`): each syllable then takes its stress pitch, 110 Hz unstressed, 130 Hz secondary, 155 Hz primary, with no declination or sentence-final fall. When on, a robot announcer: `SPK_PlanPitch` sets each queued phoneme's pitch when the line is queued. Pitch is per word and flat inside it, so it only changes at a word boundary, as an instant step on a semitone grid. A sentence starts 2 semitones above 110 Hz and declines a little per word; the first word of a clause with a primary stress gets a small accent, the last word falls before `.` `!` (or the end of the text) and lifts before `,` `;` `:` and `?`. Stress is carried by duration (as always) and loudness (unstressed vowels a little quieter). The knobs live in `assets/config/speech.ini` (`speechcfg.bas` loads it at startup; `tests/spk_prosody_test.bas` checks the shipped file holds the `SPK_Init` defaults) and `--speech-dev` nudges them live. The hot path only picks the nearest table and its step.
 - **Tuning tool.** `tools/speechtune.bas` (`tools/dev speechtune`, see [docs/cli.md](../../docs/cli.md)) renders a line offline through this module (`src/audio/speechrender.bas`: `SPK_Say`, then `SPK_Advance` into a buffer, with the RNG reseeded so a render repeats), plays it from a scrubbable playhead, and saves the knobs and the `feature_*` switches back to `speech.ini` (`SPK_ProsodySave$` in `speechcfg.bas`). `tests/speechtune_test.bas` covers the render, playhead, loop and ini round trip.
 
+### Consonant sources (#447, #453)
+
+Three consonant sources from the #447 diagnosis are part of the shipped voice; each is a flag in `spkProto()` that `SPK_Init` turns on, with a `proto_*` key in `speech.ini` (a missing key keeps the `SPK_Init` default) and a **Proto:** row in `tools/speechtune`, so each can still be switched off. The offline critic scores the three together at 58.7% holdout PER against 64.8% without them (`tools/voicecritic/diagnosis-447.md`).
+
+- **HH as a whispered vowel** (`proto_hh_vowel`). HH is white noise through three resonators at the next sound's F1-F3 instead of high-passed noise.
+- **B D G release** (`proto_bdg_release`, needs BU). After the release burst, the buzz and its level glide from the stop's locus table straight into the next sound's table and level.
+- **P T K aspiration** (`proto_aspiration_vowel`, needs BU). The aspiration after the burst goes through the next sound's F1-F3 resonators instead of a high-pass.
+- **N NG brighter** (`proto_nasal_place`, needs NL) stays off: it made N and M harder to recognize.
+
 The per-phoneme work (table copies, resonator and low-pass coefficients, glide plans) is done in `SPK_BuildWave` at the phoneme's first sample, and the coefficients are computed from `SAMPLE_RATE` at `SPK_Init`, so the per-sample path has no trig.
 
 ## Public API
@@ -119,7 +128,7 @@ The synthesizer (`spkPhoneIdx` / `spkSamplePos`) runs as fast as the audio devic
 
 ## Testing in isolation
 
-`tests/audio_rate_test.bas` hashes two rendered lines with every clarity feature on and off, so any change to the synthesis path that alters a sample fails it. `tests/spk_formants_test.bas` covers the tables-as-data loader and the per-phoneme rebuild, `tests/spk_sayphones_test.bas` `SPK_SayPhones`. For judging intelligibility there is the offline voice critic (`tools/voicecritic`, `tools/dev critic`), which renders lines with `tools/voicerender.bas` and scores them with a phoneme recognizer. The build-time check is `bake_speech_dict`, which fails on a missing pronunciation and so catches the most common real bug (new dialogue text with a word that can't be pronounced) before it ships. Run it after any `gametext.txt`/`gamevalues.ini` change:
+`tests/audio_rate_test.bas` hashes two rendered lines with every clarity feature on and off (consonant sources off) and one in the shipped voice (`speechShipped`), so any change to the synthesis path that alters a sample fails it. `tests/spk_formants_test.bas` covers the tables-as-data loader and the per-phoneme rebuild, `tests/spk_sayphones_test.bas` `SPK_SayPhones`. For judging intelligibility there is the offline voice critic (`tools/voicecritic`, `tools/dev critic`), which renders lines with `tools/voicerender.bas` and scores them with a phoneme recognizer. The build-time check is `bake_speech_dict`, which fails on a missing pronunciation and so catches the most common real bug (new dialogue text with a word that can't be pronounced) before it ships. Run it after any `gametext.txt`/`gamevalues.ini` change:
 
 ```bash
 bash tools/bake_speech_dict

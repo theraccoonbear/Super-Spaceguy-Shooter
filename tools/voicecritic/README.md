@@ -144,4 +144,6 @@ segment, the strongest rival, a five-point trajectory). With references, the sam
 `rms` next to the synth on the lines it reads. `src/compare.ts` sets evaluated configurations against a
 baseline: pooled PER per set and the change per class; 3 points pooled on holdout counts as a signal.
 The configurations of the #447 sweep are in `experiments/447/` and the findings in
-[`diagnosis-447.md`](diagnosis-447.md).
+[`diagnosis-447.md`](diagnosis-447.md). Since #453 the shipped `speech.ini` has the HH, B/D/G and
+aspiration prototypes on, so every file in `experiments/447/` sets all four `proto_*` keys and still
+renders the voice the sweep measured; `experiments/453/previous-voice.ini` is the voice from before #453.

@@ -6,8 +6,9 @@
 ' the real modules from a fixed seed and reduced to a length and an FNV-1a hash of the raw Single
 ' bits. The golden table at the end was captured on Linux (the CI container) from the code before #400 and must be reproduced
 ' bit for bit at 48000 Hz. The two speech lines are rendered twice: with every clarity feature off
-' (speechNatural, speechFast) and with all of them on (speechClear, speechClearFast); all four were
-' re-captured when the tuned tables of #449 were adopted. The hashes are only compared on Linux (_OS$ also reports [LINUX] on macOS, hence the [MAC check): sin and exp round differently in the Windows and macOS math libraries,
+' (speechNatural, speechFast) and with all of them on (speechClear, speechClearFast), the consonant sources
+' (#453) off in both; all four were re-captured when the tuned tables of #449 were adopted. speechShipped is the second line in the shipped
+' voice (SPK_Init's switches, natural speed), added with #453. The hashes are only compared on Linux (_OS$ also reports [LINUX] on macOS, hence the [MAC check): sin and exp round differently in the Windows and macOS math libraries,
 ' so the lengths and the rate-to-rate checks are all that run there.
 '
 ' At 44100, 96000 and 192000 Hz the same renders must last as long (within a sample), sound at the
@@ -41,7 +42,7 @@ Sub DBG_Print (arMsg As String) : End Sub
 '$INCLUDE:'../src/audio/music.bas'
 
 Const AR_MAX = 40
-Const AR_GOLDEN = 31          ' the first AR_GOLDEN renders have a golden hash; the rest are only compared across rates
+Const AR_GOLDEN = 32          ' the first AR_GOLDEN renders have a golden hash; the rest are only compared across rates
 Const AR_PH_MAX = 256
 
 Type AR_Result
@@ -198,6 +199,7 @@ Sub AR_Run
     RNG_Seed 4242
     SPK_Init
     For arI = 0 To SPK_FX_N - 1 : spkFx(arI) = 0 : Next arI
+    For arI = 0 To SPK_PR_N - 1 : spkProto(arI) = 0 : Next arI   ' and every consonant source (#453) off, in both blocks
     AR_HashBegin
     SPK_Say "Attention all pilots. The fleet departs at dawn."
     arPr.phN = spkPhoneCount
@@ -228,6 +230,13 @@ Sub AR_Run
     SPK_BuildWave SPK_AA, 0 : arPr.wave0 = spkWaveStep
     SPK_BuildWave SPK_AA, 1 : arPr.wave1 = spkWaveStep
     SPK_BuildWave SPK_AA, 2 : arPr.wave2 = spkWaveStep
+
+    ' the shipped voice: SPK_Init's switches (spk_prosody_test checks speech.ini holds them), natural speed
+    SPK_Init
+    AR_HashBegin
+    SPK_Say "Shields are holding, but the cruiser is closing fast."
+    Do While spkPhoneIdx < spkPhoneCount : SPK_Advance : AR_HashAdd spkSampleOut : Loop
+    AR_Record "speechShipped"
 
     ' extras, compared across rates only. The sines of the engine phase and a pad-only cue give the pitch.
     AR_HashBegin
@@ -278,7 +287,7 @@ Sub AR_CheckRate (arR As Long)
             Case "uiSpin" : arTol = 39
             Case "musSwitch" : arTol = 3
             Case "uiVoice", "engine" : arTol = 2
-            Case "speechNatural", "speechFast", "speechClear", "speechClearFast" : arTol = arPr.phN + 1
+            Case "speechNatural", "speechFast", "speechClear", "speechClearFast", "speechShipped" : arTol = arPr.phN + 1
             Case "blip" : arTol = 1E9     ' random lengths from a stream the plosive bursts also draw on; the draws are range-checked below
         End Select
         AR_Assert AR_Abs#(arRes(arI).n - arRef(arI).n * arScale) <= arTol, arTag + " " + arName + " lasts as long (" + Str$(arRes(arI).n) + " vs" + Str$(CLng(arRef(arI).n * arScale)) + ")"
@@ -392,3 +401,4 @@ GoldenTable:
     Data "speechFast", 167406, 3002427260
     Data "speechClear", 569058, 3366211953
     Data "speechClearFast", 167406, 2812541866
+    Data "speechShipped", 339504, 2607489403
