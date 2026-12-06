@@ -107,6 +107,7 @@ DIM SHARED spkProto(0 TO SPK_PR_N - 1) AS INTEGER, spkPrDef(0 TO SPK_PR_N - 1) A
 CONST SPK_TR_MAX = 64        ' keyframes per phoneme
 CONST SPK_TR_STEPS = 16      ' at most this many keyframe steps between two knots
 CONST SPK_TR_MINSEG = 32     ' and at least this many samples per step
+CONST SPK_TR_GLIDE = 0.5    ' glides (liquid ones too) at this fraction of the shipped length, so the sweeps are short; not next to P T K
 DIM SHARED spkTrOn AS INTEGER, spkTrN AS INTEGER, spkTrSeg AS INTEGER, spkTrCur AS INTEGER
 DIM SHARED spkTrVar AS INTEGER, spkTrLv AS INTEGER
 DIM SHARED spkTrPos(0 TO SPK_TR_MAX - 1) AS LONG
@@ -419,12 +420,14 @@ SUB SPK_Init()
 
     ' How far a consonant's onset moves toward the vowel next to it (locus equations: F2 at the onset is
     ' about slope * F2 of the vowel + a constant per place, after Sussman et al. 1991). 0 keeps the
-    ' locus table's formants whatever the vowel; 1 would be the vowel's own. Labials move least, alveolars
-    ' most; velars sit between, fronted before front vowels and backed before back ones.
-    FUNCTION SPK_TrPull!(tpLo AS INTEGER)
-        SELECT CASE tpLo
-        CASE SPK_B, SPK_V : SPK_TrPull! = 0.8
-        CASE SPK_D, SPK_Z : SPK_TrPull! = 0.4
+    ' locus table's formants whatever the vowel; 1 would be the vowel's own. Alveolars move least, velars
+    ' more, fronted before front vowels and backed before back ones. P T K stay at the locus: a fixed onset
+    ' carries their place (pulled, P and K were recognised worse). Labials at 0.5, tuned on train (0.3-0.8).
+    FUNCTION SPK_TrPull!(tpC AS INTEGER)
+        SELECT CASE tpC
+        CASE SPK_P, SPK_T, SPK_K : SPK_TrPull! = 0
+        CASE SPK_B, SPK_F, SPK_V : SPK_TrPull! = 0.5
+        CASE SPK_D, SPK_S, SPK_Z : SPK_TrPull! = 0.4
         CASE SPK_G : SPK_TrPull! = 0.7
         CASE ELSE : SPK_TrPull! = 0.5
         END SELECT
@@ -450,7 +453,7 @@ SUB SPK_Init()
     ' the locus table's (low, as at a closure); F2 and F3 are pulled toward the vowel by SPK_TrPull!.
     SUB SPK_TrLocusKnot(tlI AS INTEGER, tlPos AS LONG, tlC AS INTEGER, tlV AS INTEGER)
         DIM tlLo AS INTEGER, tlA AS SINGLE
-        tlLo = SPK_Locus%(tlC) : tlA = SPK_TrPull!(tlLo)
+        tlLo = SPK_Locus%(tlC) : tlA = SPK_TrPull!(tlC)
         spkTrKp(tlI) = tlPos : spkTrKl(tlI) = -1
         spkTrKf(tlI, 0) = spkF1(tlLo)
         spkTrKf(tlI, 1) = spkF2(tlLo) + tlA * (spkTrKf(tlV, 1) - spkF2(tlLo))
@@ -938,7 +941,7 @@ SUB SPK_Init()
     ' ============================================================
     SUB SPK_BuildWave(phoneID AS INTEGER, stress AS INTEGER)
         DIM bwJ AS INTEGER, bwLv AS INTEGER, bwVar AS INTEGER, bwSrc AS INTEGER, bwNx AS INTEGER, bwLo AS INTEGER
-        DIM bwDur AS LONG, bwGl AS LONG, bwF0 AS SINGLE, bwGainWas AS SINGLE, bwPrevRel AS INTEGER
+        DIM bwDur AS LONG, bwGl AS LONG, bwGlMax AS LONG, bwGlPtk AS LONG, bwF0 AS SINGLE, bwGainWas AS SINGLE, bwPrevRel AS INTEGER
 
         bwPrevRel = spkPrRel : spkPrRel = 0 : spkPrOn = 0 : spkTrOn = 0
         bwVar = 0 : IF spkFx(SPK_FX_HB) THEN bwVar = 1
@@ -950,7 +953,9 @@ SUB SPK_Init()
         bwGainWas = spkGainB : spkStepPrev = spkWaveStep
         IF spkPhoneIdx + 1 < spkPhoneCount THEN bwNx = spkPhones(spkPhoneIdx + 1) ELSE bwNx = SPK_SIL
         bwDur = SPK_PhoneDur&(phoneID, stress)
-        bwGl = spkGLIDE : IF bwGl > bwDur \ 2 THEN bwGl = bwDur \ 2
+        bwGlMax = spkGLIDE : IF spkProto(SPK_PR_TR) AND spkFx(SPK_FX_GL) THEN bwGlMax = CLNG(spkGLIDE * SPK_TR_GLIDE)
+        bwGl = bwGlMax : IF bwGl > bwDur \ 2 THEN bwGl = bwDur \ 2
+        bwGlPtk = spkGLIDE : IF bwGlPtk > bwDur \ 2 THEN bwGlPtk = bwDur \ 2   ' #452: next to P T K the glide keeps its length (their place cue)
 
         spkFadeIn = -1 : spkFadeOut = -1 : spkGlIn = 0 : spkGlOut = 0
         spkGainB = SPK_Gain!(phoneID)
@@ -975,8 +980,9 @@ SUB SPK_Init()
             END IF
             IF bwSrc THEN
                 spkGlIn = bwGl
+                IF spkPrevPhoneID = SPK_P OR spkPrevPhoneID = SPK_T OR spkPrevPhoneID = SPK_K THEN spkGlIn = bwGlPtk
                 IF spkFx(SPK_FX_NL) AND (spkPrevPhoneID = SPK_L OR spkPrevPhoneID = SPK_R OR spkPrevPhoneID = SPK_W OR spkPrevPhoneID = SPK_YW) THEN
-                    spkGlIn = CLNG(spkPk(SPK_PK_LIQ) * spkGLIDE) : IF spkGlIn > bwDur \ 2 THEN spkGlIn = bwDur \ 2
+                    spkGlIn = CLNG(spkPk(SPK_PK_LIQ) * bwGlMax) : IF spkGlIn > bwDur \ 2 THEN spkGlIn = bwDur \ 2
                 END IF
             END IF
             IF SPK_IsSon%(spkPrevPhoneID) OR spkPrevPhoneID = SPK_B OR spkPrevPhoneID = SPK_D OR spkPrevPhoneID = SPK_G THEN
@@ -990,6 +996,7 @@ SUB SPK_Init()
                 IF bwLo >= 0 THEN
                     FOR bwJ = 0 TO SPK_WAVE_LEN - 1 : spkWaveNext(bwJ) = spkWaveLib(bwVar, bwLo, bwLv, bwJ) : NEXT bwJ
                     spkGlOut = bwGl
+                    IF bwNx = SPK_P OR bwNx = SPK_T OR bwNx = SPK_K THEN spkGlOut = bwGlPtk
                 END IF
             END IF
         ELSE

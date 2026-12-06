@@ -2,7 +2,8 @@
 '
 ' The switch is off by default and in the shipped speech.ini, loads from a proto_formant_transitions key
 ' and is saved back. With it on (and glides on) a line sounds different but lasts as long; with glides off
-' it changes nothing. A vowel after T moves its F2 from the alveolar onset up to IY's in steps, and a
+' it changes nothing. With it on, glides are half as long except next to P T K. A vowel after T moves its F2
+' from the alveolar locus (P T K are not pulled toward the vowel) up to IY's in steps, and a
 ' B D G release from the onset into the vowel. A table half way between two F2s has one peak in the
 ' middle, where a 50/50 crossfade of the two end tables has two at the ends. A long line never plans
 ' more keyframes than the arrays hold.
@@ -124,14 +125,33 @@ spkProto(SPK_PR_TR) = -1
 SPK_SayPhones "T IY1"
 ST_PlayInto SPK_IY
 ST_Assert spkTrOn And spkTrN > 2, "IY after T glides in through keyframes (" + Str$(spkTrN) + ")"
+ST_Assert spkGlIn = spkGLIDE, "over the shipped glide length next to P T K (" + Str$(spkGlIn) + " samples)"
 stOk = -1
 For stI = 1 To spkTrN - 1
     If spkTrF(stI, 1) < spkTrF(stI - 1, 1) Or spkTrPos(stI) < spkTrPos(stI - 1) Then stOk = 0
 Next stI
 ST_Assert stOk, "F2 rises step by step, in time order"
-ST_Assert Abs(spkTrF(0, 1) - (spkF2(SPK_D) + SPK_TrPull!(SPK_D) * (spkF2(SPK_IY) - spkF2(SPK_D)))) < 1, "from the alveolar onset pulled toward IY (" + Str$(spkTrF(0, 1)) + " Hz)"
+ST_Assert spkTrF(0, 1) = spkF2(SPK_D) And spkTrF(0, 2) = spkF3(SPK_D), "from the alveolar locus itself: a voiceless stop is not pulled toward the vowel (" + Str$(spkTrF(0, 1)) + " Hz)"
 ST_Assert spkTrF(0, 0) = spkF1(SPK_D), "F1 starts at the locus's"
 ST_Assert spkTrF(spkTrN - 1, 1) = spkF2(SPK_IY) And spkTrLib(spkTrN - 1) = SPK_IY, "and ends on IY's own table"
+ST_Assert SPK_TrPull!(SPK_P) = 0 And SPK_TrPull!(SPK_T) = 0 And SPK_TrPull!(SPK_K) = 0, "P T K are never pulled"
+
+SPK_SayPhones "S IY1 Z"
+ST_PlayInto SPK_IY
+ST_Assert spkTrOn And spkGlIn = CLNG(spkGLIDE * SPK_TR_GLIDE) And spkGlOut = spkGlIn, "next to other consonants the glides are" + Str$(SPK_TR_GLIDE) + " of the shipped length (" + Str$(spkGlIn) + " of" + Str$(spkGLIDE) + " samples)"
+
+SPK_SayPhones "IY1 K"
+ST_PlayInto SPK_IY
+ST_Assert spkTrOn And spkTrF(spkTrN - 1, 1) = spkF2(SPK_G), "IY glides out to K's velar locus unmoved (" + Str$(spkTrF(spkTrN - 1, 1)) + " Hz)"
+
+SPK_SayPhones "D IY1"
+ST_PlayInto SPK_D
+ST_Assert spkPrRel And spkTrOn, "a D release into IY glides through keyframes"
+ST_Assert Abs(spkTrF(0, 1) - (spkF2(SPK_D) + SPK_TrPull!(SPK_D) * (spkF2(SPK_IY) - spkF2(SPK_D)))) < 1, "from the alveolar onset pulled toward IY (" + Str$(spkTrF(0, 1)) + " Hz)"
+
+SPK_SayPhones "B IY1"
+ST_PlayInto SPK_B
+ST_Assert SPK_TrPull!(SPK_B) < 0.8 And Abs(spkTrF(0, 1) - (spkF2(SPK_B) + SPK_TrPull!(SPK_B) * (spkF2(SPK_IY) - spkF2(SPK_B)))) < 1, "a B onset is pulled" + Str$(SPK_TrPull!(SPK_B)) + " of the way toward IY (" + Str$(spkTrF(0, 1)) + " Hz)"
 
 SPK_SayPhones "G UW1"
 ST_PlayInto SPK_G
@@ -139,6 +159,9 @@ ST_Assert spkPrRel And spkTrOn, "a G release into UW glides through keyframes"
 ST_Assert spkTrF(0, 1) < spkF2(SPK_G) - 500, "from a velar onset backed toward UW (" + Str$(spkTrF(0, 1)) + " Hz, G's locus" + Str$(spkF2(SPK_G)) + ")"
 ST_Assert spkTrPos(0) = spkRelAt, "starting at the release"
 spkProto(SPK_PR_TR) = 0
+SPK_SayPhones "T IY1"
+ST_PlayInto SPK_IY
+ST_Assert spkTrOn = 0 And spkGlIn = spkGLIDE, "off: the shipped glide length (" + Str$(spkGlIn) + " samples)"
 
 Print "--- one moving peak ---"
 spkTrVar = 1 : spkTrLv = 3

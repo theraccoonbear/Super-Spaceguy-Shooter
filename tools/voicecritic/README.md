@@ -149,4 +149,4 @@ aspiration prototypes on, so every file in `experiments/447/` sets all four `pro
 renders the voice the sweep measured; `experiments/453/previous-voice.ini` is the voice from before #453.
 `experiments/452/transitions.ini` is the shipped voice with formant transitions on (#452), and its
 `glide-*.formants.ini` files the glide lengths it was tuned over (`--formants`, with `--prosody
-transitions.ini`).
+transitions.ini`). They were tuned before transitions halved the glide (`SPK_TR_GLIDE`), so with the current code each renders at half the length its name gives (full length next to P T K).
