@@ -87,7 +87,7 @@ For spI = 0 To SPK_PR_N - 1
     If spkProto(spI) <> spkPrDef(spI) Then spSame = 0 : Print "      "; SPK_PrKey$(spI); " ini"; spkProto(spI); " default"; spkPrDef(spI)
 Next spI
 SP_Assert spSame, "it holds the defaults SPK_Init sets (tests and the game hear the same voice)"
-SP_Assert spkProto(SPK_PR_HH) And spkProto(SPK_PR_BDG) And spkProto(SPK_PR_ASP) And spkProto(SPK_PR_NAS) = 0 And spkProto(SPK_PR_TR) = 0, "HH, B D G and P T K consonant sources on, N NG and formant transitions off (#453, #452)"
+SP_Assert spkProto(SPK_PR_HH) And spkProto(SPK_PR_BDG) And spkProto(SPK_PR_ASP) And spkProto(SPK_PR_NAS) = 0 And spkProto(SPK_PR_TR) <> 0, "HH, B D G, P T K and formant transitions on, N NG off (#453, #452, #460)"
 SP_Assert SPK_ProsodyLoad%("proto_hh_vowel=0") And spkProto(SPK_PR_HH) = 0 And spkProto(SPK_PR_BDG) = spkPrDef(SPK_PR_BDG), "a proto_* key switches its source off, a missing one is its default"
 SP_Assert SPK_ProsodyLoad%("final_fall_semitones=99") = 0 And spkPk(SPK_PK_FALL) = spkPkDef(SPK_PK_FALL), "an out-of-range value is refused and the knobs are kept"
 SP_Assert SPK_ProsodyLoad%("accent_semitones=3") And spkPk(SPK_PK_ACC) = 3 And spkPk(SPK_PK_FALL) = spkPkDef(SPK_PK_FALL), "a key overrides its knob, a missing key is its default"
