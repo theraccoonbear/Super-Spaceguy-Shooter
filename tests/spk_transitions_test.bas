@@ -1,6 +1,6 @@
 ' spk_transitions_test.bas -- formant transitions (#452, proto_formant_transitions)
 '
-' The switch is off by default and in the shipped speech.ini, loads from a proto_formant_transitions key
+' The switch is on by default and in the shipped speech.ini, loads from a proto_formant_transitions key
 ' and is saved back. With it on (and glides on) a line sounds different but lasts as long; with glides off
 ' it changes nothing. With it on, glides are half as long except next to P T K. A vowel after T moves its F2
 ' from the alveolar locus (P T K are not pulled toward the vowel) up to IY's in steps, and a
@@ -90,19 +90,25 @@ Dim stK As Integer, stBestK As Integer, stBest As Single, stA(1 To 40) As Single
 Dim stMid(1 To 40) As Single, stX As Single
 
 Print "--- switch ---"
-ST_Assert spkPrDef(SPK_PR_TR) = 0 And spkProto(SPK_PR_TR) = 0, "off by default"
+ST_Assert spkPrDef(SPK_PR_TR) <> 0 And spkProto(SPK_PR_TR) <> 0, "on by default (#460)"
 ST_Assert SPK_PrKey$(SPK_PR_TR) = "proto_formant_transitions", "its speech.ini key is proto_formant_transitions"
 stOk = SPK_ProsodyLoad%(_EMBEDDED$("CFGSPEECH"))
-ST_Assert stOk And spkProto(SPK_PR_TR) = 0, "the shipped speech.ini has it off"
-ST_Assert InStr(_EMBEDDED$("CFGSPEECH"), "proto_formant_transitions=0") > 0, "and says so"
+ST_Assert stOk And spkProto(SPK_PR_TR) <> 0, "the shipped speech.ini has it on"
+ST_Assert InStr(_EMBEDDED$("CFGSPEECH"), "proto_formant_transitions=1") > 0, "and says so"
+stOk = SPK_ProsodyLoad%("proto_formant_transitions=0")
+ST_Assert stOk And spkProto(SPK_PR_TR) = 0 And spkProto(SPK_PR_HH) = spkPrDef(SPK_PR_HH), "proto_formant_transitions=0 turns it off, other switches keep their defaults"
 stOk = SPK_ProsodyLoad%("proto_formant_transitions=1")
-ST_Assert stOk And spkProto(SPK_PR_TR) <> 0 And spkProto(SPK_PR_HH) = spkPrDef(SPK_PR_HH), "proto_formant_transitions=1 turns it on, other switches keep their defaults"
+ST_Assert stOk And spkProto(SPK_PR_TR) <> 0 And spkProto(SPK_PR_HH) = spkPrDef(SPK_PR_HH), "proto_formant_transitions=1 is on, other switches keep their defaults"
 stSave = SPK_ProsodySave$("")
-ST_Assert InStr(stSave, "proto_formant_transitions=1") > 0, "saved as proto_formant_transitions=1 when on"
+ST_Assert InStr(stSave, "proto_formant_transitions") = 0, "left out of a save from an empty file while at its default"
+stOk = SPK_ProsodyLoad%("proto_formant_transitions=0")
+stSave = SPK_ProsodySave$("")
+ST_Assert InStr(stSave, "proto_formant_transitions=0") > 0, "saved as proto_formant_transitions=0 when off"
 ST_Assert SPK_ProsodyLoad%("proto_formant_transitions=2") = 0, "a value other than 0 or 1 is refused"
 
 Print "--- rendering ---"
 stOk = SPK_ProsodyLoad%(_EMBEDDED$("CFGSPEECH"))
+spkProto(SPK_PR_TR) = 0
 ST_Render "D IY1 | B UW1 | N AA1 M | AY1 L | W EH1 L", 0
 stLenOff = stLen : stSumOff = stSum : stPeakOff = stPeak
 ST_Assert stMaxN = 0, "off: no phoneme plans keyframes"
