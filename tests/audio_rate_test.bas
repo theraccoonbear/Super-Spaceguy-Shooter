@@ -8,7 +8,7 @@
 ' bit for bit at 48000 Hz. The two speech lines are rendered twice: with every clarity feature off
 ' (speechNatural, speechFast) and with all of them on (speechClear, speechClearFast), the consonant sources
 ' (#453) off in both; all four were re-captured when the tuned tables of #449 were adopted. speechShipped is the second line in the shipped
-' voice (SPK_Init's switches, natural speed), added with #453 and re-recorded with the formant transitions of #460. The hashes are only compared on Linux (_OS$ also reports [LINUX] on macOS, hence the [MAC check): sin and exp round differently in the Windows and macOS math libraries,
+' voice (SPK_Init's switches, natural speed), added with #453 and re-recorded with the formant transitions of #460 and the K fix of #461. The hashes are only compared on Linux (_OS$ also reports [LINUX] on macOS, hence the [MAC check): sin and exp round differently in the Windows and macOS math libraries,
 ' so the lengths and the rate-to-rate checks are all that run there.
 '
 ' At 44100, 96000 and 192000 Hz the same renders must last as long (within a sample), sound at the
@@ -401,4 +401,4 @@ GoldenTable:
     Data "speechFast", 167406, 3002427260
     Data "speechClear", 569058, 3366211953
     Data "speechClearFast", 167406, 2812541866
-    Data "speechShipped", 339504, 2930116380
+    Data "speechShipped", 339504, 3984576138
