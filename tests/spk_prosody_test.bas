@@ -3,7 +3,8 @@
 ' Pitch is per word: flat inside a word, so it only changes at a word boundary. A sentence ends on
 ' a fall, a comma or question on a lift, at most accents_per_phrase words of a clause are raised,
 ' every pitch sits on the step grid inside the tables' range, and no knob changes a duration.
-' The shipped speech.ini holds the defaults SPK_Init sets, and an out-of-range value is refused.
+' The shipped speech.ini holds the defaults SPK_Init sets (knobs and consonant sources), and an out-of-range
+' value is refused.
 '
 ' Build: ./tools/buildqb tests/spk_prosody_test.bas
 ' Run:   ./builds/spk_prosody_test    (exit 0 = pass, exit 1 = any failure)
@@ -82,7 +83,12 @@ spSame = -1
 For spI = 0 To SPK_PK_N - 1
     If spkPk(spI) <> spkPkDef(spI) Then spSame = 0 : Print "      "; spkPkKey(spI); " ini"; spkPk(spI); " default"; spkPkDef(spI)
 Next spI
+For spI = 0 To SPK_PR_N - 1
+    If spkProto(spI) <> spkPrDef(spI) Then spSame = 0 : Print "      "; SPK_PrKey$(spI); " ini"; spkProto(spI); " default"; spkPrDef(spI)
+Next spI
 SP_Assert spSame, "it holds the defaults SPK_Init sets (tests and the game hear the same voice)"
+SP_Assert spkProto(SPK_PR_HH) And spkProto(SPK_PR_BDG) And spkProto(SPK_PR_ASP) And spkProto(SPK_PR_NAS) = 0, "HH, B D G and P T K consonant sources on, N NG off (#453)"
+SP_Assert SPK_ProsodyLoad%("proto_hh_vowel=0") And spkProto(SPK_PR_HH) = 0 And spkProto(SPK_PR_BDG) = spkPrDef(SPK_PR_BDG), "a proto_* key switches its source off, a missing one is its default"
 SP_Assert SPK_ProsodyLoad%("final_fall_semitones=99") = 0 And spkPk(SPK_PK_FALL) = spkPkDef(SPK_PK_FALL), "an out-of-range value is refused and the knobs are kept"
 SP_Assert SPK_ProsodyLoad%("accent_semitones=3") And spkPk(SPK_PK_ACC) = 3 And spkPk(SPK_PK_FALL) = spkPkDef(SPK_PK_FALL), "a key overrides its knob, a missing key is its default"
 spOk = SPK_ProsodyLoad%(_EMBEDDED$("CFGSPEECH"))

@@ -5,8 +5,8 @@
 '                                 spkCfgErr on an unknown or out-of-range value (defaults kept)
 '   out$ = SPK_ProsodySave$(src$) src$ with every knob and feature switch rewritten to its current
 '                                 value in place (comments and layout stay; a missing key is appended)
-'   SPK_PrKey$(p), SPK_PrName$(p), SPK_PrDesc$(p)   the prototype switches spkProto (#447): proto_* keys,
-'                                 off when missing, and appended on save only when on
+'   SPK_PrKey$(p), SPK_PrName$(p), SPK_PrDesc$(p)   the consonant-source switches spkProto (#447, #453): proto_* keys,
+'                                 SPK_Init's default (spkPrDef) when missing, and appended on save only when not the default
 '   SPK_PkName$(k), SPK_PkDesc$(k), SPK_FxName$(f), SPK_FxDesc$(f)   full names and one-line help
 '   SPK_Num$(v)                   a value as short text (at most two decimals)
 '   SPK_PkInactive$(k)            "" or the reason knob k has no effect under the current switches and knobs
@@ -83,7 +83,7 @@ Function SPK_FxDesc$ (spyF As Integer)
     End Select
 End Function
 
-' The speech.ini key of prototype switch spkProto(sprP) (#447: dev-only experiments, off unless set)
+' The speech.ini key of consonant-source switch spkProto(sprP) (#447, #453)
 Function SPK_PrKey$ (sprP As Integer)
     Select Case sprP
         Case SPK_PR_HH: SPK_PrKey$ = "proto_hh_vowel"
@@ -106,10 +106,10 @@ End Function
 
 Function SPK_PrDesc$ (spuP As Integer)
     Select Case spuP
-        Case SPK_PR_HH: SPK_PrDesc$ = "HH is the next vowel whispered (dev only, #447)"
-        Case SPK_PR_BDG: SPK_PrDesc$ = "B D G glide into the vowel at release (dev only)"
-        Case SPK_PR_ASP: SPK_PrDesc$ = "P T K aspiration shaped by the next vowel (dev only)"
-        Case SPK_PR_NAS: SPK_PrDesc$ = "N NG murmur keeps more F2 than M (dev only)"
+        Case SPK_PR_HH: SPK_PrDesc$ = "HH is the next vowel whispered (#447)"
+        Case SPK_PR_BDG: SPK_PrDesc$ = "B D G glide into the vowel at release"
+        Case SPK_PR_ASP: SPK_PrDesc$ = "P T K aspiration shaped by the next vowel"
+        Case SPK_PR_NAS: SPK_PrDesc$ = "N NG murmur keeps more F2 than M (off: worse)"
         Case Else: SPK_PrDesc$ = ""
     End Select
 End Function
@@ -174,6 +174,7 @@ Function SPK_ProsodyLoad% (splSrc As String)
         End If
     Next splI
     For splI = 0 To SPK_PR_N - 1
+        splPr(splI) = spkPrDef(splI)
         splTxt = CFG_Get$(splStore, SPK_PrKey$(splI))
         If Len(splTxt) > 0 Then
             If splTxt <> "0" And splTxt <> "1" Then
@@ -201,6 +202,13 @@ Function SPK_IniLine$ (spiI As Integer)
     End If
 End Function
 
+' -1 when slot sidI is a consonant-source switch at its SPK_Init default (knobs and features are never left out)
+Function SPK_IniDefault% (sidI As Integer)
+    SPK_IniDefault% = 0
+    If sidI < SPK_PK_N + SPK_FX_N Then Exit Function
+    If spkProto(sidI - SPK_PK_N - SPK_FX_N) = spkPrDef(sidI - SPK_PK_N - SPK_FX_N) Then SPK_IniDefault% = -1
+End Function
+
 Function SPK_ProsodySave$ (spsSrc As String)
     Dim spsP As Long, spsQ As Long, spsL As String, spsT As String, spsE As Integer, spsI As Integer
     Dim spsOut As String, spsKey As String, spsCr As String, spsDone(0 To SPK_PK_N + SPK_FX_N + SPK_PR_N - 1) As Integer
@@ -225,9 +233,9 @@ Function SPK_ProsodySave$ (spsSrc As String)
         End If
         spsOut = spsOut + spsL + spsCr + Chr$(10)
     Loop
-    ' a prototype switch that is off and not in the file stays out of it
+    ' a consonant-source switch at its SPK_Init default and not in the file stays out of it
     For spsI = 0 To SPK_PK_N + SPK_FX_N + SPK_PR_N - 1
-        If spsDone(spsI) = 0 And (spsI < SPK_PK_N + SPK_FX_N Or Right$(SPK_IniLine$(spsI), 2) = "=1") Then spsOut = spsOut + SPK_IniLine$(spsI) + Chr$(10)
+        If spsDone(spsI) = 0 And SPK_IniDefault%(spsI) = 0 Then spsOut = spsOut + SPK_IniLine$(spsI) + Chr$(10)
     Next spsI
     SPK_ProsodySave$ = spsOut
 End Function
