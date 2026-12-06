@@ -88,6 +88,8 @@ The per-phoneme work (table copies, resonator and low-pass coefficients, glide p
 ```basic
 SPK_Init                          ' once at startup: builds wavetables, loads the dictionary
 SPK_Say text$                     ' queue text for speech (text$ must come from gametext.txt)
+SPK_SayPhones ph$                ' queue raw ARPAbet ("B IH1 T | B EH1 T ."), no dictionary; for tuning and tests
+SPK_FormantsLoadFile%(path$)      ' lay a formants ini over the shipped tables, rebuilding only what changed
 SPK_SetPreset level               ' narration speed preset: 1 SLOW, 2 NORMAL, 3 FAST
 SPK_SetSpeed k                    ' raw speed factor (1.0 = natural table)
 SPK_QueueSamples&()               ' samples the queued utterance will take at the current speed
@@ -113,14 +115,14 @@ The synthesizer (`spkPhoneIdx` / `spkSamplePos`) runs as fast as the audio devic
 - **Coverage is closed-world by design.** Anything not baked into `speech_dict.txt` gets spelled out letter-by-letter. Jarring, but deliberate as a fail-safe rather than silence. The real fix for a bad-sounding word is always adding it to `assets/custom_words.txt` and re-baking, not special-casing it in code.
 - **`bake_speech_dict`'s text-processing pre-pass must stay in sync with `SPK_Say`'s.** If one strips a character the other doesn't, words that look identical at bake time and runtime can end up mismatched.
 - **Single active utterance.** `SPK_Say` resets the phoneme queue. Calling it again before `SPK_IsPlaying%()` returns 0 cuts off whatever was still being said.
-- **Formant/duration tables are hand-tuned constants** (Peterson & Barney 1952 for vowels, Klatt 1980 approximations for consonants) baked directly into `SPK_Init`. Adjusting voice quality means editing those tables; there's no runtime configuration.
+- **Formant, duration and level tables are data** (#440): `assets/config/speech_formants.ini` (Peterson & Barney 1952 for vowels, Klatt 1980 approximations for consonants), embedded as `SPKFORMANTS` in every program that includes `speech.bas` and read by `SPK_Init`, which refuses a file missing a key (`spkFmErr`). Values are kept as Double, the type of the literals they replaced, so the shipped file is the voice from before bit for bit. For tuning, `SPK_FormantsLoad%(text)` / `SPK_FormantsLoadFile%(path)` lay an override over the shipped values (a key left out keeps its shipped value) and rebuild only the wavetables of phonemes whose formants changed (`SPK_BuildPhoneWaves`; all of them for a `table.*` or `L.notch*` change). A few legacy-only constants (the features-off closure fractions and noise levels) stay in the code.
 
 ## Testing in isolation
 
-There is no dedicated automated test for the synthesis path itself. The closest thing is `bake_speech_dict`'s build-time failure on missing pronunciations, which catches the most common real bug (new dialogue text with a word that can't be pronounced) before it ships. Run it after any `gametext.txt`/`gamevalues.ini` change:
+`tests/audio_rate_test.bas` hashes two rendered lines with every clarity feature on and off, so any change to the synthesis path that alters a sample fails it. `tests/spk_formants_test.bas` covers the tables-as-data loader and the per-phoneme rebuild, `tests/spk_sayphones_test.bas` `SPK_SayPhones`. For judging intelligibility there is the offline voice critic (`tools/voicecritic`, `tools/dev critic`), which renders lines with `tools/voicerender.bas` and scores them with a phoneme recognizer. The build-time check is `bake_speech_dict`, which fails on a missing pronunciation and so catches the most common real bug (new dialogue text with a word that can't be pronounced) before it ships. Run it after any `gametext.txt`/`gamevalues.ini` change:
 
 ```bash
 bash tools/bake_speech_dict
 ```
 
-Beyond that, verify audibly: build and run the game, trigger a crawl or callout, and listen. If you're changing formant/duration tables or coarticulation logic, there's no substitute for listening to the result.
+Finally, verify audibly: build and run the game, trigger a crawl or callout, and listen. If you're changing formant/duration tables or coarticulation logic, there's no substitute for listening to the result.

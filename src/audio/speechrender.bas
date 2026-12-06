@@ -8,7 +8,8 @@
 '   TUNE_Next!                the next playback sample (silence once stopped); moves the playhead, wraps the loop
 '   TUNE_Scrub secs!, TUNE_SetLoopStart, TUNE_SetLoopEnd   playhead and loop arithmetic
 '
-' Rendering replaces the queued utterance (SPK_Say), sets the speed to the preset, puts spkHold at 0
+' Rendering replaces the queued utterance (SPK_Say; a line starting with / is ARPAbet for SPK_SayPhones,
+' e.g. "/B IH1 T | B EH1 T"), sets the speed to the preset, puts spkHold at 0
 ' and spkTimeScale at 1, reseeds the shared RNG (RNG_Seed TUNE_SEED, so a render is repeatable: the
 ' voice noise comes from the seeded stream) and clears the two synth carry-overs from the line before
 ' it (spkWaveStep, spkGainB). It leaves spkPk and spkFx (the settings) alone. The game never calls it.
@@ -36,7 +37,7 @@ Dim Shared tnLineTxt(0 To TUNE_MAX_LINES - 1) As String
 Sub TUNE_Render (tnrText As String, tnrPreset As Integer)
     Dim tnrI As Integer, tnrAt As Long, tnrOff(0 To SPK_PHONE_MAX) As Long
     spkHold = 0 : spkTimeScale = 1
-    SPK_Say tnrText
+    If Left$(tnrText, 1) = "/" Then SPK_SayPhones Mid$(tnrText, 2) Else SPK_Say tnrText
     SPK_SetPreset tnrPreset
     tnrAt = 0
     For tnrI = 0 To spkPhoneCount - 1

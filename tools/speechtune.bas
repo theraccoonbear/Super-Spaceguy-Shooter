@@ -7,11 +7,17 @@
 ' assets/config/speech.ini, R reads them back.
 '
 ' Keys: Up/Down (or Tab) pick a setting, Left/Right change it (off/on, Slow/Normal/Fast), , . scrub 1 s
-' (< > 0.25 s), PgUp/PgDn change line, Space play/pause, Enter restart, [ ] L loop, T type a line, S, R, Q.
+' (< > 0.25 s), PgUp/PgDn change line, Space play/pause, Enter restart, [ ] L loop, T type a line, S, R, Q,
+' A shipped tables / candidate.
+'
+' --formants <ini> lays a candidate speech_formants.ini over the shipped tables (a tuning run's output,
+' tools/dev critic tune, #440) and --prosody <ini> reads a candidate speech.ini; the tool starts on the
+' candidate and A switches to the shipped voice and back, re-rendering the line. While the candidate
+' prosody is active, S and R act on that file instead of assets/config/speech.ini.
 ' A setting row that has no effect under the current switches is drawn dim (SPK_PkInactive$).
 '
 ' Build: tools/buildqb tools/speechtune.bas   (in the container: tools/dev speechtune builds and opens it)
-' Run:   builds/speechtune                    (from the repo root: it finds assets/config/speech.ini there)
+' Run:   builds/speechtune [--formants <ini>] [--prosody <ini>]   (from the repo root: it finds assets/config/speech.ini there)
 Option _Explicit
 '$INCLUDE:'../src/sys/failfast.bi'
 
@@ -21,6 +27,7 @@ Option _Explicit
 '$INCLUDE:'../src/sys/dims.bas'
 
 $EMBED:'assets/speech_dict.txt':'SPEECHDICT'
+$EMBED:'assets/config/speech_formants.ini':'SPKFORMANTS'
 $EMBED:'assets/gametext.txt':'GAMETEXT'
 $EMBED:'assets/gamevalues.ini':'GAMEVALUES'
 
@@ -62,6 +69,7 @@ Dim Shared tkQuit As Integer
 Dim Shared tkCol(0 To 9) As Long
 
 Dim Shared tkMain As Long, tkWantSave As Integer
+Dim Shared tkFmPath As String, tkPrPath As String, tkCand As Integer   ' candidate files (#440); tkCand: in use
 Dim tkArgs As String, tkShot As String, tkP As Integer, tkI As Integer
 tkMain = _NewImage(TK_W, TK_H, 32)
 Screen tkMain
@@ -85,7 +93,9 @@ GTEXT_Load _EMBEDDED$("GAMETEXT")
 TUNE_LoadLines
 tkPreset = 2
 tkSel = SPK_PK_FALL
-TK_Reload
+tkFmPath = TK_ArgPath$("--formants")
+tkPrPath = TK_ArgPath$("--prosody")
+If Len(tkFmPath) > 0 Or Len(tkPrPath) > 0 Then TK_UseCand -1 Else TK_Reload
 If tnLineN > 0 Then TK_PickLine 0 Else TK_Custom "NO LINES"
 _KeyClear
 tkArgs = Command$
@@ -110,7 +120,7 @@ Do
     If tkWantSave Then
         tkWantSave = 0
         GoSub tkDoSave
-        If tkIoFail Then TK_Say "Could not write " + TK_INI Else TK_Say "Saved " + TK_INI
+        If tkIoFail Then TK_Say "Could not write " + TK_IniName$ Else TK_Say "Saved " + TK_IniName$
     End If
     If tkQuit Then Exit Do
     TK_Feed
@@ -160,12 +170,48 @@ End Sub
 
 Function TK_IniPath$ ()
     Dim tipA As String
+    If tkCand And Len(tkPrPath) > 0 Then
+        If _FileExists(tkPrPath) Then TK_IniPath$ = tkPrPath Else TK_IniPath$ = ""
+        Exit Function
+    End If
     tipA = _StartDir$ + "/" + TK_INI
     If _FileExists(tipA) Then TK_IniPath$ = tipA : Exit Function
     tipA = _Cwd$ + "/../" + TK_INI
     If _FileExists(tipA) Then TK_IniPath$ = tipA : Exit Function
     TK_IniPath$ = ""
 End Function
+
+Function TK_IniName$ ()
+    If tkCand And Len(tkPrPath) > 0 Then TK_IniName$ = tkPrPath Else TK_IniName$ = TK_INI
+End Function
+
+' The path after a command-line option, relative to the directory the tool was started in; "" if absent.
+Function TK_ArgPath$ (tapOpt As String)
+    Dim tapA As String, tapP As Integer
+    tapA = Command$ + " "
+    tapP = InStr(tapA, tapOpt + " ")
+    If tapP = 0 Then Exit Function
+    tapA = LTrim$(Mid$(tapA, tapP + Len(tapOpt) + 1))
+    tapA = Left$(tapA, InStr(tapA, " ") - 1)
+    If Len(tapA) > 0 And Left$(tapA, 1) <> "/" Then tapA = _StartDir$ + "/" + tapA
+    TK_ArgPath$ = tapA
+End Function
+
+' Switch between the shipped tables and speech.ini (tuOn = 0) and the candidate files (tuOn <> 0), and re-render.
+Sub TK_UseCand (tuOn As Integer)
+    Dim tuOk As Integer, tuMsg As String
+    tkCand = tuOn
+    tuMsg = ""
+    If Len(tkFmPath) > 0 Then
+        If tkCand Then tuOk = SPK_FormantsLoadFile%(tkFmPath) Else tuOk = SPK_FormantsLoad%("")
+        If tuOk = 0 Then tuMsg = "Candidate refused: " + spkFmErr : tkCand = 0 : tuOk = SPK_FormantsLoad%("")
+    End If
+    If Len(tkPrPath) > 0 Or Len(tkText) = 0 Then TK_Reload Else TK_Rerender
+    If Len(tuMsg) = 0 Then
+        If tkCand Then tuMsg = "Candidate voice (A: shipped)" Else tuMsg = "Shipped voice (A: candidate)"
+    End If
+    TK_Say tuMsg
+End Sub
 
 Sub TK_Rerender
     TUNE_RenderKeep tkText, tkPreset
@@ -175,9 +221,9 @@ Sub TK_Reload
     Dim trP As String
     trP = TK_IniPath$
     If trP = "" Then
-        TK_Say "speech.ini not found: run from the repo root"
+        TK_Say TK_IniName$ + " not found: run from the repo root"
     ElseIf SPK_ProsodyLoad%(_ReadFile$(trP)) Then
-        TK_Say "Reloaded " + TK_INI
+        TK_Say "Reloaded " + TK_IniName$
     Else
         TK_Say spkCfgErr
     End If
@@ -187,7 +233,7 @@ End Sub
 Sub TK_Save
     Dim tsvP As String
     tsvP = TK_IniPath$
-    If tsvP = "" Then TK_Say "speech.ini not found: run from the repo root" : Exit Sub
+    If tsvP = "" Then TK_Say TK_IniName$ + " not found: run from the repo root" : Exit Sub
     tkIoPath = tsvP
     tkIoText = SPK_ProsodySave$(_ReadFile$(tsvP))
     tkWantSave = -1
@@ -270,6 +316,9 @@ Sub TK_Keys
     If TK_Press%(20736, 17, 0) Then TK_Step 1
     If TK_Press%(115, 18, 0) Then TK_Save
     If TK_Press%(114, 19, 0) Then TK_Reload
+    If TK_Press%(97, 21, 0) Then
+        If Len(tkFmPath) > 0 Or Len(tkPrPath) > 0 Then TK_UseCand (tkCand = 0) Else TK_Say "No candidate: start with --formants <ini> and/or --prosody <ini>"
+    End If
     If TK_Press%(116, 20, 0) Then
         tkEntering = -1 : tkEntry = tkCustom
         _KeyClear
@@ -424,6 +473,10 @@ Sub TK_Draw
         tdHead = "Typed line"
     End If
     TK_Text 24, 10, tdHead, tkCol(3)
+    If Len(tkFmPath) > 0 Or Len(tkPrPath) > 0 Then
+        If tkCand Then tdHead = "Voice: CANDIDATE" Else tdHead = "Voice: shipped"
+        TK_Text TK_W - 24 - 8 * Len(tdHead), 10, tdHead, tkCol(4)
+    End If
     If tkEntering Then
         TK_Text 24, 30, "Type a line, Enter speaks it, Esc cancels:", tkCol(4)
         TK_Wrapped 24, 48, tkEntry + "_", 110, 3, tkCol(2)
@@ -513,6 +566,7 @@ Sub TK_Draw
     TK_Text 24, 598, "Space play/pause   Enter restart   , . scrub 1 s (Shift: 0.25 s)   [ ] loop start/end   L loop on/off", tkCol(3)
     TK_Text 24, 614, "Up/Down pick a setting (or Tab)   Left/Right change it (off/on, Slow/Normal/Fast)   PgUp/PgDn line   T type a line", tkCol(3)
     TK_Text 24, 630, "Dim rows have no effect with the current switches   S save speech.ini   R reload speech.ini   Esc quit", tkCol(3)
+    TK_Text 24, 646, "A shipped voice / candidate (--formants, --prosody: a tools/dev critic tune run)", tkCol(3)
 End Sub
 
 ' After typing, keys still held (Enter, Esc) must be let go before they act as commands.

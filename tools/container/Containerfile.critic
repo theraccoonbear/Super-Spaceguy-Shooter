@@ -1,0 +1,21 @@
+# Dev-only image for the offline voice critic (tools/voicecritic, #440): the dev image plus
+# Node.js LTS, for the TypeScript recognizer (onnxruntime-node). CI and every other tools/dev
+# command keep using the plain dev image. Built by `tools/dev critic` on first use, or
+# `tools/dev critic --image`. The model is not baked in: tools/voicecritic/fetch-model.sh
+# downloads it into a cache directory tools/dev mounts.
+ARG BASE=localhost/sss-dev:latest
+FROM ${BASE}
+
+ARG NODE_VERSION=v24.23.0
+ARG NODE_SHA256=2fc22187ff0f84142061112bb34fa8e1f5161172f0735b8aa98ba45917fa2369
+
+RUN curl -fsSL -o /tmp/node.tar.xz \
+      "https://nodejs.org/dist/${NODE_VERSION}/node-${NODE_VERSION}-linux-x64.tar.xz" \
+ && echo "${NODE_SHA256}  /tmp/node.tar.xz" | sha256sum -c - \
+ && mkdir -p /opt/node \
+ && tar xJf /tmp/node.tar.xz -C /opt/node --strip-components=1 \
+ && rm /tmp/node.tar.xz \
+ && /opt/node/bin/node --version
+
+ENV PATH=/opt/node/bin:$PATH \
+    npm_config_cache=/tmp/home/.npm

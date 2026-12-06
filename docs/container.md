@@ -14,6 +14,7 @@ tools/dev viewer    # build and open viewer.bas (the model viewer) on your displ
 tools/dev speechtune  # build and open tools/speechtune.bas (the voice-tuning tool) on your display and audio; `speechtune --screenshot <png> [--line N]` draws one frame headless into a repo-relative PNG ([Voice tuning](cli.md))
 tools/dev bench   # frame-time bench: per-phase simulation and render times of a fixed busy run ([Frame-time bench](testing.md#frame-time-bench))
 tools/dev record  # record the scripted playthrough, with sound, to builds/playthrough.mp4 ([Recording a video](#recording-a-video))
+tools/dev critic gate  # render the voice critic's gate lines and score them with an offline phoneme recognizer ([tools/voicecritic](../tools/voicecritic/README.md)); runs in its own dev-only image, the dev image plus Node.js
 tools/dev completion  # print the bash tab-completion function (see Tab completion below)
 ```
 
