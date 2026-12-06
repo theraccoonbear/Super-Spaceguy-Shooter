@@ -147,3 +147,6 @@ The configurations of the #447 sweep are in `experiments/447/` and the findings 
 [`diagnosis-447.md`](diagnosis-447.md). Since #453 the shipped `speech.ini` has the HH, B/D/G and
 aspiration prototypes on, so every file in `experiments/447/` sets all four `proto_*` keys and still
 renders the voice the sweep measured; `experiments/453/previous-voice.ini` is the voice from before #453.
+`experiments/452/transitions.ini` is the shipped voice with formant transitions on (#452), and its
+`glide-*.formants.ini` files the glide lengths it was tuned over (`--formants`, with `--prosody
+transitions.ini`). They were tuned before transitions halved the glide (`SPK_TR_GLIDE`), so with the current code each renders at half the length its name gives (full length next to P T K).

@@ -90,6 +90,12 @@ Three consonant sources from the #447 diagnosis are part of the shipped voice; e
 - **P T K aspiration** (`proto_aspiration_vowel`, needs BU). The aspiration after the burst goes through the next sound's F1-F3 resonators instead of a high-pass.
 - **N NG brighter** (`proto_nasal_place`, needs NL) stays off: it made N and M harder to recognize.
 
+### Formant transitions (#452, off by default)
+
+`proto_formant_transitions` (needs GL; a **Proto:** row in `tools/speechtune`) replaces GL's two-table crossfade, whose midpoint is two half-height spectral peaks rather than one moving formant, with a formant track. A vowel or sonorant's track has up to four knots: where its glide in starts (the previous sonorant's formants, or a consonant's onset), where it ends, where its glide out starts, and its end (the next obstruent's onset). A diphthong's formants move between its onset and target in between. The B D G release prototype gets a track from the onset at the release into the next sound. A consonant's onset is its locus table's F1, with F2 and F3 pulled toward the vowel next to it (`SPK_TrPull!`: 0.5 for labials, 0.4 for alveolars, 0.7 for velars, roughly the slopes of locus equations), so G before UW starts low instead of at 2200 Hz. P T K are not pulled: their onset stays at the locus, whose fixed F2 carries their place. Glides are half the shipped length (`SPK_TR_GLIDE`), so the formant sweeps are short, except next to P T K, which keep the shipped length.
+
+Between two knots the track is cut into keyframes about one formant bandwidth apart (`SPK_TrSteps%`: at most 16, at least 32 samples each), and the buzz crossfades from one keyframe's table to the next, so adjacent peaks overlap and read as one moving peak. A keyframe that is a phoneme's own formants copies its library table; any other is built from its formants with the library's harmonic gains (`SPK_HarmGains`, shared with `SPK_BuildPhoneWaves`). Only the two tables in play exist: the next one is built when playback reaches it (`SPK_TrStep`), so the work is spread over the glide instead of landing on a phoneme's first sample. `tests/spk_transitions_test.bas` covers the switch, the keyframes and the single moving peak.
+
 The per-phoneme work (table copies, resonator and low-pass coefficients, glide plans) is done in `SPK_BuildWave` at the phoneme's first sample, and the coefficients are computed from `SAMPLE_RATE` at `SPK_Init`, so the per-sample path has no trig.
 
 ## Public API

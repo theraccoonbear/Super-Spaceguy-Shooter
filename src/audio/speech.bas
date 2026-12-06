@@ -93,12 +93,29 @@ CONST SPK_FX_IN = 5   ' phrase intonation on the pitch-step ladder
 DIM SHARED spkFx(0 TO SPK_FX_N - 1) AS INTEGER
 ' Consonant sources (#447, #453): SPK_Init turns HH, B D G and P T K on (spkPrDef), N NG stays off;
 ' speech.ini (proto_* keys) and tools/speechtune switch each one. All four off is the voice from before #447.
-CONST SPK_PR_N = 4
+CONST SPK_PR_N = 5
 CONST SPK_PR_HH = 0    ' HH: noise through resonators at the next sound's F1-F3 (a whispered vowel)
 CONST SPK_PR_BDG = 1   ' B D G (with BU): after the release, glide from the locus straight into the next sound at its level
 CONST SPK_PR_ASP = 2   ' P T K (with BU): aspiration through resonators at the next sound's F1-F3
 CONST SPK_PR_NAS = 3   ' N NG (with NL): the murmur's low-pass at about four times the cutoff, so F2 survives
+CONST SPK_PR_TR = 4    ' (with GL, #452) F1-F3 move across a glide: a run of interpolated tables instead of a two-table crossfade
 DIM SHARED spkProto(0 TO SPK_PR_N - 1) AS INTEGER, spkPrDef(0 TO SPK_PR_N - 1) AS INTEGER
+' Formant transitions (#452). A glide's formant track is a few knots (start, end of the glide in, start of
+' the glide out, end); between two knots it is cut into keyframes about one formant bandwidth apart, and
+' the buzz crossfades from one keyframe's table to the next. Only the two tables in play exist at a time:
+' the next one is built when playback reaches it (SPK_TrStep), so the cost is spread over the glide.
+CONST SPK_TR_MAX = 64        ' keyframes per phoneme
+CONST SPK_TR_STEPS = 16      ' at most this many keyframe steps between two knots
+CONST SPK_TR_MINSEG = 32     ' and at least this many samples per step
+CONST SPK_TR_GLIDE = 0.5    ' glides (liquid ones too) at this fraction of the shipped length, so the sweeps are short; not next to P T K
+DIM SHARED spkTrOn AS INTEGER, spkTrN AS INTEGER, spkTrSeg AS INTEGER, spkTrCur AS INTEGER
+DIM SHARED spkTrVar AS INTEGER, spkTrLv AS INTEGER
+DIM SHARED spkTrPos(0 TO SPK_TR_MAX - 1) AS LONG
+DIM SHARED spkTrF(0 TO SPK_TR_MAX - 1, 0 TO 3) AS SINGLE  ' F1, F2, F3 and the weight of L's notch
+DIM SHARED spkTrLib(0 TO SPK_TR_MAX - 1) AS INTEGER       ' a phoneme whose library table this keyframe is, or -1
+DIM SHARED spkTrKp(0 TO 3) AS LONG, spkTrKf(0 TO 3, 0 TO 3) AS SINGLE, spkTrKl(0 TO 3) AS INTEGER  ' the knots
+DIM SHARED spkTrTab(0 TO 1, 0 TO SPK_WAVE_LEN - 1) AS SINGLE           ' keyframe spkTrSeg (slot spkTrCur) and the one after
+DIM SHARED spkTrSin(0 TO SPK_WAVE_LEN - 1) AS SINGLE
 DIM SHARED spkPrOn AS INTEGER, spkPrRel AS INTEGER     ' this phoneme uses the HH / P T K resonators, the B D G release glide
 DIM SHARED spkPrA1(0 TO 2) AS SINGLE, spkPrA2(0 TO 2) AS SINGLE, spkPrG(0 TO 2) AS SINGLE
 DIM SHARED spkPrY1(0 TO 2) AS SINGLE, spkPrY2(0 TO 2) AS SINGLE, spkPrW(0 TO 2) AS SINGLE
@@ -252,6 +269,7 @@ SUB SPK_Init()
         FOR spkDiI = 0 TO SPK_FX_N - 1 : spkFx(spkDiI) = -1 : NEXT spkDiI
         spkFx(SPK_FX_IN) = 0   ' phrase intonation off by default: per-syllable stress pitch (110/130/155 Hz)
         spkPrDef(SPK_PR_HH) = -1 : spkPrDef(SPK_PR_BDG) = -1 : spkPrDef(SPK_PR_ASP) = -1 : spkPrDef(SPK_PR_NAS) = 0
+        spkPrDef(SPK_PR_TR) = 0
         FOR spkDiI = 0 TO SPK_PR_N - 1 : spkProto(spkDiI) = spkPrDef(spkDiI) : NEXT spkDiI
         SPK_PkDefine SPK_PK_STEP, "step_semitones", 1, 0.25, 4, 0.25
         SPK_PkDefine SPK_PK_DECL, "declination_per_word", 0.25, 0, 1.5, 0.05
@@ -271,6 +289,7 @@ SUB SPK_Init()
         spkPrevPhoneID = SPK_SIL
 
         SPK_BuildAllWaves   ' pre-build all 40x3 wavetables before entering audio loop
+        FOR spkDiI = 0 TO SPK_WAVE_LEN - 1 : spkTrSin(spkDiI) = SIN(6.283185307179586# * spkDiI / SPK_WAVE_LEN) : NEXT spkDiI
         SPK_LoadDict
     END SUB
 
@@ -291,68 +310,20 @@ SUB SPK_Init()
     ' The Double locals stand where Double literals were, so the tables are the ones from before #440.
     SUB SPK_BuildPhoneWaves(bwPhone AS INTEGER)
         DIM bwLv AS INTEGER, bwVar AS INTEGER, bwK AS INTEGER, bwI AS INTEGER
-        DIM bwF0 AS SINGLE, bwF1 AS SINGLE, bwF2 AS SINGLE, bwF3 AS SINGLE
-        DIM bwHf AS SINGLE, bwR1 AS SINGLE, bwR2 AS SINGLE, bwR3 AS SINGLE, bwR4 AS SINGLE
-        DIM bwG1 AS SINGLE, bwG2 AS SINGLE, bwG3 AS SINGLE, bwG4 AS SINGLE, bwG AS SINGLE
+        DIM bwF0 AS SINGLE, bwNotch AS SINGLE
         DIM bwPh AS SINGLE, bwS AS SINGLE, bwPk AS SINGLE
-        DIM bwRa AS SINGLE, bwGa AS SINGLE  ' anti-resonance (L lateral notch)
-        DIM bwNH AS INTEGER, bwClassic AS INTEGER, bwTop AS SINGLE
+        DIM bwNH AS INTEGER, bwClassic AS INTEGER
         DIM bwGain(1 TO 255) AS SINGLE, bwSin(0 TO SPK_WAVE_LEN - 1) AS SINGLE
-        DIM bwQ1 AS DOUBLE, bwQ2 AS DOUBLE, bwQ3 AS DOUBLE, bwW3 AS DOUBLE
-        DIM bwF4 AS DOUBLE, bwQ4 AS DOUBLE, bwL4 AS DOUBLE, bwFn AS DOUBLE, bwQn AS DOUBLE, bwDn AS DOUBLE
-        bwQ1 = spkFm(SPK_FM_Q1) : bwQ2 = spkFm(SPK_FM_Q2) : bwQ3 = spkFm(SPK_FM_Q3) : bwW3 = spkFm(SPK_FM_F3W)
-        bwF4 = spkFm(SPK_FM_F4) : bwQ4 = spkFm(SPK_FM_F4Q) : bwL4 = spkFm(SPK_FM_F4L)
-        bwFn = spkFm(SPK_FM_LN) : bwQn = spkFm(SPK_FM_LNQ) : bwDn = spkFm(SPK_FM_LND)
 
         FOR bwI = 0 TO SPK_WAVE_LEN - 1 : bwSin(bwI) = SIN(6.283185307179586# * bwI / SPK_WAVE_LEN) : NEXT bwI
-        bwTop = 0.45 * SAMPLE_RATE : IF bwTop > 5000 THEN bwTop = 5000
+        bwNotch = 0 : IF bwPhone = SPK_L THEN bwNotch = 1
 
         FOR bwVar = 0 TO 1
             FOR bwLv = 0 TO SPK_NLV - 1
                 bwF0 = spkLvF0(bwLv)
                 bwClassic = (bwVar = 0 AND (bwLv = 3 OR bwLv = 6 OR bwLv = 9))
-                IF bwVar = 0 THEN
-                    bwNH = 32
-                ELSE
-                    bwNH = INT(bwTop / bwF0) : IF bwNH > 255 THEN bwNH = 255
-                    IF bwNH < 1 THEN bwNH = 1
-                END IF
-                bwF1 = spkF1(bwPhone) : bwF2 = spkF2(bwPhone) : bwF3 = spkF3(bwPhone)
-                FOR bwK = 1 TO bwNH
-                    bwHf = bwK * bwF0
-                    IF bwF1 > 0 THEN
-                        bwR1 = bwHf / bwF1
-                        bwG1 = 1.0 / SQR(1.0 + bwQ1*bwQ1*(bwR1 - 1.0/bwR1)*(bwR1 - 1.0/bwR1))
-                    ELSE
-                        bwG1 = 0.5
-                    END IF
-                    IF bwF2 > 0 THEN
-                        bwR2 = bwHf / bwF2
-                        bwG2 = 1.0 / SQR(1.0 + bwQ2*bwQ2*(bwR2 - 1.0/bwR2)*(bwR2 - 1.0/bwR2))
-                    ELSE
-                        bwG2 = 0.5
-                    END IF
-                    IF bwF3 > 0 THEN
-                        bwR3 = bwHf / bwF3
-                        bwG3 = 1.0 / SQR(1.0 + bwQ3*bwQ3*(bwR3 - 1.0/bwR3)*(bwR3 - 1.0/bwR3))
-                    ELSE
-                        bwG3 = 0.0
-                    END IF
-                    bwG = (bwG1 + bwG2 + bwG3 * bwW3) / bwK
-                    IF bwVar = 1 AND bwF1 > 0 THEN
-                        ' HB: a fixed F4 (3.5 kHz) for presence
-                        bwR4 = bwHf / bwF4
-                        bwG4 = 1.0 / SQR(1.0 + bwQ4*bwQ4*(bwR4 - 1.0/bwR4)*(bwR4 - 1.0/bwR4))
-                        bwG = bwG + bwG4 * bwL4 / bwK
-                    END IF
-                    ' L: subtract an anti-resonance notch (~1800 Hz) for lateral quality
-                    IF bwPhone = SPK_L THEN
-                        bwRa = bwHf / bwFn
-                        bwGa = 1.0 / SQR(1.0 + bwQn*bwQn*(bwRa - 1.0/bwRa)*(bwRa - 1.0/bwRa))
-                        bwG = bwG - bwGa * bwDn : IF bwG < 0.0 THEN bwG = 0.0
-                    END IF
-                    bwGain(bwK) = bwG
-                NEXT bwK
+                bwNH = SPK_HarmN%(bwVar, bwLv)
+                SPK_HarmGains bwF0, spkF1(bwPhone), spkF2(bwPhone), spkF3(bwPhone), bwVar, bwNotch, bwNH, bwGain()
                 FOR bwI = 0 TO SPK_WAVE_LEN - 1
                     bwS = 0.0
                     IF bwClassic THEN
@@ -376,6 +347,265 @@ SUB SPK_Init()
                 NEXT bwI
             NEXT bwLv
         NEXT bwVar
+    END SUB
+
+    ' Harmonics in a table of variant hnVar at pitch step hnLv: 32, or the bright ones up to ~5 kHz.
+    FUNCTION SPK_HarmN%(hnVar AS INTEGER, hnLv AS INTEGER)
+        DIM hnTop AS SINGLE, hnNH AS INTEGER
+        IF hnVar = 0 THEN
+            hnNH = 32
+        ELSE
+            hnTop = 0.45 * SAMPLE_RATE : IF hnTop > 5000 THEN hnTop = 5000
+            hnNH = INT(hnTop / spkLvF0(hnLv)) : IF hnNH > 255 THEN hnNH = 255
+            IF hnNH < 1 THEN hnNH = 1
+        END IF
+        SPK_HarmN% = hnNH
+    END FUNCTION
+
+    ' The level of each harmonic 1..hgNH of pitch hgF0 under peaks at hgF1-hgF3 (the table.* values), the
+    ' bright tables' F4 for variant 1, and L's notch at weight hgNotch (1 for L, 0 for anything else).
+    SUB SPK_HarmGains(hgF0 AS SINGLE, hgF1 AS SINGLE, hgF2 AS SINGLE, hgF3 AS SINGLE, hgVar AS INTEGER, hgNotch AS SINGLE, hgNH AS INTEGER, hgGain() AS SINGLE)
+        DIM hgK AS INTEGER
+        DIM hgHf AS SINGLE, hgR1 AS SINGLE, hgR2 AS SINGLE, hgR3 AS SINGLE, hgR4 AS SINGLE
+        DIM hgG1 AS SINGLE, hgG2 AS SINGLE, hgG3 AS SINGLE, hgG4 AS SINGLE, hgG AS SINGLE
+        DIM hgRa AS SINGLE, hgGa AS SINGLE  ' anti-resonance (L lateral notch)
+        DIM hgQ1 AS DOUBLE, hgQ2 AS DOUBLE, hgQ3 AS DOUBLE, hgW3 AS DOUBLE
+        DIM hgF4 AS DOUBLE, hgQ4 AS DOUBLE, hgL4 AS DOUBLE, hgFn AS DOUBLE, hgQn AS DOUBLE, hgDn AS DOUBLE
+        hgQ1 = spkFm(SPK_FM_Q1) : hgQ2 = spkFm(SPK_FM_Q2) : hgQ3 = spkFm(SPK_FM_Q3) : hgW3 = spkFm(SPK_FM_F3W)
+        hgF4 = spkFm(SPK_FM_F4) : hgQ4 = spkFm(SPK_FM_F4Q) : hgL4 = spkFm(SPK_FM_F4L)
+        hgFn = spkFm(SPK_FM_LN) : hgQn = spkFm(SPK_FM_LNQ) : hgDn = spkFm(SPK_FM_LND)
+        FOR hgK = 1 TO hgNH
+            hgHf = hgK * hgF0
+            IF hgF1 > 0 THEN
+                hgR1 = hgHf / hgF1
+                hgG1 = 1.0 / SQR(1.0 + hgQ1*hgQ1*(hgR1 - 1.0/hgR1)*(hgR1 - 1.0/hgR1))
+            ELSE
+                hgG1 = 0.5
+            END IF
+            IF hgF2 > 0 THEN
+                hgR2 = hgHf / hgF2
+                hgG2 = 1.0 / SQR(1.0 + hgQ2*hgQ2*(hgR2 - 1.0/hgR2)*(hgR2 - 1.0/hgR2))
+            ELSE
+                hgG2 = 0.5
+            END IF
+            IF hgF3 > 0 THEN
+                hgR3 = hgHf / hgF3
+                hgG3 = 1.0 / SQR(1.0 + hgQ3*hgQ3*(hgR3 - 1.0/hgR3)*(hgR3 - 1.0/hgR3))
+            ELSE
+                hgG3 = 0.0
+            END IF
+            hgG = (hgG1 + hgG2 + hgG3 * hgW3) / hgK
+            IF hgVar = 1 AND hgF1 > 0 THEN
+                ' HB: a fixed F4 (3.5 kHz) for presence
+                hgR4 = hgHf / hgF4
+                hgG4 = 1.0 / SQR(1.0 + hgQ4*hgQ4*(hgR4 - 1.0/hgR4)*(hgR4 - 1.0/hgR4))
+                hgG = hgG + hgG4 * hgL4 / hgK
+            END IF
+            ' L: subtract an anti-resonance notch (~1800 Hz) for lateral quality
+            IF hgNotch > 0 THEN
+                hgRa = hgHf / hgFn
+                hgGa = 1.0 / SQR(1.0 + hgQn*hgQn*(hgRa - 1.0/hgRa)*(hgRa - 1.0/hgRa))
+                IF hgNotch >= 1 THEN
+                    hgG = hgG - hgGa * hgDn
+                ELSE
+                    hgG = hgG - hgGa * hgDn * hgNotch
+                END IF
+                IF hgG < 0.0 THEN hgG = 0.0
+            END IF
+            hgGain(hgK) = hgG
+        NEXT hgK
+    END SUB
+
+    ' ---- Formant transitions (#452) ----
+
+    ' How far a consonant's onset moves toward the vowel next to it (locus equations: F2 at the onset is
+    ' about slope * F2 of the vowel + a constant per place, after Sussman et al. 1991). 0 keeps the
+    ' locus table's formants whatever the vowel; 1 would be the vowel's own. Alveolars move least, velars
+    ' more, fronted before front vowels and backed before back ones. P T K stay at the locus: a fixed onset
+    ' carries their place (pulled, P and K were recognised worse). Labials at 0.5, tuned on train (0.3-0.8).
+    FUNCTION SPK_TrPull!(tpC AS INTEGER)
+        SELECT CASE tpC
+        CASE SPK_P, SPK_T, SPK_K : SPK_TrPull! = 0
+        CASE SPK_B, SPK_F, SPK_V : SPK_TrPull! = 0.5
+        CASE SPK_D, SPK_S, SPK_Z : SPK_TrPull! = 0.4
+        CASE SPK_G : SPK_TrPull! = 0.7
+        CASE ELSE : SPK_TrPull! = 0.5
+        END SELECT
+    END FUNCTION
+
+    ' Knot tkI at sample tkPos: phoneme tkA's formants, or (tkT > 0) part of the way to tkB's (a diphthong).
+    SUB SPK_TrKnot(tkI AS INTEGER, tkPos AS LONG, tkA AS INTEGER, tkB AS INTEGER, tkT AS SINGLE)
+        DIM tkNa AS SINGLE, tkNb AS SINGLE
+        tkNa = 0 : IF tkA = SPK_L THEN tkNa = 1
+        spkTrKp(tkI) = tkPos : spkTrKl(tkI) = tkA
+        spkTrKf(tkI, 0) = spkF1(tkA) : spkTrKf(tkI, 1) = spkF2(tkA) : spkTrKf(tkI, 2) = spkF3(tkA) : spkTrKf(tkI, 3) = tkNa
+        IF tkT <= 0 OR tkB < 0 THEN EXIT SUB
+        IF tkT >= 1 THEN SPK_TrKnot tkI, tkPos, tkB, -1, 0 : EXIT SUB
+        tkNb = 0 : IF tkB = SPK_L THEN tkNb = 1
+        spkTrKl(tkI) = -1
+        spkTrKf(tkI, 0) = spkF1(tkA) + tkT * (spkF1(tkB) - spkF1(tkA))
+        spkTrKf(tkI, 1) = spkF2(tkA) + tkT * (spkF2(tkB) - spkF2(tkA))
+        spkTrKf(tkI, 2) = spkF3(tkA) + tkT * (spkF3(tkB) - spkF3(tkA))
+        spkTrKf(tkI, 3) = tkNa + tkT * (tkNb - tkNa)
+    END SUB
+
+    ' Knot tlI at sample tlPos: the onset of consonant tlC next to the formants of knot tlV. F1 stays at
+    ' the locus table's (low, as at a closure); F2 and F3 are pulled toward the vowel by SPK_TrPull!.
+    SUB SPK_TrLocusKnot(tlI AS INTEGER, tlPos AS LONG, tlC AS INTEGER, tlV AS INTEGER)
+        DIM tlLo AS INTEGER, tlA AS SINGLE
+        tlLo = SPK_Locus%(tlC) : tlA = SPK_TrPull!(tlC)
+        spkTrKp(tlI) = tlPos : spkTrKl(tlI) = -1
+        spkTrKf(tlI, 0) = spkF1(tlLo)
+        spkTrKf(tlI, 1) = spkF2(tlLo) + tlA * (spkTrKf(tlV, 1) - spkF2(tlLo))
+        spkTrKf(tlI, 2) = spkF3(tlLo) + tlA * (spkTrKf(tlV, 2) - spkF3(tlLo))
+        spkTrKf(tlI, 3) = 0
+    END SUB
+
+    ' Keyframes between two knots: one per formant bandwidth moved (each peak then overlaps the next
+    ' table's, so the crossfade reads as one moving peak), at most SPK_TR_STEPS, at least SPK_TR_MINSEG
+    ' samples apart.
+    FUNCTION SPK_TrSteps%(tsA AS INTEGER, tsB AS INTEGER)
+        DIM tsK AS INTEGER, tsN AS SINGLE, tsW AS SINGLE, tsM AS SINGLE, tsQ AS SINGLE, tsS AS LONG
+        tsN = 0
+        FOR tsK = 0 TO 2
+            SELECT CASE tsK
+            CASE 0 : tsQ = spkFm(SPK_FM_Q1)
+            CASE 1 : tsQ = spkFm(SPK_FM_Q2)
+            CASE ELSE : tsQ = spkFm(SPK_FM_Q3)
+            END SELECT
+            tsM = 0.5 * (spkTrKf(tsA, tsK) + spkTrKf(tsB, tsK))
+            IF tsM > 0 THEN
+                tsW = ABS(spkTrKf(tsB, tsK) - spkTrKf(tsA, tsK)) * tsQ / tsM
+                IF tsW > tsN THEN tsN = tsW
+            END IF
+        NEXT tsK
+        tsS = INT(tsN + 0.999)
+        IF tsS > SPK_TR_STEPS THEN tsS = SPK_TR_STEPS
+        IF tsS > (spkTrKp(tsB) - spkTrKp(tsA)) \ SPK_TR_MINSEG THEN tsS = (spkTrKp(tsB) - spkTrKp(tsA)) \ SPK_TR_MINSEG
+        IF tsS < 1 THEN tsS = 1
+        SPK_TrSteps% = tsS
+    END FUNCTION
+
+    ' The keyframes from knots 0..tpN-1 (a knot at the same sample as the one before starts nothing),
+    ' then the first two tables.
+    SUB SPK_TrPlan(tpN AS INTEGER)
+        DIM tpK AS INTEGER, tpJ AS INTEGER, tpS AS INTEGER, tpC AS INTEGER, tpT AS SINGLE
+        spkTrN = 0
+        FOR tpK = 0 TO tpN - 2
+            IF spkTrKp(tpK + 1) > spkTrKp(tpK) THEN
+                tpS = SPK_TrSteps%(tpK, tpK + 1)
+                FOR tpJ = 0 TO tpS - 1
+                    tpT = tpJ / tpS
+                    spkTrPos(spkTrN) = spkTrKp(tpK) + (spkTrKp(tpK + 1) - spkTrKp(tpK)) * tpJ \ tpS
+                    FOR tpC = 0 TO 3 : spkTrF(spkTrN, tpC) = spkTrKf(tpK, tpC) + tpT * (spkTrKf(tpK + 1, tpC) - spkTrKf(tpK, tpC)) : NEXT tpC
+                    spkTrLib(spkTrN) = -1 : IF tpJ = 0 THEN spkTrLib(spkTrN) = spkTrKl(tpK)
+                    spkTrN = spkTrN + 1
+                NEXT tpJ
+            END IF
+        NEXT tpK
+        spkTrPos(spkTrN) = spkTrKp(tpN - 1)
+        FOR tpC = 0 TO 3 : spkTrF(spkTrN, tpC) = spkTrKf(tpN - 1, tpC) : NEXT tpC
+        spkTrLib(spkTrN) = spkTrKl(tpN - 1)
+        spkTrN = spkTrN + 1
+        spkTrSeg = 0 : spkTrCur = 0
+        SPK_TrKeyTable 0, 0
+        IF spkTrN > 1 THEN SPK_TrKeyTable 1, 1
+        spkTrOn = (spkTrN > 1)
+    END SUB
+
+    ' Table slot ttSlot (0 or 1) for pitch step spkTrLv, variant spkTrVar: a copy of phoneme ttLib's library
+    ' table, or (ttLib < 0) built from formants ttF1-ttF3 and L notch weight ttNotch the way the library
+    ' tables are (odd symmetry halves the sums; normalised to a peak of 1).
+    SUB SPK_TrTable(ttSlot AS INTEGER, ttLib AS INTEGER, ttF1 AS SINGLE, ttF2 AS SINGLE, ttF3 AS SINGLE, ttNotch AS SINGLE)
+        DIM ttI AS INTEGER, ttK AS INTEGER, ttNH AS INTEGER, ttS AS SINGLE, ttPk AS SINGLE
+        DIM ttGain(1 TO 255) AS SINGLE
+        IF ttLib >= 0 THEN
+            FOR ttI = 0 TO SPK_WAVE_LEN - 1 : spkTrTab(ttSlot, ttI) = spkWaveLib(spkTrVar, ttLib, spkTrLv, ttI) : NEXT ttI
+            EXIT SUB
+        END IF
+        ttNH = SPK_HarmN%(spkTrVar, spkTrLv)
+        SPK_HarmGains spkLvF0(spkTrLv), ttF1, ttF2, ttF3, spkTrVar, ttNotch, ttNH, ttGain()
+        ttPk = 0.001
+        spkTrTab(ttSlot, 0) = 0 : spkTrTab(ttSlot, SPK_WAVE_LEN \ 2) = 0
+        FOR ttI = 1 TO SPK_WAVE_LEN \ 2 - 1
+            ttS = 0.0
+            FOR ttK = 1 TO ttNH
+                ttS = ttS + spkTrSin((ttK * ttI) AND (SPK_WAVE_LEN - 1)) * ttGain(ttK)
+            NEXT ttK
+            spkTrTab(ttSlot, ttI) = ttS : spkTrTab(ttSlot, SPK_WAVE_LEN - ttI) = -ttS
+            IF ABS(ttS) > ttPk THEN ttPk = ABS(ttS)
+        NEXT ttI
+        FOR ttI = 0 TO SPK_WAVE_LEN - 1 : spkTrTab(ttSlot, ttI) = spkTrTab(ttSlot, ttI) / ttPk : NEXT ttI
+    END SUB
+
+    SUB SPK_TrKeyTable(tkSlot AS INTEGER, tkKey AS INTEGER)
+        SPK_TrTable tkSlot, spkTrLib(tkKey), spkTrF(tkKey, 0), spkTrF(tkKey, 1), spkTrF(tkKey, 2), spkTrF(tkKey, 3)
+    END SUB
+
+    ' Playback reached the next keyframe: its table becomes the current one, the one after it is built.
+    SUB SPK_TrStep()
+        spkTrSeg = spkTrSeg + 1 : spkTrCur = 1 - spkTrCur
+        IF spkTrSeg + 1 < spkTrN THEN SPK_TrKeyTable 1 - spkTrCur, spkTrSeg + 1
+    END SUB
+
+    ' The buzz at the current sample: the two keyframe tables in play, crossfaded by the position between them.
+    FUNCTION SPK_TrBuzz!(tbI AS INTEGER, tbN AS INTEGER, tbF AS SINGLE)
+        DIM tbD AS LONG, tbT AS SINGLE, tbA AS SINGLE, tbB AS SINGLE, tbO AS INTEGER
+        DO WHILE spkTrSeg + 2 < spkTrN
+            IF spkSamplePos < spkTrPos(spkTrSeg + 1) THEN EXIT DO
+            SPK_TrStep
+        LOOP
+        tbD = spkTrPos(spkTrSeg + 1) - spkTrPos(spkTrSeg)
+        tbT = 0 : IF tbD > 0 THEN tbT = (spkSamplePos - spkTrPos(spkTrSeg)) / tbD
+        IF tbT < 0 THEN tbT = 0
+        IF tbT > 1 THEN tbT = 1
+        tbO = 1 - spkTrCur
+        tbA = spkTrTab(spkTrCur, tbI) + tbF * (spkTrTab(spkTrCur, tbN) - spkTrTab(spkTrCur, tbI))
+        tbB = spkTrTab(tbO, tbI) + tbF * (spkTrTab(tbO, tbN) - spkTrTab(tbO, tbI))
+        SPK_TrBuzz! = tbA + tbT * (tbB - tbA)
+    END FUNCTION
+
+    ' Set up this phoneme's transitions (SPK_BuildWave, after its glides are planned): a vowel or sonorant
+    ' gets a formant track over its glide in, its diphthong glide and its glide out; B D G with the release
+    ' prototype one from the onset at the release into the next sound.
+    SUB SPK_TrSetup(trPh AS INTEGER, trNx AS INTEGER, trDur AS LONG, trVar AS INTEGER, trLv AS INTEGER)
+        DIM trN AS INTEGER, trEnd AS INTEGER, trT AS SINGLE, trPrevEnd AS INTEGER
+        spkTrVar = trVar : spkTrLv = trLv
+        IF SPK_IsSon%(trPh) THEN
+            trEnd = spkDiEnd(trPh)
+            IF spkGlIn = 0 AND spkGlOut = 0 AND trEnd < 0 THEN EXIT SUB
+            trN = 0
+            IF spkGlIn > 0 THEN
+                SPK_TrKnot 1, 0, trPh, -1, 0   ' the vowel's onset, for the locus pull
+                IF SPK_IsSon%(spkPrevPhoneID) THEN
+                    trPrevEnd = spkDiEnd(spkPrevPhoneID) : IF trPrevEnd < 0 THEN trPrevEnd = spkPrevPhoneID
+                    SPK_TrKnot 0, 0, trPrevEnd, -1, 0
+                ELSE
+                    SPK_TrLocusKnot 0, 0, spkPrevPhoneID, 1
+                END IF
+                trT = spkGlIn / trDur
+                SPK_TrKnot 1, spkGlIn, trPh, trEnd, trT
+                trN = 2
+            ELSE
+                SPK_TrKnot 0, 0, trPh, -1, 0
+                trN = 1
+            END IF
+            IF spkGlOut > 0 THEN
+                trT = (trDur - spkGlOut) / trDur
+                SPK_TrKnot trN, trDur - spkGlOut, trPh, trEnd, trT
+                trN = trN + 1
+                SPK_TrLocusKnot trN, trDur, trNx, trN - 1
+                trN = trN + 1
+            ELSE
+                SPK_TrKnot trN, trDur, trPh, trEnd, 1
+                trN = trN + 1
+            END IF
+            SPK_TrPlan trN
+        ELSEIF spkPrRel THEN
+            SPK_TrKnot 1, trDur, trNx, -1, 0
+            SPK_TrLocusKnot 0, spkRelAt, trPh, 1
+            SPK_TrPlan 2
+        END IF
     END SUB
 
     ' A two-pole noise resonator for phoneme srPh: centre srFc Hz, bandwidth srBw Hz at the synthesis
@@ -711,9 +941,9 @@ SUB SPK_Init()
     ' ============================================================
     SUB SPK_BuildWave(phoneID AS INTEGER, stress AS INTEGER)
         DIM bwJ AS INTEGER, bwLv AS INTEGER, bwVar AS INTEGER, bwSrc AS INTEGER, bwNx AS INTEGER, bwLo AS INTEGER
-        DIM bwDur AS LONG, bwGl AS LONG, bwF0 AS SINGLE, bwGainWas AS SINGLE, bwPrevRel AS INTEGER
+        DIM bwDur AS LONG, bwGl AS LONG, bwGlMax AS LONG, bwGlPtk AS LONG, bwF0 AS SINGLE, bwGainWas AS SINGLE, bwPrevRel AS INTEGER
 
-        bwPrevRel = spkPrRel : spkPrRel = 0 : spkPrOn = 0
+        bwPrevRel = spkPrRel : spkPrRel = 0 : spkPrOn = 0 : spkTrOn = 0
         bwVar = 0 : IF spkFx(SPK_FX_HB) THEN bwVar = 1
         IF spkFx(SPK_FX_IN) AND spkPhoneIdx < spkPhoneCount THEN
             bwF0 = spkPF0(spkPhoneIdx) : bwLv = SPK_NearLv%(bwF0)
@@ -723,7 +953,9 @@ SUB SPK_Init()
         bwGainWas = spkGainB : spkStepPrev = spkWaveStep
         IF spkPhoneIdx + 1 < spkPhoneCount THEN bwNx = spkPhones(spkPhoneIdx + 1) ELSE bwNx = SPK_SIL
         bwDur = SPK_PhoneDur&(phoneID, stress)
-        bwGl = spkGLIDE : IF bwGl > bwDur \ 2 THEN bwGl = bwDur \ 2
+        bwGlMax = spkGLIDE : IF spkProto(SPK_PR_TR) AND spkFx(SPK_FX_GL) THEN bwGlMax = CLNG(spkGLIDE * SPK_TR_GLIDE)
+        bwGl = bwGlMax : IF bwGl > bwDur \ 2 THEN bwGl = bwDur \ 2
+        bwGlPtk = spkGLIDE : IF bwGlPtk > bwDur \ 2 THEN bwGlPtk = bwDur \ 2   ' #452: next to P T K the glide keeps its length (their place cue)
 
         spkFadeIn = -1 : spkFadeOut = -1 : spkGlIn = 0 : spkGlOut = 0
         spkGainB = SPK_Gain!(phoneID)
@@ -748,8 +980,9 @@ SUB SPK_Init()
             END IF
             IF bwSrc THEN
                 spkGlIn = bwGl
+                IF spkPrevPhoneID = SPK_P OR spkPrevPhoneID = SPK_T OR spkPrevPhoneID = SPK_K THEN spkGlIn = bwGlPtk
                 IF spkFx(SPK_FX_NL) AND (spkPrevPhoneID = SPK_L OR spkPrevPhoneID = SPK_R OR spkPrevPhoneID = SPK_W OR spkPrevPhoneID = SPK_YW) THEN
-                    spkGlIn = CLNG(spkPk(SPK_PK_LIQ) * spkGLIDE) : IF spkGlIn > bwDur \ 2 THEN spkGlIn = bwDur \ 2
+                    spkGlIn = CLNG(spkPk(SPK_PK_LIQ) * bwGlMax) : IF spkGlIn > bwDur \ 2 THEN spkGlIn = bwDur \ 2
                 END IF
             END IF
             IF SPK_IsSon%(spkPrevPhoneID) OR spkPrevPhoneID = SPK_B OR spkPrevPhoneID = SPK_D OR spkPrevPhoneID = SPK_G THEN
@@ -763,6 +996,7 @@ SUB SPK_Init()
                 IF bwLo >= 0 THEN
                     FOR bwJ = 0 TO SPK_WAVE_LEN - 1 : spkWaveNext(bwJ) = spkWaveLib(bwVar, bwLo, bwLv, bwJ) : NEXT bwJ
                     spkGlOut = bwGl
+                    IF bwNx = SPK_P OR bwNx = SPK_T OR bwNx = SPK_K THEN spkGlOut = bwGlPtk
                 END IF
             END IF
         ELSE
@@ -818,6 +1052,7 @@ SUB SPK_Init()
         CASE SPK_N, SPK_NG
             IF spkProto(SPK_PR_NAS) THEN spkNasK = 1 - (1 - spkNasC) ^ 4
         END SELECT
+        IF spkProto(SPK_PR_TR) AND spkFx(SPK_FX_GL) THEN SPK_TrSetup phoneID, bwNx, bwDur, bwVar, bwLv
     END SUB
 
     ' ============================================================
@@ -1483,15 +1718,19 @@ SUB SPK_Init()
         IF spkFx(SPK_FX_GL) AND phoneID <= SPK_YW THEN
             ' GL: glide toward the next obstruent's locus at the end, in from the previous sound at the start
             buzz = newBuzz
-            IF spkGlOut > 0 AND spkSamplePos > dur - spkGlOut THEN
+            IF spkTrOn THEN
+                buzz = SPK_TrBuzz!(wIdx, wNext, wFrac)   ' #452: the formants move instead
+            ELSEIF spkGlOut > 0 AND spkSamplePos > dur - spkGlOut THEN
                 nb = spkWaveNext(wIdx) + wFrac * (spkWaveNext(wNext) - spkWaveNext(wIdx))
                 gt = (spkSamplePos - (dur - spkGlOut)) / spkGlOut
                 buzz = buzz + gt * (nb - buzz)
             END IF
             IF spkSamplePos < spkGlIn THEN
-                pb = spkWavePrev(wIdx) + wFrac * (spkWavePrev(wNext) - spkWavePrev(wIdx))
                 gt = spkSamplePos / spkGlIn
-                buzz = pb + gt * (buzz - pb)
+                IF spkTrOn = 0 THEN
+                    pb = spkWavePrev(wIdx) + wFrac * (spkWavePrev(wNext) - spkWavePrev(wIdx))
+                    buzz = pb + gt * (buzz - pb)
+                END IF
                 g = spkGainA + gt * (spkGainB - spkGainA)
                 IF spkPk(SPK_PK_GPITCH) >= 0.5 THEN stp = spkStepPrev + gt * (spkStepCur - spkStepPrev)
             END IF
@@ -1553,8 +1792,14 @@ SUB SPK_Init()
                 IF spkPrRel THEN
                     ' prototype (#447): the buzz and its level glide from the locus to the next sound
                     gt = rel / (dur - spkRelAt)
-                    nb = spkWaveNext(wIdx) + wFrac * (spkWaveNext(wNext) - spkWaveNext(wIdx))
-                    s = s + (buzz + gt * (nb - buzz)) * (spkFm(SPK_FM_GVST) + gt * (spkGainNx - spkFm(SPK_FM_GVST))) - buzz * spkFm(SPK_FM_GVST)
+                    IF spkTrOn THEN
+                        ' #452: from the onset's formants to the next sound's
+                        nb = SPK_TrBuzz!(wIdx, wNext, wFrac)
+                        s = s + nb * (spkFm(SPK_FM_GVST) + gt * (spkGainNx - spkFm(SPK_FM_GVST))) - buzz * spkFm(SPK_FM_GVST)
+                    ELSE
+                        nb = spkWaveNext(wIdx) + wFrac * (spkWaveNext(wNext) - spkWaveNext(wIdx))
+                        s = s + (buzz + gt * (nb - buzz)) * (spkFm(SPK_FM_GVST) + gt * (spkGainNx - spkFm(SPK_FM_GVST))) - buzz * spkFm(SPK_FM_GVST)
+                    END IF
                 END IF
             END IF
         CASE SPK_F, SPK_S, SPK_SH, SPK_TH, SPK_HH

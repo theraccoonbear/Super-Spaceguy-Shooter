@@ -55,3 +55,4 @@ speechtune_test
 spk_formants_test
 spk_sayphones_test
 asteroid_models_test
+spk_transitions_test

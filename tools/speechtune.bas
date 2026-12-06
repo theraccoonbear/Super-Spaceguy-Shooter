@@ -295,6 +295,7 @@ Function TK_RowInactive$ (triR As Integer)
     If triR < SPK_PK_N Then TK_RowInactive$ = SPK_PkInactive$(triR) Else TK_RowInactive$ = ""
     If (triR = TK_ROW_PROTO + SPK_PR_BDG Or triR = TK_ROW_PROTO + SPK_PR_ASP) And spkFx(SPK_FX_BU) = 0 Then TK_RowInactive$ = "no effect: needs Stop bursts on"
     If triR = TK_ROW_PROTO + SPK_PR_NAS And spkFx(SPK_FX_NL) = 0 Then TK_RowInactive$ = "no effect: needs Nasals and liquids on"
+    If triR = TK_ROW_PROTO + SPK_PR_TR And spkFx(SPK_FX_GL) = 0 Then TK_RowInactive$ = "no effect: needs Glides on"
 End Function
 
 Sub TK_Keys
