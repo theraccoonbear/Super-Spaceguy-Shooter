@@ -5,7 +5,7 @@
 '                                 spkCfgErr on an unknown or out-of-range value (defaults kept)
 '   out$ = SPK_ProsodySave$(src$) src$ with every knob and feature switch rewritten to its current
 '                                 value in place (comments and layout stay; a missing key is appended)
-'   SPK_PrKey$(p), SPK_PrName$(p), SPK_PrDesc$(p)   the consonant-source switches spkProto (#447, #453): proto_* keys,
+'   SPK_PrKey$(p), SPK_PrName$(p), SPK_PrDesc$(p)   the prototype switches spkProto (#447, #453, #452): proto_* keys,
 '                                 SPK_Init's default (spkPrDef) when missing, and appended on save only when not the default
 '   SPK_PkName$(k), SPK_PkDesc$(k), SPK_FxName$(f), SPK_FxDesc$(f)   full names and one-line help
 '   SPK_Num$(v)                   a value as short text (at most two decimals)
@@ -90,6 +90,7 @@ Function SPK_PrKey$ (sprP As Integer)
         Case SPK_PR_BDG: SPK_PrKey$ = "proto_bdg_release"
         Case SPK_PR_ASP: SPK_PrKey$ = "proto_aspiration_vowel"
         Case SPK_PR_NAS: SPK_PrKey$ = "proto_nasal_place"
+        Case SPK_PR_TR: SPK_PrKey$ = "proto_formant_transitions"
         Case Else: SPK_PrKey$ = ""
     End Select
 End Function
@@ -100,6 +101,7 @@ Function SPK_PrName$ (spqP As Integer)
         Case SPK_PR_BDG: SPK_PrName$ = "Proto: B D G release"
         Case SPK_PR_ASP: SPK_PrName$ = "Proto: P T K aspiration"
         Case SPK_PR_NAS: SPK_PrName$ = "Proto: N NG brighter"
+        Case SPK_PR_TR: SPK_PrName$ = "Proto: formant transitions"
         Case Else: SPK_PrName$ = ""
     End Select
 End Function
@@ -110,6 +112,7 @@ Function SPK_PrDesc$ (spuP As Integer)
         Case SPK_PR_BDG: SPK_PrDesc$ = "B D G glide into the vowel at release"
         Case SPK_PR_ASP: SPK_PrDesc$ = "P T K aspiration shaped by the next vowel"
         Case SPK_PR_NAS: SPK_PrDesc$ = "N NG murmur keeps more F2 than M (off: worse)"
+        Case SPK_PR_TR: SPK_PrDesc$ = "F1-F3 slide across a glide, not a crossfade (#452)"
         Case Else: SPK_PrDesc$ = ""
     End Select
 End Function
