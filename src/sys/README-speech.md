@@ -98,6 +98,15 @@ Between two knots the track is cut into keyframes about one formant bandwidth ap
 
 The per-phoneme work (table copies, resonator and low-pass coefficients, glide plans) is done in `SPK_BuildWave` at the phoneme's first sample, and the coefficients are computed from `SAMPLE_RATE` at `SPK_Init`, so the per-sample path has no trig.
 
+### Voiced fricative and affricate sources (#455, off by default)
+
+Two **Proto:** switches for the classes the #447 diagnosis found worst (Z heard as S, DH and V as F, CH and JH as T). Their values are constants next to `SPK_PR_VF` in `speech.bas` (`SPK_VF_*`, `SPK_AF_*`), not `speech_formants.ini` keys, while they are prototypes.
+
+- **Voiced fricatives** (`proto_voiced_fricatives`). DH V Z ZH: the buzz is low-passed (one pole, about 475 Hz) into a voicing bar (`SPK_VF_BUZZ`, in place of the full-band buzz at `level.voiced_fric_buzz`), and the noise is amplitude-modulated at F0 (down to `1 - SPK_VF_AM` at the bottom of each cycle), as a real voiced fricative's is; Z and ZH's hiss is 0.7 times as loud (`SPK_VF_ZNOISE`). The critic scored a quieter bar better down to about 0.1, and lost most of the gain with no bar at all.
+- **Affricates** (`proto_affricates`, needs FR). CH JH release at `SPK_AF_REL` of the phoneme instead of `release.affricate`, and the SH-like frication after it rises from `SPK_AF_START` of its peak to the peak over `SPK_AF_RISE` of itself. JH keeps a low-passed voice bar through its closure and gets the voiced fricatives' voicing and pulsed noise after the release.
+
+`tests/spk_fricatives_test.bas` covers both switches. The critic numbers are in the #455 PR; `tools/voicecritic/experiments/455/` holds the configurations. The affricate prototype did not move CH or JH (still heard as T in every variant tried), so it stays off as a record of what was tried.
+
 ## Public API
 
 ```basic
