@@ -107,6 +107,10 @@ Two **Proto:** switches for the classes the #447 diagnosis found worst (Z heard 
 
 `tests/spk_fricatives_test.bas` covers both switches. The critic numbers are in the #455 PR; `tools/voicecritic/experiments/455/` holds the configurations. The affricate prototype did not move CH or JH (still heard as T in every variant tried), so it stays off as a record of what was tried.
 
+### Sibilant source (#466, off by default)
+
+`proto_sibilants` (needs FR; a **Proto:** row in `tools/speechtune`) replaces the single noise resonator of S Z SH ZH CH JH. White noise goes through a two-pole Butterworth high-pass, then a resonator; the output is the resonator (peak weight) plus the high-passed noise itself (flat weight). The SH class (SH ZH CH JH) is high-passed at 2.6 kHz, peaks at the F3 of the vowel or sonorant next to it (the next one, else the previous one; kept within 2.2-3 kHz, so rounded vowels lower it) and plays at three times its shipped level. The S class (S Z) is high-passed at 4.5 kHz and peaks at 8 kHz, so it stays above SH. The values are constants next to `SPK_PR_SB` in `speech.bas` (`SPK_SB_*`). In the critic the high-pass was what mattered: the shipped SH at three times its level alone moved SH by 7 points, the high-passed source by 45. With the source on, `proto_affricates` gives JH its first correct recognitions. `tests/spk_sibilants_test.bas` covers the switch; the numbers are in the #466 PR and the configurations in `tools/voicecritic/experiments/466/`.
+
 ## Public API
 
 ```basic
