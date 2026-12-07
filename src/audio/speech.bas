@@ -93,12 +93,25 @@ CONST SPK_FX_IN = 5   ' phrase intonation on the pitch-step ladder
 DIM SHARED spkFx(0 TO SPK_FX_N - 1) AS INTEGER
 ' Consonant sources (#447, #453): SPK_Init turns HH, B D G and P T K on (spkPrDef), N NG stays off;
 ' speech.ini (proto_* keys) and tools/speechtune switch each one. All four off is the voice from before #447.
-CONST SPK_PR_N = 5
+CONST SPK_PR_N = 7
 CONST SPK_PR_HH = 0    ' HH: noise through resonators at the next sound's F1-F3 (a whispered vowel)
 CONST SPK_PR_BDG = 1   ' B D G (with BU): after the release, glide from the locus straight into the next sound at its level
 CONST SPK_PR_ASP = 2   ' P T K (with BU): aspiration through resonators at the next sound's F1-F3
 CONST SPK_PR_NAS = 3   ' N NG (with NL): the murmur's low-pass at about four times the cutoff, so F2 survives
 CONST SPK_PR_TR = 4    ' (with GL, #452) F1-F3 move across a glide: a run of interpolated tables instead of a two-table crossfade
+CONST SPK_PR_VF = 5    ' (#455) DH V Z ZH: a low-passed voicing buzz under noise amplitude-modulated at F0
+CONST SPK_PR_AF = 6    ' (with FR, #455) CH JH: an earlier release, then a longer rising SH-like frication
+' #455 prototype values (compile-time, like SPK_TR_GLIDE; tuned with the critic)
+CONST SPK_VF_BUZZ = 0.16   ' voiced fricatives: level of the low-passed buzz (the shipped buzz is level.voiced_fric_buzz)
+CONST SPK_VF_LP = 0.06     ' its one-pole low-pass at 48 kHz (about 475 Hz)
+CONST SPK_VF_AM = 0.8      ' the noise is (1 - this) at the bottom of each F0 cycle, 1 at the top
+CONST SPK_VF_NOISE = 1     ' DH V: times the shipped noise level
+CONST SPK_VF_ZNOISE = 0.7  ' Z ZH: times the shipped noise level
+CONST SPK_AF_REL = 0.15    ' affricates: the release at this fraction (release.affricate in the shipped voice)
+CONST SPK_AF_ONSET = 1.8   ' the burst samples this many times louder (level.affricate_onset)
+CONST SPK_AF_NOISE = 0.3   ' frication level at its peak (level.affricate_noise)
+CONST SPK_AF_START = 0.3   ' the frication starts at this fraction of its peak
+CONST SPK_AF_RISE = 0.6    ' and reaches it over this fraction of itself
 DIM SHARED spkProto(0 TO SPK_PR_N - 1) AS INTEGER, spkPrDef(0 TO SPK_PR_N - 1) AS INTEGER
 ' Formant transitions (#452). A glide's formant track is a few knots (start, end of the glide in, start of
 ' the glide out, end); between two knots it is cut into keyframes about one formant bandwidth apart, and
@@ -151,7 +164,7 @@ DIM SHARED spkFadeIn AS INTEGER, spkFadeOut AS INTEGER  ' GL: edge fades still a
 DIM SHARED spkGlIn AS LONG, spkGlOut AS LONG            ' GL: glide lengths in samples (0 = none)
 DIM SHARED spkGainA AS SINGLE, spkGainB AS SINGLE       ' level glided from, and this phoneme's own level
 DIM SHARED spkRelAt AS LONG                             ' stops/affricates: sample of the release
-DIM SHARED spkNasal AS INTEGER, spkLpY AS SINGLE, spkLpInit AS INTEGER, spkNasC AS SINGLE
+DIM SHARED spkNasal AS INTEGER, spkLpY AS SINGLE, spkLpInit AS INTEGER, spkNasC AS SINGLE, spkVfK AS SINGLE
 DIM SHARED spkGLIDE AS LONG, spkBURST AS LONG, spkBURSTV AS LONG
 ' Two-pole noise resonators per phoneme (BU, FR), coefficients from SAMPLE_RATE at SPK_Init
 DIM SHARED spkRsA1(0 TO 39) AS SINGLE, spkRsA2(0 TO 39) AS SINGLE, spkRsG(0 TO 39) AS SINGLE
@@ -269,7 +282,7 @@ SUB SPK_Init()
         FOR spkDiI = 0 TO SPK_FX_N - 1 : spkFx(spkDiI) = -1 : NEXT spkDiI
         spkFx(SPK_FX_IN) = 0   ' phrase intonation off by default: per-syllable stress pitch (110/130/155 Hz)
         spkPrDef(SPK_PR_HH) = -1 : spkPrDef(SPK_PR_BDG) = -1 : spkPrDef(SPK_PR_ASP) = -1 : spkPrDef(SPK_PR_NAS) = 0
-        spkPrDef(SPK_PR_TR) = -1
+        spkPrDef(SPK_PR_TR) = -1 : spkPrDef(SPK_PR_VF) = 0 : spkPrDef(SPK_PR_AF) = 0
         FOR spkDiI = 0 TO SPK_PR_N - 1 : spkProto(spkDiI) = spkPrDef(spkDiI) : NEXT spkDiI
         SPK_PkDefine SPK_PK_STEP, "step_semitones", 1, 0.25, 4, 0.25
         SPK_PkDefine SPK_PK_DECL, "declination_per_word", 0.25, 0, 1.5, 0.05
@@ -862,6 +875,7 @@ SUB SPK_Init()
         faN = spkFm(SPK_FM_BURST) : spkBURST = AUD_N&(faN)
         faN = spkFm(SPK_FM_BURSTV) : spkBURSTV = AUD_N&(faN)
         faS = spkFm(SPK_FM_NASLP) : spkNasC = AUD_Smooth!(faS)   ' one-pole low-pass at ~600 Hz
+        spkVfK = AUD_Smooth!(SPK_VF_LP)
         FOR faI = 0 TO 11
             faPh = SPK_FmPhone%(SPK_FM_NOISEPH, faI)
             faFc = spkFm(SPK_FM_NFC + faI) : faBw = spkFm(SPK_FM_NBW + faI)
@@ -1037,6 +1051,7 @@ SUB SPK_Init()
         CASE SPK_P, SPK_T, SPK_K : spkRelAt = CLNG(bwDur * spkFm(SPK_FM_RELPTK))
         CASE SPK_B, SPK_D, SPK_G : spkRelAt = CLNG(bwDur * spkFm(SPK_FM_RELBDG))
         CASE SPK_CH, SPK_JH : spkRelAt = CLNG(bwDur * spkFm(SPK_FM_RELAFF))
+            IF spkProto(SPK_PR_AF) AND spkFx(SPK_FX_FR) THEN spkRelAt = CLNG(bwDur * SPK_AF_REL)
         CASE ELSE : spkRelAt = 0
         END SELECT
         spkNasal = spkFx(SPK_FX_NL) AND (phoneID = SPK_M OR phoneID = SPK_N OR phoneID = SPK_NG)
@@ -1669,7 +1684,7 @@ SUB SPK_Init()
         DIM newBuzz AS SINGLE, prevBuzz AS SINGLE, blendT AS SINGLE, buzz AS SINGLE
         DIM nx AS SINGLE, hy AS SINGLE
         DIM diphT AS SINGLE, diphA AS SINGLE, diphB AS SINGLE
-        DIM e2 AS SINGLE, g AS SINGLE, gt AS SINGLE, nb AS SINGLE, pb AS SINGLE, ry AS SINGLE, rel AS LONG, stp AS SINGLE
+        DIM e2 AS SINGLE, g AS SINGLE, gt AS SINGLE, nb AS SINGLE, pb AS SINGLE, ry AS SINGLE, rel AS LONG, stp AS SINGLE, vfA AS SINGLE
 
         IF spkPhoneIdx >= spkPhoneCount THEN
             spkSampleOut = 0.0
@@ -1765,7 +1780,19 @@ SUB SPK_Init()
         CASE SPK_DH, SPK_V, SPK_Z, SPK_ZH
             ' Voiced fricatives: formant buzz + HP-filtered noise component
             nx = RNG!(RNG_AUDIO) * 2.0 - 1.0
-            IF spkFx(SPK_FX_FR) AND (phoneID = SPK_Z OR phoneID = SPK_ZH) THEN
+            IF spkProto(SPK_PR_VF) THEN
+                ' prototype (#455): the buzz low-passed to a voicing bar, the noise pulsed at F0
+                IF spkLpInit THEN spkLpY = buzz : spkLpInit = 0 ELSE spkLpY = spkLpY + spkVfK * (buzz - spkLpY)
+                vfA = 1 - SPK_VF_AM * (0.5 - 0.5 * spkTrSin(wIdx))
+                IF spkFx(SPK_FX_FR) AND (phoneID = SPK_Z OR phoneID = SPK_ZH) THEN
+                    ry = spkRG * nx + spkRA1 * spkRY1 - spkRA2 * spkRY2 : spkRY2 = spkRY1 : spkRY1 = ry
+                    s = spkLpY * SPK_VF_BUZZ + ry * spkFm(SPK_FM_LZN) * SPK_VF_ZNOISE * vfA
+                ELSE
+                    hy = (1.0 + spkHpCoeff) * 0.5 * (nx - spkHpX1) + spkHpCoeff * spkHpY1
+                    spkHpX1 = nx : spkHpY1 = hy
+                    s = spkLpY * SPK_VF_BUZZ + hy * spkFm(SPK_FM_LVFN) * SPK_VF_NOISE * vfA
+                END IF
+            ELSEIF spkFx(SPK_FX_FR) AND (phoneID = SPK_Z OR phoneID = SPK_ZH) THEN
                 ry = spkRG * nx + spkRA1 * spkRY1 - spkRA2 * spkRY2 : spkRY2 = spkRY1 : spkRY1 = ry
                 s = buzz * spkFm(SPK_FM_LVFB) + ry * spkFm(SPK_FM_LZN)
             ELSE
@@ -1856,7 +1883,23 @@ SUB SPK_Init()
                 END IF
             END IF
         CASE SPK_CH, SPK_JH
-            IF spkFx(SPK_FX_FR) = 0 AND spkFx(SPK_FX_BU) = 0 THEN
+            IF spkProto(SPK_PR_AF) AND spkFx(SPK_FX_FR) THEN
+                ' prototype (#455): JH voiced through its closure; after the release SH-like frication that rises
+                IF phoneID = SPK_JH THEN
+                    IF spkLpInit THEN spkLpY = buzz : spkLpInit = 0 ELSE spkLpY = spkLpY + spkVfK * (buzz - spkLpY)
+                END IF
+                IF spkSamplePos < spkRelAt THEN
+                    s = 0.0 : IF phoneID = SPK_JH THEN s = spkLpY * spkFm(SPK_FM_LVB)
+                ELSE
+                    nx = RNG!(RNG_AUDIO) * 2.0 - 1.0
+                    ry = spkRG * nx + spkRA1 * spkRY1 - spkRA2 * spkRY2 : spkRY2 = spkRY1 : spkRY1 = ry
+                    rel = spkSamplePos - spkRelAt
+                    gt = rel / ((dur - spkRelAt) * SPK_AF_RISE) : IF gt > 1 THEN gt = 1
+                    s = ry * SPK_AF_NOISE * (SPK_AF_START + (1 - SPK_AF_START) * gt)
+                    IF spkFx(SPK_FX_BU) AND rel < spkBURST THEN s = s * SPK_AF_ONSET
+                    IF phoneID = SPK_JH THEN s = s * (1 - SPK_VF_AM * (0.5 - 0.5 * spkTrSin(wIdx))) + spkLpY * SPK_VF_BUZZ
+                END IF
+            ELSEIF spkFx(SPK_FX_FR) = 0 AND spkFx(SPK_FX_BU) = 0 THEN
                 t = spkSamplePos / dur
                 IF t < 0.40 THEN s = 0.0 _
             ELSE s = (RNG!(RNG_AUDIO) * 2.0 - 1.0) * 0.20
