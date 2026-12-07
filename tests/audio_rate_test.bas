@@ -8,7 +8,7 @@
 ' bit for bit at 48000 Hz. The two speech lines are rendered twice: with every clarity feature off
 ' (speechNatural, speechFast) and with all of them on (speechClear, speechClearFast), the consonant sources
 ' (#453) off in both; all four were re-captured when the tuned tables of #449 and the R and ER tables of #472 were adopted. speechShipped is the second line in the shipped
-' voice (SPK_Init's switches, natural speed), added with #453 and re-recorded with the formant transitions of #460, the K fix of #461, the voiced fricatives of #465 the sibilants and affricates of #469 and the R and ER tables and longer liquid glide of #472. The hashes are only compared on Linux (_OS$ also reports [LINUX] on macOS, hence the [MAC check): sin and exp round differently in the Windows and macOS math libraries,
+' voice (SPK_Init's switches, natural speed), added with #453 and re-recorded with the formant transitions of #460, the K fix of #461, the voiced fricatives of #465 the sibilants and affricates of #469, the R and ER tables and longer liquid glide of #472 and the nasal glide out, nasal onset and velar locus of #475. The hashes are only compared on Linux (_OS$ also reports [LINUX] on macOS, hence the [MAC check): sin and exp round differently in the Windows and macOS math libraries,
 ' so the lengths and the rate-to-rate checks are all that run there.
 '
 ' At 44100, 96000 and 192000 Hz the same renders must last as long (within a sample), sound at the
@@ -401,4 +401,4 @@ GoldenTable:
     Data "speechFast", 167406, 1188314642
     Data "speechClear", 569058, 2146011159
     Data "speechClearFast", 167406, 4071174106
-    Data "speechShipped", 339504, 3045594239
+    Data "speechShipped", 339504, 3702757260

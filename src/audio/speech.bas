@@ -91,9 +91,9 @@ CONST SPK_FX_NL = 3   ' nasal murmur (low-passed, quieter M/N/NG), liquids sligh
 CONST SPK_FX_HB = 4   ' bright tables: harmonics to ~5 kHz plus a fixed F4
 CONST SPK_FX_IN = 5   ' phrase intonation on the pitch-step ladder
 DIM SHARED spkFx(0 TO SPK_FX_N - 1) AS INTEGER
-' Consonant sources (#447, #453): SPK_Init turns HH, B D G and P T K on (spkPrDef), N NG stays off;
+' Consonant sources (#447, #453, #475): SPK_Init turns all on but N NG brighter (spkPrDef);
 ' speech.ini (proto_* keys) and tools/speechtune switch each one. All four off is the voice from before #447.
-CONST SPK_PR_N = 8
+CONST SPK_PR_N = 11
 CONST SPK_PR_HH = 0    ' HH: noise through resonators at the next sound's F1-F3 (a whispered vowel)
 CONST SPK_PR_BDG = 1   ' B D G (with BU): after the release, glide from the locus straight into the next sound at its level
 CONST SPK_PR_ASP = 2   ' P T K (with BU): aspiration through resonators at the next sound's F1-F3
@@ -102,6 +102,14 @@ CONST SPK_PR_TR = 4    ' (with GL, #452) F1-F3 move across a glide: a run of int
 CONST SPK_PR_VF = 5    ' (#455) DH V Z ZH: a low-passed voicing buzz under noise amplitude-modulated at F0
 CONST SPK_PR_AF = 6    ' (with FR, #455) CH JH: an earlier release, then a longer rising SH-like frication
 CONST SPK_PR_SB = 7    ' (with FR, #466) S Z SH ZH CH JH: high-passed noise with a broad peak (SH class low, following the vowel's F3)
+CONST SPK_PR_NGO = 8   ' (with NL, TR, #475) a vowel glides out toward a following M N NG's place: the B D G locus
+CONST SPK_PR_NLP = 9   ' (with NL, #475) M N NG: the murmur's low-pass fades in over the glide in, so its F2 movement is heard
+CONST SPK_PR_VEL = 10  ' (with TR, #475) G (and NG with NGO): locus F2 and burst centre follow the vowel, low before back vowels; K stays (moved, K was recognized worse)
+' #475 velar locus: F2 from SPK_VEL_LO (vowel F2 at or below SPK_VEL_VLO) to SPK_VEL_HI (at or above SPK_VEL_VHI)
+CONST SPK_VEL_LO = 1400
+CONST SPK_VEL_HI = 2300
+CONST SPK_VEL_VLO = 1000
+CONST SPK_VEL_VHI = 2000
 ' #455 prototype values (compile-time, like SPK_TR_GLIDE; tuned with the critic)
 CONST SPK_VF_BUZZ = 0.16   ' voiced fricatives: level of the low-passed buzz (the shipped buzz is level.voiced_fric_buzz)
 CONST SPK_VF_LP = 0.06     ' its one-pole low-pass at 48 kHz (about 475 Hz)
@@ -304,6 +312,7 @@ SUB SPK_Init()
         spkFx(SPK_FX_IN) = 0   ' phrase intonation off by default: per-syllable stress pitch (110/130/155 Hz)
         spkPrDef(SPK_PR_HH) = -1 : spkPrDef(SPK_PR_BDG) = -1 : spkPrDef(SPK_PR_ASP) = -1 : spkPrDef(SPK_PR_NAS) = 0
         spkPrDef(SPK_PR_TR) = -1 : spkPrDef(SPK_PR_VF) = -1 : spkPrDef(SPK_PR_AF) = -1 : spkPrDef(SPK_PR_SB) = -1
+        spkPrDef(SPK_PR_NGO) = -1 : spkPrDef(SPK_PR_NLP) = -1 : spkPrDef(SPK_PR_VEL) = -1
         FOR spkDiI = 0 TO SPK_PR_N - 1 : spkProto(spkDiI) = spkPrDef(spkDiI) : NEXT spkDiI
         SPK_PkDefine SPK_PK_STEP, "step_semitones", 1, 0.25, 4, 0.25
         SPK_PkDefine SPK_PK_DECL, "declination_per_word", 0.25, 0, 1.5, 0.05
@@ -467,6 +476,33 @@ SUB SPK_Init()
         END SELECT
     END FUNCTION
 
+    ' #475: the velar locus F2 next to a vowel with F2 vF2: fronted before front vowels, backed before back ones.
+    FUNCTION SPK_VelF2!(vF2 AS SINGLE)
+        DIM vfT AS SINGLE
+        vfT = (vF2 - SPK_VEL_VLO) / (SPK_VEL_VHI - SPK_VEL_VLO)
+        IF vfT < 0 THEN vfT = 0
+        IF vfT > 1 THEN vfT = 1
+        SPK_VelF2! = SPK_VEL_LO + vfT * (SPK_VEL_HI - SPK_VEL_LO)
+    END FUNCTION
+
+    ' #475: the stop whose locus marks a nasal's place (M B, N D, NG G), or -1.
+    FUNCTION SPK_NasStop%(nsPh AS INTEGER)
+        SELECT CASE nsPh
+        CASE SPK_M : SPK_NasStop% = SPK_B
+        CASE SPK_N : SPK_NasStop% = SPK_D
+        CASE SPK_NG : SPK_NasStop% = SPK_G
+        CASE ELSE : SPK_NasStop% = -1
+        END SELECT
+    END FUNCTION
+
+    ' #475: vowel ngV glides out toward nasal ngN's place (and ngN glides in from there).
+    FUNCTION SPK_NgoOn%(ngV AS INTEGER, ngN AS INTEGER)
+        SPK_NgoOn% = 0
+        IF spkProto(SPK_PR_NGO) = 0 OR spkFx(SPK_FX_NL) = 0 OR spkFx(SPK_FX_GL) = 0 OR spkProto(SPK_PR_TR) = 0 THEN EXIT FUNCTION
+        IF ngV < SPK_AA OR ngV > SPK_UW THEN EXIT FUNCTION
+        SPK_NgoOn% = (SPK_NasStop%(ngN) >= 0)
+    END FUNCTION
+
     ' Knot tkI at sample tkPos: phoneme tkA's formants, or (tkT > 0) part of the way to tkB's (a diphthong).
     SUB SPK_TrKnot(tkI AS INTEGER, tkPos AS LONG, tkA AS INTEGER, tkB AS INTEGER, tkT AS SINGLE)
         DIM tkNa AS SINGLE, tkNb AS SINGLE
@@ -490,8 +526,12 @@ SUB SPK_Init()
         tlLo = SPK_Locus%(tlC) : tlA = SPK_TrPull!(tlC)
         spkTrKp(tlI) = tlPos : spkTrKl(tlI) = -1
         spkTrKf(tlI, 0) = spkF1(tlLo)
-        spkTrKf(tlI, 1) = spkF2(tlLo) + tlA * (spkTrKf(tlV, 1) - spkF2(tlLo))
         spkTrKf(tlI, 2) = spkF3(tlLo) + tlA * (spkTrKf(tlV, 2) - spkF3(tlLo))
+        IF spkProto(SPK_PR_VEL) AND tlC = SPK_G THEN
+            spkTrKf(tlI, 1) = SPK_VelF2!(spkTrKf(tlV, 1))
+        ELSE
+            spkTrKf(tlI, 1) = spkF2(tlLo) + tlA * (spkTrKf(tlV, 1) - spkF2(tlLo))
+        END IF
         spkTrKf(tlI, 3) = 0
         ' #461: after an aspirated P T K, voicing starts at the vowel's F1 (F1 cutback): a low F1 at voice
         ' onset is a voiced-stop cue, and K was heard as G. The knot at sample 0 is the onset of a glide in.
@@ -617,6 +657,11 @@ SUB SPK_Init()
                 IF SPK_IsSon%(spkPrevPhoneID) THEN
                     trPrevEnd = spkDiEnd(spkPrevPhoneID) : IF trPrevEnd < 0 THEN trPrevEnd = spkPrevPhoneID
                     SPK_TrKnot 0, 0, trPrevEnd, -1, 0
+                    IF SPK_NgoOn%(spkPrevPhoneID, trPh) THEN
+                        ' #475: from the place locus the vowel glided out to
+                        SPK_TrKnot 1, 0, trPrevEnd, -1, 0
+                        SPK_TrLocusKnot 0, 0, SPK_NasStop%(trPh), 1
+                    END IF
                 ELSE
                     SPK_TrLocusKnot 0, 0, spkPrevPhoneID, 1
                 END IF
@@ -631,7 +676,11 @@ SUB SPK_Init()
                 trT = (trDur - spkGlOut) / trDur
                 SPK_TrKnot trN, trDur - spkGlOut, trPh, trEnd, trT
                 trN = trN + 1
-                SPK_TrLocusKnot trN, trDur, trNx, trN - 1
+                IF SPK_NgoOn%(trPh, trNx) THEN
+                    SPK_TrLocusKnot trN, trDur, SPK_NasStop%(trNx), trN - 1
+                ELSE
+                    SPK_TrLocusKnot trN, trDur, trNx, trN - 1
+                END IF
                 trN = trN + 1
             ELSE
                 SPK_TrKnot trN, trDur, trPh, trEnd, 1
@@ -679,6 +728,25 @@ SUB SPK_Init()
             spkPrY1(pvK) = 0 : spkPrY2(pvK) = 0
         NEXT pvK
         spkPrOn = -1
+    END SUB
+
+    ' #475: G's burst resonator (in spkRA1/spkRA2/spkRG) centred on the velar locus F2 of the vowel or
+    ' sonorant after it (else the one before); with neither the shipped resonator stays.
+    SUB SPK_VelBurst(vbPh AS INTEGER, vbNx AS INTEGER)
+        DIM vbV AS INTEGER, vbK AS INTEGER, vbBw AS SINGLE, vbA1 AS DOUBLE, vbA2 AS DOUBLE, vbG AS DOUBLE
+        IF SPK_IsSon%(vbNx) THEN
+            vbV = vbNx
+        ELSEIF SPK_IsSon%(spkPrevPhoneID) THEN
+            vbV = spkPrevPhoneID : IF spkDiEnd(vbV) >= 0 THEN vbV = spkDiEnd(vbV)
+        ELSE
+            EXIT SUB
+        END IF
+        vbBw = 0
+        FOR vbK = 0 TO 11
+            IF SPK_FmPhone%(SPK_FM_NOISEPH, vbK) = vbPh THEN vbBw = spkFm(SPK_FM_NBW + vbK)
+        NEXT vbK
+        SPK_ResoCoef SPK_VelF2!(spkF2(vbV)), vbBw, vbA1, vbA2, vbG
+        spkRA1 = vbA1 : spkRA2 = vbA2 : spkRG = vbG
     END SUB
 
     ' Sibilant source (#466): the two-pole Butterworth high-pass of class shK (0 S, 1 SH) at shFc Hz.
@@ -1076,6 +1144,7 @@ SUB SPK_Init()
             IF bwPrevRel THEN spkGainA = spkGainB      ' prototype B D G release: already at this sound's table and level
             IF SPK_IsSon%(bwNx) THEN
                 spkFadeOut = 0
+                IF SPK_NgoOn%(phoneID, bwNx) THEN spkGlOut = bwGl   ' #475: toward the nasal's place
             ELSE
                 bwLo = SPK_Locus%(bwNx)
                 IF bwLo >= 0 THEN
@@ -1115,6 +1184,7 @@ SUB SPK_Init()
         spkHpCoeff = AUD_Decay#(spkHpK(phoneID))
         spkHpX1 = 0.0 : spkHpY1 = 0.0
         spkRA1 = spkRsA1(phoneID) : spkRA2 = spkRsA2(phoneID) : spkRG = spkRsG(phoneID) : spkRY1 = 0 : spkRY2 = 0
+        IF spkProto(SPK_PR_VEL) AND phoneID = SPK_G THEN SPK_VelBurst phoneID, bwNx
         spkSbOn = 0
         IF spkProto(SPK_PR_SB) AND spkFx(SPK_FX_FR) THEN SPK_SbSetup phoneID, bwNx, spkPrevPhoneID
         SELECT CASE phoneID
@@ -1843,7 +1913,13 @@ SUB SPK_Init()
             IF spkNasal THEN
                 ' NL: nasal murmur, the buzz low-passed at ~600 Hz
                 IF spkLpInit THEN spkLpY = buzz : spkLpInit = 0 ELSE spkLpY = spkLpY + spkNasK * (buzz - spkLpY)
-                s = spkLpY * g
+                IF spkProto(SPK_PR_NLP) AND spkSamplePos < spkGlIn THEN
+                    ' #475: the low-pass fades in over the glide in, so the formant movement into the nasal is heard
+                    gt = spkSamplePos / spkGlIn
+                    s = (buzz + gt * (spkLpY - buzz)) * g
+                ELSE
+                    s = spkLpY * g
+                END IF
             ELSE
                 s = buzz * g
             END IF
