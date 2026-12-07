@@ -47,6 +47,8 @@ export const RULES: Rule[] = [
   { re: /^level\.output$/, fixed: true },
   { re: /\.f1$/, rel: 0.25, abs: [150, 1000], step: 5 },
   { re: /\.f2$/, rel: 0.25, abs: [500, 2900], step: 10 },
+  // R and ER: a rhotic F3 is about 1350-1600 Hz heard, and the tables play 1.0884 times their Hz (#472).
+  { re: /^(R|ER)\.f3$/, rel: 0.3, abs: [1100, 3600], step: 10 },
   { re: /\.f3$/, rel: 0.2, abs: [1400, 3600], step: 10 },
   { re: /^table\.(q1|q2|q3|f4_q)$|^L\.notch_q$/, rel: 0.5, step: 0.5 },
   { re: /^table\.(f3_weight|f4_level)$|^L\.notch_depth$/, rel: 0.5, step: 0.01 },

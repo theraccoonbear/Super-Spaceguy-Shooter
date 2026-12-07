@@ -7,8 +7,8 @@
 ' bits. The golden table at the end was captured on Linux (the CI container) from the code before #400 and must be reproduced
 ' bit for bit at 48000 Hz. The two speech lines are rendered twice: with every clarity feature off
 ' (speechNatural, speechFast) and with all of them on (speechClear, speechClearFast), the consonant sources
-' (#453) off in both; all four were re-captured when the tuned tables of #449 were adopted. speechShipped is the second line in the shipped
-' voice (SPK_Init's switches, natural speed), added with #453 and re-recorded with the formant transitions of #460, the K fix of #461, the voiced fricatives of #465 and the sibilants and affricates of #469. The hashes are only compared on Linux (_OS$ also reports [LINUX] on macOS, hence the [MAC check): sin and exp round differently in the Windows and macOS math libraries,
+' (#453) off in both; all four were re-captured when the tuned tables of #449 and the R and ER tables of #472 were adopted. speechShipped is the second line in the shipped
+' voice (SPK_Init's switches, natural speed), added with #453 and re-recorded with the formant transitions of #460, the K fix of #461, the voiced fricatives of #465 the sibilants and affricates of #469 and the R and ER tables and longer liquid glide of #472. The hashes are only compared on Linux (_OS$ also reports [LINUX] on macOS, hence the [MAC check): sin and exp round differently in the Windows and macOS math libraries,
 ' so the lengths and the rate-to-rate checks are all that run there.
 '
 ' At 44100, 96000 and 192000 Hz the same renders must last as long (within a sample), sound at the
@@ -397,8 +397,8 @@ GoldenTable:
     Data "musGame", 120000, 745643780
     Data "musBoss3", 60000, 587591859
     Data "musSwitch", 101500, 3518089085
-    Data "speechNatural", 569058, 3739728972
-    Data "speechFast", 167406, 3002427260
-    Data "speechClear", 569058, 3366211953
-    Data "speechClearFast", 167406, 2812541866
-    Data "speechShipped", 339504, 205328796
+    Data "speechNatural", 569058, 976031215
+    Data "speechFast", 167406, 2723176547
+    Data "speechClear", 569058, 2146011159
+    Data "speechClearFast", 167406, 2917558796
+    Data "speechShipped", 339504, 2385742335

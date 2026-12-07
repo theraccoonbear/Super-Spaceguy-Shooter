@@ -45,6 +45,13 @@ describe("parameters and bounds", () => {
     expect(byKey("HH.hp").hi).toBe(0.99);
   });
 
+  it("lets R and ER reach a rhotic F3 below the other phonemes' floor (#472)", () => {
+    const r = byKey("R.f3"), er = byKey("ER.f3");
+    expect([r.lo, r.hi]).toEqual([1100, 1677]);
+    expect([er.lo, er.hi]).toEqual([1100, 1852.5]);
+    expect(byKey("L.f3").lo).toBe(2160);
+  });
+
   it("clamps into the bounds and rounds to the grid", () => {
     const p = byKey("AA.f1");
     expect(clampQuantize(p, 10000)).toBe(910);

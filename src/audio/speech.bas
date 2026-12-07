@@ -312,7 +312,7 @@ SUB SPK_Init()
         SPK_PkDefine SPK_PK_RISE, "rise_semitones", 2, 0, 6, 0.5
         SPK_PkDefine SPK_PK_SPREAD, "stress_pitch_spread", 0, 0, 1, 0.1
         SPK_PkDefine SPK_PK_GPITCH, "glide_pitch", 0, 0, 1, 1
-        SPK_PkDefine SPK_PK_LIQ, "liquid_glide", 1, 1, 3, 0.25
+        SPK_PkDefine SPK_PK_LIQ, "liquid_glide", 2.5, 1, 3, 0.25
         SPK_PkDefine SPK_PK_LOUD, "stress_loudness_db", 2, 0, 6, 0.5
 
         spkTimeScale = 1
