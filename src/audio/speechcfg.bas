@@ -93,6 +93,7 @@ Function SPK_PrKey$ (sprP As Integer)
         Case SPK_PR_TR: SPK_PrKey$ = "proto_formant_transitions"
         Case SPK_PR_VF: SPK_PrKey$ = "proto_voiced_fricatives"
         Case SPK_PR_AF: SPK_PrKey$ = "proto_affricates"
+        Case SPK_PR_SB: SPK_PrKey$ = "proto_sibilants"
         Case Else: SPK_PrKey$ = ""
     End Select
 End Function
@@ -106,6 +107,7 @@ Function SPK_PrName$ (spqP As Integer)
         Case SPK_PR_TR: SPK_PrName$ = "Proto: formant transitions"
         Case SPK_PR_VF: SPK_PrName$ = "Proto: voiced fricatives"
         Case SPK_PR_AF: SPK_PrName$ = "Proto: affricates"
+        Case SPK_PR_SB: SPK_PrName$ = "Proto: sibilants"
         Case Else: SPK_PrName$ = ""
     End Select
 End Function
@@ -119,6 +121,7 @@ Function SPK_PrDesc$ (spuP As Integer)
         Case SPK_PR_TR: SPK_PrDesc$ = "F1-F3 slide across a glide, not a crossfade (#452)"
         Case SPK_PR_VF: SPK_PrDesc$ = "DH V Z ZH: low voicing bar, noise pulsed at F0 (#455)"
         Case SPK_PR_AF: SPK_PrDesc$ = "CH JH: earlier release, longer rising SH-like hiss (#455)"
+        Case SPK_PR_SB: SPK_PrDesc$ = "S Z SH ZH CH JH: high-passed hiss, broad peak; SH low (#466)"
         Case Else: SPK_PrDesc$ = ""
     End Select
 End Function

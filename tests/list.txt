@@ -57,3 +57,4 @@ spk_sayphones_test
 asteroid_models_test
 spk_transitions_test
 spk_fricatives_test
+spk_sibilants_test
