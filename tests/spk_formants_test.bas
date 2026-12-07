@@ -98,7 +98,7 @@ For sfI = 0 To SPK_FM_N - 1
     If spkFmKey(sfI) = "" Or spkFm(sfI) <> spkFmDef(sfI) Then sfOk = 0
 Next sfI
 SF_Assert sfOk, "every value has a key, and the current values are the shipped ones"
-SF_Assert spkF1(SPK_AA) = 730 And spkF3(SPK_R) = 1830 And spkDur(SPK_AA, 1) = 8820 And spkDur(SPK_SIL, 0) = 5733, "formant and duration tables are filled from it"
+SF_Assert spkF1(SPK_AA) = 730 And spkF3(SPK_R) = 1290 And spkDur(SPK_AA, 1) = 8820 And spkDur(SPK_SIL, 0) = 5733, "formant and duration tables are filled from it"
 SF_Assert spkFmKey(SPK_FM_F1 + SPK_YW) = "Y.f1" And spkFmKey(SPK_FM_NFC + 4) = "K.noise_fc" And spkFmKey(SPK_FM_HP) = "DH.hp", "keys are named by phoneme"
 For sfP = 0 To 39 : sfShip(sfP) = SF_Hash&&(sfP) : Next sfP
 

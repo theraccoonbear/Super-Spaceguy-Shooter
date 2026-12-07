@@ -316,6 +316,35 @@ ST_Assert SPK_PkInactive$(SPK_PK_GPITCH) = "", "stress spread 0 does not dim Gli
 spkFx(SPK_FX_GL) = -1
 
 Print ""
+Print "--- --phrase / --phrases (#472) ---"
+Dim stArg(1 To 9) As String, stPhr As String, stFile As String, stErr As String
+stArg(1) = "--formants" : stArg(2) = "a.ini" : stArg(3) = "--phrase" : stArg(4) = "Shields are holding."
+stArg(5) = "--phrases" : stArg(6) = "p.txt" : stArg(7) = "--phrase" : stArg(8) = "the cruiser is closing" : stArg(9) = "--line"
+TUNE_PhraseArgs stArg(), 8, stPhr, stFile, stErr
+ST_Assert stPhr = "Shields are holding." + Chr$(10) + "the cruiser is closing", "each --phrase is kept whole, spaces included, in order"
+ST_Assert stFile = "p.txt" And stErr = "", "--phrases names the file; the other options are left alone"
+TUNE_PhraseArgs stArg(), 9, stPhr, stFile, stErr
+ST_Assert stErr = "", "an unrelated option after them is not an error"
+stArg(8) = "--line"
+TUNE_PhraseArgs stArg(), 8, stPhr, stFile, stErr
+ST_Assert stErr = "--phrase needs a value", "--phrase followed by an option is an error"
+TUNE_PhraseArgs stArg(), 6, stPhr, stFile, stErr
+ST_Assert stPhr = "Shields are holding." And stFile = "p.txt" And stErr = "", "no --phrase after --phrases"
+TUNE_PhraseArgs stArg(), 5, stPhr, stFile, stErr
+ST_Assert stErr = "--phrases needs a value", "--phrases at the end is an error"
+ST_Assert TUNE_SetPhrases%("Shields are holding." + Chr$(13) + Chr$(10) + Chr$(10) + "  the cruiser is closing  " + Chr$(10)) = 2, "a phrases file: one phrase per line, blank lines left out, CRLF read"
+ST_Assert tnLineN = 2 And tnLineTxt(0) = "Shields are holding." And tnLineTxt(1) = "the cruiser is closing", "the line list is exactly the phrases, trimmed, in order"
+ST_Assert tnLineKey(1) = "phrase 2", "a phrase is keyed by its number"
+stN = TUNE_SetPhrases%("")
+ST_Assert stN = 0 And tnLineN = 0, "no phrases leaves an empty list"
+stBad = TUNE_Unknown$("Shields are holding, but the cruiser's closing.")
+ST_Assert stBad = "", "dictionary words (a possessive, punctuation) are all known (unknown: " + stBad + ")"
+ST_Assert TUNE_Unknown$("the zorblax and the ZORBLAX quux shields") = "ZORBLAX QUUX", "unknown words are named once each, in order"
+ST_Assert spkPhoneCount > 0, "an unknown word is still spoken (spelled out), as a typed line is"
+ST_Assert TUNE_Unknown$("/Z AO1 R") = "", "an ARPAbet line is not looked up"
+TUNE_LoadLines
+
+Print ""
 Print "Passed:"; stPassed; " Failed:"; stFailed
 If stFailed > 0 Then System 1
 System 0

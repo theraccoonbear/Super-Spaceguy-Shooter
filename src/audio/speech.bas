@@ -217,6 +217,7 @@ DIM SHARED spkWordEnd(0 TO SPK_MAX_WORDS - 1) AS INTEGER
 DIM SHARED spkWordText$(0 TO SPK_MAX_WORDS - 1)
 DIM SHARED spkWordOcc(0 TO SPK_MAX_WORDS - 1) AS INTEGER  ' 0-based occurrence index of this word among same-text words
 DIM SHARED spkWordCount AS INTEGER
+DIM SHARED spkSpelled AS STRING      ' the words of the last SPK_Say not in the dictionary (spelled out letter by letter), space-separated
 
 ' Synthesis tables as data (#440): every value comes from assets/config/speech_formants.ini, which
 ' SPK_Init reads (SPK_FmRead%) and SPK_FormantsLoad% / SPK_FormantsLoadFile% override at run time.
@@ -312,7 +313,7 @@ SUB SPK_Init()
         SPK_PkDefine SPK_PK_RISE, "rise_semitones", 2, 0, 6, 0.5
         SPK_PkDefine SPK_PK_SPREAD, "stress_pitch_spread", 0, 0, 1, 0.1
         SPK_PkDefine SPK_PK_GPITCH, "glide_pitch", 0, 0, 1, 1
-        SPK_PkDefine SPK_PK_LIQ, "liquid_glide", 1, 1, 3, 0.25
+        SPK_PkDefine SPK_PK_LIQ, "liquid_glide", 2.5, 1, 3, 0.25
         SPK_PkDefine SPK_PK_LOUD, "stress_loudness_db", 2, 0, 6, 0.5
 
         spkTimeScale = 1
@@ -1597,7 +1598,7 @@ SUB SPK_Init()
         DIM spkWStart AS INTEGER
         DIM spkStem AS STRING, spkStemIdx AS INTEGER, spkStemFound AS INTEGER, spkLastPh AS INTEGER
 
-        SPK_SayReset
+        SPK_SayReset : spkSpelled = ""
         DIM spkTs AS LONG : spkTs = CLNG(TIMER * 1000) MOD 3600000  ' ms since last hour
 
         ' Pre-pass: replace punctuation with pause tokens before alpha stripping.
@@ -1716,7 +1717,7 @@ SUB SPK_Init()
                         IF spkPhoneCount < SPK_PHONE_MAX THEN spkPhones(spkPhoneCount) = SPK_Z : spkStress(spkPhoneCount) = 0 : spkPhoneCount = spkPhoneCount + 1
                     END IF
                 END IF
-                IF spkStemFound = 0 THEN SPK_SpellWord wrd
+                IF spkStemFound = 0 THEN SPK_SpellWord wrd : spkSpelled = LTRIM$(spkSpelled + " " + wrd)
             END IF
 
             SPK_EndWord spkWStart, wrd   ' inter-word silence and the word boundary record (it includes the trailing SIL so the indicator stays up)
