@@ -75,19 +75,23 @@ Dim sbOk As Integer, sbSave As String, sbLenOff As Long, sbSumOff As Double, sbE
 Dim sbHiS As Double, sbHiSH As Double, sbHiUW As Double, sbHiIY As Double
 
 Print "--- switch ---"
-SB_Assert spkPrDef(SPK_PR_SB) = 0 And spkProto(SPK_PR_SB) = 0, "off by default"
+SB_Assert spkPrDef(SPK_PR_SB) <> 0 And spkProto(SPK_PR_SB) <> 0, "on by default (#469)"
 SB_Assert SPK_PrKey$(SPK_PR_SB) = "proto_sibilants", "its speech.ini key"
 sbOk = SPK_ProsodyLoad%(_EMBEDDED$("CFGSPEECH"))
-SB_Assert sbOk And spkProto(SPK_PR_SB) = 0, "the shipped speech.ini has it off"
-SB_Assert InStr(_EMBEDDED$("CFGSPEECH"), "proto_sibilants=0") > 0, "and says so"
-sbOk = SPK_ProsodyLoad%("proto_sibilants=1")
-SB_Assert sbOk And spkProto(SPK_PR_SB) <> 0 And spkProto(SPK_PR_HH) = spkPrDef(SPK_PR_HH), "=1 turns it on, other switches keep their defaults"
+SB_Assert sbOk And spkProto(SPK_PR_SB) <> 0, "the shipped speech.ini has it on"
+SB_Assert InStr(_EMBEDDED$("CFGSPEECH"), "proto_sibilants=1") > 0, "and says so"
+sbOk = SPK_ProsodyLoad%("proto_sibilants=0")
+SB_Assert sbOk And spkProto(SPK_PR_SB) = 0 And spkProto(SPK_PR_HH) = spkPrDef(SPK_PR_HH), "=0 turns it off, other switches keep their defaults"
 sbSave = SPK_ProsodySave$("")
-SB_Assert InStr(sbSave, "proto_sibilants=1") > 0, "saved as =1 when on"
+SB_Assert InStr(sbSave, "proto_sibilants=0") > 0, "saved as =0 when off"
+sbOk = SPK_ProsodyLoad%(_EMBEDDED$("CFGSPEECH"))
+sbSave = SPK_ProsodySave$("")
+SB_Assert InStr(sbSave, "proto_sibilants") = 0, "left out of a save while at its default"
 SB_Assert SPK_ProsodyLoad%("proto_sibilants=2") = 0, "a value other than 0 or 1 is refused"
 
 Print "--- SH ---"
 sbOk = SPK_ProsodyLoad%(_EMBEDDED$("CFGSPEECH"))
+spkProto(SPK_PR_SB) = 0
 SB_Render "AA1 SH AA1 | SH IY1 P", SPK_SH
 sbLenOff = sbLen : sbSumOff = sbSum : sbEOff = sbSegE : sbShare = sbSegLo / sbSegE
 spkProto(SPK_PR_SB) = -1
