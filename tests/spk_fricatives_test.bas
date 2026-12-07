@@ -1,7 +1,7 @@
 ' spk_fricatives_test.bas -- voiced fricative and affricate sources (#455, proto_voiced_fricatives,
 ' proto_affricates)
 '
-' Voiced fricatives are on by default (#465) and in the shipped speech.ini, affricates off; both load from their proto_* keys and are
+' Voiced fricatives (#465) and affricates (#469) are on by default and in the shipped speech.ini; both load from their proto_* keys and are
 ' saved back (a default is left out of a save, a non-default is written). Voiced fricatives on: a line with Z sounds different but lasts as long, Z has more of its
 ' energy below about 500 Hz, and a line without DH V Z ZH is unchanged. Affricates on: CH releases
 ' earlier, JH is voiced through its closure, a line without CH JH is unchanged, and with fricatives off
@@ -75,25 +75,31 @@ SPK_Init
 Dim sfOk As Integer, sfSave As String, sfLenOff As Long, sfSumOff As Double, sfShare As Double, sfFirstOff As Long
 
 Print "--- switches ---"
-SF_Assert spkPrDef(SPK_PR_VF) <> 0 And spkProto(SPK_PR_VF) <> 0 And spkPrDef(SPK_PR_AF) = 0 And spkProto(SPK_PR_AF) = 0, "voiced fricatives on by default (#465), affricates off"
+SF_Assert spkPrDef(SPK_PR_VF) <> 0 And spkProto(SPK_PR_VF) <> 0 And spkPrDef(SPK_PR_AF) <> 0 And spkProto(SPK_PR_AF) <> 0, "voiced fricatives (#465) and affricates (#469) on by default"
 SF_Assert SPK_PrKey$(SPK_PR_VF) = "proto_voiced_fricatives" And SPK_PrKey$(SPK_PR_AF) = "proto_affricates", "their speech.ini keys"
 sfOk = SPK_ProsodyLoad%(_EMBEDDED$("CFGSPEECH"))
-SF_Assert sfOk And spkProto(SPK_PR_VF) <> 0 And spkProto(SPK_PR_AF) = 0, "the shipped speech.ini has voiced fricatives on and affricates off"
-SF_Assert InStr(_EMBEDDED$("CFGSPEECH"), "proto_voiced_fricatives=1") > 0 And InStr(_EMBEDDED$("CFGSPEECH"), "proto_affricates=0") > 0, "and says so"
+SF_Assert sfOk And spkProto(SPK_PR_VF) <> 0 And spkProto(SPK_PR_AF) <> 0, "the shipped speech.ini has voiced fricatives and affricates on"
+SF_Assert InStr(_EMBEDDED$("CFGSPEECH"), "proto_voiced_fricatives=1") > 0 And InStr(_EMBEDDED$("CFGSPEECH"), "proto_affricates=1") > 0, "and says so"
 sfOk = SPK_ProsodyLoad%("proto_voiced_fricatives=0")
-SF_Assert sfOk And spkProto(SPK_PR_VF) = 0 And spkProto(SPK_PR_AF) = 0 And spkProto(SPK_PR_HH) = spkPrDef(SPK_PR_HH), "proto_voiced_fricatives=0 turns it off, other switches keep their defaults"
+SF_Assert sfOk And spkProto(SPK_PR_VF) = 0 And spkProto(SPK_PR_AF) <> 0 And spkProto(SPK_PR_HH) = spkPrDef(SPK_PR_HH), "proto_voiced_fricatives=0 turns it off, other switches keep their defaults"
+sfOk = SPK_ProsodyLoad%("proto_affricates=0")
+SF_Assert sfOk And spkProto(SPK_PR_AF) = 0 And spkProto(SPK_PR_VF) <> 0, "proto_affricates=0 turns it off"
 sfOk = SPK_ProsodyLoad%("proto_voiced_fricatives=1" + Chr$(10) + "proto_affricates=1")
 SF_Assert sfOk And spkProto(SPK_PR_VF) <> 0 And spkProto(SPK_PR_AF) <> 0 And spkProto(SPK_PR_HH) = spkPrDef(SPK_PR_HH), "=1 turns them on, other switches keep their defaults"
 sfSave = SPK_ProsodySave$("")
-SF_Assert InStr(sfSave, "proto_voiced_fricatives") = 0 And InStr(sfSave, "proto_affricates=1") > 0, "voiced fricatives are left out of a save while at their default, affricates saved as =1 when on"
+SF_Assert InStr(sfSave, "proto_voiced_fricatives") = 0 And InStr(sfSave, "proto_affricates") = 0, "both are left out of a save while at their default"
 sfOk = SPK_ProsodyLoad%("proto_voiced_fricatives=0")
 sfSave = SPK_ProsodySave$("")
-SF_Assert InStr(sfSave, "proto_voiced_fricatives=0") > 0, "saved as proto_voiced_fricatives=0 when off"
+SF_Assert InStr(sfSave, "proto_voiced_fricatives=0") > 0 And InStr(sfSave, "proto_affricates") = 0, "saved as proto_voiced_fricatives=0 when off"
+sfOk = SPK_ProsodyLoad%("proto_affricates=0")
+sfSave = SPK_ProsodySave$("")
+SF_Assert InStr(sfSave, "proto_affricates=0") > 0, "saved as proto_affricates=0 when off"
 SF_Assert SPK_ProsodyLoad%("proto_affricates=2") = 0, "a value other than 0 or 1 is refused"
 
 Print "--- voiced fricatives ---"
 sfOk = SPK_ProsodyLoad%(_EMBEDDED$("CFGSPEECH"))
 spkProto(SPK_PR_VF) = 0
+spkProto(SPK_PR_AF) = 0 : spkProto(SPK_PR_SB) = 0
 SF_Render "AA1 Z AA1 | IY1 V IY1 | AH0 DH AH1 | AY1 ZH AH0", SPK_Z
 sfLenOff = sfLen : sfSumOff = sfSum : sfShare = sfSegLo / sfSegE
 spkProto(SPK_PR_VF) = -1
@@ -114,6 +120,7 @@ SF_Assert sfLen = sfLenOff And sfSum = sfSumOff, "a line without DH V Z ZH is un
 spkProto(SPK_PR_VF) = 0
 
 Print "--- affricates ---"
+spkProto(SPK_PR_AF) = 0 : spkProto(SPK_PR_SB) = 0
 SF_Render "CH AA1 | AA1 CH AA1", SPK_CH
 sfLenOff = sfLen : sfSumOff = sfSum : sfFirstOff = sfFirst
 spkProto(SPK_PR_AF) = -1
