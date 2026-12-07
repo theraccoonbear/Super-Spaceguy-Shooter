@@ -2,6 +2,9 @@
 ' playhead (tools/speechtune.bas, #236). No display, no audio device: tests drive it headless.
 '
 '   TUNE_LoadLines            list the game's spoken paragraphs (gametext.txt blocks, split as the crawl splits them)
+'   TUNE_SetPhrases%(src$)   the line list as exactly the given phrases instead (one per line; speechtune --phrase, --phrases)
+'   TUNE_Unknown$(text$)      the words of a line the dictionary does not have (spelled out letter by letter)
+'   TUNE_PhraseArgs args(), n, phrases$, file$, err$   the --phrase / --phrases options of a command line
 '   TUNE_Render text$, preset render the line with the current speech.bas settings (spkPk, spkFx) into tnBuf
 '   TUNE_RenderKeep text$, preset   the same, keeping the playhead time and the loop region (clamped to the new length)
 '   TUNE_WordAt%(sample&)     index of the word at a sample, -1 in a pause
@@ -143,4 +146,67 @@ Sub TUNE_LoadLines
             Next tlI
         End If
     Loop
+End Sub
+
+' The line list as exactly these phrases (#472): one per line of tpsSrc (LF or CRLF), blank lines left out,
+' keyed "phrase N". Returns how many there are.
+Function TUNE_SetPhrases% (tpsSrc As String)
+    Dim tpsP As Long, tpsQ As Long, tpsL As String
+    tnLineN = 0
+    tpsP = 1
+    Do While tpsP <= Len(tpsSrc)
+        tpsQ = InStr(tpsP, tpsSrc, Chr$(10))
+        If tpsQ = 0 Then tpsQ = Len(tpsSrc) + 1
+        tpsL = LTrim$(RTrim$(Mid$(tpsSrc, tpsP, tpsQ - tpsP)))
+        If Right$(tpsL, 1) = Chr$(13) Then tpsL = RTrim$(Left$(tpsL, Len(tpsL) - 1))
+        If Len(tpsL) > 0 And tnLineN < TUNE_MAX_LINES Then
+            tnLineKey(tnLineN) = "phrase " + LTrim$(Str$(tnLineN + 1))
+            tnLineTxt(tnLineN) = tpsL
+            tnLineN = tnLineN + 1
+        End If
+        tpsP = tpsQ + 1
+    Loop
+    TUNE_SetPhrases% = tnLineN
+End Function
+
+' The words of a line that are not in the speech dictionary (SPK_Say spells them out letter by letter),
+' space-separated, each once; "" if every word is known or the line is ARPAbet (starts with /).
+' Queues the line in speech.bas: render it again before playing.
+Function TUNE_Unknown$ (tuText As String)
+    Dim tuAll As String, tuW As String, tuOut As String, tuP As Integer
+    If Left$(tuText, 1) = "/" Then Exit Function
+    SPK_Say tuText
+    tuAll = spkSpelled + " "
+    Do While Len(LTrim$(tuAll)) > 0
+        tuAll = LTrim$(tuAll)
+        tuP = InStr(tuAll, " ")
+        tuW = Left$(tuAll, tuP - 1)
+        tuAll = Mid$(tuAll, tuP + 1)
+        If InStr(" " + tuOut + " ", " " + tuW + " ") = 0 Then tuOut = LTrim$(tuOut + " " + tuW)
+    Loop
+    TUNE_Unknown$ = tuOut
+End Function
+
+' The --phrase / --phrases options of the command line (#472), one argument per element of tpaArg (1 To tpaN):
+' every "--phrase <text>" in order (tpaPhr$: the texts, LF-separated), the last "--phrases <file>" (tpaFile$),
+' and an error (tpaErr$) if either option has no value. Other arguments are left alone.
+Sub TUNE_PhraseArgs (tpaArg() As String, tpaN As Integer, tpaPhr As String, tpaFile As String, tpaErr As String)
+    Dim tpaI As Integer
+    tpaPhr = "" : tpaFile = "" : tpaErr = ""
+    For tpaI = 1 To tpaN
+        If tpaArg(tpaI) = "--phrase" Or tpaArg(tpaI) = "--phrases" Then
+            If tpaI = tpaN Then
+                tpaErr = tpaArg(tpaI) + " needs a value"
+            ElseIf Left$(tpaArg(tpaI + 1), 2) = "--" Or Len(LTrim$(tpaArg(tpaI + 1))) = 0 Then
+                tpaErr = tpaArg(tpaI) + " needs a value"
+            ElseIf tpaArg(tpaI) = "--phrase" Then
+                If Len(tpaPhr) > 0 Then tpaPhr = tpaPhr + Chr$(10)
+                tpaPhr = tpaPhr + tpaArg(tpaI + 1)
+                tpaI = tpaI + 1
+            Else
+                tpaFile = tpaArg(tpaI + 1)
+                tpaI = tpaI + 1
+            End If
+        End If
+    Next tpaI
 End Sub

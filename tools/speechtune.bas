@@ -14,10 +14,15 @@
 ' tools/dev critic tune, #440) and --prosody <ini> reads a candidate speech.ini; the tool starts on the
 ' candidate and A switches to the shipped voice and back, re-rendering the line. While the candidate
 ' prosody is active, S and R act on that file instead of assets/config/speech.ini.
+' --phrase <text> (repeatable) and --phrases <file> (one phrase per line) replace the game's lines with
+' exactly those phrases, the file's first, then each --phrase in order (#472): PgUp/PgDn cycles them and
+' the tool starts on the first. A word the dictionary does not have is spelled out letter by letter, as
+' with T, and named on screen at startup.
 ' A setting row that has no effect under the current switches is drawn dim (SPK_PkInactive$).
 '
 ' Build: tools/buildqb tools/speechtune.bas   (in the container: tools/dev speechtune builds and opens it)
-' Run:   builds/speechtune [--formants <ini>] [--prosody <ini>]   (from the repo root: it finds assets/config/speech.ini there)
+' Run:   builds/speechtune [--formants <ini>] [--prosody <ini>] [--phrases <file>] [--phrase <text>]...
+'        (from the repo root: it finds assets/config/speech.ini there)
 Option _Explicit
 '$INCLUDE:'../src/sys/failfast.bi'
 
@@ -72,7 +77,7 @@ Dim Shared tkCol(0 To 9) As Long
 
 Dim Shared tkMain As Long, tkWantSave As Integer
 Dim Shared tkFmPath As String, tkPrPath As String, tkCand As Integer   ' candidate files (#440); tkCand: in use
-Dim tkArgs As String, tkShot As String, tkP As Integer, tkI As Integer
+Dim tkArgs As String, tkShot As String, tkP As Integer, tkI As Integer, tkPhrMsg As String
 tkMain = _NewImage(TK_W, TK_H, 32)
 Screen tkMain
 _Title "Speech tune"
@@ -97,8 +102,10 @@ tkPreset = 2
 tkSel = SPK_PK_FALL
 tkFmPath = TK_ArgPath$("--formants")
 tkPrPath = TK_ArgPath$("--prosody")
+tkPhrMsg = TK_LoadPhrases$
 If Len(tkFmPath) > 0 Or Len(tkPrPath) > 0 Then TK_UseCand -1 Else TK_Reload
 If tnLineN > 0 Then TK_PickLine 0 Else TK_Custom "NO LINES"
+If Len(tkPhrMsg) > 0 Then TK_Say tkPhrMsg : tkMsgUntil = Timer + 20
 _KeyClear
 tkArgs = Command$
 tkP = InStr(tkArgs, "--screenshot ")
@@ -197,6 +204,39 @@ Function TK_ArgPath$ (tapOpt As String)
     tapA = Left$(tapA, InStr(tapA, " ") - 1)
     If Len(tapA) > 0 And Left$(tapA, 1) <> "/" Then tapA = _StartDir$ + "/" + tapA
     TK_ArgPath$ = tapA
+End Function
+
+' --phrase <text> (repeatable) and --phrases <file> (#472): the line list becomes exactly those phrases, the
+' file's lines first. Returns a message for the screen: an option error, a missing file, or the words the
+' dictionary does not have (spelled out letter by letter, as T does), or "".
+Function TK_LoadPhrases$ ()
+    Dim tlpN As Integer, tlpI As Integer, tlpPhr As String, tlpFile As String, tlpErr As String
+    Dim tlpSrc As String, tlpUnk As String, tlpMsg As String
+    tlpN = _CommandCount
+    If tlpN = 0 Then Exit Function
+    ReDim tlpArg(1 To tlpN) As String
+    For tlpI = 1 To tlpN : tlpArg(tlpI) = Command$(tlpI) : Next tlpI
+    TUNE_PhraseArgs tlpArg(), tlpN, tlpPhr, tlpFile, tlpErr
+    If Len(tlpErr) > 0 Then TK_LoadPhrases$ = tlpErr : Exit Function
+    If Len(tlpFile) > 0 Then
+        If Left$(tlpFile, 1) <> "/" Then tlpFile = _StartDir$ + "/" + tlpFile
+        If _FileExists(tlpFile) = 0 Then TK_LoadPhrases$ = "No phrases file " + tlpFile : Exit Function
+        tlpSrc = _ReadFile$(tlpFile)
+    End If
+    If Len(tlpPhr) > 0 Then
+        If Len(tlpSrc) > 0 Then tlpSrc = tlpSrc + Chr$(10)
+        tlpSrc = tlpSrc + tlpPhr
+    End If
+    If Len(tlpFile) = 0 And Len(tlpPhr) = 0 Then Exit Function
+    If TUNE_SetPhrases%(tlpSrc) = 0 Then TUNE_LoadLines : TK_LoadPhrases$ = "No phrases given: the game's lines instead" : Exit Function
+    For tlpI = 0 To tnLineN - 1
+        tlpUnk = TUNE_Unknown$(tnLineTxt(tlpI))
+        If Len(tlpUnk) > 0 Then
+            If Len(tlpMsg) > 0 Then tlpMsg = tlpMsg + ", "
+            tlpMsg = tlpMsg + "phrase" + Str$(tlpI + 1) + ": " + tlpUnk
+        End If
+    Next tlpI
+    If Len(tlpMsg) > 0 Then TK_LoadPhrases$ = "Not in the dictionary, spelled out: " + tlpMsg
 End Function
 
 ' Switch between the shipped tables and speech.ini (tuOn = 0) and the candidate files (tuOn <> 0), and re-render.
@@ -341,7 +381,11 @@ Sub TK_EntryKeys
         If tekK = "" Then Exit Do
         If tekK = Chr$(13) Then
             tkEntering = 0 : tkCustom = tkEntry
-            If Len(LTrim$(tkEntry)) > 0 Then TK_Custom tkEntry
+            If Len(LTrim$(tkEntry)) > 0 Then
+                tekK = TUNE_Unknown$(tkEntry)
+                TK_Custom tkEntry
+                If Len(tekK) > 0 Then TK_Say "Not in the dictionary, spelled out: " + tekK : tkMsgUntil = Timer + 20
+            End If
             _KeyClear
             TK_Settle
             Exit Do
@@ -581,7 +625,7 @@ Sub TK_Draw
     TK_Text 24, TK_HELP_Y + 22, "Space play/pause   Enter restart   , . scrub 1 s (Shift: 0.25 s)   [ ] loop start/end   L loop on/off", tkCol(3)
     TK_Text 24, TK_HELP_Y + 38, "Up/Down pick a setting (or Tab)   Left/Right change it (off/on, Slow/Normal/Fast)   PgUp/PgDn line   T type a line", tkCol(3)
     TK_Text 24, TK_HELP_Y + 54, "Dim rows have no effect with the current switches   S save speech.ini   R reload speech.ini   Esc quit", tkCol(3)
-    TK_Text 24, TK_HELP_Y + 70, "A shipped voice / candidate (--formants, --prosody: a tools/dev critic tune run)", tkCol(3)
+    TK_Text 24, TK_HELP_Y + 70, "A shipped voice / candidate (--formants, --prosody: a tools/dev critic tune run)   --phrase(s): own lines", tkCol(3)
 End Sub
 
 ' After typing, keys still held (Enter, Esc) must be let go before they act as commands.
