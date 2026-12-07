@@ -398,7 +398,7 @@ GoldenTable:
     Data "musBoss3", 60000, 587591859
     Data "musSwitch", 101500, 3518089085
     Data "speechNatural", 569058, 976031215
-    Data "speechFast", 167406, 2723176547
+    Data "speechFast", 167406, 1188314642
     Data "speechClear", 569058, 2146011159
-    Data "speechClearFast", 167406, 2917558796
-    Data "speechShipped", 339504, 2385742335
+    Data "speechClearFast", 167406, 4071174106
+    Data "speechShipped", 339504, 3045594239

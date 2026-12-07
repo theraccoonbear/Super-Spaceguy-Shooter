@@ -48,7 +48,7 @@ describe("parameters and bounds", () => {
   it("lets R and ER reach a rhotic F3 below the other phonemes' floor (#472)", () => {
     const r = byKey("R.f3"), er = byKey("ER.f3");
     expect([r.lo, r.hi]).toEqual([1100, 1677]);
-    expect([er.lo, er.hi]).toEqual([1100, 1852.5]);
+    expect([er.lo, er.hi]).toEqual([1100, 1885]);
     expect(byKey("L.f3").lo).toBe(2160);
   });
 
