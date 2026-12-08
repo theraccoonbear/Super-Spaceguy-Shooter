@@ -111,6 +111,16 @@ Two **Proto:** switches for the classes the #447 diagnosis found worst (Z heard 
 
 `proto_sibilants` (needs FR; on by default since #469, off with `proto_sibilants=0`; a **Proto:** row in `tools/speechtune`) replaces the single noise resonator of S Z SH ZH CH JH. White noise goes through a two-pole Butterworth high-pass, then a resonator; the output is the resonator (peak weight) plus the high-passed noise itself (flat weight). The SH class (SH ZH CH JH) is high-passed at 2.6 kHz, peaks at the F3 of the vowel or sonorant next to it (the next one, else the previous one; kept within 2.2-3 kHz, so rounded vowels lower it) and plays at three times its shipped level. The S class (S Z) is high-passed at 4.5 kHz and peaks at 8 kHz, so it stays above SH. The values are constants next to `SPK_PR_SB` in `speech.bas` (`SPK_SB_*`). In the critic the high-pass was what mattered: the shipped SH at three times its level alone moved SH by 7 points, the high-passed source by 45. With the source on, `proto_affricates` gives JH its first correct recognitions. `tests/spk_sibilants_test.bas` covers the switch; the numbers are in the #466 PR and the configurations in `tools/voicecritic/experiments/466/`.
 
+### Nasal place and velar locus (#475, on by default)
+
+Three **Proto:** switches, on in the shipped `speech.ini` and by `SPK_Init`, for N heard as M and NG as N (most nasals follow a vowel, and the vowel never moved toward the nasal's place) and for G:
+
+- **Nasal glide out** (`proto_nasal_glide_out`; needs NL, GL and formant transitions). A vowel before M N NG glides out, as it does before an obstruent, toward the locus of the stop with the nasal's place (`SPK_NasStop%`: M to B, N to D, NG to G, pulled toward the vowel as `SPK_TrPull!` pulls them), and the nasal's own glide in starts from that same knot, so the vowel's F2 heads to about 900 Hz before M and about 1700 Hz before N.
+- **Nasal onset** (`proto_nasal_onset`; needs NL). Over a nasal's glide in the murmur's low-pass fades in from none to full, so the formant movement into the nasal is heard instead of being filtered away.
+- **Velar locus** (`proto_velar_locus`). G's onset F2 (and NG's place with the glide out) follows the vowel instead of G's table and pull: `SPK_VelF2!` runs from `SPK_VEL_LO` (1400 Hz) for a vowel F2 of 1000 Hz or less to `SPK_VEL_HI` (2300 Hz) for 2000 Hz or more. G's burst resonator is centred on the same F2 (`SPK_VelBurst`: the vowel after it, else the one before). K is left as it was: with its locus or burst moved the same way, K was recognized worse in every variant tried (the #475 PR has the numbers).
+
+In the critic the three together move holdout PER from 44.9% to 40.6%, N from 54.7% to 22.7% wrong and NG from 81.6% to 28.9%. `tests/spk_nasvel_test.bas` covers the switches; `tools/voicecritic/experiments/475/` has the A/B files.
+
 ## Public API
 
 ```basic

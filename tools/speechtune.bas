@@ -338,6 +338,8 @@ Function TK_RowInactive$ (triR As Integer)
     If triR = TK_ROW_PROTO + SPK_PR_TR And spkFx(SPK_FX_GL) = 0 Then TK_RowInactive$ = "no effect: needs Glides on"
     If triR = TK_ROW_PROTO + SPK_PR_AF And spkFx(SPK_FX_FR) = 0 Then TK_RowInactive$ = "no effect: needs Fricatives on"
     If triR = TK_ROW_PROTO + SPK_PR_SB And spkFx(SPK_FX_FR) = 0 Then TK_RowInactive$ = "no effect: needs Fricatives on"
+    If triR = TK_ROW_PROTO + SPK_PR_NGO And (spkFx(SPK_FX_NL) = 0 Or spkFx(SPK_FX_GL) = 0 Or spkProto(SPK_PR_TR) = 0) Then TK_RowInactive$ = "no effect: needs Nasals, Glides, transitions on"
+    If triR = TK_ROW_PROTO + SPK_PR_NLP And spkFx(SPK_FX_NL) = 0 Then TK_RowInactive$ = "no effect: needs Nasals and liquids on"
 End Function
 
 Sub TK_Keys
