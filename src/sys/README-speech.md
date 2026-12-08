@@ -121,6 +121,15 @@ Three **Proto:** switches, on in the shipped `speech.ini` and by `SPK_Init`, for
 
 In the critic the three together move holdout PER from 44.9% to 40.6%, N from 54.7% to 22.7% wrong and NG from 81.6% to 28.9%. `tests/spk_nasvel_test.bas` covers the switches; `tools/voicecritic/experiments/475/` has the A/B files.
 
+### Voiced stop closure and tail (#477, on by default)
+
+Two **Proto:** switches for B D G, on in the shipped `speech.ini` and by `SPK_Init`, both needing BU. Before them the closure played the stop's own formant table at `level.voice_bar`, and a B D G before a pause or consonant ended in about 29 ms of plain locus-table buzz at `gain.voiced_stop` (the release prototype only acts before a sonorant), so D was heard as N, M, L and DH:
+
+- **Voice bar** (`proto_voice_bar`). The closure voicing goes through the voiced fricatives' one-pole low-pass (`SPK_VF_LP`, about 475 Hz) at `SPK_VB_LEVEL` (0.05): a low hum with no formants.
+- **Voiced stop tail** (`proto_voiced_stop_tail`). A B D G not followed by a vowel or sonorant releases at `SPK_VST_REL` (0.75) of itself instead of `release.voiced_stop`, and the voicing after the burst starts at `SPK_VST_TAIL` (0.25) times `gain.voiced_stop` and fades to nothing by the end.
+
+In the critic the two together move train PER from 43.1% to 40.6% and holdout from 40.6% to 40.2%; D from 65.8% to 49.7% wrong, B from 47.9% to 35.2%, G from 87.2% to 78.7%, and the voiced stops before a pause from 68.2% to 50.6%. `tests/spk_vstop_test.bas` covers the switches; `tools/voicecritic/experiments/477/` has the A/B files.
+
 ## Public API
 
 ```basic
