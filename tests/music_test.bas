@@ -10,6 +10,9 @@ $CONSOLE:ONLY
 '$INCLUDE:'../src/sys/failfast.bi'
 $EMBED:'assets/music.mus':'MUSICDATA'
 $EMBED:'assets/sequence.txt':'SEQTXT'
+$EMBED:'assets/music/theme1.mus':'MTTHEME1'
+$EMBED:'assets/music/theme2.mus':'MTTHEME2'
+$EMBED:'assets/music/theme3.mus':'MTTHEME3'
 
 Sub DBG_Print (dpMsg As String) : End Sub
 '$INCLUDE:'../src/sys/rng.bas'
@@ -343,6 +346,90 @@ MT_Assert mtLStepBad = 0, "no step at any switch on the way"
 MT_Assert musCueXf(MT_CueIdx%("crawl")) >= 500 And musCueXf(MT_CueIdx%("emperor")) >= 500 And musCueXf(MT_CueIdx%("title")) >= 500, "the launch-flow cues (crawl, emperor, title) crossfade over at least 0.5 s"
 
 ' ── cost: the mixer runs this every sample, so the heaviest cue must render far faster than real time ──
+' ── #481: SEQ changes (^ * / @), candidate scores over music.mus, MUS_JumpCue, mute ──
+Print "--- SEQ changes and candidate scores (#481) ---"
+Dim mtShipCues As Integer, mtShipSeqs As Integer, mtLF As String, mtOk As Integer, mtSq As Integer, mtB As Integer
+mtShipCues = musCueCnt : mtShipSeqs = musSeqCnt : mtLF = Chr$(10)
+mtOk = MUS_LoadOverlay%("SEQ mt_a C4 2  E4@50 4" + mtLF + "SEQ mt_b +mt_a^12*2@50" + mtLF + "SEQ mt_c +mt_a/2^-12")
+MT_Assert mtOk, "a candidate score with ^ * / @ changes loads (" + musLoadErrMsg$ + ")"
+mtSq = MUS_FindSeq%("mt_b") : mtB = musSeqBase(mtSq)
+MT_Assert musSeqLen(mtSq) = 2 And Abs(musNF(mtB) - 523.25) < 0.05 And Abs(musNF(mtB + 1) - 659.26) < 0.05, "+mt_a^12 is an octave up"
+MT_Assert musND(mtB) = 4 And musND(mtB + 1) = 8, "*2 doubles every duration"
+MT_Assert Abs(musNV(mtB) - 0.5) < 0.001 And Abs(musNV(mtB + 1) - 0.25) < 0.001, "@50 halves every velocity"
+mtSq = MUS_FindSeq%("mt_c") : mtB = musSeqBase(mtSq)
+MT_Assert musND(mtB) = 1 And musND(mtB + 1) = 2 And Abs(musNF(mtB) - 130.81) < 0.05, "/2 halves every duration, in any order with ^"
+MT_Assert MUS_LoadOverlay%("SEQ mt_a C4 2  E4 3" + mtLF + "SEQ mt_d +mt_a/2") = 0, "/2 of an odd duration is refused"
+MT_Assert MUS_LoadOverlay%("SEQ mt_a C4 2" + mtLF + "SEQ mt_d +mt_a*0") = 0, "*0 is refused"
+MT_Assert MUS_LoadOverlay%("SEQ mt_a C4 2" + mtLF + "SEQ mt_d +mt_a@200") = 0, "@200 is refused"
+MT_Assert MUS_LoadOverlay%("SEQ mt_a C4@120 2" + mtLF + "SEQ mt_d +mt_a@130") = 0, "a velocity raised over 150 is refused"
+MT_Assert MUS_LoadOverlay%("SEQ mt_a C4 2" + mtLF + "SEQ mt_d +mt_a^x") = 0, "a change that isn't a number is refused"
+mtOk = MUS_LoadOverlay%("CUE dock 100" + mtLF + "VOICE dlead dock_lead" + mtLF + "SEQ dock_arp +dock_arp^12")
+MT_Assert mtOk And musCueCnt = mtShipCues And musCueBPM(MT_CueIdx%("dock")) = 100 And musCueVCnt(MT_CueIdx%("dock")) = 1, "a candidate CUE replaces the shipped one of that name"
+MT_Assert musSeqCnt = mtShipSeqs + 0 And Abs(musNF(musSeqBase(MUS_FindSeq%("dock_arp"))) - MUS_NoteFreq!("F6")) < 0.1, "a candidate SEQ replaces the shipped one, reading it while it does"
+MT_Assert MUS_LoadOverlayFile%("no/such/file.mus") = 0, "a missing candidate file is refused"
+mtOk = MUS_LoadOverlay%("")
+musLOverlay = 0 : MUS_Parse "SEQ theme1 C4 1" + mtLF + "INST dlead 0.01 0 0 0.5"
+MT_Assert musLoadErrs = 2, "music.mus itself may not define a name twice (" + LTrim$(Str$(musLoadErrs)) + " errors)"
+mtOk = MUS_LoadOverlay%("")
+MT_Assert mtOk And musCueCnt = mtShipCues And musSeqCnt = mtShipSeqs, "back to the shipped score: the same cues and SEQs"
+mtSame = -1
+MT_Silence : MUS_SetCue "boss3"
+For mtK = 0 To 9999
+    If MUS_MusicSample! <> mtFirst(mtK) Then mtSame = 0
+Next mtK
+MT_Assert mtSame, "the shipped score renders the same after a candidate was loaded and dropped"
+
+' each theme candidate: loads, its cues fit the limits, and the combat cue carries the theme
+Dim mtTi As Integer, mtTxt As String, mtTc As Integer, mtTn As String
+For mtTi = 1 To 3
+    Select Case mtTi
+        Case 1 : mtTxt = _EMBEDDED$("MTTHEME1")
+        Case 2 : mtTxt = _EMBEDDED$("MTTHEME2")
+        Case 3 : mtTxt = _EMBEDDED$("MTTHEME3")
+    End Select
+    mtTn = "theme" + LTrim$(Str$(mtTi))
+    mtOk = MUS_LoadOverlay%(mtTxt)
+    MT_Assert mtOk, "assets/music/" + mtTn + ".mus loads over music.mus (" + musLoadErrMsg$ + ")"
+    For mtTc = 0 To 1
+        If mtTc = 0 Then mtC = MT_CueIdx%("game") Else mtC = MT_CueIdx%("theme")
+        If mtC < 0 Then
+            MT_Assert 0, mtTn + ": has its game and theme cues"
+        Else
+            MT_CheckCue mtC, mtTn + " " + musCueN$(mtC)
+            MT_Assert MT_HasMotif%(mtC, MUS_FindSeq%(mtTn), 6), mtTn + " " + musCueN$(mtC) + ": a voice states the theme's head (its first 6 notes, any key or speed)"
+        End If
+    Next mtTc
+Next mtTi
+mtOk = MUS_LoadOverlay%("")
+
+' MUS_JumpCue lands every voice and the drums where playing from the start would have them
+Dim mtJs As Long, mtJBad As Integer, mtJIdx(0 To MUS_VOICE_MAX - 1) As Integer, mtJCnt(0 To MUS_VOICE_MAX - 1) As Long
+Dim mtJDs As Integer, mtJDt As Long
+For mtJs = 1 To 270 Step 53
+    MT_Silence : MUS_SetCue "game"
+    For mtK = 1 To mtJs * musStepDur : mtS = MUS_MusicSample! : Next mtK
+    For mtV = 0 To musVoiceCnt - 1 : mtJIdx(mtV) = musVoice(mtV).noteIdx : mtJCnt(mtV) = musVoice(mtV).count : Next mtV
+    mtJDs = musDrumStep : mtJDt = musDrumTick
+    MT_Silence : MUS_JumpCue "game", mtJs, 40
+    For mtV = 0 To musVoiceCnt - 1
+        If musVoice(mtV).noteIdx <> mtJIdx(mtV) Or musVoice(mtV).count <> mtJCnt(mtV) Then mtJBad = mtJBad + 1
+    Next mtV
+    If musDrumStep <> mtJDs Or musDrumTick <> mtJDt Or musCuePos <> mtJs * musStepDur Then mtJBad = mtJBad + 1
+Next mtJs
+MT_Assert mtJBad = 0, "MUS_JumpCue to step n matches n steps played from the start (" + LTrim$(Str$(mtJBad)) + " mismatches)"
+MT_Silence : MUS_SetCue "game" : mtLen = musCurCue
+MUS_JumpCue "game", 0, 40
+MT_Assert musCurCue = mtLen And musXfT = 0 And musCuePos = 0, "MUS_JumpCue restarts the cue that is playing"
+
+' a muted voice is silent; nothing is muted unless a tool asks
+MT_Silence : MUS_SetCue "emperor"
+For mtV = 0 To musVoiceCnt - 1 : musMute(mtV) = -1 : Next mtV
+mtPk = 0
+For mtK = 0 To 20000 : mtS = MUS_MusicSample! : If Abs(mtS) > mtPk Then mtPk = Abs(mtS)
+Next mtK
+For mtV = 0 To musVoiceCnt - 1 : musMute(mtV) = 0 : Next mtV
+MT_Assert mtPk = 0, "every voice muted: silence"
+
 Print "--- cost ---"
 Dim mtT0 As Double, mtT1 As Double, mtHeavy As Integer, mtMost As Integer
 For mtC = 0 To musCueCnt - 1
@@ -359,3 +446,64 @@ MT_Assert mtT1 - mtT0 < 5, "the heaviest cue renders at least 2x faster than rea
 Print ""
 Print "=== " + LTrim$(Str$(mtPassed + mtFailed)) + " tests: " + LTrim$(Str$(mtPassed)) + " passed, " + LTrim$(Str$(mtFailed)) + " failed ==="
 If mtFailed > 0 Then System 1 Else System 0
+
+' Static and rendered checks of one cue loaded from a candidate score: seams, step and loop
+' length, and the same loudness and peak limits as the shipped cues.
+Sub MT_CheckCue (mccC As Integer, mccName As String)
+    Dim mccLoop As Long, mccV As Integer, mccSeam As Integer, mccK As Long, mccS As Single, mccPk As Single
+    Dim mccSum As Double, mccLen As Long, mccNaN As Long, mccRms As Single
+    mccSeam = -1
+    mccLoop = MT_LoopSteps&(mccC)
+    For mccV = 0 To musCueVCnt(mccC) - 1
+        If musCueTmpl(mccC, mccV).isPad = 0 Then
+            If mccLoop Mod MT_VoiceSteps&(mccC, mccV) <> 0 Then mccSeam = 0
+        End If
+    Next mccV
+    If musCueDrum(mccC) >= 0 Then
+        If mccLoop Mod musDrumLen(musCueDrum(mccC)) <> 0 Then mccSeam = 0
+    End If
+    MT_Assert mccSeam, mccName + ": every voice and the drums loop a whole number of times per " + LTrim$(Str$(mccLoop)) + "-step loop"
+    MUS_Reset
+    MUS_SetCue musCueN$(mccC)
+    mccLen = CLng((mccLoop * musStepDur / SAMPLE_RATE + 1) * SAMPLE_RATE)
+    If mccLen > 70 * SAMPLE_RATE Then mccLen = 70 * SAMPLE_RATE
+    For mccK = 0 To mccLen - 1
+        mccS = MUS_MusicSample!
+        If (Abs(mccS) <= 10) = 0 Then mccNaN = mccNaN + 1
+        If Abs(mccS) > mccPk Then mccPk = Abs(mccS)
+        If mccK >= SAMPLE_RATE Then mccSum = mccSum + CDbl(mccS) * mccS
+    Next mccK
+    mccRms = Sqr(mccSum / (mccLen - SAMPLE_RATE))
+    Print "      " + mccName + Str$(musCueBPM(mccC)) + " bpm  peak" + Str$(mccPk) + "  rms" + Str$(mccRms)
+    MT_Assert mccNaN = 0 And mccPk < 1.0, mccName + ": no NaN, peak under full scale (" + LTrim$(Str$(mccPk)) + ")"
+    MT_Assert mccRms > 0.025 And mccRms < 0.12, mccName + ": RMS 0.025..0.12 (" + LTrim$(Str$(mccRms)) + ")"
+End Sub
+
+' -1 if some sequenced voice of cue mhC plays the first mhK notes of SEQ mhS with the same
+' intervals and duration ratios: the motif in any key, at any speed (rests break a match).
+Function MT_HasMotif% (mhC As Integer, mhS As Integer, mhK As Integer)
+    Dim mhV As Integer, mhB As Integer, mhN As Integer, mhI As Integer, mhJ As Integer, mhOk As Integer
+    Dim mhR As Single, mhD As Single, mhSb As Integer
+    If mhS < 0 Then Exit Function
+    If musSeqLen(mhS) < mhK Then Exit Function
+    mhSb = musSeqBase(mhS)
+    For mhV = 0 To musCueVCnt(mhC) - 1
+        If musCueTmpl(mhC, mhV).isPad = 0 Then
+            mhB = musCueTmpl(mhC, mhV).seqBase : mhN = musCueTmpl(mhC, mhV).seqLen
+            For mhI = 0 To mhN - mhK
+                mhOk = -1
+                If musNF(mhB + mhI) <= 0 Then mhOk = 0
+                If mhOk Then
+                    mhR = musNF(mhB + mhI) / musNF(mhSb)
+                    mhD = musND(mhB + mhI) / musND(mhSb)
+                    For mhJ = 1 To mhK - 1
+                        If musNF(mhB + mhI + mhJ) <= 0 Or musNF(mhSb + mhJ) <= 0 Then mhOk = 0 : Exit For
+                        If Abs(musNF(mhB + mhI + mhJ) / musNF(mhSb + mhJ) - mhR) > 0.002 * mhR Then mhOk = 0 : Exit For
+                        If Abs(musND(mhB + mhI + mhJ) / musND(mhSb + mhJ) - mhD) > 0.0001 Then mhOk = 0 : Exit For
+                    Next mhJ
+                End If
+                If mhOk Then MT_HasMotif% = -1 : Exit Function
+            Next mhI
+        End If
+    Next mhV
+End Function

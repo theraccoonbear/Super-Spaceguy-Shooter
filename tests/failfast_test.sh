@@ -70,7 +70,7 @@ done
 
 # Every program the suite and the dev tools build includes the handler.
 missing=""
-for f in "$REPO"/sss.bas "$REPO"/viewer.bas "$REPO"/stress.bas "$REPO"/obj2e3d.bas "$REPO"/musicplayer.bas \
+for f in "$REPO"/sss.bas "$REPO"/viewer.bas "$REPO"/stress.bas "$REPO"/obj2e3d.bas \
          "$REPO"/tests/*.bas "$REPO"/tools/*.bas; do
     [ "$(basename "$f")" = tool_shell.bas ] && continue
     grep -q "sys/failfast.bi'" "$f" || missing="$missing ${f#"$REPO"/}"

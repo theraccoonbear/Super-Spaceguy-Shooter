@@ -88,7 +88,7 @@ TOOLS=(
   stress
   obj2e3d
   tools/padrecord
-  musicplayer
+  tools/musictune
   tools/musrender
   tools/speechtune
   tools/gen_asteroid_models

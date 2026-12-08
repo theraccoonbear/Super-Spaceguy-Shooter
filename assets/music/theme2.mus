@@ -1,0 +1,21 @@
+# theme2.mus -- SSS theme candidate 2 (#481), a candidate score over assets/music.mus.
+# Hear it: tools/dev musictune --mus assets/music/theme2.mus   (A: shipped / candidate)
+# Candidate 2, "Orbit": driving and syncopated. A 3+3+2 rhythm on a repeated E5, then G5,
+# falling F#5 E5 B4; the same cell is moved onto each chord, and it closes on B4 over B7.
+#
+# game   the combat cue with theme2 (assets/music.mus THEME) as its lead in place of the Pursuit
+#        lead and counter-line; bass, string pads and drums as shipped (E minor, 140 BPM)
+# theme  theme2 alone on brass over its root notes and the pads, at 100 BPM
+
+CUE game  140  XF=250
+VOICE gbass   game_bass
+VOICE glead   theme2
+VOICE gpad    game_p1
+VOICE gpad    game_p2
+DRUMS game  1.15
+
+CUE theme  100  XF=400
+VOICE plbrass  theme2
+VOICE plbass   theme_roots
+VOICE gpad     game_p1
+VOICE gpad     game_p2

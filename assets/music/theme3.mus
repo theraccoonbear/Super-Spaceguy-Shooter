@@ -1,0 +1,21 @@
+# theme3.mus -- SSS theme candidate 3 (#481), a candidate score over assets/music.mus.
+# Hear it: tools/dev musictune --mus assets/music/theme3.mus   (A: shipped / candidate)
+# Candidate 3, "Horizon": lyrical and spacious. An E5 G5 arpeggio up to a held B5 that sighs
+# down A5 F#5; repeated a step lower on D, reaching C6 in bar 6, closing on B4 over B7.
+#
+# game   the combat cue with theme3 (assets/music.mus THEME) as its lead in place of the Pursuit
+#        lead and counter-line; bass, string pads and drums as shipped (E minor, 140 BPM)
+# theme  theme3 alone on brass over its root notes and the pads, at 100 BPM
+
+CUE game  140  XF=250
+VOICE gbass   game_bass
+VOICE glead   theme3
+VOICE gpad    game_p1
+VOICE gpad    game_p2
+DRUMS game  1.15
+
+CUE theme  100  XF=400
+VOICE plbrass  theme3
+VOICE plbass   theme_roots
+VOICE gpad     game_p1
+VOICE gpad     game_p2

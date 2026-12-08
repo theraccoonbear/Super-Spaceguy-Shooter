@@ -1,0 +1,21 @@
+# theme1.mus -- SSS theme candidate 1 (#481), a candidate score over assets/music.mus.
+# Hear it: tools/dev musictune --mus assets/music/theme1.mus   (A: shipped / candidate)
+# Candidate 1, "Signal": heroic and anthem-like. Opens on a dotted pickup, a rising fourth B4-E5,
+# then turns G5 F#5 E5; climbs to a held B5 in bar 4 and C6 in bar 6, and lands on B5 over B7.
+#
+# game   the combat cue with theme1 (assets/music.mus THEME) as its lead in place of the Pursuit
+#        lead and counter-line; bass, string pads and drums as shipped (E minor, 140 BPM)
+# theme  theme1 alone on brass over its root notes and the pads, at 100 BPM
+
+CUE game  140  XF=250
+VOICE gbass   game_bass
+VOICE glead   theme1
+VOICE gpad    game_p1
+VOICE gpad    game_p2
+DRUMS game  1.15
+
+CUE theme  100  XF=400
+VOICE plbrass  theme1
+VOICE plbass   theme_roots
+VOICE gpad     game_p1
+VOICE gpad     game_p2

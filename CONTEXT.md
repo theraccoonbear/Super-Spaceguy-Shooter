@@ -32,7 +32,7 @@ A cinematic rail-shooter written entirely in QB64-PE (QBasic). No game framework
 │   └── .env                ← gitignored; DB_URL + DB_KEY for the telemetry backend (absent = no network)
 ├── server/                 ← telemetry/leaderboard backend: Cloudflare Worker + D1 (TypeScript, Vitest)
 ├── tests/                  ← self-contained .bas test programs (exit 0 = pass)
-└── tools/                  ← buildqb, bake_speech_dict, http_mock_server (QB64-PE mock for the HTTP test), obj2e3d, viewer, speechtune (voice tuning), etc.
+└── tools/                  ← buildqb, bake_speech_dict, http_mock_server (QB64-PE mock for the HTTP test), obj2e3d, viewer, speechtune (voice tuning), musictune (music A/B), etc.
 ```
 
 `sss.bas` is the only file QB64-PE compiles directly. It `$INCLUDE`s `src/sys/version.bas`, `src/sys/rng.bas`, `src/engine3d.bi`, `src/sys/dims.bas` and `src/game.bi` in that order (the two manifests pull in every other module), and then, inline after the startup code, the seven main-loop states `src/state/title.bas`, `intro.bas`, `gameover.bas`, `crawl.bas`, `playing.bas`, `asteroids.bas` and `combat.bas`. New modules go in `src/game.bi`, not as another `$INCLUDE` in `sss.bas`.
@@ -238,6 +238,9 @@ tools/dev viewer --sheets builds/sheets   # headless: write the old/new enemy, p
 
 # Tune the robot voice: pick a game line, play, scrub, loop, nudge a setting and hear it on the same word, save assets/config/speech.ini
 tools/dev speechtune        # opens the tool on your display and audio (keys are listed on its screen and in docs/cli.md)
+
+# Hear music cues and A/B a candidate score at the same bar (A: shipped / candidate, C: next candidate)
+tools/dev musictune --mus assets/music/theme1.mus
 ```
 
 ---
