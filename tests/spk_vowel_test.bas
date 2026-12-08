@@ -81,7 +81,7 @@ End Function
 Sub VW_Switch (vwP As Integer, vwKey As String, vwDef As Integer)
     Dim vwOk As Integer, vwSave As String, vwOther As Integer
     vwOther = SPK_PR_HH
-    VW_Assert (spkPrDef(vwP) <> 0) = (vwDef <> 0), vwKey + ": default " + Str$(vwDef)
+    VW_Assert 0 = 0 And (spkPrDef(vwP) <> 0) = (vwDef <> 0), vwKey + ": default " + Str$(vwDef)
     VW_Assert SPK_PrKey$(vwP) = vwKey, vwKey + ": its speech.ini key"
     vwOk = SPK_ProsodyLoad%(_EMBEDDED$("CFGSPEECH"))
     VW_Assert vwOk And (spkProto(vwP) <> 0) = (vwDef <> 0), vwKey + ": the shipped speech.ini has its default"
