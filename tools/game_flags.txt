@@ -20,6 +20,7 @@
 --backdrop-dev
 --explosion-dev
 --thruster-dev
+--speech-dev
 --explode
 --seed
 --credits

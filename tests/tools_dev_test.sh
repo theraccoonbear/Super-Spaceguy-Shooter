@@ -82,6 +82,7 @@ fake="$(mktemp -d)"
 trap 'rm -rf "$fake"' EXIT
 mkdir -p "$fake/tools" "$fake/assets" "$fake/builds" "$fake/tests/playthrough"
 cp "$REPO/tools/dev" "$fake/tools/dev"
+cp "$REPO/tools/speech_stale.sh" "$fake/tools/speech_stale.sh"
 : > "$fake/tests/playthrough/playthrough.txt"
 has() {   # has <what> <text>: the record dry run's output contains <text>
     if [[ "$out" == *"$2"* ]]; then
@@ -120,6 +121,62 @@ else
     echo "FAIL: record without assets/.env: $out"
     fails=$((fails + 1))
 fi
+
+# `tools/dev speechtune` builds only when builds/speechtune is missing or older than its sources.
+mkdir -p "$fake/src/audio" "$fake/assets/config"
+: > "$fake/assets/speech_dict.txt"
+: > "$fake/assets/gametext.txt"
+: > "$fake/assets/gamevalues.ini"
+: > "$fake/assets/config/speech_formants.ini"
+touch -d "2001-01-01" "$fake/assets/speech_dict.txt" "$fake/assets/gametext.txt" "$fake/assets/gamevalues.ini" "$fake/assets/config/speech_formants.ini"
+: > "$fake/tools/speechtune.bas"
+: > "$fake/src/audio/speech.bas"
+out="$(dev "$fake" speechtune --build-only)"
+has "speechtune builds when the binary is missing" ">>> Building tools/speechtune.bas (changed: builds/speechtune)"
+has "speechtune build runs buildqb" "$IMAGE ./tools/buildqb tools/speechtune.bas"
+echo "binary" > "$fake/builds/speechtune"
+chmod +x "$fake/builds/speechtune"
+touch -d '2001-01-01' "$fake/tools/speechtune.bas" "$fake/src/audio/speech.bas"
+out="$(dev "$fake" speechtune --build-only)"
+has "speechtune skips an up-to-date build" ">>> speechtune up to date"
+if [[ "$out" == *buildqb* ]]; then
+    echo "FAIL: speechtune rebuilt an up-to-date binary: $out"
+    fails=$((fails + 1))
+fi
+touch "$fake/src/audio/speech.bas"
+out="$(dev "$fake" speechtune --build-only)"
+has "speechtune rebuilds when a source is newer" "(changed: src/audio/speech.bas)"
+touch -d '2001-01-02' "$fake/builds/speechtune"
+touch -d '2001-01-01' "$fake/src/audio/speech.bas"
+out="$(dev "$fake" speechtune --rebuild --build-only)"
+has "speechtune --rebuild forces a build" "(changed: --rebuild)"
+
+# `tools/dev voicerender` (#458) shares the speech inputs with speechtune and adds speech.ini.
+: > "$fake/tools/voicerender.bas"
+: > "$fake/assets/config/speech.ini"
+out="$(dev "$fake" voicerender --build-only)"
+has "voicerender builds when the binary is missing" ">>> Building tools/voicerender.bas (changed: builds/voicerender)"
+has "voicerender build runs buildqb" "$IMAGE ./tools/buildqb tools/voicerender.bas"
+echo "binary" > "$fake/builds/voicerender"
+chmod +x "$fake/builds/voicerender"
+touch -d '2001-01-01' "$fake/tools/voicerender.bas" "$fake/src/audio/speech.bas" \
+    "$fake/assets/config/speech.ini" "$fake/assets/config/speech_formants.ini"
+out="$(dev "$fake" voicerender --build-only)"
+has "voicerender skips an up-to-date build" ">>> voicerender up to date"
+touch "$fake/assets/config/speech.ini"
+out="$(dev "$fake" voicerender --build-only)"
+has "voicerender rebuilds when speech.ini changes" "(changed: assets/config/speech.ini)"
+out="$(dev "$fake" speechtune --build-only)"
+has "speechtune does not embed speech.ini" ">>> speechtune up to date"
+touch -d '2001-01-01' "$fake/assets/config/speech.ini"
+touch "$fake/assets/config/speech_formants.ini"
+out="$(dev "$fake" speechtune --build-only)"
+has "speechtune rebuilds when speech_formants.ini changes" "(changed: assets/config/speech_formants.ini)"
+touch -d '2001-01-01' "$fake/assets/config/speech_formants.ini"
+out="$(dev "$fake" voicerender --rebuild --build-only)"
+has "voicerender --rebuild forces a build" "(changed: --rebuild)"
+out="$(dev "$fake" voicerender)"
+has "voicerender runs the binary with its args" "$IMAGE builds/voicerender"
 
 # `tools/dev completion` (#333): source it and drive _sss_dev the way bash does.
 # The fake repo's builds/sss is a stub that prints a --help scene list; no game runs.
@@ -219,7 +276,6 @@ rm "$fake/builds/sss"
 completes "consent crawl" "$fake/tools/dev" run --scene c
 
 completes "easy hard normal" "$fake/tools/dev" run --difficulty ""
-mkdir -p "$fake/assets/config"
 printf '; levels=no\nlevels=calm,brutal\ndefault=calm\n' > "$fake/assets/config/difficulty.ini"
 completes "brutal calm" "$fake/tools/dev" headless --difficulty ""
 completes "brutal" "$fake/tools/dev" record --difficulty b

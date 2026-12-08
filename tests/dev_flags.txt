@@ -18,6 +18,7 @@
 --backdrop-dev
 --explosion-dev
 --thruster-dev
+--speech-dev
 --explode
 --seed
 --screenshot-at

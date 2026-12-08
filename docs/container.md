@@ -11,8 +11,11 @@ tools/dev shell   # interactive shell in the container; `tools/dev shell <cmd>` 
 tools/dev run     # play the game in the container on your display; args pass through to sss
 tools/dev headless  # run the game on an off-screen display (Xvfb), e.g. for scripted playtests (see [Scripted playtests](cli.md))
 tools/dev viewer    # build and open viewer.bas (the model viewer) on your display; `viewer --sheets <outdir>` renders the enemy, player and boss review PNGs headless (a repo-relative <outdir>, e.g. `builds/sheets`: the container sees only the repo)
+tools/dev speechtune  # build and open tools/speechtune.bas (the voice-tuning tool) on your display and audio; `speechtune --screenshot <png> [--line N]` draws one frame headless into a repo-relative PNG ([Voice tuning](cli.md))
+tools/dev voicerender  # speech-only dev loop: build tools/voicerender.bas (about 15 s, not the full 90 to 120 s game build) only when it or its sources changed, then run it on a lines file (`voicerender <lines> <outdir>`); `--rebuild` forces the build, `--build-only` stops after it ([Voice tuning](cli.md))
 tools/dev bench   # frame-time bench: per-phase simulation and render times of a fixed busy run ([Frame-time bench](testing.md#frame-time-bench))
 tools/dev record  # record the scripted playthrough, with sound, to builds/playthrough.mp4 ([Recording a video](#recording-a-video))
+tools/dev critic gate  # render the voice critic's gate lines and score them with an offline phoneme recognizer ([tools/voicecritic](../tools/voicecritic/README.md)); runs in its own dev-only image, the dev image plus Node.js
 tools/dev completion  # print the bash tab-completion function (see Tab completion below)
 ```
 
@@ -37,6 +40,10 @@ source <(<checkout>/tools/dev completion)
 Then Tab completes the command (`tools/dev bu` gives `build`, `tools/dev re` offers `record` and `render`) and each command's options: `build --release`, `record`'s own options plus the game flags it passes on, the game flags for `run` and `headless`, and `render`'s options, groups and scene names. After `--scene` it offers the scene names from `builds/sss --help`, which prints and exits before the game opens a window (without a `builds/sss`, or with a release build, it offers the scene types). `--input-script`, `--leaderboard-file`, `--out` and `--script` complete file names. It is registered for `./tools/dev`, `tools/dev` and that checkout's absolute path. In zsh, run `autoload -U +X bashcompinit && bashcompinit` before the `source` line.
 
 `tools/dev` itself only picks the engine, mounts and image. Anything that runs inside the container and is more than one command line is a script in `tools/container/in/`, called by path through the mount: `build.sh` (build plus the `--version` smoke test, or `--release` plus `tests/release_build_test.sh`), `current.sh` (is `builds/sss` current and loadable?), `headless.sh`, `record.sh` and `libs-ok.sh` (can the container load `builds/sss`?). Each one starts with a usage comment and can be run on its own in `tools/dev shell`, e.g. `tools/dev shell tools/container/in/headless.sh --scene title --frames 60`.
+
+**The image comes warm.** A QB64-PE compile also builds whichever runtime objects its dependency set needs and the install lacks: a `libqb_make_*` variant per combination (GL, image codecs, `$CONSOLE:ONLY`, sockets/HTTP, device input, ...), the miniaudio stack (about 70 objects), the image codecs and the game controller objects. Containers are thrown away after each run and every test worker copies `internal/c`, so without help every run built them again. `tools/dev image` compiles the small programs in `tools/container/warm/` once while building the image (`warm/build.sh`), which leaves all 99 of those objects in `/opt/qb64pe/internal/c`, about 23 MB (#442). Building the game, every test and every CI-compiled tool then builds none. A program with a new dependency combination (say, the first `_ScreenImage`, or device input in a console-only tool with the image codecs) builds its variant on every run until a warm-up program covers it: add one to `tools/container/warm/` and rebuild the image.
+
+`SSS_IMAGE=<name>` makes `tools/dev` use (and `tools/dev image` build) another image tag than `localhost/sss-dev:latest`, e.g. to try a Containerfile change without replacing the image other runs use.
 
 `tools/dev run` and `tools/dev headless` rebuild `builds/sss` if `tools/buildqb --check sss.bas` finds it stale: missing, or an included file, embedded asset, `VERSION` or the git state changed by content, not timestamp (so a `git pull` or a branch switch never plays a stale build, and a `touch` never forces a rebuild; see [Building](building.md)), or was built natively on a host with a newer glibc than the container, then runs it with your desktop passed through: the X11 socket and `DISPLAY`/`XAUTHORITY` (XWayland on Wayland desktops), the PulseAudio/PipeWire socket from `$XDG_RUNTIME_DIR`, `/dev/dri` for GPU rendering, and `/dev/input` so the game sees your controllers (bind-mounted, so a pad plugged in after launch works too). For that container only, SELinux labeling is turned off (`--security-opt label=disable`) so it can share the sockets, and `--ipc=host` lets X11 shared memory work. If no audio socket is found it warns and runs silently. Every other command stays headless. You can also run a container-built `builds/sss` directly on the host if it has the GL/X11/ALSA runtime libraries.
 
@@ -68,6 +75,17 @@ How the defaults were chosen, measured in the container with its cgroup counters
 |---|---|---|---|---|
 | `tools/dev build` (`tools/buildqb sss.bas` + smoke test) | 164 s | 1.9 GiB | 18 | 288 s (about 1.8 CPUs busy) |
 | `tools/dev test`, 3 workers (48 tests, 6 tools, HTTP test) | 282 s | 1.9 GiB | 53 | 899 s (about 3.2 CPUs busy) |
+
+Effect of the pre-built runtime objects (#442), same machine (8 logical CPUs, default `SSS_DEV_CPUS=3` and `SSS_DEV_JOBS`, 3 workers for the tests), runs alternated between the images, `builds/sss` removed first so every build compiles `sss.bas`:
+
+| Run | `sss-dev:latest` (before) | `sss-dev:prebuild-442` (after) | Saving |
+|---|---|---|---|
+| `tools/dev build`, run 1 | 109.9 s | 71.8 s | |
+| `tools/dev build`, run 2 | 99.7 s | 73.1 s | |
+| `tools/dev build`, mean | 104.8 s | 72.5 s | 32.3 s (31%) |
+| `tools/dev test` | 350.1 s | 164.0 s | 186.1 s (53%) |
+
+Both images pass the smoke test and the full suite. The first table above was measured in an earlier session, so its absolute numbers are not comparable with this one.
 
 The peak is mostly page cache of the QB64-PE copies and the compiled objects, which the kernel reclaims under a limit, so 4 GiB is about twice what a run holds. Three workers keep about three cores busy; with two slots at most six of eight logical CPUs are in use and the desktop keeps the rest. Raise `SSS_DEV_JOBS` together with `SSS_DEV_MEMORY` and `SSS_DEV_CPUS` on a bigger machine. The process limit is about ten times the measured peak.
 

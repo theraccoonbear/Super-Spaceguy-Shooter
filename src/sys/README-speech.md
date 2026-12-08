@@ -51,7 +51,8 @@ SPK_Say "Enemy fighters incoming."
 ```
 
 - Strips punctuation into pause tokens (`.`/`!`/`?` → longer pause, `,`/`;`/`:`/` - ` → shorter pause) *before* stripping non-letters, so sentence and clause boundaries still get natural gaps.
-- For each word: dictionary lookup; if not found, tries stripping a trailing `S` (and re-deriving the correct final-`S`/`Z` allophone from the stem's last phoneme) or `IES→Y`; if still not found, spells it letter-by-letter using `spkLetterSeq` (robotic-sounding, but never silently drops a word).
+- For each word: dictionary lookup; if not found, tries stripping a trailing `S` (and adding the suffix back by the stem's last phoneme: `IH0 Z` after a sibilant S Z SH ZH CH JH, `S` after another voiceless consonant P T K F TH HH, `Z` otherwise) or `IES→Y`; if still not found, spells it letter-by-letter using `spkLetterSeq` (robotic-sounding, but never silently drops a word).
+- A word-final possessive `'s` (`Grotuk's`, `boss's`) is looked up as the stem and gets the same suffix (`SPK_AppendSuffix`), inside the word's own record. `s'` (`pilots'`) is just the plural. `tests/spk_suffix_test.bas` covers each suffix class.
 - Records word start/end boundaries in the phoneme queue (`spkWordStart`/`spkWordEnd`/`spkWordText$`) so the crawl UI can highlight the word currently being spoken.
 - **Do not call `SPK_Say` with a string literal.** All spoken text must live in `gametext.txt` so `bake_speech_dict` can see it and bake the pronunciation. A literal string bypasses that entirely and will either fail to speak (unknown word gets spelled out) or, worse, appear to work locally and then break for anyone who rebuilds the dictionary.
 
@@ -59,7 +60,7 @@ SPK_Say "Enemy fighters incoming."
 
 Called once per output sample from the audio fill loop (wired in via `snd.bas`), so it has to be cheap: no trig, no allocation.
 
-- Each of the 40 phonemes (39 ARPAbet + silence) has precomputed formant wavetables (`spkWaveLib`, built once by `SPK_BuildAllWaves` at `SPK_Init`, using additive sine harmonics shaped by resonant peaks at each phoneme's F1/F2/F3 frequencies, with three pitch variants for unstressed/primary/secondary stress). Building these at runtime per-phoneme would stall the real-time audio path; building them all upfront turns the hot path into a fast array copy.
+- Each of the 40 phonemes (39 ARPAbet + silence) has precomputed formant wavetables (`spkWaveLib`, built once by `SPK_BuildAllWaves` at `SPK_Init`, using additive sine harmonics shaped by resonant peaks at each phoneme's F1/F2/F3 frequencies), in two variants (the original 32 harmonics, and the bright HB one) at twelve pitch steps (`spkLvF0`, 92.5 to 174 Hz; steps 3, 6 and 9 are the 110 / 130 / 155 Hz used for unstressed / secondary / primary stress). Building these at runtime per-phoneme would stall the real-time audio path; building them all upfront turns the hot path into a fast array copy.
 - Vowels and sonorants read the wavetable directly. Fricatives and stops add or substitute high-pass-filtered noise (cutoff varies by place of articulation, e.g. alveolar `T` is hissier than bilabial `P`); stops have a silent closure phase before a burst.
 - Diphthongs (`AY`, `EY`, `OW`, `AW`, `OY`) glide from an onset wavetable to a target vowel's wavetable over the phoneme's duration, rather than using a single fixed formant.
 - **Coarticulation**: during a phoneme's 10 ms fade-in, if both it and the previous phoneme are voiced, the waveform crossfades from the previous phoneme's wavetable to the new one. This is what keeps voiced runs from sounding like disconnected clicks.
@@ -68,11 +69,74 @@ Called once per output sample from the audio fill loop (wired in via `snd.bas`),
 - **Every `SPK_Say` starts at natural speed** (title, boss callouts, game over). Only the crawl, and the Settings preview, apply the NARRATION preset, by calling `SPK_SetPreset` right after `SPK_Say`.
 - The crawl measures each paragraph up front with `SPK_TextSamples&(text, level)`, which saves and restores whatever is playing, and plans one constant scroll speed from that (`src/2d/crawllayout.bas`).
 
+### Clarity features (#236)
+
+Six features, each a flag in `spkFx()` that `SPK_Init` turns on (all but IN, which is off by default) and `--speech-dev` switches live (see [docs/cli.md](../../docs/cli.md)). With all six off the output is the voice from before #236 synthesized from the current tables (`tests/audio_rate_test.bas` pins it as speechNatural and speechFast). None of them changes a phoneme's length: `SPK_PhoneDur&` and `SPK_QueueSamples&` are the same with any setting.
+
+- **GL glides.** The 10 ms edge fade used to dip the level to zero at every phoneme boundary, inside voiced runs too, and the 10 ms table crossfade ran inside that dip. With GL, vowels and sonorants (L M N NG R W Y) join a voiced neighbour (or the release of B/D/G) without the dip and glide over ~28 ms from what it ended on (a diphthong hands over its end target). Next to an obstruent they glide from, or toward, its locus table (P/B to B, T/D to D, K/G to G, F/V to V, TH/DH to DH, S/Z to Z, SH/ZH/CH/JH to ZH), which carries the F2 transition that tells the stops apart. The level glides with the table.
+- **BU stop bursts.** P/T/K: closure, a ~6 ms burst through a place resonator (P/B ~900 Hz wide, T/D ~4.2 kHz, K/G ~2.2 kHz compact), then aspiration that fades. B/D/G keep their voice bar and get a ~4 ms burst with voicing straight after it. CH/JH get a louder onset.
+- **FR fricatives.** S/Z through a ~5.5 kHz resonator and SH/ZH/CH/JH through a ~2.8 kHz one, instead of a one-pole high-pass that left SH holding all of S's energy; JH gets light voicing. F/V/TH/DH/HH are unchanged.
+- **NL nasals and liquids.** M/N/NG are low-passed at ~600 Hz and played quieter (murmur); L/R/W/Y slightly below vowel level; the vowel after them glides `liquid_glide` times the normal length (speech.ini, default 2.5 since #472).
+- **HB bright tables.** Harmonics up to ~5 kHz at every pitch (32 harmonics stopped at 3.5 kHz on the 110 Hz unstressed pitch), capped below the device Nyquist, plus a fixed F4 at 3.5 kHz.
+- **IN intonation.** Off by default (`feature_intonation=0`): each syllable then takes its stress pitch, 110 Hz unstressed, 130 Hz secondary, 155 Hz primary, with no declination or sentence-final fall. When on, a robot announcer: `SPK_PlanPitch` sets each queued phoneme's pitch when the line is queued. Pitch is per word and flat inside it, so it only changes at a word boundary, as an instant step on a semitone grid. A sentence starts 2 semitones above 110 Hz and declines a little per word; the first word of a clause with a primary stress gets a small accent, the last word falls before `.` `!` (or the end of the text) and lifts before `,` `;` `:` and `?`. Stress is carried by duration (as always) and loudness (unstressed vowels a little quieter). The knobs live in `assets/config/speech.ini` (`speechcfg.bas` loads it at startup; `tests/spk_prosody_test.bas` checks the shipped file holds the `SPK_Init` defaults) and `--speech-dev` nudges them live. The hot path only picks the nearest table and its step.
+- **Tuning tool.** `tools/speechtune.bas` (`tools/dev speechtune`, see [docs/cli.md](../../docs/cli.md)) renders a line offline through this module (`src/audio/speechrender.bas`: `SPK_Say`, then `SPK_Advance` into a buffer, with the RNG reseeded so a render repeats), plays it from a scrubbable playhead, and saves the knobs and the `feature_*` switches back to `speech.ini` (`SPK_ProsodySave$` in `speechcfg.bas`). `tests/speechtune_test.bas` covers the render, playhead, loop and ini round trip.
+
+### Consonant sources (#447, #453)
+
+Three consonant sources from the #447 diagnosis, and the formant transitions below, are part of the shipped voice; each is a flag in `spkProto()` that `SPK_Init` turns on, with a `proto_*` key in `speech.ini` (a missing key keeps the `SPK_Init` default) and a **Proto:** row in `tools/speechtune`, so each can still be switched off. The offline critic scores the three together at 58.7% holdout PER against 64.8% without them (`tools/voicecritic/diagnosis-447.md`).
+
+- **HH as a whispered vowel** (`proto_hh_vowel`). HH is white noise through three resonators at the next sound's F1-F3 instead of high-passed noise.
+- **B D G release** (`proto_bdg_release`, needs BU). After the release burst, the buzz and its level glide from the stop's locus table straight into the next sound's table and level.
+- **P T K aspiration** (`proto_aspiration_vowel`, needs BU). The aspiration after the burst goes through the next sound's F1-F3 resonators instead of a high-pass.
+- **N NG brighter** (`proto_nasal_place`, needs NL) stays off: it made N and M harder to recognize.
+
+### Formant transitions (#452, on by default since #460)
+
+`proto_formant_transitions` (needs GL; on in the shipped `speech.ini` and by `SPK_Init`, off with `proto_formant_transitions=0`; a **Proto:** row in `tools/speechtune`) replaces GL's two-table crossfade, whose midpoint is two half-height spectral peaks rather than one moving formant, with a formant track. A vowel or sonorant's track has up to four knots: where its glide in starts (the previous sonorant's formants, or a consonant's onset), where it ends, where its glide out starts, and its end (the next obstruent's onset). A diphthong's formants move between its onset and target in between. The B D G release prototype gets a track from the onset at the release into the next sound. A consonant's onset is its locus table's F1, with F2 and F3 pulled toward the vowel next to it (`SPK_TrPull!`: 0.5 for labials, 0.4 for alveolars, 0.7 for velars, roughly the slopes of locus equations), so G before UW starts low instead of at 2200 Hz. P T K are not pulled: their onset stays at the locus, whose fixed F2 carries their place. After P T K (aspirated) the onset's F1 is the vowel's own, not the locus's low F1 (F1 cutback, #461): a low F1 at voice onset is a voiced-stop cue, and with it K was heard as G. Into a closure F1 still falls to the locus. Glides are half the shipped length (`SPK_TR_GLIDE`), so the formant sweeps are short, except next to P T K, which keep the shipped length; a vowel's glide in after P or T is halved too (#461).
+
+Between two knots the track is cut into keyframes about one formant bandwidth apart (`SPK_TrSteps%`: at most 16, at least 32 samples each), and the buzz crossfades from one keyframe's table to the next, so adjacent peaks overlap and read as one moving peak. A keyframe that is a phoneme's own formants copies its library table; any other is built from its formants with the library's harmonic gains (`SPK_HarmGains`, shared with `SPK_BuildPhoneWaves`). Only the two tables in play exist: the next one is built when playback reaches it (`SPK_TrStep`), so the work is spread over the glide instead of landing on a phoneme's first sample. `tests/spk_transitions_test.bas` covers the switch, the keyframes and the single moving peak.
+
+The per-phoneme work (table copies, resonator and low-pass coefficients, glide plans) is done in `SPK_BuildWave` at the phoneme's first sample, and the coefficients are computed from `SAMPLE_RATE` at `SPK_Init`, so the per-sample path has no trig.
+
+### Voiced fricative and affricate sources (#455; voiced fricatives on by default since #465, affricates since #469)
+
+Two **Proto:** switches for the classes the #447 diagnosis found worst (Z heard as S, DH and V as F, CH and JH as T). Their values are constants next to `SPK_PR_VF` in `speech.bas` (`SPK_VF_*`, `SPK_AF_*`), not `speech_formants.ini` keys, while they are prototypes.
+
+- **Voiced fricatives** (`proto_voiced_fricatives`; on in the shipped `speech.ini` and by `SPK_Init`, off with `proto_voiced_fricatives=0`). DH V Z ZH: the buzz is low-passed (one pole, about 475 Hz) into a voicing bar (`SPK_VF_BUZZ`, in place of the full-band buzz at `level.voiced_fric_buzz`), and the noise is amplitude-modulated at F0 (down to `1 - SPK_VF_AM` at the bottom of each cycle), as a real voiced fricative's is; Z and ZH's hiss is 0.7 times as loud (`SPK_VF_ZNOISE`). The critic scored a quieter bar better down to about 0.1, and lost most of the gain with no bar at all.
+- **Affricates** (`proto_affricates`, needs FR; on in the shipped `speech.ini` and by `SPK_Init` since #469). CH JH release at `SPK_AF_REL` of the phoneme instead of `release.affricate`, and the SH-like frication after it rises from `SPK_AF_START` of its peak to the peak over `SPK_AF_RISE` of itself. JH keeps a low-passed voice bar through its closure and gets the voiced fricatives' voicing and pulsed noise after the release.
+
+`tests/spk_fricatives_test.bas` covers both switches. The critic numbers are in the #455 PR; `tools/voicecritic/experiments/455/` holds the configurations. The affricate prototype did not move CH or JH (still heard as T in every variant tried), so it stays off as a record of what was tried.
+
+### Sibilant source (#466, off by default)
+
+`proto_sibilants` (needs FR; on by default since #469, off with `proto_sibilants=0`; a **Proto:** row in `tools/speechtune`) replaces the single noise resonator of S Z SH ZH CH JH. White noise goes through a two-pole Butterworth high-pass, then a resonator; the output is the resonator (peak weight) plus the high-passed noise itself (flat weight). The SH class (SH ZH CH JH) is high-passed at 2.6 kHz, peaks at the F3 of the vowel or sonorant next to it (the next one, else the previous one; kept within 2.2-3 kHz, so rounded vowels lower it) and plays at three times its shipped level. The S class (S Z) is high-passed at 4.5 kHz and peaks at 8 kHz, so it stays above SH. The values are constants next to `SPK_PR_SB` in `speech.bas` (`SPK_SB_*`). In the critic the high-pass was what mattered: the shipped SH at three times its level alone moved SH by 7 points, the high-passed source by 45. With the source on, `proto_affricates` gives JH its first correct recognitions. `tests/spk_sibilants_test.bas` covers the switch; the numbers are in the #466 PR and the configurations in `tools/voicecritic/experiments/466/`.
+
+### Nasal place and velar locus (#475, on by default)
+
+Three **Proto:** switches, on in the shipped `speech.ini` and by `SPK_Init`, for N heard as M and NG as N (most nasals follow a vowel, and the vowel never moved toward the nasal's place) and for G:
+
+- **Nasal glide out** (`proto_nasal_glide_out`; needs NL, GL and formant transitions). A vowel before M N NG glides out, as it does before an obstruent, toward the locus of the stop with the nasal's place (`SPK_NasStop%`: M to B, N to D, NG to G, pulled toward the vowel as `SPK_TrPull!` pulls them), and the nasal's own glide in starts from that same knot, so the vowel's F2 heads to about 900 Hz before M and about 1700 Hz before N.
+- **Nasal onset** (`proto_nasal_onset`; needs NL). Over a nasal's glide in the murmur's low-pass fades in from none to full, so the formant movement into the nasal is heard instead of being filtered away.
+- **Velar locus** (`proto_velar_locus`). G's onset F2 (and NG's place with the glide out) follows the vowel instead of G's table and pull: `SPK_VelF2!` runs from `SPK_VEL_LO` (1400 Hz) for a vowel F2 of 1000 Hz or less to `SPK_VEL_HI` (2300 Hz) for 2000 Hz or more. G's burst resonator is centred on the same F2 (`SPK_VelBurst`: the vowel after it, else the one before). K is left as it was: with its locus or burst moved the same way, K was recognized worse in every variant tried (the #475 PR has the numbers).
+
+In the critic the three together move holdout PER from 44.9% to 40.6%, N from 54.7% to 22.7% wrong and NG from 81.6% to 28.9%. `tests/spk_nasvel_test.bas` covers the switches; `tools/voicecritic/experiments/475/` has the A/B files.
+
+### Voiced stop closure and tail (#477, on by default)
+
+Two **Proto:** switches for B D G, on in the shipped `speech.ini` and by `SPK_Init`, both needing BU. Before them the closure played the stop's own formant table at `level.voice_bar`, and a B D G before a pause or consonant ended in about 29 ms of plain locus-table buzz at `gain.voiced_stop` (the release prototype only acts before a sonorant), so D was heard as N, M, L and DH:
+
+- **Voice bar** (`proto_voice_bar`). The closure voicing goes through the voiced fricatives' one-pole low-pass (`SPK_VF_LP`, about 475 Hz) at `SPK_VB_LEVEL` (0.05): a low hum with no formants.
+- **Voiced stop tail** (`proto_voiced_stop_tail`). A B D G not followed by a vowel or sonorant releases at `SPK_VST_REL` (0.75) of itself instead of `release.voiced_stop`, and the voicing after the burst starts at `SPK_VST_TAIL` (0.25) times `gain.voiced_stop` and fades to nothing by the end.
+
+In the critic the two together move train PER from 43.1% to 40.6% and holdout from 40.6% to 40.2%; D from 65.8% to 49.7% wrong, B from 47.9% to 35.2%, G from 87.2% to 78.7%, and the voiced stops before a pause from 68.2% to 50.6%. `tests/spk_vstop_test.bas` covers the switches; `tools/voicecritic/experiments/477/` has the A/B files.
+
 ## Public API
 
 ```basic
 SPK_Init                          ' once at startup: builds wavetables, loads the dictionary
 SPK_Say text$                     ' queue text for speech (text$ must come from gametext.txt)
+SPK_SayPhones ph$                ' queue raw ARPAbet ("B IH1 T | B EH1 T ."), no dictionary; for tuning and tests
+SPK_FormantsLoadFile%(path$)      ' lay a formants ini over the shipped tables, rebuilding only what changed
 SPK_SetPreset level               ' narration speed preset: 1 SLOW, 2 NORMAL, 3 FAST
 SPK_SetSpeed k                    ' raw speed factor (1.0 = natural table)
 SPK_QueueSamples&()               ' samples the queued utterance will take at the current speed
@@ -98,14 +162,14 @@ The synthesizer (`spkPhoneIdx` / `spkSamplePos`) runs as fast as the audio devic
 - **Coverage is closed-world by design.** Anything not baked into `speech_dict.txt` gets spelled out letter-by-letter. Jarring, but deliberate as a fail-safe rather than silence. The real fix for a bad-sounding word is always adding it to `assets/custom_words.txt` and re-baking, not special-casing it in code.
 - **`bake_speech_dict`'s text-processing pre-pass must stay in sync with `SPK_Say`'s.** If one strips a character the other doesn't, words that look identical at bake time and runtime can end up mismatched.
 - **Single active utterance.** `SPK_Say` resets the phoneme queue. Calling it again before `SPK_IsPlaying%()` returns 0 cuts off whatever was still being said.
-- **Formant/duration tables are hand-tuned constants** (Peterson & Barney 1952 for vowels, Klatt 1980 approximations for consonants) baked directly into `SPK_Init`. Adjusting voice quality means editing those tables; there's no runtime configuration.
+- **Formant, duration and level tables are data** (#440): `assets/config/speech_formants.ini` (Peterson & Barney 1952 for vowels, Klatt 1980 approximations for consonants), embedded as `SPKFORMANTS` in every program that includes `speech.bas` and read by `SPK_Init`, which refuses a file missing a key (`spkFmErr`). Values are kept as Double, the type of the literals they replaced, so the file as first extracted reproduced the voice from before bit for bit; the shipped values are now those of tuning run r1 (#449). For tuning, `SPK_FormantsLoad%(text)` / `SPK_FormantsLoadFile%(path)` lay an override over the shipped values (a key left out keeps its shipped value) and rebuild only the wavetables of phonemes whose formants changed (`SPK_BuildPhoneWaves`; all of them for a `table.*` or `L.notch*` change). A few legacy-only constants (the features-off closure fractions and noise levels) stay in the code.
 
 ## Testing in isolation
 
-There is no dedicated automated test for the synthesis path itself. The closest thing is `bake_speech_dict`'s build-time failure on missing pronunciations, which catches the most common real bug (new dialogue text with a word that can't be pronounced) before it ships. Run it after any `gametext.txt`/`gamevalues.ini` change:
+`tests/audio_rate_test.bas` hashes two rendered lines with every clarity feature on and off (consonant sources off) and one in the shipped voice (`speechShipped`), so any change to the synthesis path that alters a sample fails it. `tests/spk_formants_test.bas` covers the tables-as-data loader and the per-phoneme rebuild, `tests/spk_sayphones_test.bas` `SPK_SayPhones`. For judging intelligibility there is the offline voice critic (`tools/voicecritic`, `tools/dev critic`), which renders lines with `tools/voicerender.bas` and scores them with a phoneme recognizer. The build-time check is `bake_speech_dict`, which fails on a missing pronunciation and so catches the most common real bug (new dialogue text with a word that can't be pronounced) before it ships. Run it after any `gametext.txt`/`gamevalues.ini` change:
 
 ```bash
 bash tools/bake_speech_dict
 ```
 
-Beyond that, verify audibly: build and run the game, trigger a crawl or callout, and listen. If you're changing formant/duration tables or coarticulation logic, there's no substitute for listening to the result.
+Finally, verify audibly: build and run the game, trigger a crawl or callout, and listen. If you're changing formant/duration tables or coarticulation logic, there's no substitute for listening to the result.

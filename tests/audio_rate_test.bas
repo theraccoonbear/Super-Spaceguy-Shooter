@@ -5,7 +5,10 @@
 ' lines and four fixed music runs (cue switches, crossfades, drum retriggers) are rendered through
 ' the real modules from a fixed seed and reduced to a length and an FNV-1a hash of the raw Single
 ' bits. The golden table at the end was captured on Linux (the CI container) from the code before #400 and must be reproduced
-' bit for bit at 48000 Hz. The hashes are only compared on Linux (_OS$ also reports [LINUX] on macOS, hence the [MAC check): sin and exp round differently in the Windows and macOS math libraries,
+' bit for bit at 48000 Hz. The two speech lines are rendered twice: with every clarity feature off
+' (speechNatural, speechFast) and with all of them on (speechClear, speechClearFast), the consonant sources
+' (#453) off in both; all four were re-captured when the tuned tables of #449 and the R and ER tables of #472 were adopted. speechShipped is the second line in the shipped
+' voice (SPK_Init's switches, natural speed), added with #453 and re-recorded with the formant transitions of #460, the K fix of #461, the voiced fricatives of #465 the sibilants and affricates of #469, the R and ER tables and longer liquid glide of #472, the nasal glide out, nasal onset and velar locus of #475 and the voice bar and voiced stop tail of #477. The hashes are only compared on Linux (_OS$ also reports [LINUX] on macOS, hence the [MAC check): sin and exp round differently in the Windows and macOS math libraries,
 ' so the lengths and the rate-to-rate checks are all that run there.
 '
 ' At 44100, 96000 and 192000 Hz the same renders must last as long (within a sample), sound at the
@@ -24,6 +27,7 @@ $CONSOLE:ONLY
 $EMBED:'assets/music.mus':'MUSICDATA'
 $EMBED:'assets/sequence.txt':'SEQTXT'
 $EMBED:'assets/speech_dict.txt':'SPEECHDICT'
+$EMBED:'assets/config/speech_formants.ini':'SPKFORMANTS'
 
 
 Sub DBG_Print (arMsg As String) : End Sub
@@ -32,12 +36,13 @@ Sub DBG_Print (arMsg As String) : End Sub
 '$INCLUDE:'../src/sys/audiorate.bas'
 '$INCLUDE:'../src/engine3d.bi'
 '$INCLUDE:'../src/sys/dims.bas'
+'$INCLUDE:'../src/sys/config.bas'
 '$INCLUDE:'../src/audio/speech.bas'
 '$INCLUDE:'../src/audio/snd.bas'
 '$INCLUDE:'../src/audio/music.bas'
 
 Const AR_MAX = 40
-Const AR_GOLDEN = 29          ' the first AR_GOLDEN renders have a golden hash; the rest are only compared across rates
+Const AR_GOLDEN = 32          ' the first AR_GOLDEN renders have a golden hash; the rest are only compared across rates
 Const AR_PH_MAX = 256
 
 Type AR_Result
@@ -189,9 +194,12 @@ Sub AR_Run
     For arK = 0 To AR_Count&(100000) - 1 : AR_HashAdd MUS_MusicSample! : Next arK
     AR_Record "musSwitch"
 
-    ' speech: two fixed lines, one at natural speed and one at the FAST narration preset
+    ' speech: two fixed lines, one at natural speed and one at the FAST narration preset, first with every
+    ' clarity feature off, then with all of them on
     RNG_Seed 4242
     SPK_Init
+    For arI = 0 To SPK_FX_N - 1 : spkFx(arI) = 0 : Next arI
+    For arI = 0 To SPK_PR_N - 1 : spkProto(arI) = 0 : Next arI   ' and every consonant source (#453) off, in both blocks
     AR_HashBegin
     SPK_Say "Attention all pilots. The fleet departs at dawn."
     arPr.phN = spkPhoneCount
@@ -207,11 +215,28 @@ Sub AR_Run
     SPK_SetPreset 3
     Do While spkPhoneIdx < spkPhoneCount : SPK_Advance : AR_HashAdd spkSampleOut : Loop
     AR_Record "speechFast"
+    For arI = 0 To SPK_FX_N - 1 : spkFx(arI) = -1 : Next arI
+    AR_HashBegin
+    SPK_Say "Attention all pilots. The fleet departs at dawn."
+    Do While spkPhoneIdx < spkPhoneCount : SPK_Advance : AR_HashAdd spkSampleOut : Loop
+    AR_Record "speechClear"
+    AR_HashBegin
+    SPK_Say "Shields are holding, but the cruiser is closing fast."
+    SPK_SetPreset 3
+    Do While spkPhoneIdx < spkPhoneCount : SPK_Advance : AR_HashAdd spkSampleOut : Loop
+    AR_Record "speechClearFast"
 
     ' the wavetable step per phoneme stress (voice pitch)
     SPK_BuildWave SPK_AA, 0 : arPr.wave0 = spkWaveStep
     SPK_BuildWave SPK_AA, 1 : arPr.wave1 = spkWaveStep
     SPK_BuildWave SPK_AA, 2 : arPr.wave2 = spkWaveStep
+
+    ' the shipped voice: SPK_Init's switches (spk_prosody_test checks speech.ini holds them), natural speed
+    SPK_Init
+    AR_HashBegin
+    SPK_Say "Shields are holding, but the cruiser is closing fast."
+    Do While spkPhoneIdx < spkPhoneCount : SPK_Advance : AR_HashAdd spkSampleOut : Loop
+    AR_Record "speechShipped"
 
     ' extras, compared across rates only. The sines of the engine phase and a pad-only cue give the pitch.
     AR_HashBegin
@@ -262,7 +287,7 @@ Sub AR_CheckRate (arR As Long)
             Case "uiSpin" : arTol = 39
             Case "musSwitch" : arTol = 3
             Case "uiVoice", "engine" : arTol = 2
-            Case "speechNatural", "speechFast" : arTol = arPr.phN + 1
+            Case "speechNatural", "speechFast", "speechClear", "speechClearFast", "speechShipped" : arTol = arPr.phN + 1
             Case "blip" : arTol = 1E9     ' random lengths from a stream the plosive bursts also draw on; the draws are range-checked below
         End Select
         AR_Assert AR_Abs#(arRes(arI).n - arRef(arI).n * arScale) <= arTol, arTag + " " + arName + " lasts as long (" + Str$(arRes(arI).n) + " vs" + Str$(CLng(arRef(arI).n * arScale)) + ")"
@@ -372,5 +397,8 @@ GoldenTable:
     Data "musGame", 120000, 745643780
     Data "musBoss3", 60000, 587591859
     Data "musSwitch", 101500, 3518089085
-    Data "speechNatural", 571752, 1302666785
-    Data "speechFast", 170178, 771496315
+    Data "speechNatural", 569058, 976031215
+    Data "speechFast", 167406, 1188314642
+    Data "speechClear", 569058, 2146011159
+    Data "speechClearFast", 167406, 4071174106
+    Data "speechShipped", 339504, 2950461688

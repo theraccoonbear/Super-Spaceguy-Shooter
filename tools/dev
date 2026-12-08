@@ -20,6 +20,13 @@
 #   viewer [args]  build viewer.bas and open the model viewer on your display
 #                  (PgUp/PgDn cycle meshes, old enemy then its E2_ replacement);
 #                  args go to the viewer, e.g. --sheets <outdir> writes the review PNGs
+#   speechtune [--rebuild] [--build-only] [args]  build tools/speechtune.bas only when it or its sources changed
+#                  (--rebuild forces it, --build-only stops after the build), then open the voice-tuning tool on your display and audio
+#                  (settings list, scrubbing player, saves assets/config/speech.ini); `speechtune --screenshot <png> [--line N]` draws one
+#                  frame headless into a repo-relative PNG and exits
+#   voicerender [--rebuild] [--build-only] [args]  the speech-only dev loop: build tools/voicerender.bas (about 15 s, against
+#                  the full game's 90 to 120 s) only when it or its sources changed, then run it on a lines file
+#                  (`voicerender <lines> <outdir>`: one WAV per line); no display needed
 #   bench [--repeat N] [--script F] [args]  frame-time bench: plays F (default tests/bench/bench.txt) headless,
 #                  unthrottled, N times (default 5); prints avg, p95 and worst
 #                  per phase (simulation, backdrop, scene build, raster, particles,
@@ -39,6 +46,14 @@
 #                  (e.g. --scene boss3 --god). Plays its own binary,
 #                  builds/record/sss, built with assets/.env masked, so it never
 #                  sends telemetry; builds/sss and assets/.env are left alone.
+#   critic [--image] <command> [args]  the offline voice critic (tools/voicecritic, #440) in its
+#                  own dev-only image (tools/container/Containerfile.critic: the dev image plus
+#                  Node.js; built on first use, --image rebuilds it). Commands: fetch, recognize
+#                  <wav>..., gate [lines] [outdir], score <dir>, render <lines> <outdir> [--formants F]
+#                  [--prosody F], refs <dir> [voices], corpus, baseline [voices], tune [--run NAME]
+#                  [--max-minutes M] (the voice tuner, resumable), test
+#                  (tools/container/in/critic.sh). The model
+#                  is cached in $SSS_CRITIC_CACHE (default ~/.cache/sss/voicecritic)
 #   completion     print a bash completion function for tools/dev; enable it with
 #                  source <(path/to/tools/dev completion) in ~/.bashrc
 #
@@ -77,9 +92,11 @@ set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 IMAGE="${SSS_IMAGE:-localhost/sss-dev:latest}"
 CONTAINER_DIR="$REPO/tools/container"
+# shellcheck source=tools/speech_stale.sh
+. "$REPO/tools/speech_stale.sh"
 
 usage() {
-    sed -n "2,75p" "$0" | sed 's/^# \{0,1\}//'
+    sed -n "2,88p" "$0" | sed 's/^# \{0,1\}//'
 }
 
 DRYRUN="${SSS_DEV_DRYRUN:-}"
@@ -359,6 +376,61 @@ cmd_viewer() {
     gui_args
     run_in bash -c './tools/buildqb viewer.bas && exec builds/viewer "$@"' viewer "$@"
 }
+# The first input newer than builds/speechtune (or "builds/speechtune" if it is missing); the input
+# list is shared with the other speech tools (tools/speech_stale.sh).
+speechtune_stale() {
+    speech_stale "$REPO" builds/speechtune tools/speechtune.bas
+}
+# The same for builds/voicerender, which also embeds assets/config/speech.ini.
+voicerender_stale() {
+    speech_stale "$REPO" builds/voicerender tools/voicerender.bas assets/config/speech.ini
+}
+cmd_speechtune() {
+    local force=0 build_only=0 why
+    while [ "${1:-}" = --rebuild ] || [ "${1:-}" = --build-only ]; do
+        if [ "$1" = --rebuild ]; then force=1; else build_only=1; fi
+        shift
+    done
+    pick_engine; ensure_image
+    why="$(speechtune_stale)"
+    if [ "$force" = 1 ]; then
+        why="--rebuild"
+    fi
+    if [ -n "$why" ]; then
+        echo ">>> Building tools/speechtune.bas (changed: $why)..."
+        run_in ./tools/buildqb tools/speechtune.bas || exit 1
+    else
+        echo ">>> speechtune up to date"
+    fi
+    [ "$build_only" = 1 ] && return
+    if [ "${1:-}" = --screenshot ]; then
+        run_in xvfb-run -a builds/speechtune "$@"
+        return
+    fi
+    NOTTY_EXEMPT=1
+    gui_args
+    run_in builds/speechtune "$@"
+}
+cmd_voicerender() {
+    local force=0 build_only=0 why
+    while [ "${1:-}" = --rebuild ] || [ "${1:-}" = --build-only ]; do
+        if [ "$1" = --rebuild ]; then force=1; else build_only=1; fi
+        shift
+    done
+    pick_engine; ensure_image
+    why="$(voicerender_stale)"
+    if [ "$force" = 1 ]; then
+        why="--rebuild"
+    fi
+    if [ -n "$why" ]; then
+        echo ">>> Building tools/voicerender.bas (changed: $why)..."
+        run_in ./tools/buildqb tools/voicerender.bas || exit 1
+    else
+        echo ">>> voicerender up to date"
+    fi
+    [ "$build_only" = 1 ] && return
+    run_in builds/voicerender "$@"
+}
 cmd_bench() {
     pick_engine; acquire_slot; ensure_image
     RUN_TIMEOUT="$LIM_TIMEOUT"
@@ -450,6 +522,29 @@ cmd_record() {
     [ "$DRYRUN" = 1 ] && exit 0
     mv -f "$rec_tmp" "$rec_out"
     echo ">>> wrote $rec_out ($((SECONDS - rec_start))s)"
+}
+# The voice critic (#440) runs in its own image, the dev image plus Node.js, so the dev image CI
+# mirrors stays as it is. The model cache is a host directory shared by every worktree.
+cmd_critic() {
+    local critic_image="${SSS_CRITIC_IMAGE:-localhost/sss-critic:latest}"
+    local cache="${SSS_CRITIC_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/sss/voicecritic}"
+    pick_engine; acquire_slot; ensure_image
+    if [ "${1:-}" = --image ] || { [ "$DRYRUN" != 1 ] && ! "$ENGINE" image inspect "$critic_image" > /dev/null 2>&1; }; then
+        [ "${1:-}" = --image ] && shift
+        if [ "$DRYRUN" != 1 ]; then
+            echo ">>> Building $critic_image from $IMAGE with $ENGINE..."
+            "$ENGINE" build -t "$critic_image" --build-arg "BASE=$IMAGE" \
+                -f "$CONTAINER_DIR/Containerfile.critic" "$CONTAINER_DIR"
+        fi
+        [ $# -gt 0 ] || return 0
+    fi
+    [ "$DRYRUN" = 1 ] || mkdir -p "$cache"
+    RUN_TIMEOUT="$LIM_TIMEOUT"
+    RUN_EXTRA+=(-v "$cache:/tmp/voicecritic-cache:z" -e VOICECRITIC_CACHE=/tmp/voicecritic-cache)
+    # The recognizer uses as many threads as the container has CPUs (SSS_DEV_CPUS).
+    limit_on "$LIM_CPUS" && RUN_EXTRA+=(-e "VOICECRITIC_THREADS=$LIM_CPUS")
+    IMAGE="$critic_image"
+    run_in tools/container/in/critic.sh "$@"
 }
 cmd_help() {
     usage

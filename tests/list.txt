@@ -6,6 +6,8 @@ seq_trace_test
 seq_graph_test
 scene_jump_planet_test
 spk_timing_test
+spk_suffix_test
+spk_prosody_test
 narr_drain_test
 snd_init_test
 thruster_test
@@ -50,4 +52,12 @@ narr_sync_test
 audio_rate_test
 enemy_attack_test
 roster_test
+speechtune_test
+spk_formants_test
+spk_sayphones_test
 asteroid_models_test
+spk_transitions_test
+spk_fricatives_test
+spk_sibilants_test
+spk_nasvel_test
+spk_vstop_test
