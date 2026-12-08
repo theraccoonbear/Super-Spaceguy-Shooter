@@ -93,7 +93,7 @@ CONST SPK_FX_IN = 5   ' phrase intonation on the pitch-step ladder
 DIM SHARED spkFx(0 TO SPK_FX_N - 1) AS INTEGER
 ' Consonant sources (#447, #453, #475): SPK_Init turns all on but N NG brighter (spkPrDef);
 ' speech.ini (proto_* keys) and tools/speechtune switch each one. All four off is the voice from before #447.
-CONST SPK_PR_N = 11
+CONST SPK_PR_N = 13
 CONST SPK_PR_HH = 0    ' HH: noise through resonators at the next sound's F1-F3 (a whispered vowel)
 CONST SPK_PR_BDG = 1   ' B D G (with BU): after the release, glide from the locus straight into the next sound at its level
 CONST SPK_PR_ASP = 2   ' P T K (with BU): aspiration through resonators at the next sound's F1-F3
@@ -105,6 +105,12 @@ CONST SPK_PR_SB = 7    ' (with FR, #466) S Z SH ZH CH JH: high-passed noise with
 CONST SPK_PR_NGO = 8   ' (with NL, TR, #475) a vowel glides out toward a following M N NG's place: the B D G locus
 CONST SPK_PR_NLP = 9   ' (with NL, #475) M N NG: the murmur's low-pass fades in over the glide in, so its F2 movement is heard
 CONST SPK_PR_VEL = 10  ' (with TR, #475) G (and NG with NGO): locus F2 and burst centre follow the vowel, low before back vowels; K stays (moved, K was recognized worse)
+CONST SPK_PR_VB = 11   ' (with BU, #477) B D G: the closure voicing low-passed to a hum instead of the stop's formant table
+CONST SPK_PR_VST = 12  ' (with BU, #477) B D G not before a sonorant: a later release, the voicing after it fading out
+' #477 voiced stop values (compile-time; tuned with the critic)
+CONST SPK_VB_LEVEL = 0.05  ' level of the low-passed closure voicing (low-passed like the voiced fricatives' buzz, SPK_VF_LP)
+CONST SPK_VST_REL = 0.75   ' release at this fraction when not before a sonorant (release.voiced_stop otherwise)
+CONST SPK_VST_TAIL = 0.25  ' the voicing after that release starts at this times gain.voiced_stop and fades to 0
 ' #475 velar locus: F2 from SPK_VEL_LO (vowel F2 at or below SPK_VEL_VLO) to SPK_VEL_HI (at or above SPK_VEL_VHI)
 CONST SPK_VEL_LO = 1400
 CONST SPK_VEL_HI = 2300
@@ -155,6 +161,7 @@ DIM SHARED spkTrKp(0 TO 3) AS LONG, spkTrKf(0 TO 3, 0 TO 3) AS SINGLE, spkTrKl(0
 DIM SHARED spkTrTab(0 TO 1, 0 TO SPK_WAVE_LEN - 1) AS SINGLE           ' keyframe spkTrSeg (slot spkTrCur) and the one after
 DIM SHARED spkTrSin(0 TO SPK_WAVE_LEN - 1) AS SINGLE
 DIM SHARED spkPrOn AS INTEGER, spkPrRel AS INTEGER     ' this phoneme uses the HH / P T K resonators, the B D G release glide
+DIM SHARED spkVstOn AS INTEGER   ' #477: this B D G is not before a sonorant (proto_voiced_stop_tail)
 DIM SHARED spkPrA1(0 TO 2) AS SINGLE, spkPrA2(0 TO 2) AS SINGLE, spkPrG(0 TO 2) AS SINGLE
 DIM SHARED spkPrY1(0 TO 2) AS SINGLE, spkPrY2(0 TO 2) AS SINGLE, spkPrW(0 TO 2) AS SINGLE
 DIM SHARED spkGainNx AS SINGLE, spkNasK AS SINGLE
@@ -313,6 +320,7 @@ SUB SPK_Init()
         spkPrDef(SPK_PR_HH) = -1 : spkPrDef(SPK_PR_BDG) = -1 : spkPrDef(SPK_PR_ASP) = -1 : spkPrDef(SPK_PR_NAS) = 0
         spkPrDef(SPK_PR_TR) = -1 : spkPrDef(SPK_PR_VF) = -1 : spkPrDef(SPK_PR_AF) = -1 : spkPrDef(SPK_PR_SB) = -1
         spkPrDef(SPK_PR_NGO) = -1 : spkPrDef(SPK_PR_NLP) = -1 : spkPrDef(SPK_PR_VEL) = -1
+        spkPrDef(SPK_PR_VB) = -1 : spkPrDef(SPK_PR_VST) = -1
         FOR spkDiI = 0 TO SPK_PR_N - 1 : spkProto(spkDiI) = spkPrDef(spkDiI) : NEXT spkDiI
         SPK_PkDefine SPK_PK_STEP, "step_semitones", 1, 0.25, 4, 0.25
         SPK_PkDefine SPK_PK_DECL, "declination_per_word", 0.25, 0, 1.5, 0.05
@@ -1096,7 +1104,7 @@ SUB SPK_Init()
         DIM bwJ AS INTEGER, bwLv AS INTEGER, bwVar AS INTEGER, bwSrc AS INTEGER, bwNx AS INTEGER, bwLo AS INTEGER
         DIM bwDur AS LONG, bwGl AS LONG, bwGlMax AS LONG, bwGlPtk AS LONG, bwF0 AS SINGLE, bwGainWas AS SINGLE, bwPrevRel AS INTEGER
 
-        bwPrevRel = spkPrRel : spkPrRel = 0 : spkPrOn = 0 : spkTrOn = 0
+        bwPrevRel = spkPrRel : spkPrRel = 0 : spkPrOn = 0 : spkTrOn = 0 : spkVstOn = 0
         bwVar = 0 : IF spkFx(SPK_FX_HB) THEN bwVar = 1
         IF spkFx(SPK_FX_IN) AND spkPhoneIdx < spkPhoneCount THEN
             bwF0 = spkPF0(spkPhoneIdx) : bwLv = SPK_NearLv%(bwF0)
@@ -1190,6 +1198,7 @@ SUB SPK_Init()
         SELECT CASE phoneID
         CASE SPK_P, SPK_T, SPK_K : spkRelAt = CLNG(bwDur * spkFm(SPK_FM_RELPTK))
         CASE SPK_B, SPK_D, SPK_G : spkRelAt = CLNG(bwDur * spkFm(SPK_FM_RELBDG))
+            IF spkProto(SPK_PR_VST) AND spkFx(SPK_FX_BU) AND SPK_IsSon%(bwNx) = 0 THEN spkVstOn = -1 : spkRelAt = CLNG(bwDur * SPK_VST_REL)
         CASE SPK_CH, SPK_JH : spkRelAt = CLNG(bwDur * spkFm(SPK_FM_RELAFF))
             IF spkProto(SPK_PR_AF) AND spkFx(SPK_FX_FR) THEN spkRelAt = CLNG(bwDur * SPK_AF_REL)
         CASE ELSE : spkRelAt = 0
@@ -1955,11 +1964,18 @@ SUB SPK_Init()
                     s = buzz * spkFm(SPK_FM_GVST)
                 END IF
             ELSEIF spkSamplePos < spkRelAt THEN
-                s = buzz * spkFm(SPK_FM_LVB)   ' voice bar during the closure
+                IF spkProto(SPK_PR_VB) THEN
+                    ' #477: the voice bar low-passed to a hum, so the closure has no formants to be heard as M N L
+                    IF spkLpInit THEN spkLpY = buzz : spkLpInit = 0 ELSE spkLpY = spkLpY + spkVfK * (buzz - spkLpY)
+                    s = spkLpY * SPK_VB_LEVEL
+                ELSE
+                    s = buzz * spkFm(SPK_FM_LVB)   ' voice bar during the closure
+                END IF
             ELSE
                 ' BU: a short place-shaped release burst, voicing straight after it (short VOT)
                 s = buzz * spkFm(SPK_FM_GVST)
                 rel = spkSamplePos - spkRelAt
+                IF spkVstOn THEN s = s * SPK_VST_TAIL * (1 - rel / (dur - spkRelAt))   ' #477: no vowel-like buzz after a final B D G
                 IF rel < spkBURSTV THEN
                     nx = RNG!(RNG_AUDIO) * 2.0 - 1.0
                     ry = spkRG * nx + spkRA1 * spkRY1 - spkRA2 * spkRY2 : spkRY2 = spkRY1 : spkRY1 = ry
