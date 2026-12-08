@@ -205,6 +205,69 @@ TT_Assert thrTimbre = 0 And THR_ValueText$(THR_ROW_TIMBRE) = "brn", "nudge: timb
 thrSmoothMs = 1 : THR_Nudge 14, -1
 TT_Assert thrSmoothMs = 1, "nudge: smooth_ms stops at 1"
 
+' --thruster-dev A/B: the candidate and the saved set, switching, nudging, save and reload
+Dim ttSaved(0 To THR_ROWS - 1) As Single, ttCand(0 To THR_ROWS - 1) As Single, ttOk As Integer
+ttSrc = _EMBEDDED$("THRINI")
+THR_Load CFG_Parse$(ttSrc)
+THR_ABMark
+TT_Assert thrAB = 0, "A/B: after a load the candidate plays"
+For ttRow = 0 To THR_ROWS - 1 : ttSaved(ttRow) = THR_Get!(ttRow) : Next ttRow
+TT_Assert THR_ABNudge%(0, 1) = 0 And THR_ABNudge%(0, 1) = 0 And THR_ABNudge%(THR_ROW_TIMBRE, 1) = 0 And THR_ABNudge%(14, -1) = 0, "A/B: nudges on the candidate do not switch"
+For ttRow = 0 To THR_ROWS - 1 : ttCand(ttRow) = THR_Get!(ttRow) : Next ttRow
+TT_Assert ttCand(0) <> ttSaved(0) And ttCand(THR_ROW_TIMBRE) <> ttSaved(THR_ROW_TIMBRE) And ttCand(14) <> ttSaved(14), "A/B: the nudges changed the live values"
+TT_Assert THR_RowChanged%(0) And THR_RowChanged%(THR_ROW_TIMBRE) And THR_RowChanged%(14) And THR_RowChanged%(1) = 0, "A/B: * marks exactly the nudged rows"
+THR_ABToggle
+ttOk = (thrAB <> 0)
+For ttRow = 0 To THR_ROWS - 1
+    If THR_Get!(ttRow) <> ttSaved(ttRow) Then ttOk = 0
+Next ttRow
+TT_Assert ttOk, "A/B: toggling plays the saved set in every row"
+TT_Assert THR_RowChanged%(0) And THR_RowChanged%(1) = 0, "A/B: with SAVED playing the * still marks the candidate's changes"
+TT_Assert THR_CandGet!(0) = ttCand(0), "A/B: the candidate is kept while SAVED plays"
+For ttI = 1 To 9 : THR_ABToggle : Next ttI
+ttOk = (thrAB = 0)
+For ttRow = 0 To THR_ROWS - 1
+    If THR_Get!(ttRow) <> ttCand(ttRow) Then ttOk = 0
+    If thrSaved(ttRow) <> ttSaved(ttRow) Then ttOk = 0
+Next ttRow
+TT_Assert ttOk, "A/B: ten switches end on the candidate with both sets unchanged"
+THR_ABToggle
+ttOk = THR_ABNudge%(0, 1)
+TT_Assert ttOk = -1 And thrAB = 0, "A/B: a nudge while SAVED plays switches back to the candidate"
+TT_Assert thrRumbleLevel = THR_Round!(ttCand(0) + 0.05, 2) And thrSaved(0) = ttSaved(0), "A/B: that nudge moves the candidate on from its tweak, the saved set is untouched (" + Str$(thrRumbleLevel) + ")"
+ttCand(0) = thrRumbleLevel
+THR_ABToggle
+ttOut = THR_ABSaveText$(ttSrc)
+THR_ABMark
+TT_Assert thrAB = 0, "A/B: saving while SAVED plays switches back to the candidate"
+ttStore = CFG_Parse$(ttOut)
+TT_Assert Val(CFG_Get$(ttStore, "rumble_level")) = ttCand(0) And CFG_Get$(ttStore, "timbre") = THR_ValueText$(THR_ROW_TIMBRE), "A/B: the save writes the candidate, not the saved set"
+ttOk = -1
+For ttRow = 0 To THR_ROWS - 1
+    If THR_RowChanged%(ttRow) Then ttOk = 0
+    If thrSaved(ttRow) <> ttCand(ttRow) Then ttOk = 0
+Next ttRow
+TT_Assert ttOk, "A/B: after a save the candidate is the saved set and no row is marked"
+THR_ABToggle
+TT_Assert thrRumbleLevel = ttCand(0) And thrAB <> 0, "A/B: after a save SAVED sounds like the candidate"
+THR_ABToggle
+ttOk = THR_ABNudge%(0, 1) : THR_ABToggle
+THR_Load CFG_Parse$(ttSrc)
+THR_ABMark
+ttOk = (thrAB = 0)
+For ttRow = 0 To THR_ROWS - 1
+    If THR_Get!(ttRow) <> ttSaved(ttRow) Or THR_RowChanged%(ttRow) Then ttOk = 0
+Next ttRow
+TT_Assert ttOk, "A/B: a reload while SAVED plays makes the file both sets, the candidate plays"
+
+' the readout's names and help fit the 40-column 8x8 font
+ttOk = -1
+For ttRow = -1 To THR_ROWS - 1
+    If Len(THR_RowName$(ttRow)) = 0 Or Len(THR_RowHelp$(ttRow)) = 0 Then ttOk = 0
+    If Len(THR_RowHelp$(ttRow)) > THR_HELP_MAX Or 8 + Len(THR_RowName$(ttRow)) > 39 Then ttOk = 0 : Print "  too long: row" + Str$(ttRow)
+Next ttRow
+TT_Assert ttOk, "readout: every row has a name and help that fit 40 columns"
+
 Print
 Print Str$(ttPassed) + " passed," + Str$(ttFailed) + " failed"
 If ttFailed > 0 Then System 1

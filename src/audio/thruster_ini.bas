@@ -5,11 +5,20 @@
 '   THR_Load          set every thr* value from a parsed thruster.ini (CFG_Parse$ store)
 '   THR_Get! / THR_Nudge / THR_ValueText$   one tunable by row number 0..THR_ROWS-1
 '   THR_IniRewrite$   thruster.ini text with the live values written in, everything else kept
+'   THR_RowName$ / THR_RowHelp$   a row's full name and what it does, for the readout and legend
+'   THR_ABMark / THR_ABToggle / THR_ABNudge%   the --thruster-dev A/B between the CANDIDATE (the
+'                     tweaks) and the SAVED set (as last loaded from or saved to thruster.ini)
 '
 ' Local variable prefix: thr*
 
 Const THR_ROWS = 15
 Const THR_ROW_TIMBRE = 7
+Const THR_HELP_MAX = 36
+
+Dim Shared thrSaved(0 To THR_ROWS - 1) As Single
+Dim Shared thrCand(0 To THR_ROWS - 1) As Single
+Dim Shared thrAB As Integer      ' 0 the candidate is playing, -1 the saved set
+Dim Shared thrABSet As Integer   ' THR_ABMark has run
 
 Sub THR_Num (thnStore As String, thnKey As String, thnV As Single)
     Dim thnS As String
@@ -155,6 +164,126 @@ Sub THR_Nudge (thnRow As Integer, thnDir As Integer)
     End Select
 End Sub
 
+' A row's full name, and what it does in listening terms (at most THR_HELP_MAX characters, so it
+' fits one line of the 8x8 readout font after a 2-column indent). Row -1 is DM, the live demand.
+Function THR_RowName$ (thnRow As Integer)
+    Select Case thnRow
+    Case -1: THR_RowName$ = "Demand"
+    Case 0: THR_RowName$ = "Rumble level"
+    Case 1: THR_RowName$ = "Cutoff at idle"
+    Case 2: THR_RowName$ = "Cutoff at full"
+    Case 3: THR_RowName$ = "Hum pitch at idle"
+    Case 4: THR_RowName$ = "Hum pitch at full"
+    Case 5: THR_RowName$ = "Attack"
+    Case 6: THR_RowName$ = "Release"
+    Case 7: THR_RowName$ = "Timbre"
+    Case 8: THR_RowName$ = "Speed weight"
+    Case 9: THR_RowName$ = "Accel weight"
+    Case 10: THR_RowName$ = "Rumble at idle"
+    Case 11: THR_RowName$ = "Hum level at idle"
+    Case 12: THR_RowName$ = "Hum level at full"
+    Case 13: THR_RowName$ = "Speech duck"
+    Case 14: THR_RowName$ = "Smoothing"
+    End Select
+End Function
+
+Function THR_RowHelp$ (thhRow As Integer)
+    Select Case thhRow
+    Case -1: THR_RowHelp$ = "live thrust: 0 idle, 1 full (no key)"
+    Case 0: THR_RowHelp$ = "body loudness at full thrust"
+    Case 1: THR_RowHelp$ = "idle body darkness; jet: hiss pitch"
+    Case 2: THR_RowHelp$ = "how much the body opens up on thrust"
+    Case 3: THR_RowHelp$ = "idle hum pitch (brn/saw body too)"
+    Case 4: THR_RowHelp$ = "how far the hum revs up at full"
+    Case 5: THR_RowHelp$ = "swell: low snappy, high spool-up"
+    Case 6: THR_RowHelp$ = "die-away: high gives a long tail"
+    Case 7: THR_RowHelp$ = "brn rumble, jet whoosh, saw growl"
+    Case 8: THR_RowHelp$ = "how loud steady cruising stays"
+    Case 9: THR_RowHelp$ = "punch on starts, stops and turns"
+    Case 10: THR_RowHelp$ = "share of body level left at idle"
+    Case 11: THR_RowHelp$ = "hum loudness at idle"
+    Case 12: THR_RowHelp$ = "hum loudness at full: whine vs body"
+    Case 13: THR_RowHelp$ = "body dip while narration speaks"
+    Case 14: THR_RowHelp$ = "body glide: low tight, high smooth"
+    End Select
+End Function
+
+' Set a row to a value as THR_Get! returns it (the timbre's index for the timbre row).
+Sub THR_Set (thsRow As Integer, thsV As Single)
+    Select Case thsRow
+    Case 0: thrRumbleLevel = thsV
+    Case 1: thrCutMin = thsV
+    Case 2: thrCutMax = thsV
+    Case 3: thrHumPitchMin = thsV
+    Case 4: thrHumPitchMax = thsV
+    Case 5: thrAttackMs = thsV
+    Case 6: thrReleaseMs = thsV
+    Case 7: If thrTimbre <> CInt(thsV) Then SND_ThrusterTimbre CInt(thsV)
+    Case 8: thrSpeedW = thsV
+    Case 9: thrAccelW = thsV
+    Case 10: thrRumbleIdle = thsV
+    Case 11: thrHumAmpIdle = thsV
+    Case 12: thrHumAmpMax = thsV
+    Case 13: thrDuck = thsV
+    Case 14: thrSmoothMs = thsV
+    End Select
+End Sub
+
+' --- A/B: the live values are either the CANDIDATE (the tweaks) or the SAVED set (as last
+' loaded from or saved to thruster.ini). The set not playing is kept in thrCand / thrSaved,
+' so switching never loses either. Nudges always change the candidate.
+
+' The live values become both sets, and the candidate plays: after a load or a save.
+Sub THR_ABMark
+    Dim thaI As Integer
+    For thaI = 0 To THR_ROWS - 1
+        thrSaved(thaI) = THR_Get!(thaI)
+        thrCand(thaI) = thrSaved(thaI)
+    Next thaI
+    thrAB = 0
+    thrABSet = -1
+End Sub
+
+' Switch the live sound between the candidate and the saved set.
+Sub THR_ABToggle
+    Dim thtI As Integer
+    If thrAB = 0 Then
+        For thtI = 0 To THR_ROWS - 1
+            thrCand(thtI) = THR_Get!(thtI)
+            THR_Set thtI, thrSaved(thtI)
+        Next thtI
+        thrAB = -1
+    Else
+        For thtI = 0 To THR_ROWS - 1
+            THR_Set thtI, thrCand(thtI)
+        Next thtI
+        thrAB = 0
+    End If
+End Sub
+
+' Make the candidate the live sound; -1 when that meant switching away from the saved set.
+Function THR_ABToCandidate%
+    THR_ABToCandidate% = 0
+    If thrAB Then THR_ABToggle : THR_ABToCandidate% = -1
+End Function
+
+' A nudge of the candidate. With the saved set playing it switches back to the candidate first,
+' so the nudge is heard; returns -1 when it switched.
+Function THR_ABNudge% (thbRow As Integer, thbDir As Integer)
+    THR_ABNudge% = THR_ABToCandidate%
+    THR_Nudge thbRow, thbDir
+End Function
+
+' A row's candidate value.
+Function THR_CandGet! (thcRow As Integer)
+    If thrAB Then THR_CandGet! = thrCand(thcRow) Else THR_CandGet! = THR_Get!(thcRow)
+End Function
+
+' The candidate differs from the saved set on this row.
+Function THR_RowChanged% (thrRow As Integer)
+    THR_RowChanged% = (THR_CandGet!(thrRow) <> thrSaved(thrRow))
+End Function
+
 ' The ini text thriSrc with every tunable's value replaced by the live one. Only the text
 ' after the = changes: comments, blank lines, order, unknown keys and line endings stay. A
 ' tunable missing from the file is appended as a new line at the end.
@@ -195,4 +324,11 @@ Function THR_IniRewrite$ (thriSrc As String)
         End If
     Next thriI
     THR_IniRewrite$ = thriOut
+End Function
+
+' The / save: switches back to the candidate if the saved set is playing, and returns thrsSrc
+' (the file's text) with the candidate written in. Call THR_ABMark once it is on disk.
+Function THR_ABSaveText$ (thrsSrc As String)
+    If thrAB Then THR_ABToggle
+    THR_ABSaveText$ = THR_IniRewrite$(thrsSrc)
 End Function
