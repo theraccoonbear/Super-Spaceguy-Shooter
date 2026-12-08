@@ -1,0 +1,30 @@
+# Settings from the title's command console: CALLSIGN, a callsign typed with color codes
+# (~4ACE~BPILOT), back on Settings with the row selected, then with the cursor moved off it.
+# The name draws in its colors, not as raw ~X codes (#480).
+#! group: ui
+#! seed: 1
+#! args: --god --no-telem --scene title
+#! shots: 220,250
+80 80 ESC
+90 90 S
+100 100 DOWN
+106 106 DOWN
+112 112 DOWN
+118 118 DOWN
+124 124 DOWN
+130 130 DOWN
+140 140 ENTER
+150 150 #126
+154 154 4
+158 158 A
+162 162 C
+166 166 E
+170 170 #126
+174 174 B
+178 178 P
+182 182 I
+186 186 L
+190 190 O
+194 194 T
+205 205 ENTER
+235 235 UP

@@ -203,17 +203,15 @@ Sub OPTS_Draw ()
             End If
         Else
             ' callsign row: show current name (or prompt) instead of a slider
-            Dim oCallName As String
-            If Len(telemPlayerName) > 0 Then oCallName = telemPlayerName Else oCallName = "(NONE)"
             ' callsigns run to UN_MAX_LEN; keep the row inside the panel (21 cols from OPT_BAR_X)
-            Dim oCallMax As Integer
-            If oI = optSel Then oCallMax = 13 Else oCallMax = 21
-            If Len(oCallName) > oCallMax Then oCallName = Left$(oCallName, oCallMax - 2) + ".."
+            Dim oCallName As String
             If oI = optSel Then
-                FONT_PrintAlpha fontPalette(15), backBuffer, oCallName, OPT_BAR_X, oY, 255
-                UI_Prompts UI_Tok$("[ENTER]", E3D_ACT_CONFIRM), OPT_BAR_X + (Len(oCallName) + 1) * FONT_CHAR_W, oY, 15, 255
+                oCallName = OPTS_CallsignText$(telemPlayerName, "F", 13)
+                FONT_PrintRichAlpha fontPalette(), backBuffer, oCallName, OPT_BAR_X, oY, 255
+                UI_Prompts UI_Tok$("[ENTER]", E3D_ACT_CONFIRM), OPT_BAR_X + (FONT_RichVisLen%(oCallName) + 1) * FONT_CHAR_W, oY, 15, 255
             Else
-                FONT_PrintAlpha fontPalette(9),  backBuffer, oCallName,             OPT_BAR_X, oY, 200
+                oCallName = OPTS_CallsignText$(telemPlayerName, "9", 21)
+                FONT_PrintRichAlpha fontPalette(), backBuffer, oCallName, OPT_BAR_X, oY, 200
             End If
         End If
     Next oI
