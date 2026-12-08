@@ -60,3 +60,4 @@ spk_fricatives_test
 spk_sibilants_test
 spk_nasvel_test
 spk_vstop_test
+spk_vowel_test
