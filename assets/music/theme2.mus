@@ -4,12 +4,20 @@
 # falling F#5 E5 B4; the same cell is moved onto each chord, and it closes on B4 over B7.
 #
 # game   the combat cue with theme2 (assets/music.mus THEME) as its lead in place of the Pursuit
-#        lead and counter-line; bass, string pads and drums as shipped (E minor, 140 BPM)
+#        lead, the same six voices as shipped: 16 bars, the theme soft (@85) then full, like the
+#        Pursuit A and B melodies; a new counter-line on the shipped square counter voice; bass,
+#        string pads and drums as shipped (E minor, 140 BPM)
 # theme  theme2 alone on brass over its root notes and the pads, at 100 BPM
+
+# counter-line: steady half notes on chord tones under the syncopated cell, moving on beat 3
+# where the theme holds, falling where it climbs, and a D#4 F#4 turn back into bar 1 in bar 8
+SEQ theme2_game   +theme2@85  +theme2
+SEQ theme2_count  G4 8  B4 8  E4 8  G4 8  A4 8  F#4 8  B4 8  F#4 8  G4 8  E4 8  C5 8  G4 8  C5 8  E4 8  F#4 8  D#4 4  F#4 4
 
 CUE game  140  XF=250
 VOICE gbass   game_bass
-VOICE glead   theme2
+VOICE glead   theme2_game
+VOICE gcount  theme2_count
 VOICE gpad    game_p1
 VOICE gpad    game_p2
 DRUMS game  1.15

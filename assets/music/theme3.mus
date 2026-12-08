@@ -4,12 +4,23 @@
 # down A5 F#5; repeated a step lower on D, reaching C6 in bar 6, closing on B4 over B7.
 #
 # game   the combat cue with theme3 (assets/music.mus THEME) as its lead in place of the Pursuit
-#        lead and counter-line; bass, string pads and drums as shipped (E minor, 140 BPM)
+#        lead, the same six voices as shipped: 16 bars, the theme soft (@85), then theme3_busy at
+#        full level, like the Pursuit A and B melodies; a new counter-line on the shipped square
+#        counter voice; bass, string pads and drums as shipped (E minor, 140 BPM)
 # theme  theme3 alone on brass over its root notes and the pads, at 100 BPM
+
+# theme3_busy: theme3 with its held notes moving in 8ths, as active as the Pursuit lead: B5 and
+# A5 repeated, a C5 E5 G5 answer in bar 2, F#5 E5 F#5 and C6 B5 C6 turns, a D#5 F#5 pickup at the end
+SEQ theme3_busy   E5 2  G5 2  B5 4  B5 2  B5 2  A5 2  F#5 2  G5 6  E5 2  C5 4  E5 2  G5 2  D5 2  F#5 2  A5 4  A5 2  A5 2  G5 2  E5 2  F#5 4  E5 2  F#5 2  D5 4  B4 4  E5 2  G5 2  B5 4  B5 2  B5 2  C6 2  B5 2  C6 4  B5 2  C6 2  G5 4  E5 4  A5 6  G5 2  E5 4  C5 4  D#5 4  F#5 4  B4 4  D#5 2  F#5 2
+SEQ theme3_game   +theme3@85  +theme3_busy
+# counter-line: half notes on chord tones, with B4 A4 F#4 steps down under the held F#5 (bar 4)
+# and into the B7 (bar 8), and moving on beat 3 where the theme holds
+SEQ theme3_count  G4 8  E4 8  C5 8  E4 8  F#4 8  A4 4  G4 4  B4 4  A4 4  F#4 8  G4 8  E4 8  G4 8  C5 8  E4 8  A4 8  B4 4  A4 4  F#4 8
 
 CUE game  140  XF=250
 VOICE gbass   game_bass
-VOICE glead   theme3
+VOICE glead   theme3_game
+VOICE gcount  theme3_count
 VOICE gpad    game_p1
 VOICE gpad    game_p2
 DRUMS game  1.15

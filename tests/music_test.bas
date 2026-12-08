@@ -379,6 +379,16 @@ For mtK = 0 To 9999
 Next mtK
 MT_Assert mtSame, "the shipped score renders the same after a candidate was loaded and dropped"
 
+' the shipped combat cue's voices: each candidate's combat cue keeps the same arrangement
+Dim mtGameC As Integer, mtGameN As Integer, mtGInst(0 To MUS_CUE_VMAX - 1) As Integer, mtGSeq(0 To MUS_CUE_VMAX - 1) As Integer
+Dim mtGDrum As Integer, mtGDrumGain As Single, mtArr As Integer, mtLeadV As Integer, mtCountV As Integer
+Dim mtClash As Integer, mtClashAt As String, mtBeat As Long, mtIv As Integer, mtFa As Single, mtFb As Single
+mtGameC = MT_CueIdx%("game") : mtGameN = musCueVCnt(mtGameC)
+mtGDrum = musCueDrum(mtGameC) : mtGDrumGain = musCueDrumGain(mtGameC)
+For mtV = 0 To mtGameN - 1
+    mtGInst(mtV) = musCueInst(mtGameC, mtV) : mtGSeq(mtV) = musCueSeq(mtGameC, mtV)
+Next mtV
+
 ' each theme candidate: loads, its cues fit the limits, and the combat cue carries the theme
 Dim mtTi As Integer, mtTxt As String, mtTc As Integer, mtTn As String
 For mtTi = 1 To 3
@@ -397,6 +407,32 @@ For mtTi = 1 To 3
         Else
             MT_CheckCue mtC, mtTn + " " + musCueN$(mtC)
             MT_Assert MT_HasMotif%(mtC, MUS_FindSeq%(mtTn), 6), mtTn + " " + musCueN$(mtC) + ": a voice states the theme's head (its first 6 notes, any key or speed)"
+            If mtTc = 0 Then
+                mtArr = (musCueVCnt(mtC) = mtGameN And musCueDrum(mtC) = mtGDrum And musCueDrumGain(mtC) = mtGDrumGain)
+                mtLeadV = -1 : mtCountV = -1
+                If mtArr Then
+                    For mtV = 0 To mtGameN - 1
+                        If musCueInst(mtC, mtV) <> mtGInst(mtV) Then mtArr = 0
+                        If mtGSeq(mtV) <> MUS_FindSeq%("game_lead") And mtGSeq(mtV) <> MUS_FindSeq%("game_count") And musCueSeq(mtC, mtV) <> mtGSeq(mtV) Then mtArr = 0
+                        If musCueInst(mtC, mtV) = MUS_FindInst%("glead") Then mtLeadV = mtV
+                        If musCueInst(mtC, mtV) = MUS_FindInst%("gcount") Then mtCountV = mtV
+                    Next mtV
+                End If
+                MT_Assert mtArr, mtTn + " game: the shipped " + LTrim$(Str$(mtGameN)) + " voices and drums, on the same instruments (" + LTrim$(Str$(musCueVCnt(mtC))) + "), bass, pads and drums unchanged"
+                mtClash = 0 : mtClashAt = ""
+                If mtLeadV >= 0 And mtCountV >= 0 Then
+                    For mtBeat = 0 To MT_LoopSteps&(mtC) - 1 Step 4
+                        mtFa = MT_FreqAt!(mtC, mtLeadV, mtBeat) : mtFb = MT_FreqAt!(mtC, mtCountV, mtBeat)
+                        If mtFa > 0 And mtFb > 0 Then
+                            mtIv = Abs(CInt(12 * Log(mtFa / mtFb) / Log(2))) Mod 12
+                            If mtIv = 1 Or mtIv = 2 Or mtIv = 6 Or mtIv = 10 Or mtIv = 11 Then mtClash = mtClash + 1 : mtClashAt = mtClashAt + Str$(mtBeat)
+                        End If
+                    Next mtBeat
+                Else
+                    mtClash = -1
+                End If
+                MT_Assert mtClash = 0, mtTn + " game: the counter-line makes no 2nd, 7th or tritone with the lead on any beat (" + LTrim$(Str$(mtClash)) + " at steps" + mtClashAt + ")"
+            End If
         End If
     Next mtTc
 Next mtTi
@@ -448,10 +484,14 @@ Print "=== " + LTrim$(Str$(mtPassed + mtFailed)) + " tests: " + LTrim$(Str$(mtPa
 If mtFailed > 0 Then System 1 Else System 0
 
 ' Static and rendered checks of one cue loaded from a candidate score: seams, step and loop
-' length, and the same loudness and peak limits as the shipped cues.
+' length, the same loudness and peak limits as the shipped cues, and every note starting and ending
+' at zero (no clicks), as the shipped cues are checked.
 Sub MT_CheckCue (mccC As Integer, mccName As String)
     Dim mccLoop As Long, mccV As Integer, mccSeam As Integer, mccK As Long, mccS As Single, mccPk As Single
     Dim mccSum As Double, mccLen As Long, mccNaN As Long, mccRms As Single
+    Dim mccPrevSnd(0 To MUS_VOICE_MAX - 1) As Integer, mccPrevIdx(0 To MUS_VOICE_MAX - 1) As Integer, mccSince(0 To MUS_VOICE_MAX - 1) As Long
+    Dim mccH1(0 To MUS_VOICE_MAX - 1) As Single, mccH2(0 To MUS_VOICE_MAX - 1) As Single, mccO As Single, mccSnd As Integer
+    Dim mccEdgeBad As Long, mccEdgeWorst As Single, mccEdges As Long
     mccSeam = -1
     mccLoop = MT_LoopSteps&(mccC)
     For mccV = 0 To musCueVCnt(mccC) - 1
@@ -467,17 +507,51 @@ Sub MT_CheckCue (mccC As Integer, mccName As String)
     MUS_SetCue musCueN$(mccC)
     mccLen = CLng((mccLoop * musStepDur / SAMPLE_RATE + 1) * SAMPLE_RATE)
     If mccLen > 70 * SAMPLE_RATE Then mccLen = 70 * SAMPLE_RATE
+    For mccV = 0 To musVoiceCnt - 1
+        mccPrevIdx(mccV) = musVoice(mccV).noteIdx : mccSince(mccV) = 99
+    Next mccV
     For mccK = 0 To mccLen - 1
         mccS = MUS_MusicSample!
         If (Abs(mccS) <= 10) = 0 Then mccNaN = mccNaN + 1
         If Abs(mccS) > mccPk Then mccPk = Abs(mccS)
         If mccK >= SAMPLE_RATE Then mccSum = mccSum + CDbl(mccS) * mccS
+        For mccV = 0 To musVoiceCnt - 1
+            If musVoice(mccV).isPad = 0 Then
+                mccO = musVoice(mccV).lastOut
+                mccSnd = (musVoice(mccV).count > musVoice(mccV).gateOff And musVoice(mccV).freq > 0)
+                If musVoice(mccV).noteIdx <> mccPrevIdx(mccV) Or (mccPrevSnd(mccV) <> 0 And mccSnd = 0) Then
+                    mccEdges = mccEdges + 1
+                    If Abs(mccH1(mccV)) > mccEdgeWorst Then mccEdgeWorst = Abs(mccH1(mccV))
+                    If Abs(mccH2(mccV)) > mccEdgeWorst Then mccEdgeWorst = Abs(mccH2(mccV))
+                    If Abs(mccH1(mccV)) > 0.003 Or Abs(mccH2(mccV)) > 0.003 Then mccEdgeBad = mccEdgeBad + 1
+                End If
+                If musVoice(mccV).noteIdx <> mccPrevIdx(mccV) Then mccSince(mccV) = 0
+                If mccSince(mccV) < 3 Then
+                    If Abs(mccO) > mccEdgeWorst Then mccEdgeWorst = Abs(mccO)
+                    If Abs(mccO) > 0.003 Then mccEdgeBad = mccEdgeBad + 1
+                End If
+                mccSince(mccV) = mccSince(mccV) + 1
+                mccH2(mccV) = mccH1(mccV) : mccH1(mccV) = mccO
+                mccPrevSnd(mccV) = mccSnd : mccPrevIdx(mccV) = musVoice(mccV).noteIdx
+            End If
+        Next mccV
     Next mccK
     mccRms = Sqr(mccSum / (mccLen - SAMPLE_RATE))
-    Print "      " + mccName + Str$(musCueBPM(mccC)) + " bpm  peak" + Str$(mccPk) + "  rms" + Str$(mccRms)
+    Print "      " + mccName + Str$(musCueBPM(mccC)) + " bpm  " + LTrim$(Str$(musCueVCnt(mccC))) + " voices  peak" + Str$(mccPk) + "  rms" + Str$(mccRms) + "  note edges" + Str$(mccEdges)
     MT_Assert mccNaN = 0 And mccPk < 1.0, mccName + ": no NaN, peak under full scale (" + LTrim$(Str$(mccPk)) + ")"
     MT_Assert mccRms > 0.025 And mccRms < 0.12, mccName + ": RMS 0.025..0.12 (" + LTrim$(Str$(mccRms)) + ")"
+    MT_Assert mccEdgeBad = 0 And mccEdges > 0, mccName + ": every note of every voice starts and ends at zero (worst edge sample" + Str$(mccEdgeWorst) + ")"
 End Sub
+
+' The frequency voice mfV of cue mfC plays at step mfStep of the cue (0 for a rest).
+Function MT_FreqAt! (mfC As Integer, mfV As Integer, mfStep As Long)
+    Dim mfN As Integer, mfT As Long, mfS As Long
+    mfS = mfStep Mod MT_VoiceSteps&(mfC, mfV)
+    For mfN = 0 To musCueTmpl(mfC, mfV).seqLen - 1
+        mfT = mfT + musND(musCueTmpl(mfC, mfV).seqBase + mfN)
+        If mfS < mfT Then MT_FreqAt! = musNF(musCueTmpl(mfC, mfV).seqBase + mfN) : Exit Function
+    Next mfN
+End Function
 
 ' -1 if some sequenced voice of cue mhC plays the first mhK notes of SEQ mhS with the same
 ' intervals and duration ratios: the motif in any key, at any speed (rests break a match).
