@@ -99,6 +99,8 @@ Function SPK_PrKey$ (sprP As Integer)
         Case SPK_PR_VEL: SPK_PrKey$ = "proto_velar_locus"
         Case SPK_PR_VB: SPK_PrKey$ = "proto_voice_bar"
         Case SPK_PR_VST: SPK_PrKey$ = "proto_voiced_stop_tail"
+        Case SPK_PR_VD: SPK_PrKey$ = "proto_vowel_durations"
+        Case SPK_PR_DIH: SPK_PrKey$ = "proto_diphthong_onset"
         Case Else: SPK_PrKey$ = ""
     End Select
 End Function
@@ -118,6 +120,8 @@ Function SPK_PrName$ (spqP As Integer)
         Case SPK_PR_VEL: SPK_PrName$ = "Proto: velar locus"
         Case SPK_PR_VB: SPK_PrName$ = "Proto: voice bar"
         Case SPK_PR_VST: SPK_PrName$ = "Proto: voiced stop tail"
+        Case SPK_PR_VD: SPK_PrName$ = "Proto: vowel durations"
+        Case SPK_PR_DIH: SPK_PrName$ = "Proto: diphthong onset"
         Case Else: SPK_PrName$ = ""
     End Select
 End Function
@@ -137,6 +141,8 @@ Function SPK_PrDesc$ (spuP As Integer)
         Case SPK_PR_VEL: SPK_PrDesc$ = "G NG: locus and burst follow the vowel (#475)"
         Case SPK_PR_VB: SPK_PrDesc$ = "B D G: closure voicing low-passed to a hum (#477)"
         Case SPK_PR_VST: SPK_PrDesc$ = "B D G not before a sonorant: later release, voicing fades (#477)"
+        Case SPK_PR_VD: SPK_PrDesc$ = "Vowels at their own length: long longer, lax shorter (#479)"
+        Case SPK_PR_DIH: SPK_PrDesc$ = "AY AW OY hold their onset before the glide (#479)"
         Case Else: SPK_PrDesc$ = ""
     End Select
 End Function

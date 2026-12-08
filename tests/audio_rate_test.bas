@@ -7,8 +7,8 @@
 ' bits. The golden table at the end was captured on Linux (the CI container) from the code before #400 and must be reproduced
 ' bit for bit at 48000 Hz. The two speech lines are rendered twice: with every clarity feature off
 ' (speechNatural, speechFast) and with all of them on (speechClear, speechClearFast), the consonant sources
-' (#453) off in both; all four were re-captured when the tuned tables of #449 and the R and ER tables of #472 were adopted. speechShipped is the second line in the shipped
-' voice (SPK_Init's switches, natural speed), added with #453 and re-recorded with the formant transitions of #460, the K fix of #461, the voiced fricatives of #465 the sibilants and affricates of #469, the R and ER tables and longer liquid glide of #472, the nasal glide out, nasal onset and velar locus of #475 and the voice bar and voiced stop tail of #477. The hashes are only compared on Linux (_OS$ also reports [LINUX] on macOS, hence the [MAC check): sin and exp round differently in the Windows and macOS math libraries,
+' (#453) off in both; all four were re-captured when the tuned tables of #449 and the R and ER tables of #472 were adopted, speechNatural and speechClear again for the AY onset F2 of #479. speechShipped is the second line in the shipped
+' voice (SPK_Init's switches, natural speed), added with #453 and re-recorded with the formant transitions of #460, the K fix of #461, the voiced fricatives of #465 the sibilants and affricates of #469, the R and ER tables and longer liquid glide of #472, the nasal glide out, nasal onset and velar locus of #475 , the voice bar and voiced stop tail of #477 and the vowel durations, diphthong onset and AY onset F2 of #479. The hashes are only compared on Linux (_OS$ also reports [LINUX] on macOS, hence the [MAC check): sin and exp round differently in the Windows and macOS math libraries,
 ' so the lengths and the rate-to-rate checks are all that run there.
 '
 ' At 44100, 96000 and 192000 Hz the same renders must last as long (within a sample), sound at the
@@ -397,8 +397,8 @@ GoldenTable:
     Data "musGame", 120000, 745643780
     Data "musBoss3", 60000, 587591859
     Data "musSwitch", 101500, 3518089085
-    Data "speechNatural", 569058, 976031215
+    Data "speechNatural", 569058, 614492161
     Data "speechFast", 167406, 1188314642
-    Data "speechClear", 569058, 2146011159
+    Data "speechClear", 569058, 3438484166
     Data "speechClearFast", 167406, 4071174106
-    Data "speechShipped", 339504, 2950461688
+    Data "speechShipped", 330681, 2663647127

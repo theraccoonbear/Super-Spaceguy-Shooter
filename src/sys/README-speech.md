@@ -130,6 +130,15 @@ Two **Proto:** switches for B D G, on in the shipped `speech.ini` and by `SPK_In
 
 In the critic the two together move train PER from 43.1% to 40.6% and holdout from 40.6% to 40.2%; D from 65.8% to 49.7% wrong, B from 47.9% to 35.2%, G from 87.2% to 78.7%, and the voiced stops before a pause from 68.2% to 50.6%. `tests/spk_vstop_test.bas` covers the switches; `tools/voicecritic/experiments/477/` has the A/B files.
 
+### Vowel durations and diphthong onset (#479, on by default)
+
+Two **Proto:** switches, on in the shipped `speech.ini` and by `SPK_Init`, for tense and long vowels heard as their lax counterparts and AY heard as EY:
+
+- **Vowel durations** (`proto_vowel_durations`). Before it every vowel of a stress level lasted the same (`dur.vowel.*`). With it a stressed vowel lasts `spkVdK` times that: (its intrinsic duration / `SPK_VD_REF`, 260 ms) ^ `SPK_VD_POW` (1). The intrinsic durations in `SPK_Init` (IY 240, IH 180, EY 270, EH 200, AE 330, AA 260, AO 310, OW 260, UH 200, UW 260, AH 230, ER 260, AY 350, AW 380, OY 370 ms) are a starting point after Peterson & Lehiste (1960), not checked against the paper, kept because the critic scored them better than the gentler and stronger variants tried. Unstressed vowels and consonants keep their length; the corpus renders 0.02% shorter.
+- **Diphthong onset** (`proto_diphthong_onset`). AY AW OY hold their onset formants for `SPK_DIH_HOLD` (0.35) of the vowel, then glide to the target over the rest; before, the glide started at the first sample. With formant transitions this is a knot at the end of the hold; without them the table crossfade waits as long. EY and OW are unchanged.
+
+AY's onset F2 in `speech_formants.ini` is 1200 Hz (was 1640, close to EH's 1840). In the critic the switches and the new F2 together move train PER from 40.6% to 39.0% and holdout from 40.2% to 37.7%; AY from 91.4% to 24.1% wrong (EY 18 times before), AW from 88.9% to 61.1%, IH 27.2% to 20.6%, AE 64.7% to 58.8%, AO 50.8% to 43.1%. IY did not move (61.5% to 60.7%, still heard as IH), and the nasal and voiced stop classes are about 3 points worse with vowel durations on. `tests/spk_vowel_test.bas` covers the switches; `tools/voicecritic/experiments/479/` has the A/B files.
+
 ## Public API
 
 ```basic

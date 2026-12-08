@@ -93,7 +93,7 @@ CONST SPK_FX_IN = 5   ' phrase intonation on the pitch-step ladder
 DIM SHARED spkFx(0 TO SPK_FX_N - 1) AS INTEGER
 ' Consonant sources (#447, #453, #475): SPK_Init turns all on but N NG brighter (spkPrDef);
 ' speech.ini (proto_* keys) and tools/speechtune switch each one. All four off is the voice from before #447.
-CONST SPK_PR_N = 13
+CONST SPK_PR_N = 15
 CONST SPK_PR_HH = 0    ' HH: noise through resonators at the next sound's F1-F3 (a whispered vowel)
 CONST SPK_PR_BDG = 1   ' B D G (with BU): after the release, glide from the locus straight into the next sound at its level
 CONST SPK_PR_ASP = 2   ' P T K (with BU): aspiration through resonators at the next sound's F1-F3
@@ -107,10 +107,16 @@ CONST SPK_PR_NLP = 9   ' (with NL, #475) M N NG: the murmur's low-pass fades in 
 CONST SPK_PR_VEL = 10  ' (with TR, #475) G (and NG with NGO): locus F2 and burst centre follow the vowel, low before back vowels; K stays (moved, K was recognized worse)
 CONST SPK_PR_VB = 11   ' (with BU, #477) B D G: the closure voicing low-passed to a hum instead of the stop's formant table
 CONST SPK_PR_VST = 12  ' (with BU, #477) B D G not before a sonorant: a later release, the voicing after it fading out
+CONST SPK_PR_VD = 13   ' (#479) stressed vowels last their intrinsic length: long vowels and diphthongs longer, lax ones shorter (spkVdK)
+CONST SPK_PR_DIH = 14  ' (#479) AY AW OY hold their onset for SPK_DIH_HOLD of the vowel before gliding to the target
 ' #477 voiced stop values (compile-time; tuned with the critic)
 CONST SPK_VB_LEVEL = 0.05  ' level of the low-passed closure voicing (low-passed like the voiced fricatives' buzz, SPK_VF_LP)
 CONST SPK_VST_REL = 0.75   ' release at this fraction when not before a sonorant (release.voiced_stop otherwise)
 CONST SPK_VST_TAIL = 0.25  ' the voicing after that release starts at this times gain.voiced_stop and fades to 0
+' #479 vowel durations and diphthong onset (compile-time; tuned with the critic)
+CONST SPK_VD_REF = 260     ' a stressed vowel's factor is (its intrinsic ms / this) ^ SPK_VD_POW (SPK_Init sets the ms)
+CONST SPK_VD_POW = 1
+CONST SPK_DIH_HOLD = 0.35  ' AY AW OY: the steady onset, as a fraction of the vowel
 ' #475 velar locus: F2 from SPK_VEL_LO (vowel F2 at or below SPK_VEL_VLO) to SPK_VEL_HI (at or above SPK_VEL_VHI)
 CONST SPK_VEL_LO = 1400
 CONST SPK_VEL_HI = 2300
@@ -157,7 +163,7 @@ DIM SHARED spkTrVar AS INTEGER, spkTrLv AS INTEGER
 DIM SHARED spkTrPos(0 TO SPK_TR_MAX - 1) AS LONG
 DIM SHARED spkTrF(0 TO SPK_TR_MAX - 1, 0 TO 3) AS SINGLE  ' F1, F2, F3 and the weight of L's notch
 DIM SHARED spkTrLib(0 TO SPK_TR_MAX - 1) AS INTEGER       ' a phoneme whose library table this keyframe is, or -1
-DIM SHARED spkTrKp(0 TO 3) AS LONG, spkTrKf(0 TO 3, 0 TO 3) AS SINGLE, spkTrKl(0 TO 3) AS INTEGER  ' the knots
+DIM SHARED spkTrKp(0 TO 4) AS LONG, spkTrKf(0 TO 4, 0 TO 3) AS SINGLE, spkTrKl(0 TO 4) AS INTEGER  ' the knots
 DIM SHARED spkTrTab(0 TO 1, 0 TO SPK_WAVE_LEN - 1) AS SINGLE           ' keyframe spkTrSeg (slot spkTrCur) and the one after
 DIM SHARED spkTrSin(0 TO SPK_WAVE_LEN - 1) AS SINGLE
 DIM SHARED spkPrOn AS INTEGER, spkPrRel AS INTEGER     ' this phoneme uses the HH / P T K resonators, the B D G release glide
@@ -209,6 +215,8 @@ DIM SHARED spkWaveStep  AS SINGLE  ' samples advanced per audio sample
 ' F3 formant, previous-phoneme tracking, fricative HP filter
 DIM SHARED spkF3(0 TO 39) AS SINGLE
 DIM SHARED spkDiEnd(0 TO 39) AS INTEGER  ' diphthong glide target (-1 = monophthong)
+DIM SHARED spkVdK(0 TO 39) AS SINGLE    ' #479: stressed vowel length factor (proto_vowel_durations)
+DIM SHARED spkDiHold(0 TO 39) AS SINGLE ' #479: steady onset fraction of a diphthong (proto_diphthong_onset)
 ' Speech speed: per-class duration multipliers set by SPK_SetSpeed. Speeding up
 ' compresses pauses most and consonants least -- consonants carry most of the
 ' intelligibility in this formant synth, so they must stay long enough to hear.
@@ -311,6 +319,13 @@ SUB SPK_Init()
         spkDiEnd(SPK_OW) = SPK_UW   ' /oʊ/ go, know, those  → AO onset → UW
         spkDiEnd(SPK_AW) = SPK_UH   ' /aʊ/ out, down, power → AA onset → UH
         spkDiEnd(SPK_OY) = SPK_IY   ' /ɔɪ/ boy, point, void → AO onset → IY
+    ' #479 intrinsic durations in ms, a starting point after Peterson & Lehiste (1960), tuned with the critic
+    FOR spkDiI = 0 TO 39 : spkVdK(spkDiI) = 1 : spkDiHold(spkDiI) = 0 : NEXT spkDiI
+        SPK_VdSet SPK_IY, 240 : SPK_VdSet SPK_IH, 180 : SPK_VdSet SPK_EY, 270 : SPK_VdSet SPK_EH, 200
+        SPK_VdSet SPK_AE, 330 : SPK_VdSet SPK_AA, 260 : SPK_VdSet SPK_AO, 310 : SPK_VdSet SPK_OW, 260
+        SPK_VdSet SPK_UH, 200 : SPK_VdSet SPK_UW, 260 : SPK_VdSet SPK_AH, 230 : SPK_VdSet SPK_ER, 260
+        SPK_VdSet SPK_AY, 350 : SPK_VdSet SPK_AW, 380 : SPK_VdSet SPK_OY, 370
+        spkDiHold(SPK_AY) = SPK_DIH_HOLD : spkDiHold(SPK_AW) = SPK_DIH_HOLD : spkDiHold(SPK_OY) = SPK_DIH_HOLD
 
         spkLvF0(0) = 92.5 : spkLvF0(1) = 98 : spkLvF0(2) = 104 : spkLvF0(3) = 110
         spkLvF0(4) = 116.5 : spkLvF0(5) = 123 : spkLvF0(6) = 130 : spkLvF0(7) = 138
@@ -321,6 +336,7 @@ SUB SPK_Init()
         spkPrDef(SPK_PR_TR) = -1 : spkPrDef(SPK_PR_VF) = -1 : spkPrDef(SPK_PR_AF) = -1 : spkPrDef(SPK_PR_SB) = -1
         spkPrDef(SPK_PR_NGO) = -1 : spkPrDef(SPK_PR_NLP) = -1 : spkPrDef(SPK_PR_VEL) = -1
         spkPrDef(SPK_PR_VB) = -1 : spkPrDef(SPK_PR_VST) = -1
+        spkPrDef(SPK_PR_VD) = -1 : spkPrDef(SPK_PR_DIH) = -1
         FOR spkDiI = 0 TO SPK_PR_N - 1 : spkProto(spkDiI) = spkPrDef(spkDiI) : NEXT spkDiI
         SPK_PkDefine SPK_PK_STEP, "step_semitones", 1, 0.25, 4, 0.25
         SPK_PkDefine SPK_PK_DECL, "declination_per_word", 0.25, 0, 1.5, 0.05
@@ -654,7 +670,7 @@ SUB SPK_Init()
     ' gets a formant track over its glide in, its diphthong glide and its glide out; B D G with the release
     ' prototype one from the onset at the release into the next sound.
     SUB SPK_TrSetup(trPh AS INTEGER, trNx AS INTEGER, trDur AS LONG, trVar AS INTEGER, trLv AS INTEGER)
-        DIM trN AS INTEGER, trEnd AS INTEGER, trT AS SINGLE, trPrevEnd AS INTEGER
+        DIM trN AS INTEGER, trEnd AS INTEGER, trT AS SINGLE, trPrevEnd AS INTEGER, trHold AS LONG
         spkTrVar = trVar : spkTrLv = trLv
         IF SPK_IsSon%(trPh) THEN
             trEnd = spkDiEnd(trPh)
@@ -673,15 +689,20 @@ SUB SPK_Init()
                 ELSE
                     SPK_TrLocusKnot 0, 0, spkPrevPhoneID, 1
                 END IF
-                trT = spkGlIn / trDur
+                trT = SPK_DiT!(trPh, spkGlIn / trDur)
                 SPK_TrKnot 1, spkGlIn, trPh, trEnd, trT
                 trN = 2
             ELSE
                 SPK_TrKnot 0, 0, trPh, -1, 0
                 trN = 1
             END IF
+            IF trEnd >= 0 AND spkProto(SPK_PR_DIH) AND spkDiHold(trPh) > 0 THEN
+                ' #479: the onset held to here, then the glide to the target
+                trHold = CLNG(trDur * spkDiHold(trPh))
+                IF trHold > spkTrKp(trN - 1) AND trHold < trDur - spkGlOut THEN SPK_TrKnot trN, trHold, trPh, -1, 0 : trN = trN + 1
+            END IF
             IF spkGlOut > 0 THEN
-                trT = (trDur - spkGlOut) / trDur
+                trT = SPK_DiT!(trPh, (trDur - spkGlOut) / trDur)
                 SPK_TrKnot trN, trDur - spkGlOut, trPh, trEnd, trT
                 trN = trN + 1
                 IF SPK_NgoOn%(trPh, trNx) THEN
@@ -1409,12 +1430,32 @@ SUB SPK_Init()
         END SELECT
     END SUB
 
+    ' #479: vowel vsPh's stressed length factor from its intrinsic duration vsMs.
+    SUB SPK_VdSet(vsPh AS INTEGER, vsMs AS SINGLE)
+        spkVdK(vsPh) = (vsMs / SPK_VD_REF) ^ SPK_VD_POW
+    END SUB
+
+    ' #479: how far diphthong dtPh is along its glide at fraction dtT of itself (a held onset with proto_diphthong_onset).
+    FUNCTION SPK_DiT!(dtPh AS INTEGER, dtT AS SINGLE)
+        DIM dtH AS SINGLE
+        SPK_DiT! = dtT
+        IF spkProto(SPK_PR_DIH) = 0 THEN EXIT FUNCTION
+        dtH = spkDiHold(dtPh)
+        IF dtH <= 0 THEN EXIT FUNCTION
+        IF dtT <= dtH THEN SPK_DiT! = 0 ELSE SPK_DiT! = (dtT - dtH) / (1 - dtH)
+    END FUNCTION
+
     ' Scaled duration in samples of one phoneme at the current speed.
     FUNCTION SPK_PhoneDur&(spdPh AS INTEGER, spdSt AS INTEGER)
         DIM spdD AS LONG
         SELECT CASE spdPh
             CASE SPK_SIL : spdD = AUD_N&(INT(spkDur(spdPh, spdSt) * spkScaleSil))
-            CASE SPK_AA TO SPK_UW : spdD = AUD_N&(INT(spkDur(spdPh, spdSt) * spkScaleVow))
+            CASE SPK_AA TO SPK_UW
+                IF spkProto(SPK_PR_VD) AND spdSt > 0 THEN
+                    spdD = AUD_N&(INT(spkDur(spdPh, spdSt) * spkVdK(spdPh) * spkScaleVow))
+                ELSE
+                    spdD = AUD_N&(INT(spkDur(spdPh, spdSt) * spkScaleVow))
+                END IF
             CASE ELSE : spdD = AUD_N&(INT(spkDur(spdPh, spdSt) * spkScaleCons))
         END SELECT
         IF spdD < 2 THEN spdD = 2
@@ -1873,6 +1914,7 @@ SUB SPK_Init()
         IF spkDiEnd(phoneID) >= 0 THEN
             ' Diphthong: glide from onset wavetable to target vowel wavetable
             diphT = spkSamplePos / dur : IF diphT > 1.0 THEN diphT = 1.0
+            diphT = SPK_DiT!(phoneID, diphT)
             diphA = spkWave(wIdx) + wFrac * (spkWave(wNext) - spkWave(wIdx))
             diphB = spkWaveB(wIdx) + wFrac * (spkWaveB(wNext) - spkWaveB(wIdx))
             newBuzz = diphA + diphT * (diphB - diphA)
