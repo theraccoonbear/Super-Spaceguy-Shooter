@@ -178,6 +178,26 @@ has "voicerender --rebuild forces a build" "(changed: --rebuild)"
 out="$(dev "$fake" voicerender)"
 has "voicerender runs the binary with its args" "$IMAGE builds/voicerender"
 
+# `tools/dev musictune` (#481) builds only when builds/musictune is missing or older than its sources.
+: > "$fake/tools/musictune.bas"
+: > "$fake/src/audio/music.bas"
+: > "$fake/assets/music.mus"
+: > "$fake/assets/sequence.txt"
+out="$(dev "$fake" musictune --build-only)"
+has "musictune builds when the binary is missing" ">>> Building tools/musictune.bas (changed: builds/musictune)"
+has "musictune build runs buildqb" "$IMAGE ./tools/buildqb tools/musictune.bas"
+echo "binary" > "$fake/builds/musictune"
+chmod +x "$fake/builds/musictune"
+find "$fake/tools" "$fake/src" "$fake/assets" -type f -exec touch -d '2001-01-01' {} +
+out="$(dev "$fake" musictune --build-only)"
+has "musictune skips an up-to-date build" ">>> musictune up to date"
+touch "$fake/assets/music.mus"
+out="$(dev "$fake" musictune --build-only)"
+has "musictune rebuilds when music.mus changes" "(changed: assets/music.mus)"
+touch -d '2001-01-01' "$fake/assets/music.mus"
+out="$(dev "$fake" musictune --rebuild --build-only)"
+has "musictune --rebuild forces a build" "(changed: --rebuild)"
+
 # `tools/dev completion` (#333): source it and drive _sss_dev the way bash does.
 # The fake repo's builds/sss is a stub that prints a --help scene list; no game runs.
 # shellcheck disable=SC1090

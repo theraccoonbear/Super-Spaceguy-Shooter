@@ -1,14 +1,14 @@
 ' music.bas — data-driven BGM engine; data from embedded MUSICDATA (format: header of assets/music.mus)
 
 Const MUS_VOICE_MAX  = 12
-Const MUS_CUE_MAX    = 16
+Const MUS_CUE_MAX    = 32
 Const MUS_CUE_VMAX   = 12
-Const MUS_SEQ_MAX    = 64
-Const MUS_NOTE_MAX   = 2048
+Const MUS_SEQ_MAX    = 128
+Const MUS_NOTE_MAX   = 4096
 Const MUS_PAD_MAX    = 24
 Const MUS_DRUM_MAX   = 16
 Const MUS_DRUM_STEPS = 64
-Const MUS_INST_MAX   = 32
+Const MUS_INST_MAX   = 48
 Const MUS_HARM_MAX   = 16
 Const MUS_OLD        = MUS_VOICE_MAX   ' musVoice() offset of the outgoing cue's voices during a crossfade
 Const MUS_XF_MS      = 60              ' default crossfade into a cue; CUE ... XF=ms overrides
@@ -100,7 +100,14 @@ Dim Shared musCueDrum(0 To MUS_CUE_MAX - 1) As Integer
 Dim Shared musCueDrumGain(0 To MUS_CUE_MAX - 1) As Single
 Dim Shared musCueXf(0 To MUS_CUE_MAX - 1) As Single
 Dim Shared musCueTmpl(0 To MUS_CUE_MAX - 1, 0 To MUS_CUE_VMAX - 1) As MUS_Voice
+Dim Shared musCueInst(0 To MUS_CUE_MAX - 1, 0 To MUS_CUE_VMAX - 1) As Integer  ' INST index of each VOICE (-1: a CHORD note)
+Dim Shared musCueSeq(0 To MUS_CUE_MAX - 1, 0 To MUS_CUE_VMAX - 1) As Integer   ' SEQ index of each VOICE, PAD index of a CHORD note
 Dim Shared musCueCnt As Integer
+
+' A candidate score (tools/musictune, tools/musrender --mus): parsed after the embedded one, and a
+' name it defines again replaces the embedded definition. Empty in the game.
+Dim Shared musOverlay$
+Dim Shared musLOverlay As Integer   ' MUS_Parse is reading musOverlay$
 
 Dim Shared musVoice(0 To 2 * MUS_VOICE_MAX - 1) As MUS_Voice
 Dim Shared musVoiceCnt As Integer
@@ -114,6 +121,8 @@ Dim Shared musInvK(1 To MUS_HARM_MAX) As Single
 Dim Shared musTail As Single, musLastVox As Single
 Dim Shared musCurCue As Integer : musCurCue = -1
 Dim Shared musOldCnt As Integer, musXfN As Long, musXfT As Long, musOldScale As Single, musOldLast As Single
+Dim Shared musCuePos As Long        ' samples since the cue started (or since MUS_JumpCue's step)
+Dim Shared musMute(0 To 2 * MUS_VOICE_MAX - 1) As Integer   ' a dev tool's per-voice mute; never set in the game
 
 Dim Shared musDkPos(0 To MUS_DK_N - 1) As Long
 Dim Shared musDkGain(0 To MUS_DK_N - 1) As Single
@@ -141,7 +150,9 @@ End Function
 
 Sub MUS_LoadErr (musLEmsg$)
     musLoadErrs = musLoadErrs + 1
-    If musLoadErrs = 1 Then musLoadErrMsg$ = musLEmsg$
+    If musLoadErrs = 1 Then
+        If musLOverlay Then musLoadErrMsg$ = "candidate: " + musLEmsg$ Else musLoadErrMsg$ = musLEmsg$
+    End If
 End Sub
 
 ' Hz for a note name like A4, C#3, Bb2 (R = rest = 0); -1 if it isn't one.
@@ -220,41 +231,111 @@ Function MUS_FindDrum%(musFDn$)
     MUS_FindDrum% = -1
 End Function
 
-' "+name" or "+name^semitones" inside a SEQ: append an earlier SEQ's notes, transposed.
+Function MUS_CueIdx%(musCIn$)
+    Dim musCIi As Integer
+    For musCIi = 0 To musCueCnt - 1
+        If musCueN$(musCIi) = musCIn$ Then MUS_CueIdx% = musCIi : Exit Function
+    Next musCIi
+    MUS_CueIdx% = -1
+End Function
+
+' "+name" inside a SEQ: append an earlier SEQ's notes, changed by any of these, in any order:
+'   ^n  transposed n semitones     *n  each duration x n (augmentation)
+'   /n  each duration / n (every duration must divide)     @n  each velocity x n%
 Sub MUS_SeqCopy (scRef$, scInto$)
     Dim scP As Integer, scName$, scSemi As Integer, scS As Integer, scI As Integer, scMul As Single
-    scP = InStr(scRef$, "^")
-    scName$ = scRef$
-    If scP > 0 Then scName$ = Left$(scRef$, scP - 1) : scSemi = Val(Mid$(scRef$, scP + 1))
+    Dim scMods$, scOp$, scNum$, scDurMul As Integer, scDurDiv As Integer, scVel As Single, scBad As Integer
+    scP = 1
+    Do While scP <= Len(scRef$)
+        If InStr("^*/@", Mid$(scRef$, scP, 1)) > 0 Then Exit Do
+        scP = scP + 1
+    Loop
+    scName$ = Left$(scRef$, scP - 1) : scMods$ = Mid$(scRef$, scP)
+    scDurMul = 1 : scDurDiv = 1 : scVel = 1
+    Do While Len(scMods$) > 0
+        scOp$ = Left$(scMods$, 1) : scMods$ = Mid$(scMods$, 2)
+        scP = 1
+        Do While scP <= Len(scMods$)
+            If InStr("^*/@", Mid$(scMods$, scP, 1)) > 0 Then Exit Do
+            scP = scP + 1
+        Loop
+        scNum$ = Left$(scMods$, scP - 1) : scMods$ = Mid$(scMods$, scP)
+        If Len(scNum$) = 0 Or LTrim$(Str$(Val(scNum$))) <> scNum$ Then scBad = -1 : Exit Do
+        Select Case scOp$
+            Case "^" : scSemi = Val(scNum$) : If Abs(scSemi) > 48 Then scBad = -1
+            Case "*" : scDurMul = Val(scNum$) : If scDurMul < 1 Or scDurMul > 16 Then scBad = -1
+            Case "/" : scDurDiv = Val(scNum$) : If scDurDiv < 1 Or scDurDiv > 16 Then scBad = -1
+            Case "@" : scVel = Val(scNum$) / 100 : If scVel <= 0 Or scVel > 1.5 Then scBad = -1
+        End Select
+    Loop
+    If scBad Then MUS_LoadErr "SEQ " + scInto$ + ": bad change in +" + scRef$ + " (^-48..48, *1..16, /1..16, @1..150)" : Exit Sub
     scS = MUS_FindSeq%(scName$)
     If scS < 0 Then MUS_LoadErr "SEQ " + scInto$ + ": +" + scRef$ + " names no earlier SEQ" : Exit Sub
     scMul = 2 ^ (scSemi / 12)
     For scI = musSeqBase(scS) To musSeqBase(scS) + musSeqLen(scS) - 1
         If musNCount >= MUS_NOTE_MAX Then MUS_LoadErr "note pool full in SEQ " + scInto$ : Exit Sub
-        musNF(musNCount) = musNF(scI) * scMul
-        musND(musNCount) = musND(scI)
-        musNV(musNCount) = musNV(scI)
+        If (musND(scI) * scDurMul) Mod scDurDiv <> 0 Then MUS_LoadErr "SEQ " + scInto$ + ": +" + scRef$ + " leaves a duration that isn't a whole step" : Exit Sub
+        If musNV(scI) * scVel > 1.5 Then MUS_LoadErr "SEQ " + scInto$ + ": +" + scRef$ + " raises a velocity over 150" : Exit Sub
+        If scSemi = 0 Then musNF(musNCount) = musNF(scI) Else musNF(musNCount) = musNF(scI) * scMul
+        musND(musNCount) = musND(scI) * scDurMul \ scDurDiv
+        If scVel = 1 Then musNV(musNCount) = musNV(scI) Else musNV(musNCount) = musNV(scI) * scVel
         musNCount = musNCount + 1
     Next scI
 End Sub
 
 Sub MUS_Load()
-    Dim musLdat$, musLrest$, musLn$, musLdir$, musLtmp$, musLkey$
-    Dim musLnote$, musLdur$, musLpn$, musLdstep$, musLvel$
-    Dim musLp As Integer, musLat As Integer, musLbits As Integer, musLposAtk As Integer
-    Dim musLii As Integer, musLsi As Integer, musLpi As Integer
-    Dim musLdi As Integer, musLvi As Integer
-    Dim musLpni As Integer, musLsidx As Integer
-    Dim musLfreq As Single
-    Dim musLcur As Integer : musLcur = -1
-
+    Dim musLii As Integer
     For musLii = 1 To MUS_HARM_MAX : musInvK(musLii) = 1 / musLii : Next musLii
     For musLii = 0 To MUS_DK_N - 1 : musDkPos(musLii) = -1 : musDkOldPos(musLii) = -1 : Next musLii
     musInstCnt = 0 : musNCount = 0 : musSeqCnt = 0 : musPadTotal = 0 : musDrumCnt = 0 : musCueCnt = 0 : musLoadErrs = 0 : musLoadErrMsg$ = ""  ' a reload (the device rate changed) starts clean
     MUS_DK_XFADE = AUD_N&(64)
     musTailK = AUD_Decay#(0.995#)
 
-    musLdat$  = _EMBEDDED$("MUSICDATA")
+    musLOverlay = 0
+    MUS_Parse _EMBEDDED$("MUSICDATA")
+    If Len(musOverlay$) > 0 Then
+        musLOverlay = -1
+        MUS_Parse musOverlay$
+        musLOverlay = 0
+    End If
+End Sub
+
+' Reload with candidate score text over the embedded one ("" = the embedded score alone).
+' Returns -1 if it loaded with no problems; musLoadErrMsg$ names the first one otherwise.
+Function MUS_LoadOverlay% (moText$)
+    musOverlay$ = moText$
+    MUS_Load
+    MUS_LoadOverlay% = (musLoadErrs = 0)
+End Function
+
+' The same from a .mus file. 0 if the file is missing or has problems (see musLoadErrMsg$).
+Function MUS_LoadOverlayFile% (mofPath$)
+    If _FileExists(mofPath$) = 0 Then
+        musLoadErrMsg$ = "no file " + mofPath$
+        MUS_LoadOverlayFile% = 0
+        Exit Function
+    End If
+    MUS_LoadOverlayFile% = MUS_LoadOverlay%(_ReadFile$(mofPath$))
+End Function
+
+' A name defined a second time: a candidate score replaces the embedded definition (returns its
+' index), the embedded score itself may not repeat a name (an error, and the new entry is kept).
+Function MUS_Redefine% (mrdIdx As Integer, mrdWhat$)
+    MUS_Redefine% = -1
+    If mrdIdx < 0 Then Exit Function
+    If musLOverlay Then MUS_Redefine% = mrdIdx Else MUS_LoadErr mrdWhat$ + " defined twice"
+End Function
+
+Sub MUS_Parse (musLdat$)
+    Dim musLrest$, musLn$, musLdir$, musLtmp$, musLkey$
+    Dim musLnote$, musLdur$, musLpn$, musLdstep$, musLvel$
+    Dim musLp As Integer, musLat As Integer, musLbits As Integer, musLposAtk As Integer
+    Dim musLii As Integer, musLsi As Integer, musLpi As Integer
+    Dim musLdi As Integer, musLvi As Integer
+    Dim musLpni As Integer, musLsidx As Integer, musLre As Integer
+    Dim musLfreq As Single
+    Dim musLcur As Integer : musLcur = -1
+
     musLrest$ = musLdat$
 
     Do While Len(musLrest$) > 0
@@ -274,9 +355,12 @@ Sub MUS_Load()
 
         Select Case UCase$(musLdir$)
             Case "INST"
-                If musInstCnt >= MUS_INST_MAX Then MUS_LoadErr "INST table full: " + musLn$ : GoTo musNextLine
-                musLii = musInstCnt
-                musInstN$(musLii)   = MUS_Tok$
+                musLtmp$ = MUS_Tok$
+                musLre = MUS_Redefine%(MUS_FindInst%(musLtmp$), "INST " + musLtmp$)
+                If musLre < 0 And musInstCnt >= MUS_INST_MAX Then MUS_LoadErr "INST table full: " + musLn$ : GoTo musNextLine
+                If musLre >= 0 Then musLii = musLre Else musLii = musInstCnt
+                musInstN$(musLii)   = musLtmp$
+                musInstWave(musLii) = MUS_WAVE_ADD : musInstDec(musLii) = 0 : musInstAtk(musLii) = 0
                 musInstVol(musLii)  = Val(MUS_Tok$)
                 musInstH2(musLii)   = Val(MUS_Tok$)
                 musInstH3(musLii)   = Val(MUS_Tok$)
@@ -310,12 +394,14 @@ Sub MUS_Load()
                 If musInstGate(musLii) <= 0 Or musInstGate(musLii) > 1 Or musInstVol(musLii) <= 0 Then MUS_LoadErr "INST " + musInstN$(musLii) + ": vol or gate out of range"
                 If musInstAMs(musLii) < 1 Or musInstRMs(musLii) < 1 Then MUS_LoadErr "INST " + musInstN$(musLii) + ": A= and R= must be >= 1 ms (click-free)"
                 If musInstSus(musLii) < 0 Or musInstSus(musLii) > 1 Or musInstDec(musLii) < 0 Then MUS_LoadErr "INST " + musInstN$(musLii) + ": S= must be 0..1, D= >= 0"
-                musInstCnt = musInstCnt + 1
+                If musLre < 0 Then musInstCnt = musInstCnt + 1
 
             Case "SEQ"
+                ' built in a new slot, so "+name" can still read the definition it replaces
                 If musSeqCnt >= MUS_SEQ_MAX Then MUS_LoadErr "SEQ table full: " + musLn$ : GoTo musNextLine
                 musLsi = musSeqCnt
                 musSeqN$(musLsi)   = MUS_Tok$
+                musLre = MUS_Redefine%(MUS_FindSeq%(musSeqN$(musLsi)), "SEQ " + musSeqN$(musLsi))
                 musSeqBase(musLsi) = musNCount
                 musLnote$ = MUS_Tok$
                 Do While Len(musLnote$) > 0
@@ -342,12 +428,20 @@ Sub MUS_Load()
                     musLnote$ = MUS_Tok$
                 Loop
                 musSeqLen(musLsi) = musNCount - musSeqBase(musLsi)
-                If musSeqLen(musLsi) = 0 Then MUS_LoadErr "SEQ " + musSeqN$(musLsi) + " has no notes" Else musSeqCnt = musSeqCnt + 1
+                If musSeqLen(musLsi) = 0 Then
+                    MUS_LoadErr "SEQ " + musSeqN$(musLsi) + " has no notes"
+                ElseIf musLre >= 0 Then
+                    musSeqBase(musLre) = musSeqBase(musLsi) : musSeqLen(musLre) = musSeqLen(musLsi)
+                Else
+                    musSeqCnt = musSeqCnt + 1
+                End If
 
             Case "PAD"
-                If musPadTotal >= MUS_PAD_MAX Then MUS_LoadErr "PAD table full: " + musLn$ : GoTo musNextLine
-                musLpi = musPadTotal
-                musPadN$(musLpi)  = MUS_Tok$
+                musLtmp$ = MUS_Tok$
+                musLre = MUS_Redefine%(MUS_FindPad%(musLtmp$), "PAD " + musLtmp$)
+                If musLre < 0 And musPadTotal >= MUS_PAD_MAX Then MUS_LoadErr "PAD table full: " + musLn$ : GoTo musNextLine
+                If musLre >= 0 Then musLpi = musLre Else musLpi = musPadTotal
+                musPadN$(musLpi)  = musLtmp$
                 musPadVol(musLpi) = Val(MUS_Tok$)
                 musPadAtk(musLpi) = Val(MUS_Tok$)
                 musPadNC(musLpi)  = 0
@@ -363,12 +457,14 @@ Sub MUS_Load()
                     musLpn$ = MUS_Tok$
                 Loop
                 If musPadAtk(musLpi) <= 0 Or musPadAtk(musLpi) > 0.01 Then MUS_LoadErr "PAD " + musPadN$(musLpi) + ": attack must be in (0, 0.01] (click-free fade-in)"
-                musPadTotal = musPadTotal + 1
+                If musLre < 0 Then musPadTotal = musPadTotal + 1
 
             Case "DRUM"
-                If musDrumCnt >= MUS_DRUM_MAX Then MUS_LoadErr "DRUM table full: " + musLn$ : GoTo musNextLine
-                musLdi = musDrumCnt
-                musDrumN$(musLdi)  = MUS_Tok$
+                musLtmp$ = MUS_Tok$
+                musLre = MUS_Redefine%(MUS_FindDrum%(musLtmp$), "DRUM " + musLtmp$)
+                If musLre < 0 And musDrumCnt >= MUS_DRUM_MAX Then MUS_LoadErr "DRUM table full: " + musLn$ : GoTo musNextLine
+                If musLre >= 0 Then musLdi = musLre Else musLdi = musDrumCnt
+                musDrumN$(musLdi)  = musLtmp$
                 musDrumLen(musLdi) = 0
                 musLdstep$ = MUS_Tok$
                 Do While Len(musLdstep$) > 0
@@ -381,12 +477,14 @@ Sub MUS_Load()
                     End If
                     musLdstep$ = MUS_Tok$
                 Loop
-                musDrumCnt = musDrumCnt + 1
+                If musLre < 0 Then musDrumCnt = musDrumCnt + 1
 
             Case "CUE"
-                If musCueCnt >= MUS_CUE_MAX Then musLcur = -1 : MUS_LoadErr "CUE table full: " + musLn$ : GoTo musNextLine
-                musLcur = musCueCnt
-                musCueN$(musLcur)   = MUS_Tok$
+                musLtmp$ = MUS_Tok$
+                musLre = MUS_Redefine%(MUS_CueIdx%(musLtmp$), "CUE " + musLtmp$)
+                If musLre < 0 And musCueCnt >= MUS_CUE_MAX Then musLcur = -1 : MUS_LoadErr "CUE table full: " + musLn$ : GoTo musNextLine
+                If musLre >= 0 Then musLcur = musLre Else musLcur = musCueCnt
+                musCueN$(musLcur)   = musLtmp$
                 musCueBPM(musLcur)  = Val(MUS_Tok$)
                 musCueDiv(musLcur) = 4
                 musCueXf(musLcur) = MUS_XF_MS
@@ -410,7 +508,7 @@ Sub MUS_Load()
                 musCueVCnt(musLcur) = 0
                 musCueDrum(musLcur) = -1
                 musCueDrumGain(musLcur) = 1
-                musCueCnt = musCueCnt + 1
+                If musLre < 0 Then musCueCnt = musCueCnt + 1
 
             Case "VOICE"
                 If musLcur < 0 Then MUS_LoadErr "VOICE outside a CUE: " + musLn$ : GoTo musNextLine
@@ -433,6 +531,7 @@ Sub MUS_Load()
                 musCueTmpl(musLcur, musLvi).seqBase = musSeqBase(musLsidx)
                 musCueTmpl(musLcur, musLvi).seqLen  = musSeqLen(musLsidx)
                 musCueTmpl(musLcur, musLvi).isPad   = 0
+                musCueInst(musLcur, musLvi) = musLsi : musCueSeq(musLcur, musLvi) = musLsidx
                 musCueVCnt(musLcur) = musLvi + 1
 
             Case "CHORD"
@@ -446,6 +545,7 @@ Sub MUS_Load()
                         musCueTmpl(musLcur, musLvi).atk   = AUD_Smooth!(musPadAtk(musLpi))
                         musCueTmpl(musLcur, musLvi).freq  = musPadF(musLpi, musLpni)
                         musCueTmpl(musLcur, musLvi).isPad = -1
+                        musCueInst(musLcur, musLvi) = -1 : musCueSeq(musLcur, musLvi) = musLpi
                         musCueVCnt(musLcur) = musLvi + 1
                     Else
                         MUS_LoadErr "CUE " + musCueN$(musLcur) + ": more than" + Str$(MUS_CUE_VMAX) + " voices"
@@ -528,6 +628,7 @@ Sub MUS_SetCue(musSCn$)
     musXfN = CLng(musCueXf(musSCi) * audTune / 1000)
     If musXfN < 1 Then musXfN = 1
     musXfT = 0
+    musCuePos = 0
     musCurCue = musSCi
 
     musStepDur   = Int(CDbl(audTune) * 60 / (CLng(musCueBPM(musSCi)) * musCueDiv(musSCi)))
@@ -551,6 +652,43 @@ Sub MUS_SetCue(musSCn$)
         musDrumStep = musDrumLen(musDrumIdx) - 1
         musDrumTick = 1
     End If
+End Sub
+
+' Start cue mjName$ at step mjStep& of its loop, crossfading over mjXfMs ms, even if it is the
+' cue playing (a dev tool's A/B and bar seek). Each voice and the drums pick up where they would
+' be after mjStep& steps from the start; a voice landing mid-note stays silent until its next note,
+' so nothing starts without its attack.
+Sub MUS_JumpCue (mjName$, mjStep As Long, mjXfMs As Single)
+    Dim mjC As Integer, mjV As Integer, mjOld As Single, mjL As Long, mjT As Long, mjAcc As Long, mjI As Integer, mjB As Integer
+    mjC = MUS_CueIdx%(mjName$)
+    If mjC < 0 Then Exit Sub
+    mjOld = musCueXf(mjC)
+    musCueXf(mjC) = mjXfMs
+    musCurCue = -1
+    MUS_SetCue mjName$
+    musCueXf(mjC) = mjOld
+    If mjStep <= 0 Then Exit Sub
+    For mjV = 0 To musVoiceCnt - 1
+        If musVoice(mjV).isPad = 0 Then
+            mjB = musVoice(mjV).seqBase : mjL = 0
+            For mjI = 0 To musVoice(mjV).seqLen - 1 : mjL = mjL + musND(mjB + mjI) : Next mjI
+            mjT = mjStep Mod mjL : mjAcc = 0 : mjI = 0
+            Do While mjAcc + musND(mjB + mjI) <= mjT
+                mjAcc = mjAcc + musND(mjB + mjI) : mjI = mjI + 1
+            Loop
+            musVoice(mjV).noteIdx = mjI
+            MUS_NoteStart mjV, mjB + mjI
+            If mjT > mjAcc Then
+                musVoice(mjV).count = (mjAcc + musND(mjB + mjI) - mjT) * musStepDur
+                musVoice(mjV).freq = 0
+            End If
+        End If
+    Next mjV
+    If musDrumIdx >= 0 Then
+        musDrumStep = ((mjStep Mod musDrumLen(musDrumIdx)) + musDrumLen(musDrumIdx) - 1) Mod musDrumLen(musDrumIdx)
+        musDrumTick = 1
+    End If
+    musCuePos = mjStep * musStepDur
 End Sub
 
 Function MUS_DkLen& (dlK As Integer)
@@ -591,6 +729,7 @@ Function MUS_MusicSample!
     Dim musMSs1 As Single, musMSc2 As Single, musMSsp As Single, musMSsc As Single, musMSsn As Single
     Dim musMSout As Single, musMSj As Integer, musMSn As Integer, musMSgNew As Single, musMSgOld As Single, musMSold As Single
     musMSs = 0 : musMSold = 0
+    musCuePos = musCuePos + 1
     musMSgNew = 1 : musMSgOld = 0 : musMSn = musVoiceCnt
     If musXfT < musXfN Then
         musXfT = musXfT + 1
@@ -647,6 +786,7 @@ Function MUS_MusicSample!
                 musMSout = musMSw * musVoice(musMSvi).vol * musVoice(musMSvi).vel * musMSenv
             End If
         End If
+        If musMute(musMSvi) Then musMSout = 0
         musVoice(musMSvi).lastOut = musMSout
         If musMSj < musVoiceCnt Then musMSs = musMSs + musMSout Else musMSold = musMSold + musMSout
     Next musMSj

@@ -6,6 +6,8 @@
 '        e.g. builds/musrender all 30 builds/music  ->  builds/music/<cue>.wav for every cue
 '        builds/musrender seq silence:4,crawl:8,emperor:6 builds/music  ->  builds/music/sequence.wav:
 '        cues set one after another the way the game sets them (silence = no cue yet)
+'        builds/musrender --mus assets/music/theme1.mus game 30 builds/music  ->  the cue from a candidate
+'        score loaded over music.mus (tools/musictune.bas)
 Option _Explicit
 $CONSOLE:ONLY
 '$INCLUDE:'../src/sys/failfast.bi'
@@ -29,10 +31,16 @@ Sub SPK_Advance () : End Sub
 '$INCLUDE:'../src/audio/snd.bas'
 '$INCLUDE:'../src/audio/music.bas'
 
-Dim mrArgs As String, mrCue As String, mrSecs As Single, mrDir As String, mrP As Integer
+Dim mrArgs As String, mrCue As String, mrSecs As Single, mrDir As String, mrP As Integer, mrMus As String
 Dim mrI As Integer, mrDone As Integer, mrList As String
 Dim Shared mrSegCue(0 To 31) As String, mrSegAt(0 To 31) As Long, mrSegN As Integer, mrSegI As Integer, mrPos As Long
 mrArgs = LTrim$(RTrim$(Command$))
+If Left$(mrArgs, 6) = "--mus " Then
+    mrArgs = LTrim$(Mid$(mrArgs, 7))
+    mrP = InStr(mrArgs, " ")
+    If mrP = 0 Then Print "usage: musrender [--mus <candidate.mus>] <cue|all> <seconds> <outdir>" : System 1
+    mrMus = Left$(mrArgs, mrP - 1) : mrArgs = LTrim$(Mid$(mrArgs, mrP + 1))
+End If
 mrP = InStr(mrArgs, " ")
 If mrP = 0 Then Print "usage: musrender <cue|all> <seconds> <outdir>" : System 1
 mrCue = Left$(mrArgs, mrP - 1) : mrArgs = LTrim$(Mid$(mrArgs, mrP + 1))
@@ -46,6 +54,11 @@ On Error GoTo mrFail
 If _DirExists(mrDir) = 0 Then MkDir mrDir
 
 SND_Init
+If musLoadErrs > 0 Then Print "music.mus: " + musLoadErrMsg$ : System 1
+If Len(mrMus) > 0 Then
+    If Left$(mrMus, 1) <> "/" And Mid$(mrMus, 2, 1) <> ":" Then mrMus = _StartDir$ + "/" + mrMus
+    If MUS_LoadOverlayFile%(mrMus) = 0 Then Print "musrender: " + musLoadErrMsg$ : System 1
+End If
 If mrCue = "seq" Then
     MR_Render mrList, mrDir + "/sequence.wav"
     System 0

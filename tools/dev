@@ -24,6 +24,10 @@
 #                  (--rebuild forces it, --build-only stops after the build), then open the voice-tuning tool on your display and audio
 #                  (settings list, scrubbing player, saves assets/config/speech.ini); `speechtune --screenshot <png> [--line N]` draws one
 #                  frame headless into a repo-relative PNG and exits
+#   musictune [--rebuild] [--build-only] [args]  build tools/musictune.bas only when it or its sources changed, then
+#                  open the music tool on your display and audio: play any cue or level's cue, mute/solo voices, and
+#                  with --mus <candidate.mus> (repeatable) A switches shipped / candidate and C the next candidate at
+#                  the same bar; `musictune --screenshot <png>` draws one frame headless into a repo-relative PNG and exits
 #   voicerender [--rebuild] [--build-only] [args]  the speech-only dev loop: build tools/voicerender.bas (about 15 s, against
 #                  the full game's 90 to 120 s) only when it or its sources changed, then run it on a lines file
 #                  (`voicerender <lines> <outdir>`: one WAV per line); no display needed
@@ -410,6 +414,42 @@ cmd_speechtune() {
     NOTTY_EXEMPT=1
     gui_args
     run_in builds/speechtune "$@"
+}
+# The first input newer than builds/musictune (or "builds/musictune" if it is missing); empty when current.
+musictune_stale() {
+    if [ ! -x "$REPO/builds/musictune" ]; then
+        echo builds/musictune
+        return
+    fi
+    (cd "$REPO" && find tools/musictune.bas src assets/music.mus assets/sequence.txt -type f \
+        \( -name '*.bas' -o -name '*.bi' -o -name '*.txt' -o -name '*.mus' \) \
+        -newer builds/musictune -print -quit)
+}
+cmd_musictune() {
+    local force=0 build_only=0 why
+    while [ "${1:-}" = --rebuild ] || [ "${1:-}" = --build-only ]; do
+        if [ "$1" = --rebuild ]; then force=1; else build_only=1; fi
+        shift
+    done
+    pick_engine; ensure_image
+    why="$(musictune_stale)"
+    if [ "$force" = 1 ]; then
+        why="--rebuild"
+    fi
+    if [ -n "$why" ]; then
+        echo ">>> Building tools/musictune.bas (changed: $why)..."
+        run_in ./tools/buildqb tools/musictune.bas || exit 1
+    else
+        echo ">>> musictune up to date"
+    fi
+    [ "$build_only" = 1 ] && return
+    if [ "${1:-}" = --screenshot ]; then
+        run_in xvfb-run -a builds/musictune "$@"
+        return
+    fi
+    NOTTY_EXEMPT=1
+    gui_args
+    run_in builds/musictune "$@"
 }
 cmd_voicerender() {
     local force=0 build_only=0 why
