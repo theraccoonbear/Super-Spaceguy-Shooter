@@ -6,6 +6,7 @@
 ' id = OPTS_RowId%(idx)     the id of the idx-th row shown
 ' OPTS_OpenFromPause ret    enter Settings from the pause dialog of state ret (the run stays frozen)
 ' OPTS_Leave                ESC / back: to the pause dialog's state when opened from it, else the title
+' s = OPTS_CallsignText$(name, base, max)  the CALLSIGN row's rich text (colors kept, cut by width)
 ' In-run, CALLSIGN (changes the player), DIFFICULTY and NARRATION (rescale speech already queued for
 ' the run's timers) are hidden. musHold keeps music and narration still while Settings is up.
 ' Local variable prefix: on*
@@ -53,3 +54,15 @@ Sub OPTS_Leave
         escYWas = -1 : escNWas = -1 : escCWas = -1 : escKWas = -1 : escSWas = -1
     End If
 End Sub
+
+' The CALLSIGN row's text for FONT_PrintRichAlpha: the name's ~X color codes kept, in palette color
+' onBase (one hex digit) until a code changes it, cut to onMax visible columns with ".." in onBase.
+Function OPTS_CallsignText$ (onName As String, onBase As String, onMax As Integer)
+    If Len(onName) = 0 Then
+        OPTS_CallsignText$ = "~" + onBase + "(NONE)"
+    ElseIf FONT_RichVisLen%(onName) <= onMax Then
+        OPTS_CallsignText$ = "~" + onBase + onName
+    Else
+        OPTS_CallsignText$ = "~" + onBase + FONT_RichTrunc$(onName, onMax - 2) + "~" + onBase + ".."
+    End If
+End Function
