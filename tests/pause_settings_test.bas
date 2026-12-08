@@ -182,7 +182,7 @@ Print "--- the callsign row keeps its colors ---"
 Dim psCs As String
 psCs = OPTS_CallsignText$("~4ACE~Bpilot", "9", 21)
 PS_Assert psCs = "~9~4ACE~Bpilot", "color codes are kept for the rich draw, base color first: " + psCs
-PS_Assert FONT_RichVisLen%(psCs) = 9, "codes take no columns"
+PS_Assert FONT_RichVisLen%(psCs) = 8, "codes take no columns"
 PS_Assert OPTS_CallsignText$("", "F", 13) = "~F(NONE)", "no name: (NONE) in the base color"
 psCs = OPTS_CallsignText$("~4ABCDEFGHIJKLM~2NOP", "F", 13)
 PS_Assert psCs = "~F~4ABCDEFGHIJK~F..", "a long name is cut by visible width, .. in the base color: " + psCs

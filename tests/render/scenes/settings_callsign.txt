@@ -1,5 +1,5 @@
 # Settings from the title's command console: CALLSIGN, a callsign typed with color codes
-# (~4ACE~BPILOT), back on Settings with the row selected, then with the cursor moved off it.
+# (~4ace~bpilot; scripted letters arrive lower-case), back on Settings with the row selected, then with the cursor moved off it.
 # The name draws in its colors, not as raw ~X codes (#480).
 #! group: ui
 #! seed: 1
