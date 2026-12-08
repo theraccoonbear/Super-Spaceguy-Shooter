@@ -38,16 +38,36 @@
 # ================================================================
 
 # ================================================================
-# THEME  (the SSS theme, #481: one theme defined here, each level's music quotes and varies
-# it with +theme^n*n/n@n). Three original candidates in E minor, 8 bars of 4/4 at 16 steps a
-# bar over the combat progression Em C D Bm | Em C Am B7 (theme_roots). No cue plays them
-# yet: assets/music/theme1.mus .. theme3.mus put each one into the combat cue and a "theme"
-# cue for tools/dev musictune. The chosen one stays; the others go.
+# THEME  (the SSS theme, #481: defined once here; each level's music quotes and varies it with
+# +name^n*n/n@n). Three original themes in E minor, 8 bars of 4/4 at 16 steps a bar over the
+# combat progression Em C D Bm | Em C Am B7 (theme_roots):
+#   theme1  "Signal", the SSS theme: a dotted pickup, a rising fourth B4-E5, then G5 F#5 E5
+#           (sig_head, the head motif every level cue states; tests/music_test checks it)
+#   theme2  "Orbit", secondary: a 3+3+2 syncopated cell moved onto each chord
+#   theme3  "Horizon", secondary: a triad climbing to a held B5; theme3_busy moves its held notes
+# Each has a counter-line (themeN_count) with no 2nd, 7th or tritone against it on any beat.
+# assets/music/theme1.mus .. theme3.mus still put each one into the game cue for tools/dev musictune.
 # ================================================================
-SEQ theme1  B4 3  E5 1  E5 4  G5 2  F#5 2  E5 4  G5 6  E5 2  C5 4  E5 4  A5 3  F#5 1  F#5 4  D5 2  E5 2  F#5 4  B5 8  A5 2  F#5 2  D5 4  B4 3  E5 1  E5 4  G5 2  F#5 2  E5 4  C6 6  B5 2  G5 4  E5 4  A5 4  C6 4  B5 2  A5 2  E5 4  D#5 4  F#5 4  B5 6  R 2
-SEQ theme2  E5 3  E5 3  G5 2  F#5 3  E5 3  B4 2  C5 3  E5 3  G5 2  E5 8  D5 3  D5 3  F#5 2  A5 3  F#5 3  D5 2  F#5 6  E5 2  D5 4  B4 4  E5 3  E5 3  G5 2  B5 3  A5 3  G5 2  G5 3  E5 3  C6 2  B5 8  A5 3  G5 3  E5 2  C5 3  E5 3  A5 2  F#5 4  D#5 4  B4 8
+SEQ sig_head      B4 3  E5 1  E5 4  G5 2  F#5 2  E5 4
+# sig_head in Orbit's 3+3+2 rhythm (the same six notes; level 2)
+SEQ sig_head_332  B4 3  E5 3  E5 2  G5 3  F#5 3  E5 2
+SEQ sig_a2        G5 6  E5 2  C5 4  E5 4  A5 3  F#5 1  F#5 4  D5 2  E5 2  F#5 4  B5 8  A5 2  F#5 2  D5 4
+SEQ sig_b2        C6 6  B5 2  G5 4  E5 4  A5 4  C6 4  B5 2  A5 2  E5 4  D#5 4  F#5 4  B5 6  R 2
+SEQ theme1        +sig_head  +sig_a2  +sig_head  +sig_b2
+SEQ orb_a         E5 3  E5 3  G5 2  F#5 3  E5 3  B4 2  C5 3  E5 3  G5 2  E5 8  D5 3  D5 3  F#5 2  A5 3  F#5 3  D5 2  F#5 6  E5 2  D5 4  B4 4
+SEQ orb_b         E5 3  E5 3  G5 2  B5 3  A5 3  G5 2  G5 3  E5 3  C6 2  B5 8  A5 3  G5 3  E5 2  C5 3  E5 3  A5 2  F#5 4  D#5 4  B4 8
+SEQ theme2        +orb_a  +orb_b
 SEQ theme3  E5 2  G5 2  B5 8  A5 2  F#5 2  G5 6  E5 2  C5 8  D5 2  F#5 2  A5 8  G5 2  E5 2  F#5 8  D5 4  B4 4  E5 2  G5 2  B5 8  C6 2  B5 2  C6 8  G5 4  E5 4  A5 6  G5 2  E5 4  C5 4  D#5 4  F#5 4  B4 8
+# theme3 with its held notes moving in 8ths: repeated B5 and A5, a C5 E5 G5 answer in bar 2,
+# F#5 E5 F#5 and C6 B5 C6 turns, a D#5 F#5 pickup at the end
+SEQ theme3_busy   E5 2  G5 2  B5 4  B5 2  B5 2  A5 2  F#5 2  G5 6  E5 2  C5 4  E5 2  G5 2  D5 2  F#5 2  A5 4  A5 2  A5 2  G5 2  E5 2  F#5 4  E5 2  F#5 2  D5 4  B4 4  E5 2  G5 2  B5 4  B5 2  B5 2  C6 2  B5 2  C6 4  B5 2  C6 2  G5 4  E5 4  A5 6  G5 2  E5 4  C5 4  D#5 4  F#5 4  B4 4  D#5 2  F#5 2
 SEQ theme_roots  E2 16  C2 16  D2 16  B1 16  E2 16  C2 16  A1 16  B1 16
+# counter-lines, half notes on chord tones in E4-C5
+SEQ theme1_count  G4 8  B4 8  E4 8  G4 8  F#4 8  A4 8  F#4 4  B4 4  F#4 8  G4 8  B4 8  E4 8  G4 8  A4 8  E4 8  B4 8  F#4 6  A4 2
+SEQ orb_count_a   G4 8  B4 8  E4 8  G4 8  A4 8  F#4 8  B4 8  F#4 8
+SEQ orb_count_b   G4 8  E4 8  C5 8  G4 8  C5 8  E4 8  F#4 8  D#4 4  F#4 4
+SEQ theme2_count  +orb_count_a  +orb_count_b
+SEQ theme3_count  G4 8  E4 8  C5 8  E4 8  F#4 8  A4 4  G4 4  B4 4  A4 4  F#4 8  G4 8  E4 8  G4 8  C5 8  E4 8  A4 8  B4 4  A4 4  F#4 8
 
 # ================================================================
 # CRAWL  (story crawl, and the music from launch until the title: G minor, the Mars bass at
@@ -295,3 +315,151 @@ VOICE dlead  dock_lead
 VOICE dbell  dock_arp
 CHORD fmaj7_pad
 DRUMS dock_hh
+
+# ================================================================
+# LEVELS  (#481: each combat level's own cue, built on the THEME section by reference)
+# Every lvl cue lists its voices as bass, lead, counter-line, pad, pad, then drums: the game
+# cue's arrangement. tests/music_test checks that the bass and the counter-line make no 2nd, 7th
+# or tritone with the lead (or with each other) on any beat, and that every lvl cue states
+# sig_head's intervals. A bass bar cell (lNb...) plays the chord root on every beat; a cell with
+# a suffix moves one beat to another chord tone where the melody needs it.
+# The game cue above stays as it was: the fallback, and the reference for loudness.
+# ================================================================
+
+# ── lvl1: levels 1 and the tutorial. Signal, the home version: E minor, 140 BPM, 16 bars.
+# The theme soft then full on the shipped lead, its counter-line on the shipped square, the
+# shipped pads; a root-and-octave 8th bass and a straight rock beat with an open hat.
+SEQ l1b       E2 2  E3@70 2  E2@90 2  B2@70 2  E2@95 2  E3@70 2  E2@90 2  B2@70 2
+SEQ l1b_bm    B1 2  B2@70 2  B1@90 2  F#2@70 2  D2@95 2  D3@70 2  F#2@90 2  D3@70 2
+SEQ l1b_am    A1 2  A2@70 2  A1@90 2  E2@70 2  E2@95 2  B2@70 2  A1@90 2  E2@70 2
+SEQ l1b_b7    B1 2  B2@70 2  B1@90 2  F#2@70 2  B1@95 2  B2@70 2  D#2@90 2  F#2@70 2
+SEQ lvl1_bass  +l1b  +l1b^-4  +l1b^-2  +l1b_bm  +l1b  +l1b^-4  +l1b_am  +l1b_b7
+SEQ lvl1_lead  +theme1@85  +theme1
+
+DRUM lvl1  KC . H . S . H h K . K . S . H .  K . H . S . H h K . K . S . O .  K . H . S . H h K . K . S . H .  K . H . S . H h K h T . T t S s
+
+CUE lvl1  140  XF=250
+VOICE gbass   lvl1_bass
+VOICE glead   lvl1_lead
+VOICE gcount  theme1_count
+VOICE gpad    game_p1
+VOICE gpad    game_p2
+DRUMS lvl1  1.15
+
+# ── lvl2: level 2. Signal's head in Orbit's 3+3+2 rhythm, then Orbit: E minor, 144 BPM, 16 bars.
+# A: Signal with sig_head_332 for its head; B: Orbit. A plucked square bass and a 3+3+2 kick
+# under the backbeat, a bright plucked saw lead, the counter-lines on a bell.
+INST l2bass   0.052  7     0     0.80  SQR  A=2   R=10  D=0.2   S=0.45
+INST l2lead   0.034  8     0     0.90  SAW  A=4   R=20  D=0.35  S=0.6
+INST l2bell   0.020  0     0.25  0.85  A=3   R=40  D=0.4   S=0.35
+
+SEQ l2b       E2 3  E3@75 3  E2@90 2  E2 3  E3@75 3  B2@85 2
+SEQ l2b_e     E2 3  E3@75 3  E2@90 2  B1 3  B2@75 3  D3@85 2
+SEQ l2b_bm    B1 3  B2@75 3  B1@90 2  D2 3  F#2@75 3  B1@85 2
+SEQ l2b_am    A1 3  A2@75 3  A1@90 2  E2 3  A2@75 3  E2@85 2
+SEQ l2b_am2   A1 3  C3@75 3  A1@90 2  A1 3  E2@75 3  A1@85 2
+SEQ l2b_c2    C2 3  C3@75 3  C2@90 2  E2 3  G2@75 3  E2@85 2
+SEQ l2b_b7    B1 3  B2@75 3  B1@90 2  B1 3  D#2@75 3  A2@85 2
+SEQ lvl2_bass  +l2b_e  +l2b^-4  +l2b^-2  +l2b_bm  +l2b_e  +l2b^-4  +l2b_am  +l2b_b7  +l2b_e  +l2b^-4  +l2b^-2  +l2b^-5  +l2b  +l2b_c2  +l2b_am2  +l2b_b7
+SEQ lvl2_lead  +sig_head_332  +sig_a2  +sig_head_332  +sig_b2  +theme2
+SEQ lvl2_count +theme1_count  +theme2_count
+
+DRUM lvl2  KC h h K S h K h K h h K S h O h  KH h h K S h K h K h h K S h O h  KH h h K S h K h K h h K S h O h  KH h h K S h K h T h T T S S S s
+
+CUE lvl2  144  XF=250
+VOICE l2bass  lvl2_bass
+VOICE l2lead  lvl2_lead
+VOICE l2bell  lvl2_count
+VOICE gpad    game_p1
+VOICE gpad    game_p2
+DRUMS lvl2  1.1
+
+# ── lvl3: level 3, before its boss. Signal darker, then Horizon: C minor (a major third below
+# the home key), 132 BPM, 16 bars, building. A: Signal an octave and a third lower on a horn
+# over a pulsing low bass, no counter-line; B: Horizon in its own register, the bass in 8ths and
+# the counter-line on strings. The drums build every 4 bars, from half-time to a tom fill.
+INST l3bass   0.062  0.45  0.15  0.90  A=8   R=60
+INST l3horn   0.040  0     0     0.92  SAW  A=20  R=50  D=0.7   S=0.7
+
+SEQ l3p       E2 6  E2@70 2  E2 8
+SEQ l3p_bm    B1 6  B1@70 2  D2 8
+SEQ l3p_am    A1 6  A1@70 2  E2 8
+SEQ l3p_b7    B1 6  B1@70 2  D#2 8
+SEQ l1b_bmh   B1 2  B2@70 2  A1@90 2  A2@70 2  B1@95 2  F#2@70 2  B1@90 2  F#2@70 2
+SEQ l1b_b7h   B1 2  B2@70 2  F#2@90 2  B2@70 2  B1@95 2  B2@70 2  D#2@90 2  F#2@70 2
+SEQ l3_bass_e  +l3p  +l3p^-4  +l3p^-2  +l3p_bm  +l3p  +l3p^-4  +l3p_am  +l3p_b7  +l1b  +l1b^-4  +l1b^-2  +l1b_bmh  +l1b  +l1b^-4  +l1b^-7  +l1b_b7h
+SEQ lvl3_bass  +l3_bass_e^-4
+SEQ lvl3_lead  +theme1^-16  +theme3^-4
+SEQ lvl3_count R 128  +theme3_count^-4
+SEQ lvl3_p1    +game_p1^-4
+SEQ lvl3_p2    +game_p2^-4
+
+DRUM lvl3  K . . . . . . . S . . . . . . .  K . h . . . h . S . h . . . h .  K . h . h . h K S . h . h . h .  K h H h K h H h S h T h T t T t
+
+CUE lvl3  132  XF=250
+VOICE l3bass  lvl3_bass
+VOICE l3horn  lvl3_lead
+VOICE mkstr   lvl3_count
+VOICE gpad    lvl3_p1
+VOICE gpad    lvl3_p2
+DRUMS lvl3  1.15
+
+# ── lvl5: level 5, before its boss. Orbit leads, Signal answers: E minor, 150 BPM, 10 bars.
+# Orbit's first half, a bar where brass quotes sig_head, Orbit's second half, and the quote an
+# octave up. A square lead, the counter-lines and the quotes on brass, an octave-pumping saw
+# bass and four on the floor.
+INST l5bass   0.050  0     0     0.80  SAW  A=2   R=8   D=0.15  S=0.5
+INST l5lead   0.024  15    0     0.85  SQR  A=3   R=15  D=0.3   S=0.6
+INST l5brass  0.022  0     0     0.92  SAW  A=15  R=50  D=0.5   S=0.7
+
+SEQ l5b       E2 2  E3@75 2  E2@95 2  E3@75 2  E2@95 2  E3@75 2  E2@95 2  E3@75 2
+SEQ l5b_e1    E2 2  E3@75 2  E2@95 2  E3@75 2  B1@95 2  B2@75 2  E2@95 2  E3@75 2
+SEQ l5b_c2    C2 2  C3@75 2  C2@95 2  C3@75 2  E2@95 2  E3@75 2  G2@95 2  G3@75 2
+SEQ l5b_a2    A1 2  A2@75 2  C2@95 2  C3@75 2  A1@95 2  A2@75 2  E2@95 2  E3@75 2
+SEQ l5b_b7    B1 2  B2@75 2  B1@95 2  B2@75 2  B1@95 2  B2@75 2  D#2@95 2  F#2@75 2
+SEQ lvl5_bass  +l5b_e1  +l5b^-4  +l5b^-2  +l5b^-5  +l5b  +l5b  +l5b_c2  +l5b_a2  +l5b_b7  +l5b
+SEQ lvl5_lead  +orb_a  R 16  +orb_b  R 16
+SEQ lvl5_count +orb_count_a  +sig_head  +orb_count_b  +sig_head^12
+SEQ lvl5_p1    B3 16  C4 16  A3 16  B3 16  B3 16  B3 16  C4 16  C4 16  B3 16  B3 16
+SEQ lvl5_p2    E4 16  E4 16  D4 16  D4 16  E4 16  E4 16  E4 16  E4 16  D#4 16  E4 16
+
+DRUM lvl5  KH . O . KS . O . KH . O K KS . O .  KH . O . KS . O . KH . O K KS h S s
+
+CUE lvl5  150  XF=250
+VOICE l5bass  lvl5_bass
+VOICE l5lead  lvl5_lead
+VOICE l5brass lvl5_count
+VOICE gpad    lvl5_p1
+VOICE gpad    lvl5_p2
+DRUMS lvl5  1.1
+
+# ── lvl6: level 6, the final level. All three: E minor then F# minor, 156 BPM, 32 bars.
+# Signal over Orbit's 3+3+2 rhythm in the bass and drums, Horizon (theme3_busy) as the climax,
+# then both again a whole tone up. A big detuned lead, the counter-lines on strings, a heavy
+# saw bass, 16th hats and tom fills.
+INST l6bass   0.044  10    0     0.85  SAW  A=2   R=10  D=0.3   S=0.6
+INST l6lead   0.040  0.65  0.006 0.92  DET  A=6   R=20
+
+SEQ l6b       E2 3  E2@80 3  E3@90 2  E2 3  E2@80 3  E3@90 2
+SEQ l6b_bm    B1 3  B1@80 3  B2@90 2  D2 3  F#2@80 3  D3@90 2
+SEQ l6b_bm2   B1 3  A1@80 3  B2@90 2  B1 3  B1@80 3  B2@90 2
+SEQ l6b_am    A1 3  A1@80 3  A2@90 2  E2 3  A1@80 3  A2@90 2
+SEQ l6b_c2    C2 3  E2@80 3  E3@90 2  C2 3  C2@80 3  C3@90 2
+SEQ l6b_b7    B1 3  B1@80 3  B2@90 2  B1 3  D#2@80 3  F#2@90 2
+SEQ l6b_b7h   B1 3  F#2@80 3  B2@90 2  B1 3  D#2@80 3  F#2@90 2
+SEQ l6_bass_e  +l6b  +l6b^-4  +l6b^-2  +l6b_bm  +l6b  +l6b^-4  +l6b_am  +l6b_b7  +l6b  +l6b^-4  +l6b^-2  +l6b_bm2  +l6b  +l6b_c2  +l6b^-7  +l6b_b7h
+SEQ lvl6_bass  +l6_bass_e  +l6_bass_e^2
+SEQ lvl6_lead  +theme1  +theme3_busy  +theme1^2  +theme3_busy^2
+SEQ lvl6_count +theme1_count  +theme3_count  +theme1_count^2  +theme3_count^2
+SEQ lvl6_p1    +game_p1  +game_p1  +game_p1^2  +game_p1^2
+SEQ lvl6_p2    +game_p2  +game_p2  +game_p2^2  +game_p2^2
+
+DRUM lvl6  KC h H K SH h K h KH h H K SH h K h  KH h H K SH h K h KH h H K SH h K h  KH h H K SH h K h KH h H K SH h K h  KH h H K SH h K h T T t T S S S S
+
+CUE lvl6  156  XF=250
+VOICE l6bass  lvl6_bass
+VOICE l6lead  lvl6_lead
+VOICE mkstr   lvl6_count
+VOICE gpad    lvl6_p1
+VOICE gpad    lvl6_p2
+DRUMS lvl6  1.1

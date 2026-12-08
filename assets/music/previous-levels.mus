@@ -1,0 +1,45 @@
+# previous-levels.mus -- the level music before #481, a candidate score over assets/music.mus.
+# Every combat level (1, 2, 3, 5 and 6) and the tutorial played the game cue ("Pursuit"); this
+# file makes each lvl cue play exactly that again, for an A/B against the new level tracks:
+#   tools/dev musictune --mus assets/music/previous-levels.mus --cue lvl1
+# 1-6 jump to each level's cue, A switches between the new track (shipped) and this (candidate).
+
+CUE lvl1  140  XF=250
+VOICE gbass   game_bass
+VOICE glead   game_lead
+VOICE gcount  game_count
+VOICE gpad    game_p1
+VOICE gpad    game_p2
+DRUMS game  1.15
+
+CUE lvl2  140  XF=250
+VOICE gbass   game_bass
+VOICE glead   game_lead
+VOICE gcount  game_count
+VOICE gpad    game_p1
+VOICE gpad    game_p2
+DRUMS game  1.15
+
+CUE lvl3  140  XF=250
+VOICE gbass   game_bass
+VOICE glead   game_lead
+VOICE gcount  game_count
+VOICE gpad    game_p1
+VOICE gpad    game_p2
+DRUMS game  1.15
+
+CUE lvl5  140  XF=250
+VOICE gbass   game_bass
+VOICE glead   game_lead
+VOICE gcount  game_count
+VOICE gpad    game_p1
+VOICE gpad    game_p2
+DRUMS game  1.15
+
+CUE lvl6  140  XF=250
+VOICE gbass   game_bass
+VOICE glead   game_lead
+VOICE gcount  game_count
+VOICE gpad    game_p1
+VOICE gpad    game_p2
+DRUMS game  1.15

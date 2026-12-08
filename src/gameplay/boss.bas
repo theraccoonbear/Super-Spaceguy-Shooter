@@ -271,7 +271,7 @@ Sub BOSS_Defeat
     score = score + 2000
     scorePopTimer = 40 : scorePopY = scrH * 0.38 : scorePopVal = 2000
     XPD_Boom xpIdBoss, boss.px, boss.py, boss.pz, boss.vx, boss.vy, boss.vz, BOSS_DEATH_SCALE
-    MUS_SetCue "game"
+    If Len(bossDoneMus) > 0 Then MUS_SetCue bossDoneMus Else MUS_SetCue "game"
     CR_Add crBoss
 End Sub
 

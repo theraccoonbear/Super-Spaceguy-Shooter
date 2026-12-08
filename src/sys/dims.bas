@@ -401,6 +401,7 @@ DIM SHARED unBlinkN        AS LONG     ' frames since the last edit; drives the 
 ' --- boss phase tickables (populated by SEQ_Advance from sequence.txt mus=/speech=/attack=/seek= CSV) ---
 DIM SHARED bossMusList$(0 To 7)
 DIM SHARED bossMusCnt        AS INTEGER
+DIM SHARED bossDoneMus       AS STRING   ' the cue after the boss dies: its level's combat mus= (#481); "" plays "game"
 DIM SHARED bossSpeechList$(0 To 7)
 DIM SHARED bossSpeechCnt     AS INTEGER
 DIM SHARED bossAttackList$(0 To 7)       ' attack= pool (#26): laser / spore / cut / devour; see attacks.bas

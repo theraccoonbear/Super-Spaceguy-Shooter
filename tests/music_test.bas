@@ -13,6 +13,7 @@ $EMBED:'assets/sequence.txt':'SEQTXT'
 $EMBED:'assets/music/theme1.mus':'MTTHEME1'
 $EMBED:'assets/music/theme2.mus':'MTTHEME2'
 $EMBED:'assets/music/theme3.mus':'MTTHEME3'
+$EMBED:'assets/music/previous-levels.mus':'MTPREVLV'
 
 Sub DBG_Print (dpMsg As String) : End Sub
 '$INCLUDE:'../src/sys/rng.bas'
@@ -246,6 +247,51 @@ Else
     MT_Assert 0, "boss, boss2, boss3, gameover, dock and game cues exist"
 End If
 
+' ── #481: each combat level's own cue: wired in sequence.txt, as full and as loud as game, built
+' on the theme, and no bass or counter-line note against the lead on a beat ──
+Print "--- level cues (#481) ---"
+Dim mtLv As Integer, mtLvN As String, mtBars As Single, mtCl As Integer, mtClAt As String, mtHead As Integer
+Dim mtLvC(1 To 6) As Integer, mtLv2 As Integer, mtSameKit As Integer
+mtHead = MUS_FindSeq%("sig_head")
+MT_Assert mtHead >= 0 And musSeqLen(mtHead) = 6, "sig_head, Signal's head motif, is defined (6 notes)"
+MT_Assert MT_LevelCue$(0) = "lvl1", "the tutorial plays lvl1 (" + MT_LevelCue$(0) + ")"
+For mtLv = 1 To 6
+    mtLvC(mtLv) = -1
+    If mtLv <> 4 Then
+        mtLvN = "lvl" + LTrim$(Str$(mtLv))
+        MT_Assert MT_LevelCue$(mtLv) = mtLvN, "level" + Str$(mtLv) + "'s combat PLAY plays " + mtLvN + " (" + MT_LevelCue$(mtLv) + ")"
+        mtC = MT_CueIdx%(mtLvN) : mtLvC(mtLv) = mtC
+        If mtC < 0 Then
+            MT_Assert 0, mtLvN + ": the cue exists"
+        Else
+            mtBars = MT_LoopSteps&(mtC) / (musCueDiv(mtC) * 4)
+            MT_Assert mtBars >= 8 And mtBars <= 32 And mtBars = Int(mtBars), mtLvN + ": loops in 8..32 whole bars (" + LTrim$(Str$(mtBars)) + ")"
+            MT_Assert mtRms(mtC) >= mtRms(mtGame) * 0.8 And mtRms(mtC) <= mtRms(mtGame) * 1.25, mtLvN + ": as loud as game, RMS within 0.8..1.25 x (" + LTrim$(Str$(mtRms(mtC))) + " vs" + Str$(mtRms(mtGame)) + ")"
+            MT_Assert musCueVCnt(mtC) = 5 And musCueDrum(mtC) >= 0 And musCueTmpl(mtC, 0).isPad = 0 And musCueTmpl(mtC, 1).isPad = 0 And musCueTmpl(mtC, 2).isPad = 0, mtLvN + ": the game cue's arrangement, bass, lead, counter-line, two pads and drums"
+            MT_Assert MT_HasMotif%(mtC, mtHead, 6, 0), mtLvN + ": a voice states sig_head's intervals (Signal's head, in any key, tempo or rhythm)"
+            mtClAt = "" : mtCl = MT_Clashes%(mtC, 1, 0, mtClAt)
+            MT_Assert mtCl = 0, mtLvN + ": the bass makes no 2nd, 7th or tritone with the lead on any beat (" + LTrim$(Str$(mtCl)) + " at steps" + mtClAt + ")"
+            mtClAt = "" : mtCl = MT_Clashes%(mtC, 1, 2, mtClAt)
+            MT_Assert mtCl = 0, mtLvN + ": the counter-line makes none with the lead (" + LTrim$(Str$(mtCl)) + " at steps" + mtClAt + ")"
+            mtClAt = "" : mtCl = MT_Clashes%(mtC, 2, 0, mtClAt)
+            MT_Assert mtCl = 0, mtLvN + ": the bass makes none with the counter-line (" + LTrim$(Str$(mtCl)) + " at steps" + mtClAt + ")"
+        End If
+    End If
+Next mtLv
+mtSameKit = 0
+For mtLv = 1 To 6
+    If mtLvC(mtLv) >= 0 Then
+        If musCueDrum(mtLvC(mtLv)) = musCueDrum(mtGame) Then mtSameKit = mtSameKit + 1
+        For mtLv2 = mtLv + 1 To 6
+            If mtLvC(mtLv2) >= 0 Then
+                If musCueDrum(mtLvC(mtLv)) = musCueDrum(mtLvC(mtLv2)) Then mtSameKit = mtSameKit + 1
+                If musCueInst(mtLvC(mtLv), 0) = musCueInst(mtLvC(mtLv2), 0) And musCueInst(mtLvC(mtLv), 1) = musCueInst(mtLvC(mtLv2), 1) Then mtSameKit = mtSameKit + 1
+            End If
+        Next mtLv2
+    End If
+Next mtLv
+MT_Assert mtSameKit = 0, "each level cue has its own drum pattern (not game's) and its own bass and lead pair (" + LTrim$(Str$(mtSameKit)) + " shared)"
+
 ' ── a cue switch mid-note doesn't step the output (voices only: a drum hit's onset is its own transient) ──
 Print "--- cue switches and drum retriggers don't click ---"
 Dim mtFrom As Integer, mtTo As Integer, mtPrevS As Single, mtWorstNear As Single, mtJump As Single, mtSwBad As Integer
@@ -382,7 +428,7 @@ MT_Assert mtSame, "the shipped score renders the same after a candidate was load
 ' the shipped combat cue's voices: each candidate's combat cue keeps the same arrangement
 Dim mtGameC As Integer, mtGameN As Integer, mtGInst(0 To MUS_CUE_VMAX - 1) As Integer, mtGSeq(0 To MUS_CUE_VMAX - 1) As Integer
 Dim mtGDrum As Integer, mtGDrumGain As Single, mtArr As Integer, mtLeadV As Integer, mtCountV As Integer
-Dim mtClash As Integer, mtClashAt As String, mtBeat As Long, mtIv As Integer, mtFa As Single, mtFb As Single
+Dim mtClash As Integer, mtClashAt As String
 mtGameC = MT_CueIdx%("game") : mtGameN = musCueVCnt(mtGameC)
 mtGDrum = musCueDrum(mtGameC) : mtGDrumGain = musCueDrumGain(mtGameC)
 For mtV = 0 To mtGameN - 1
@@ -406,7 +452,7 @@ For mtTi = 1 To 3
             MT_Assert 0, mtTn + ": has its game and theme cues"
         Else
             MT_CheckCue mtC, mtTn + " " + musCueN$(mtC)
-            MT_Assert MT_HasMotif%(mtC, MUS_FindSeq%(mtTn), 6), mtTn + " " + musCueN$(mtC) + ": a voice states the theme's head (its first 6 notes, any key or speed)"
+            MT_Assert MT_HasMotif%(mtC, MUS_FindSeq%(mtTn), 6, -1), mtTn + " " + musCueN$(mtC) + ": a voice states the theme's head (its first 6 notes, any key or speed)"
             If mtTc = 0 Then
                 mtArr = (musCueVCnt(mtC) = mtGameN And musCueDrum(mtC) = mtGDrum And musCueDrumGain(mtC) = mtGDrumGain)
                 mtLeadV = -1 : mtCountV = -1
@@ -419,23 +465,40 @@ For mtTi = 1 To 3
                     Next mtV
                 End If
                 MT_Assert mtArr, mtTn + " game: the shipped " + LTrim$(Str$(mtGameN)) + " voices and drums, on the same instruments (" + LTrim$(Str$(musCueVCnt(mtC))) + "), bass, pads and drums unchanged"
-                mtClash = 0 : mtClashAt = ""
-                If mtLeadV >= 0 And mtCountV >= 0 Then
-                    For mtBeat = 0 To MT_LoopSteps&(mtC) - 1 Step 4
-                        mtFa = MT_FreqAt!(mtC, mtLeadV, mtBeat) : mtFb = MT_FreqAt!(mtC, mtCountV, mtBeat)
-                        If mtFa > 0 And mtFb > 0 Then
-                            mtIv = Abs(CInt(12 * Log(mtFa / mtFb) / Log(2))) Mod 12
-                            If mtIv = 1 Or mtIv = 2 Or mtIv = 6 Or mtIv = 10 Or mtIv = 11 Then mtClash = mtClash + 1 : mtClashAt = mtClashAt + Str$(mtBeat)
-                        End If
-                    Next mtBeat
-                Else
-                    mtClash = -1
-                End If
+                mtClashAt = ""
+                If mtLeadV >= 0 And mtCountV >= 0 Then mtClash = MT_Clashes%(mtC, mtLeadV, mtCountV, mtClashAt) Else mtClash = -1
                 MT_Assert mtClash = 0, mtTn + " game: the counter-line makes no 2nd, 7th or tritone with the lead on any beat (" + LTrim$(Str$(mtClash)) + " at steps" + mtClashAt + ")"
             End If
         End If
     Next mtTc
 Next mtTi
+
+' the A/B score: assets/music/previous-levels.mus makes every level cue play the game cue
+mtOk = MUS_LoadOverlay%(_EMBEDDED$("MTPREVLV"))
+MT_Assert mtOk, "assets/music/previous-levels.mus loads over music.mus (" + musLoadErrMsg$ + ")"
+mtGameC = MT_CueIdx%("game")
+For mtLv = 1 To 6
+    If mtLv <> 4 Then
+        mtC = MT_CueIdx%("lvl" + LTrim$(Str$(mtLv)))
+        mtArr = (mtC >= 0)
+        If mtArr Then
+            mtArr = (musCueBPM(mtC) = musCueBPM(mtGameC) And musCueDiv(mtC) = musCueDiv(mtGameC) And musCueVCnt(mtC) = musCueVCnt(mtGameC) And musCueDrum(mtC) = musCueDrum(mtGameC) And musCueDrumGain(mtC) = musCueDrumGain(mtGameC))
+            If mtArr Then
+                For mtV = 0 To musCueVCnt(mtC) - 1
+                    If musCueInst(mtC, mtV) <> musCueInst(mtGameC, mtV) Or musCueSeq(mtC, mtV) <> musCueSeq(mtGameC, mtV) Then mtArr = 0
+                Next mtV
+            End If
+        End If
+        MT_Assert mtArr, "previous-levels.mus: lvl" + LTrim$(Str$(mtLv)) + " plays exactly the game cue"
+    End If
+Next mtLv
+' the level checks can fail: Pursuit's opening is not Signal's head, and the shipped game bass
+' under Signal clashes with it
+MT_Assert MT_HasMotif%(mtGameC, MUS_FindSeq%("sig_head"), 6, 0) = 0, "the motif check tells themes apart: game (Pursuit) does not state sig_head"
+mtOk = MUS_LoadOverlay%("CUE mt_clash 140" + mtLF + "VOICE gbass game_bass" + mtLF + "VOICE glead theme1")
+mtClashAt = ""
+mtCl = 0 : If mtOk Then mtCl = MT_Clashes%(MT_CueIdx%("mt_clash"), 1, 0, mtClashAt)
+MT_Assert mtCl > 0, "the clash check finds the shipped game bass under Signal (steps" + mtClashAt + ")"
 mtOk = MUS_LoadOverlay%("")
 
 ' MUS_JumpCue lands every voice and the drums where playing from the start would have them
@@ -554,8 +617,9 @@ Function MT_FreqAt! (mfC As Integer, mfV As Integer, mfStep As Long)
 End Function
 
 ' -1 if some sequenced voice of cue mhC plays the first mhK notes of SEQ mhS with the same
-' intervals and duration ratios: the motif in any key, at any speed (rests break a match).
-Function MT_HasMotif% (mhC As Integer, mhS As Integer, mhK As Integer)
+' intervals, and with mhRhythm also the same duration ratios: the motif in any key, at any speed
+' (with mhRhythm = 0 in any rhythm too). Rests break a match.
+Function MT_HasMotif% (mhC As Integer, mhS As Integer, mhK As Integer, mhRhythm As Integer)
     Dim mhV As Integer, mhB As Integer, mhN As Integer, mhI As Integer, mhJ As Integer, mhOk As Integer
     Dim mhR As Single, mhD As Single, mhSb As Integer
     If mhS < 0 Then Exit Function
@@ -573,11 +637,49 @@ Function MT_HasMotif% (mhC As Integer, mhS As Integer, mhK As Integer)
                     For mhJ = 1 To mhK - 1
                         If musNF(mhB + mhI + mhJ) <= 0 Or musNF(mhSb + mhJ) <= 0 Then mhOk = 0 : Exit For
                         If Abs(musNF(mhB + mhI + mhJ) / musNF(mhSb + mhJ) - mhR) > 0.002 * mhR Then mhOk = 0 : Exit For
-                        If Abs(musND(mhB + mhI + mhJ) / musND(mhSb + mhJ) - mhD) > 0.0001 Then mhOk = 0 : Exit For
+                        If mhRhythm And Abs(musND(mhB + mhI + mhJ) / musND(mhSb + mhJ) - mhD) > 0.0001 Then mhOk = 0 : Exit For
                     Next mhJ
                 End If
                 If mhOk Then MT_HasMotif% = -1 : Exit Function
             Next mhI
         End If
     Next mhV
+End Function
+
+' The beats of cue mcC (every musCueDiv steps) on which voices mcA and mcB both sound and make a
+' 2nd, 7th or tritone, in any octave; each such step is appended to mcAt.
+Function MT_Clashes% (mcC As Integer, mcA As Integer, mcB As Integer, mcAt As String)
+    Dim mcBeat As Long, mcFa As Single, mcFb As Single, mcIv As Integer, mcN As Integer
+    For mcBeat = 0 To MT_LoopSteps&(mcC) - 1 Step musCueDiv(mcC)
+        mcFa = MT_FreqAt!(mcC, mcA, mcBeat) : mcFb = MT_FreqAt!(mcC, mcB, mcBeat)
+        If mcFa > 0 And mcFb > 0 Then
+            mcIv = Abs(CInt(12 * Log(mcFa / mcFb) / Log(2))) Mod 12
+            If mcIv = 1 Or mcIv = 2 Or mcIv = 6 Or mcIv = 10 Or mcIv = 11 Then mcN = mcN + 1 : mcAt = mcAt + Str$(mcBeat)
+        End If
+    Next mcBeat
+    MT_Clashes% = mcN
+End Function
+
+' The mus= of level mlN's first combat PLAY in sequence.txt (mlN = 0: the tutorial's); "" if none.
+Function MT_LevelCue$ (mlN As Integer)
+    Dim mlRest As String, mlLn As String, mlP As Integer, mlLvl As Integer, mlMus As String
+    mlLvl = -1
+    mlRest = _EMBEDDED$("SEQTXT")
+    Do While Len(mlRest) > 0
+        mlP = InStr(mlRest, Chr$(10))
+        If mlP > 0 Then mlLn = Left$(mlRest, mlP - 1) : mlRest = Mid$(mlRest, mlP + 1) Else mlLn = mlRest : mlRest = ""
+        mlLn = LTrim$(RTrim$(mlLn))
+        If Right$(mlLn, 1) = Chr$(13) Then mlLn = RTrim$(Left$(mlLn, Len(mlLn) - 1))
+        If Left$(mlLn, 6) = "level:" Then
+            mlLvl = Val(Mid$(mlLn, 7))
+        ElseIf Left$(mlLn, 5) = "NEXT " Then
+            mlLvl = -1
+        ElseIf Left$(mlLn, 5) = "PLAY " And InStr(mlLn, "type=combat") > 0 And InStr(mlLn, "mus=") > 0 Then
+            If (mlN > 0 And mlLvl = mlN) Or (mlN = 0 And InStr(mlLn, "script=tutorial") > 0) Then
+                mlMus = Mid$(mlLn, InStr(mlLn, "mus=") + 4) + " "
+                MT_LevelCue$ = Left$(mlMus, InStr(mlMus, " ") - 1)
+                Exit Function
+            End If
+        End If
+    Loop
 End Function
