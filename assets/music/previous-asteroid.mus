@@ -1,0 +1,25 @@
+# previous-asteroid.mus -- level 4's music before #481, a candidate score over assets/music.mus.
+# The ASTEROID section as it was (#141), copied verbatim: the Am drone with no theme. Every name
+# here is defined again, so this cue plays exactly the old asteroid:
+#   tools/dev musictune --mus assets/music/previous-asteroid.mus --mus assets/music/asteroid-minimal.mus --cue asteroid
+# A switches between the new asteroid (SHIPPED) and this one; C moves to asteroid-minimal.mus.
+# tests/music_test checks that the shipped asteroid's first five voices and its drums are these.
+
+# ================================================================
+# ASTEROID  (belt traverse — slow Am drone, building dread)
+# ================================================================
+INST abass    0.050  0.50  0.25  0.70
+
+SEQ ast_bass  A2 4  R 4  G2 4  R 4  A2 4  F2 4  E2 4  R 4
+
+PAD am_belt   0.020  0.00003  A2  C3  E3
+PAD ast_sub   0.028  0.00002  A1
+
+DRUM ast_hh  . . H . . . . H . . H . . . . H
+
+CUE asteroid  70
+VOICE abass  ast_bass
+CHORD am_belt
+CHORD ast_sub
+DRUMS ast_hh
+

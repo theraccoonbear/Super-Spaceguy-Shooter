@@ -1,0 +1,17 @@
+# asteroid-minimal.mus -- level 4, the minimal alternative (#481), a candidate score over assets/music.mus.
+# The old Am drone (abass, am_belt, ast_sub, ast_hh, unchanged) with one voice added: Signal's bass
+# outline, theme_roots (Am F G Em | Am F Dm E in A minor), a fifth down (D1-A1) and at half speed,
+# one root per two bars (a 16-bar, 55 s loop) under the drone. No melody, no head motif.
+#   tools/dev musictune --mus assets/music/previous-asteroid.mus --mus assets/music/asteroid-minimal.mus --cue asteroid
+# C moves between previous-asteroid.mus and this file; A switches to the new asteroid (SHIPPED).
+
+INST aroots   0.022  0.45  0.20  1.00  A=1500 R=1800
+
+SEQ ast_roots  +theme_roots^-7*2@90
+
+CUE asteroid  70
+VOICE abass   ast_bass
+CHORD am_belt
+CHORD ast_sub
+VOICE aroots  ast_roots
+DRUMS ast_hh

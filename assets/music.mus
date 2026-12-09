@@ -256,10 +256,23 @@ DRUMS pln_timp  0.8
 
 # ================================================================
 # ASTEROID  (belt traverse — slow Am drone, building dread)
+# The cue's abass, am_belt, ast_sub and ast_hh lines are the drone as it was (#141; previous-asteroid.mus,
+# tests/music_test checks they are unchanged). #481 adds two quiet voices that enter rarely over a
+# 24-bar loop (384 steps, 82 s, about one pass of the 80 s field); the other 18 bars are the drone:
+#   ahzn   bars 8-10: a slowed fragment of Horizon in A Aeolian (theme3 a fifth down, A4-E5) on a
+#          soft slow-attack sine
+#   abell  bars 17-19: Signal's head (sig_head a fourth up, E5-C6) on a muted bell, then its echo
+#          half a bar after it ends, at 45%
+# On every beat both play only A, C or E, the notes of the Am pad, and nothing against the bass
+# (C or E over its G2, A or C over its F2); Horizon's D and B, and Signal's B, fall between beats.
 # ================================================================
 INST abass    0.050  0.50  0.25  0.70
+INST ahzn     0.020  0.06  0     1.00  A=450 R=500
+INST abell    0.014  0     0.12  0.90  A=4   R=250  D=0.9  S=0.12
 
 SEQ ast_bass  A2 4  R 4  G2 4  R 4  A2 4  F2 4  E2 4  R 4
+SEQ ast_horizon  R 112  A4@85 4  C5@85 4  E5 13  D5@70 3  R 1  B4@70 3  C5@85 12  A4@80 8  R 224
+SEQ ast_signal   R 256  +sig_head^5  R 8  +sig_head^5@45  R 88
 
 PAD am_belt   0.020  0.00003  A2  C3  E3
 PAD ast_sub   0.028  0.00002  A1
@@ -270,6 +283,8 @@ CUE asteroid  70
 VOICE abass  ast_bass
 CHORD am_belt
 CHORD ast_sub
+VOICE ahzn   ast_horizon
+VOICE abell  ast_signal
 DRUMS ast_hh
 
 # ================================================================
