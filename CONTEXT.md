@@ -96,7 +96,7 @@ A cinematic rail-shooter written entirely in QB64-PE (QBasic). No game framework
 |---|---|
 | **stage** | One of six numbered combat/boss/asteroid levels. A sequence of `PLAY` waypoints in `sequence.txt`. |
 | **waypoint** *(sequencer)* | A named entry in the linear `SEQ_` table (CRAWL, CARD, TITLE, PLAY, ARRIVE, DOCK). Completely unrelated to path-editor waypoints. |
-| **cue** | A named music segment (`"intro"`, `"game"`, `"boss"`, `"outro"`). Triggered by name; engine crossfades or cuts. |
+| **cue** | A named music segment in `assets/music.mus` (`"crawl"`, `"title"`, `"game"`, `"boss"`, `"planet"`). Triggered by name (`mus=` in `sequence.txt`); the engine crossfades. Each combat level has its own cue, `lvl1`-`lvl3`, `lvl5`, `lvl6` (#481), built on the THEME section; the tutorial plays `lvl1`, level 4 `asteroid`, and after a boss dies its level's cue plays again. `game` is the fallback. |
 | **wave** *(audio)* | A synthesized sample buffer in `snd.bas`/`wave.bas`. |
 | **wave** *(enemies)* | A timed spawn group of enemies scheduled in `stage.bas`. Context disambiguates; they never appear in the same file. |
 | **obj / object** | A live game entity: position, velocity, optional mesh reference, behavior pointer. Not the same as a mesh. |
@@ -240,7 +240,7 @@ tools/dev viewer --sheets builds/sheets   # headless: write the old/new enemy, p
 tools/dev speechtune        # opens the tool on your display and audio (keys are listed on its screen and in docs/cli.md)
 
 # Hear music cues and A/B a candidate score at the same bar (A: shipped / candidate, C: next candidate)
-tools/dev musictune --mus assets/music/theme1.mus
+tools/dev musictune --mus assets/music/previous-levels.mus --cue lvl1   # new level tracks / the music before #481
 ```
 
 ---

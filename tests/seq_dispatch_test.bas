@@ -483,6 +483,19 @@ ST_Assert bossSpeechCnt = 3,                     "16.05  bossSpeechCnt=3 from sp
 ST_Assert bossSpeechList$(0) = "",               "16.06  phase 1 speech=empty (boss warning handles it)"
 ST_Assert bossSpeechList$(1) = "speech_boss_phase2", "16.07  phase 2 speech key"
 ST_Assert bossSpeechList$(2) = "speech_boss_phase3", "16.08  phase 3 speech key"
+' #481: after the boss dies, the level's own combat cue plays again (boss.bas BOSS_Defeat)
+ST_Assert bossDoneMus = "lvl3",                  "16.09  after the level 3 boss: its combat cue lvl3"
+ST_Reset
+levelNum = 4
+ST_GoTo "boss5"
+SEQ_Advance
+ST_Assert bossDoneMus = "lvl5",                  "16.10  after the level 5 boss: lvl5"
+ST_Reset
+levelNum = 5
+ST_GoTo "boss6"
+SEQ_Advance
+ST_Assert bossDoneMus = "lvl6",                  "16.11  after the level 6 boss: lvl6"
+ST_Assert SEQ_LevelMus$(3) = "" And SEQ_LevelMus$(16) = "", "16.12  no combat PLAY earlier in the block: no level cue (boss.bas then plays game)"
 
 ' ────────────────────────────────────────────────────────────────────────────
 ' 17. PLAY boss seek= populates bossSeekStr

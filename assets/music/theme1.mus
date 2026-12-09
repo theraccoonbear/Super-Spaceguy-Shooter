@@ -9,10 +9,8 @@
 #        string pads and drums as shipped (E minor, 140 BPM)
 # theme  theme1 alone on brass over its root notes and the pads, at 100 BPM
 
-# counter-line: half notes on chord tones, against the theme's climbs (G4 B4 under B4-G5, E4 G4
-# under the fall to C5), a quarter-note fill under the held B5 and an A4 pickup in the bar-8 rest
+# theme1_count, the counter-line, is in assets/music.mus (THEME)
 SEQ theme1_game   +theme1@85  +theme1
-SEQ theme1_count  G4 8  B4 8  E4 8  G4 8  F#4 8  A4 8  F#4 4  B4 4  F#4 8  G4 8  B4 8  E4 8  G4 8  A4 8  E4 8  B4 8  F#4 6  A4 2
 
 CUE game  140  XF=250
 VOICE gbass   game_bass

@@ -44,21 +44,21 @@ title:
 
 level:1
     CRAWL txt=stage1 mus=crawl
-    PLAY type=combat mus=game trigger=12 roster=solo,vcol
+    PLAY type=combat mus=lvl1 trigger=12 roster=solo,vcol
     ARRIVE mus=planet
     DOCK mus=dock
     NEXT level:2
 
 level:2
     CRAWL txt=stage2 mus=crawl
-    PLAY type=combat mus=game trigger=18 roster=solo,vcol,arrow
+    PLAY type=combat mus=lvl2 trigger=18 roster=solo,vcol,arrow
     ARRIVE mus=planet
     DOCK mus=dock
     NEXT level:3
 
 level:3
     CRAWL txt=stage3 mus=crawl
-    PLAY type=combat mus=game trigger=12 roster=solo,vcol,arrow,hline
+    PLAY type=combat mus=lvl3 trigger=12 roster=solo,vcol,arrow,hline
     PLAY type=boss mus=boss,boss2,boss3 speech=,speech_boss_phase2,speech_boss_phase3 seek=0.015 attack=laser,spore model=bastion hp=30 secs=22
     ARRIVE mus=planet
     DOCK mus=dock
@@ -73,7 +73,7 @@ level:4
 
 level:5
     CRAWL txt=stage5 mus=crawl
-    PLAY type=combat mus=game trigger=18 roster=solo,vcol,arrow,hline,pincer
+    PLAY type=combat mus=lvl5 trigger=18 roster=solo,vcol,arrow,hline,pincer
     PLAY type=boss mus=boss,boss2,boss3 speech=,speech_boss_phase2,speech_boss_phase3 seek=0.035 attack=laser,spore,cut model=hydra hp=90 secs=25
     ARRIVE mus=planet
     DOCK mus=dock
@@ -81,7 +81,7 @@ level:5
 
 level:6
     CRAWL txt=stage6 mus=crawl
-    PLAY type=combat mus=game trigger=24 roster=solo,vcol,arrow,hline,pincer,vwedge
+    PLAY type=combat mus=lvl6 trigger=24 roster=solo,vcol,arrow,hline,pincer,vwedge
     PLAY type=boss mus=boss,boss2,boss3 speech=,speech_boss_phase2,speech_boss_phase3 seek=0.055 attack=laser,spore,cut,devour model=orbiter hp=130 secs=32
     ARRIVE mus=planet
     NEXT outro
@@ -96,6 +96,6 @@ outro:
 ; GAME_StartTutorial, never by a NEXT. script= hands the flight to the step runner (assets/tutorial.txt,
 ; src/sys/tutorial.bas), which ends the run; the combat kill trigger below is not used.
 tutorial: secret
-    PLAY type=combat script=tutorial mus=game trigger=3
+    PLAY type=combat script=tutorial mus=lvl1 trigger=3
     TITLE mus=title
     NEXT end
