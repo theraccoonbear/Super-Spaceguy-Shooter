@@ -101,6 +101,8 @@ Function SPK_PrKey$ (sprP As Integer)
         Case SPK_PR_VST: SPK_PrKey$ = "proto_voiced_stop_tail"
         Case SPK_PR_VD: SPK_PrKey$ = "proto_vowel_durations"
         Case SPK_PR_DIH: SPK_PrKey$ = "proto_diphthong_onset"
+        Case SPK_PR_KC: SPK_PrKey$ = "proto_k_compact_burst"
+        Case SPK_PR_KM: SPK_PrKey$ = "proto_k_multiple_burst"
         Case Else: SPK_PrKey$ = ""
     End Select
 End Function
@@ -122,6 +124,8 @@ Function SPK_PrName$ (spqP As Integer)
         Case SPK_PR_VST: SPK_PrName$ = "Proto: voiced stop tail"
         Case SPK_PR_VD: SPK_PrName$ = "Proto: vowel durations"
         Case SPK_PR_DIH: SPK_PrName$ = "Proto: diphthong onset"
+        Case SPK_PR_KC: SPK_PrName$ = "Proto: K compact burst"
+        Case SPK_PR_KM: SPK_PrName$ = "Proto: K multiple burst"
         Case Else: SPK_PrName$ = ""
     End Select
 End Function
@@ -143,6 +147,8 @@ Function SPK_PrDesc$ (spuP As Integer)
         Case SPK_PR_VST: SPK_PrDesc$ = "B D G not before a sonorant: later release, voicing fades (#477)"
         Case SPK_PR_VD: SPK_PrDesc$ = "Vowels at their own length: long longer, lax shorter (#479)"
         Case SPK_PR_DIH: SPK_PrDesc$ = "AY AW OY hold their onset before the glide (#479)"
+        Case SPK_PR_KC: SPK_PrDesc$ = "K: a narrow, louder burst, unlike T's (#487)"
+        Case SPK_PR_KM: SPK_PrDesc$ = "K: two release transients after the burst (#487)"
         Case Else: SPK_PrDesc$ = ""
     End Select
 End Function

@@ -93,7 +93,7 @@ CONST SPK_FX_IN = 5   ' phrase intonation on the pitch-step ladder
 DIM SHARED spkFx(0 TO SPK_FX_N - 1) AS INTEGER
 ' Consonant sources (#447, #453, #475): SPK_Init turns all on but N NG brighter (spkPrDef);
 ' speech.ini (proto_* keys) and tools/speechtune switch each one. All four off is the voice from before #447.
-CONST SPK_PR_N = 15
+CONST SPK_PR_N = 17
 CONST SPK_PR_HH = 0    ' HH: noise through resonators at the next sound's F1-F3 (a whispered vowel)
 CONST SPK_PR_BDG = 1   ' B D G (with BU): after the release, glide from the locus straight into the next sound at its level
 CONST SPK_PR_ASP = 2   ' P T K (with BU): aspiration through resonators at the next sound's F1-F3
@@ -109,6 +109,8 @@ CONST SPK_PR_VB = 11   ' (with BU, #477) B D G: the closure voicing low-passed t
 CONST SPK_PR_VST = 12  ' (with BU, #477) B D G not before a sonorant: a later release, the voicing after it fading out
 CONST SPK_PR_VD = 13   ' (#479) stressed vowels last their intrinsic length: long vowels and diphthongs longer, lax ones shorter (spkVdK)
 CONST SPK_PR_DIH = 14  ' (#479) AY AW OY hold their onset for SPK_DIH_HOLD of the vowel before gliding to the target
+CONST SPK_PR_KC = 15   ' (with BU, #487) K: a compact burst, narrower and louder than the shipped K and T bursts
+CONST SPK_PR_KM = 16   ' (with BU, #487) K: further release transients after the burst (a double or triple burst)
 ' #477 voiced stop values (compile-time; tuned with the critic)
 CONST SPK_VB_LEVEL = 0.05  ' level of the low-passed closure voicing (low-passed like the voiced fricatives' buzz, SPK_VF_LP)
 CONST SPK_VST_REL = 0.75   ' release at this fraction when not before a sonorant (release.voiced_stop otherwise)
@@ -117,6 +119,13 @@ CONST SPK_VST_TAIL = 0.25  ' the voicing after that release starts at this times
 CONST SPK_VD_REF = 260     ' a stressed vowel's factor is (its intrinsic ms / this) ^ SPK_VD_POW (SPK_Init sets the ms)
 CONST SPK_VD_POW = 1
 CONST SPK_DIH_HOLD = 0.35  ' AY AW OY: the steady onset, as a fraction of the vowel
+' #487 K burst (compile-time; tuned with the critic)
+CONST SPK_KC_BW = 300      ' compact burst: K's burst resonator bandwidth (Hz; K.noise_bw otherwise)
+CONST SPK_KC_LV = 1.5      ' and its level, times level.burst
+CONST SPK_KM_N = 3         ' multiple burst: transients in all, the first being the burst itself
+CONST SPK_KM_GAP = 480     ' samples at 48 kHz from one transient's start to the next
+CONST SPK_KM_LEN = 96      ' samples at 48 kHz each later transient lasts
+CONST SPK_KM_LV = 0.6      ' each later transient this times the level of the one before
 ' #475 velar locus: F2 from SPK_VEL_LO (vowel F2 at or below SPK_VEL_VLO) to SPK_VEL_HI (at or above SPK_VEL_VHI)
 CONST SPK_VEL_LO = 1400
 CONST SPK_VEL_HI = 2300
@@ -203,7 +212,8 @@ DIM SHARED spkGlIn AS LONG, spkGlOut AS LONG            ' GL: glide lengths in s
 DIM SHARED spkGainA AS SINGLE, spkGainB AS SINGLE       ' level glided from, and this phoneme's own level
 DIM SHARED spkRelAt AS LONG                             ' stops/affricates: sample of the release
 DIM SHARED spkNasal AS INTEGER, spkLpY AS SINGLE, spkLpInit AS INTEGER, spkNasC AS SINGLE, spkVfK AS SINGLE
-DIM SHARED spkGLIDE AS LONG, spkBURST AS LONG, spkBURSTV AS LONG
+DIM SHARED spkGLIDE AS LONG, spkBURST AS LONG, spkBURSTV AS LONG, spkKmGap AS LONG, spkKmLen AS LONG
+DIM SHARED spkKLv AS SINGLE, spkKmOn AS INTEGER   ' #487: K burst level factor, extra transients on
 ' Two-pole noise resonators per phoneme (BU, FR), coefficients from SAMPLE_RATE at SPK_Init
 DIM SHARED spkRsA1(0 TO 39) AS SINGLE, spkRsA2(0 TO 39) AS SINGLE, spkRsG(0 TO 39) AS SINGLE
 DIM SHARED spkRA1 AS SINGLE, spkRA2 AS SINGLE, spkRG AS SINGLE, spkRY1 AS SINGLE, spkRY2 AS SINGLE
@@ -337,6 +347,7 @@ SUB SPK_Init()
         spkPrDef(SPK_PR_NGO) = -1 : spkPrDef(SPK_PR_NLP) = -1 : spkPrDef(SPK_PR_VEL) = -1
         spkPrDef(SPK_PR_VB) = -1 : spkPrDef(SPK_PR_VST) = -1
         spkPrDef(SPK_PR_VD) = -1 : spkPrDef(SPK_PR_DIH) = -1
+        spkPrDef(SPK_PR_KC) = -1 : spkPrDef(SPK_PR_KM) = -1
         FOR spkDiI = 0 TO SPK_PR_N - 1 : spkProto(spkDiI) = spkPrDef(spkDiI) : NEXT spkDiI
         SPK_PkDefine SPK_PK_STEP, "step_semitones", 1, 0.25, 4, 0.25
         SPK_PkDefine SPK_PK_DECL, "declination_per_word", 0.25, 0, 1.5, 0.05
@@ -759,6 +770,17 @@ SUB SPK_Init()
         spkPrOn = -1
     END SUB
 
+    ' #487: K's burst with the K prototypes (BU on): a narrower, louder burst (KC), further transients (KM).
+    SUB SPK_KSetup()
+        DIM ksFc AS SINGLE, ksBw AS SINGLE, ksA1 AS DOUBLE, ksA2 AS DOUBLE, ksG AS DOUBLE
+        IF spkProto(SPK_PR_KC) THEN
+            ksFc = spkFm(SPK_FM_NFC + 4) : ksBw = SPK_KC_BW   ' slot 4 of SPK_FM_NOISEPH is K
+            SPK_ResoCoef ksFc, ksBw, ksA1, ksA2, ksG
+            spkRA1 = ksA1 : spkRA2 = ksA2 : spkRG = ksG : spkKLv = SPK_KC_LV
+        END IF
+        spkKmOn = spkProto(SPK_PR_KM)
+    END SUB
+
     ' #475: G's burst resonator (in spkRA1/spkRA2/spkRG) centred on the velar locus F2 of the vowel or
     ' sonorant after it (else the one before); with neither the shipped resonator stays.
     SUB SPK_VelBurst(vbPh AS INTEGER, vbNx AS INTEGER)
@@ -1038,6 +1060,7 @@ SUB SPK_Init()
         faN = spkFm(SPK_FM_GLIDE) : spkGLIDE = AUD_N&(faN)
         faN = spkFm(SPK_FM_BURST) : spkBURST = AUD_N&(faN)
         faN = spkFm(SPK_FM_BURSTV) : spkBURSTV = AUD_N&(faN)
+        spkKmGap = AUD_N&(SPK_KM_GAP) : spkKmLen = AUD_N&(SPK_KM_LEN)
         faS = spkFm(SPK_FM_NASLP) : spkNasC = AUD_Smooth!(faS)   ' one-pole low-pass at ~600 Hz
         spkVfK = AUD_Smooth!(SPK_VF_LP)
         SPK_SbHpCoef 0, SPK_SB_SP : SPK_SbHpCoef 1, SPK_SB_SHP
@@ -1240,6 +1263,8 @@ SUB SPK_Init()
         CASE SPK_N, SPK_NG
             IF spkProto(SPK_PR_NAS) THEN spkNasK = 1 - (1 - spkNasC) ^ 4
         END SELECT
+        spkKLv = 1 : spkKmOn = 0
+        IF phoneID = SPK_K AND spkFx(SPK_FX_BU) THEN SPK_KSetup
         IF spkProto(SPK_PR_TR) AND spkFx(SPK_FX_GL) THEN SPK_TrSetup phoneID, bwNx, bwDur, bwVar, bwLv
     END SUB
 
@@ -2074,7 +2099,7 @@ SUB SPK_Init()
                 rel = spkSamplePos - spkRelAt
                 IF rel < spkBURST THEN
                     ry = spkRG * nx + spkRA1 * spkRY1 - spkRA2 * spkRY2 : spkRY2 = spkRY1 : spkRY1 = ry
-                    s = ry * spkFm(SPK_FM_LBU) * (1.0 - spkFm(SPK_FM_LBUD) * rel / spkBURST)
+                    s = ry * spkFm(SPK_FM_LBU) * spkKLv * (1.0 - spkFm(SPK_FM_LBUD) * rel / spkBURST)
                 ELSEIF spkPrOn THEN
                     ' prototype (#447): aspiration through the next sound's formants
                     gt = (rel - spkBURST) / (dur - spkRelAt - spkBURST + 1)
@@ -2084,6 +2109,14 @@ SUB SPK_Init()
                     spkHpX1 = nx : spkHpY1 = hy
                     gt = (rel - spkBURST) / (dur - spkRelAt - spkBURST + 1)
                     s = hy * (spkFm(SPK_FM_LASP) - spkFm(SPK_FM_LASPD) * gt)
+                END IF
+                IF spkKmOn AND rel >= spkBURST AND rel < (SPK_KM_N - 1) * spkKmGap + spkKmLen THEN
+                    ' #487: a later release transient through the burst resonator
+                    gt = rel MOD spkKmGap
+                    IF gt < spkKmLen AND rel >= spkKmGap THEN
+                        ry = spkRG * nx + spkRA1 * spkRY1 - spkRA2 * spkRY2 : spkRY2 = spkRY1 : spkRY1 = ry
+                        s = s + ry * spkFm(SPK_FM_LBU) * spkKLv * SPK_KM_LV ^ (rel \ spkKmGap) * (1.0 - spkFm(SPK_FM_LBUD) * gt / spkKmLen)
+                    END IF
                 END IF
             END IF
         CASE SPK_CH, SPK_JH
