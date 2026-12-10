@@ -15,7 +15,7 @@ $EMBED:'assets/music/theme2.mus':'MTTHEME2'
 $EMBED:'assets/music/theme3.mus':'MTTHEME3'
 $EMBED:'assets/music/previous-levels.mus':'MTPREVLV'
 $EMBED:'assets/music/previous-asteroid.mus':'MTPREVAST'
-$EMBED:'assets/music/asteroid-minimal.mus':'MTASTMIN'
+$EMBED:'assets/music/asteroid-dread2.mus':'MTASTDR2'
 
 Sub DBG_Print (dpMsg As String) : End Sub
 '$INCLUDE:'../src/sys/rng.bas'
@@ -504,62 +504,48 @@ mtCl = 0 : If mtOk Then mtCl = MT_Clashes%(MT_CueIdx%("mt_clash"), 1, 0, mtClash
 MT_Assert mtCl > 0, "the clash check finds the shipped game bass under Signal (steps" + mtClashAt + ")"
 mtOk = MUS_LoadOverlay%("")
 
-' ── #481: level 4. asteroid keeps its drone as it was and adds two quiet theme voices; the A/B
-' scores are assets/music/previous-asteroid.mus (the cue before #481) and asteroid-minimal.mus ──
+' ── #481: level 4. asteroid keeps its drone as it was and sets Signal's head over it, slow, low and
+' dark, with a heartbeat pulse and one voice that is allowed to clash. assets/music/asteroid-dread2.mus
+' is the second dread candidate and previous-asteroid.mus the cue before #481. Every added voice has a
+' role named by its INST: ahead* states the head, apulse* is the pulse, atense* is the tension voice. ──
 Print "--- level 4: asteroid (#481) ---"
-Dim mtAst As Integer, mtAstSig As String, mtAstPrev As Single, mtAstBars As Long, mtAstBusy As Long
-Dim mtAstSt As Long, mtAstOn As Integer
-mtAst = MT_CueIdx%("asteroid")
-mtAstSig = MT_CueSig$(mtAst, 5)
-MT_Assert musCueVCnt(mtAst) = 7 And musCueTmpl(mtAst, 5).isPad = 0 And musCueTmpl(mtAst, 6).isPad = 0, "asteroid: the drone's bass and pads, then two new voices (" + LTrim$(Str$(musCueVCnt(mtAst))) + ")"
-mtAstBars = MT_LoopSteps&(mtAst) \ (musCueDiv(mtAst) * 4)
-For mtLv = 0 To mtAstBars - 1
-    mtAstOn = 0
-    For mtAstSt = mtLv * musCueDiv(mtAst) * 4 To (mtLv + 1) * musCueDiv(mtAst) * 4 - 1
-        For mtV = 5 To musCueVCnt(mtAst) - 1
-            If MT_FreqAt!(mtAst, mtV, mtAstSt) > 0 Then mtAstOn = -1
-        Next mtV
-    Next mtAstSt
-    If mtAstOn Then mtAstBusy = mtAstBusy + 1
-Next mtLv
-MT_Assert mtAstBusy > 0 And mtAstBusy <= mtAstBars \ 3, "asteroid: the new voices play in at most a third of the bars, the rest is the drone (" + LTrim$(Str$(mtAstBusy)) + " of" + Str$(mtAstBars) + ")"
-MT_Assert MT_HasMotif%(mtAst, mtHead, 6, 0), "asteroid: a voice states sig_head's intervals (Signal's head, in any key, tempo or rhythm)"
-For mtV = 5 To musCueVCnt(mtAst) - 1
-    mtClAt = "" : mtCl = MT_Clashes%(mtAst, mtV, 0, mtClAt)
-    MT_Assert mtCl = 0, "asteroid: " + musSeqN$(musCueSeq(mtAst, mtV)) + " makes no 2nd, 7th or tritone with the bass on any beat (" + LTrim$(Str$(mtCl)) + " at steps" + mtClAt + ")"
-    mtClAt = "" : mtCl = MT_PadClashes%(mtAst, mtV, mtClAt)
-    MT_Assert mtCl = 0, "asteroid: " + musSeqN$(musCueSeq(mtAst, mtV)) + " makes none with the pad notes either (" + LTrim$(Str$(mtCl)) + " at steps" + mtClAt + ")"
-Next mtV
-mtClAt = "" : mtCl = MT_Clashes%(mtAst, 5, 6, mtClAt)
-MT_Assert mtCl = 0, "asteroid: the two new voices make none with each other (" + LTrim$(Str$(mtCl)) + " at steps" + mtClAt + ")"
-' the pad check can fail: Signal's head as written opens on B4, a 2nd above the pad's A
-mtOk = MUS_LoadOverlay%("CUE mt_padclash 70" + mtLF + "CHORD am_belt" + mtLF + "VOICE abell sig_head")
-mtClAt = ""
-mtCl = 0 : If mtOk Then mtCl = MT_PadClashes%(MT_CueIdx%("mt_padclash"), 3, mtClAt)
-MT_Assert mtCl > 0, "the pad clash check finds sig_head untransposed over the Am pad (steps" + mtClAt + ")"
-
-' the cue before #481: the shipped drone voices are exactly these, and the new cue is about as loud
+Dim mtAst As Integer, mtAstSig As String, mtAstPrev As Single, mtAstQuiet As Single
 mtOk = MUS_LoadOverlay%(_EMBEDDED$("MTPREVAST"))
 MT_Assert mtOk, "assets/music/previous-asteroid.mus loads over music.mus (" + musLoadErrMsg$ + ")"
 mtC = MT_CueIdx%("asteroid")
-MT_Assert musCueVCnt(mtC) = 5 And MT_CueSig$(mtC, 5) = mtAstSig, "asteroid: its bass, pads, drums and tempo are exactly previous-asteroid.mus's, the cue before #481"
+mtAstSig = MT_CueSig$(mtC, 5)
+MT_Assert musCueVCnt(mtC) = 5, "previous-asteroid.mus: the drone's bass, four pad notes and the hi-hat (" + LTrim$(Str$(musCueVCnt(mtC))) + " voices)"
 MT_CheckCue mtC, "previous-asteroid asteroid"
 mtAstPrev = mtCheckRms
-Print "      asteroid RMS: before #481" + Str$(mtAstPrev) + ", now" + Str$(mtRms(mtAst))
-MT_Assert mtRms(mtAst) >= mtAstPrev * 0.98 And mtRms(mtAst) <= mtAstPrev * 1.15, "asteroid: about as loud as before, RMS within 0.98..1.15 x (" + LTrim$(Str$(mtRms(mtAst))) + " vs" + Str$(mtAstPrev) + ")"
+mtOk = MUS_LoadOverlay%("")
+mtAstQuiet = 1
+For mtLv = 1 To 6
+    If mtLv <> 4 Then
+        mtC = MT_CueIdx%("lvl" + LTrim$(Str$(mtLv)))
+        If mtC >= 0 Then
+            If mtRms(mtC) < mtAstQuiet Then mtAstQuiet = mtRms(mtC)
+        End If
+    End If
+Next mtLv
+mtAst = MT_CueIdx%("asteroid")
+MT_CheckDread mtAst, "asteroid", mtAstSig, mtAstPrev, mtAstQuiet, -1
+mtOk = MUS_LoadOverlay%(_EMBEDDED$("MTASTDR2"))
+MT_Assert mtOk, "assets/music/asteroid-dread2.mus loads over music.mus (" + musLoadErrMsg$ + ")"
+MT_CheckDread MT_CueIdx%("asteroid"), "asteroid-dread2.mus", mtAstSig, mtAstPrev, mtAstQuiet, 0
+mtOk = MUS_LoadOverlay%("")
 
-' the minimal alternative: the same drone and Signal's bass outline under it
-mtOk = MUS_LoadOverlay%(_EMBEDDED$("MTASTMIN"))
-MT_Assert mtOk, "assets/music/asteroid-minimal.mus loads over music.mus (" + musLoadErrMsg$ + ")"
-mtC = MT_CueIdx%("asteroid")
-MT_Assert musCueVCnt(mtC) = 6 And MT_CueSig$(mtC, 5) = mtAstSig, "asteroid-minimal.mus: the same drone, plus one voice"
-MT_CheckCue mtC, "asteroid-minimal asteroid"
-Print "      asteroid-minimal RMS" + Str$(mtCheckRms)
-MT_Assert mtCheckRms >= mtAstPrev * 0.98 And mtCheckRms <= mtAstPrev * 1.15, "asteroid-minimal.mus: about as loud as before, RMS within 0.98..1.15 x (" + LTrim$(Str$(mtCheckRms)) + " vs" + Str$(mtAstPrev) + ")"
-MT_Assert MT_HasMotif%(mtC, MUS_FindSeq%("theme_roots"), 8, -1), "asteroid-minimal.mus: a voice plays Signal's bass outline (theme_roots, in any key, at any speed)"
-mtClAt = "" : mtCl = MT_Clashes%(mtC, 5, 0, mtClAt)
-mtAstOn = MT_PadClashes%(mtC, 5, mtClAt)
-Print "      asteroid-minimal: the outline's roots F, G and D against the bass and the Am pad on beats:" + Str$(mtCl) + " and" + Str$(mtAstOn) + " (not checked: the outline changes the harmony under the drone)"
+' the role checks can fail: the shape check tells themes apart, Signal's head untransposed is off
+' the Am drone's key and off its chord on the downbeat, and a pulse on A1 clashes with the bass's G2
+MT_Assert MT_ShapeIn%(MT_CueIdx%("game"), mtHead, 6) = 0, "the head-shape check tells themes apart: game (Pursuit) has no statement of sig_head's contour and rhythm"
+mtOk = MUS_LoadOverlay%("CUE mt_padclash 70" + mtLF + "VOICE abass ast_bass" + mtLF + "CHORD am_belt" + mtLF + "VOICE ahead sig_head")
+mtC = MT_CueIdx%("mt_padclash")
+mtClAt = "" : mtCl = 0 : If mtOk Then mtCl = MT_OffScale%(mtC, 4, mtClAt)
+MT_Assert mtCl > 0, "the key check finds sig_head untransposed off A minor over the Am pad (steps" + mtClAt + ")"
+mtClAt = "" : mtCl = 0 : If mtOk Then mtCl = MT_StrongOffChord%(mtC, 4, mtClAt)
+MT_Assert mtCl > 0, "the strong-beat check finds it off the pad's chord on beats 1 and 3 (steps" + mtClAt + ")"
+mtOk = MUS_LoadOverlay%("SEQ mt_pulse  A1 3  R 5" + mtLF + "CUE mt_pulseclash 70" + mtLF + "VOICE abass ast_bass" + mtLF + "VOICE apulse mt_pulse")
+mtClAt = "" : mtCl = 0 : If mtOk Then mtCl = MT_Clashes%(MT_CueIdx%("mt_pulseclash"), 1, 0, mtClAt)
+MT_Assert mtCl > 0, "the pulse clash check finds a pulse on A1 against the bass's G2 (steps" + mtClAt + ")"
 mtOk = MUS_LoadOverlay%("")
 
 ' MUS_JumpCue lands every voice and the drums where playing from the start would have them
@@ -788,4 +774,172 @@ Function MT_LevelCue$ (mlN As Integer)
             End If
         End If
     Loop
+End Function
+
+' Level 4's rules (#481) for cue mdC: the drone is exactly the cue before #481 (mdSig), and each voice
+' added after it has a role named by its INST.
+'   ahead*  (one voice) the statement: Signal's head in its contour and rhythm at least 3 times a
+'           loop, the first within 20 s; with mdExact its exact intervals too. Every note in A minor
+'           or its Phrygian Bb; on beats 1 and 3 only the pad's notes. Not checked against the bass:
+'           the drone's own pad A sits a 2nd over the bass's G2.
+'   apulse* no 2nd, 7th or tritone with the bass, the pad or the statement on any beat.
+'   atense* the only voice allowed to clash, and it must: at least one 2nd, 7th or tritone. It
+'           creeps in and out (attack and release >= 1 s, silent in at least a third of the bars)
+'           and stays under the statement (INST volume <= 0.6 x).
+' Then the candidate checks (seamless loop, no clicks, peak) and loudness: 0.98..1.35 x the cue before
+' #481 (mdPrev) and no louder than the quietest other level cue (mdQuiet).
+Sub MT_CheckDread (mdC As Integer, mdName As String, mdSig As String, mdPrev As Single, mdQuiet As Single, mdExact As Integer)
+    Dim mdV As Integer, mdW As Integer, mdHead As Integer, mdStmt As Integer, mdPulse As Integer, mdTense As Integer
+    Dim mdRole As String, mdNoRole As Integer, mdCnt As Integer, mdFirst As Long, mdStepSec As Single
+    Dim mdN As Integer, mdAt As String, mdDiss As Integer, mdBars As Long, mdBar As Long, mdSt As Long, mdOn As Integer
+    Dim mdQuietBars As Long, mdSlow As Integer, mdLoud As Integer, mdInst As Integer
+    If mdC < 0 Then MT_Assert 0, mdName + ": has the asteroid cue" : Exit Sub
+    mdHead = MUS_FindSeq%("sig_head")
+    mdStmt = -1
+    MT_Assert musCueVCnt(mdC) > 5 And MT_CueSig$(mdC, 5) = mdSig, mdName + ": the drone's bass, pads, drums and tempo are exactly previous-asteroid.mus's, the cue before #481"
+    For mdV = 5 To musCueVCnt(mdC) - 1
+        mdRole = MT_Role$(mdC, mdV)
+        If mdRole = "statement" Then
+            If mdStmt < 0 Then mdStmt = mdV Else mdNoRole = mdNoRole + 1
+        ElseIf mdRole = "pulse" Then
+            mdPulse = mdPulse + 1
+        ElseIf mdRole = "tension" Then
+            mdTense = mdTense + 1
+        Else
+            mdNoRole = mdNoRole + 1
+        End If
+    Next mdV
+    MT_Assert mdNoRole = 0 And mdStmt >= 0 And mdPulse > 0 And mdTense > 0, mdName + ": the added voices are one statement (ahead*), a pulse (apulse*) and tension (atense*) voices (" + LTrim$(Str$(mdPulse)) + " pulse," + Str$(mdTense) + " tension," + Str$(mdNoRole) + " without a role)"
+    If mdStmt < 0 Then Exit Sub
+
+    mdCnt = MT_ShapeCount%(mdC, mdStmt, mdHead, 6, mdFirst)
+    mdStepSec = 60 / musCueBPM(mdC) / musCueDiv(mdC)
+    MT_Assert mdCnt >= 3 And mdFirst >= 0 And mdFirst * mdStepSec <= 20, mdName + ": the statement plays Signal's head (sig_head's contour and rhythm, any key or speed) at least 3 times a loop, the first within 20 s (" + LTrim$(Str$(mdCnt)) + " times, first at" + Str$(Int(mdFirst * mdStepSec * 10) / 10) + " s)"
+    If mdExact Then MT_Assert MT_HasMotif%(mdC, mdHead, 6, -1), mdName + ": the statement keeps sig_head's exact intervals and rhythm"
+    mdAt = "" : mdN = MT_OffScale%(mdC, mdStmt, mdAt)
+    MT_Assert mdN = 0, mdName + ": every statement note is in A minor or its Phrygian Bb (" + LTrim$(Str$(mdN)) + " off at steps" + mdAt + ")"
+    mdAt = "" : mdN = MT_StrongOffChord%(mdC, mdStmt, mdAt)
+    MT_Assert mdN = 0, mdName + ": on beats 1 and 3 the statement plays only the pad's notes, A, C or E (" + LTrim$(Str$(mdN)) + " off at steps" + mdAt + ")"
+
+    For mdV = 5 To musCueVCnt(mdC) - 1
+        mdRole = MT_Role$(mdC, mdV)
+        If mdRole = "pulse" Then
+            mdAt = "" : mdN = MT_Clashes%(mdC, mdV, 0, mdAt)
+            mdN = mdN + MT_PadClashes%(mdC, mdV, mdAt)
+            MT_Assert mdN = 0, mdName + ": " + musSeqN$(musCueSeq(mdC, mdV)) + " makes no 2nd, 7th or tritone with the bass or the pad on any beat (" + LTrim$(Str$(mdN)) + " at steps" + mdAt + ")"
+            mdAt = "" : mdN = MT_Clashes%(mdC, mdV, mdStmt, mdAt)
+            MT_Assert mdN = 0, mdName + ": " + musSeqN$(musCueSeq(mdC, mdV)) + " makes none with the statement (" + LTrim$(Str$(mdN)) + " at steps" + mdAt + ")"
+        ElseIf mdRole = "tension" Then
+            mdAt = "" : mdDiss = mdDiss + MT_Clashes%(mdC, mdV, 0, mdAt) + MT_PadClashes%(mdC, mdV, mdAt)
+            For mdW = mdV + 1 To musCueVCnt(mdC) - 1
+                If MT_Role$(mdC, mdW) = "tension" Then mdDiss = mdDiss + MT_Clashes%(mdC, mdV, mdW, mdAt)
+            Next mdW
+            mdInst = musCueInst(mdC, mdV)
+            If musInstAMs(mdInst) < 1000 Or musInstRMs(mdInst) < 1000 Then mdSlow = mdSlow + 1
+            If musInstVol(mdInst) > 0.6 * musInstVol(musCueInst(mdC, mdStmt)) Then mdLoud = mdLoud + 1
+        End If
+    Next mdV
+    mdBars = MT_LoopSteps&(mdC) \ (musCueDiv(mdC) * 4)
+    For mdBar = 0 To mdBars - 1
+        mdOn = 0
+        For mdSt = mdBar * musCueDiv(mdC) * 4 To (mdBar + 1) * musCueDiv(mdC) * 4 - 1
+            For mdV = 5 To musCueVCnt(mdC) - 1
+                If MT_Role$(mdC, mdV) = "tension" And MT_FreqAt!(mdC, mdV, mdSt) > 0 Then mdOn = -1
+            Next mdV
+        Next mdSt
+        If mdOn = 0 Then mdQuietBars = mdQuietBars + 1
+    Next mdBar
+    MT_Assert mdDiss > 0, mdName + ": the tension voice does clash: 2nds, 7ths or tritones with the bass, the pad or each other on" + Str$(mdDiss) + " beats"
+    MT_Assert mdSlow = 0 And mdQuietBars * 3 >= mdBars, mdName + ": the tension voice creeps in and out: attack and release >= 1 s, silent in" + Str$(mdQuietBars) + " of" + Str$(mdBars) + " bars (at least a third)"
+    MT_Assert mdLoud = 0, mdName + ": the tension voice stays under the statement, INST volume <= 0.6 x"
+
+    MT_CheckCue mdC, mdName
+    Print "      " + mdName + " RMS" + Str$(mtCheckRms) + " (before #481" + Str$(mdPrev) + ", x" + Str$(Int(mtCheckRms / mdPrev * 1000) / 1000) + "; quietest other level" + Str$(mdQuiet) + ")"
+    MT_Assert mtCheckRms >= mdPrev * 0.98 And mtCheckRms <= mdPrev * 1.35 And mtCheckRms <= mdQuiet, mdName + ": RMS within 0.98..1.35 x the cue before #481 and no louder than the other levels (" + LTrim$(Str$(mtCheckRms)) + " vs" + Str$(mdPrev) + " and" + Str$(mdQuiet) + ")"
+End Sub
+
+' Level 4's role of voice mrV in cue mrC, from its INST name: "statement" (ahead*), "pulse" (apulse*),
+' "tension" (atense*), or "".
+Function MT_Role$ (mrC As Integer, mrV As Integer)
+    Dim mrN As String
+    mrN = musInstN$(musCueInst(mrC, mrV))
+    If Left$(mrN, 5) = "ahead" Then MT_Role$ = "statement"
+    If Left$(mrN, 6) = "apulse" Then MT_Role$ = "pulse"
+    If Left$(mrN, 6) = "atense" Then MT_Role$ = "tension"
+End Function
+
+' How many times voice mkV of cue mkC plays the first mkK notes of SEQ mkS in their contour (each
+' step up, down or the same) and duration ratios, in any key or at any speed; mkFirst gets the cue
+' step the first one starts on (-1 if none). Rests break a match.
+Function MT_ShapeCount% (mkC As Integer, mkV As Integer, mkS As Integer, mkK As Integer, mkFirst As Long)
+    Dim mkB As Integer, mkN As Integer, mkSb As Integer, mkI As Integer, mkJ As Integer, mkOk As Integer
+    Dim mkD As Single, mkAt As Long, mkCnt As Integer, mkUp As Integer, mkRef As Integer
+    mkFirst = -1
+    If mkS < 0 Or musCueTmpl(mkC, mkV).isPad Then Exit Function
+    If musSeqLen(mkS) < mkK Then Exit Function
+    mkSb = musSeqBase(mkS)
+    mkB = musCueTmpl(mkC, mkV).seqBase : mkN = musCueTmpl(mkC, mkV).seqLen
+    For mkI = 0 To mkN - 1
+        If mkI <= mkN - mkK And musNF(mkB + mkI) > 0 Then
+            mkOk = -1
+            mkD = musND(mkB + mkI) / musND(mkSb)
+            For mkJ = 1 To mkK - 1
+                If musNF(mkB + mkI + mkJ) <= 0 Then mkOk = 0 : Exit For
+                mkUp = Sgn(CInt(12 * Log(musNF(mkB + mkI + mkJ) / musNF(mkB + mkI + mkJ - 1)) / Log(2)))
+                mkRef = Sgn(CInt(12 * Log(musNF(mkSb + mkJ) / musNF(mkSb + mkJ - 1)) / Log(2)))
+                If mkUp <> mkRef Then mkOk = 0 : Exit For
+                If Abs(musND(mkB + mkI + mkJ) / musND(mkSb + mkJ) - mkD) > 0.0001 Then mkOk = 0 : Exit For
+            Next mkJ
+            If mkOk Then
+                mkCnt = mkCnt + 1
+                If mkFirst < 0 Then mkFirst = mkAt
+            End If
+        End If
+        mkAt = mkAt + musND(mkB + mkI)
+    Next mkI
+    MT_ShapeCount% = mkCnt
+End Function
+
+' The statements of SEQ msS's first msK notes (MT_ShapeCount) in all the sequenced voices of cue msC.
+Function MT_ShapeIn% (msC As Integer, msS As Integer, msK As Integer)
+    Dim msV As Integer, msT As Integer, msF As Long
+    If msC < 0 Then Exit Function
+    For msV = 0 To musCueVCnt(msC) - 1
+        msT = msT + MT_ShapeCount%(msC, msV, msS, msK, msF)
+    Next msV
+    MT_ShapeIn% = msT
+End Function
+
+' The notes of voice moV of cue moC outside A natural minor plus its Phrygian Bb (A Bb B C D E F G);
+' each one's starting step is appended to moAt.
+Function MT_OffScale% (moC As Integer, moV As Integer, moAt As String)
+    Dim moB As Integer, moI As Integer, moPc As Integer, moT As Long, moN As Integer
+    moB = musCueTmpl(moC, moV).seqBase
+    For moI = 0 To musCueTmpl(moC, moV).seqLen - 1
+        If musNF(moB + moI) > 0 Then
+            moPc = (CInt(12 * Log(musNF(moB + moI) / 440) / Log(2)) + 1200) Mod 12
+            If moPc = 4 Or moPc = 6 Or moPc = 9 Or moPc = 11 Then moN = moN + 1 : moAt = moAt + Str$(moT)
+        End If
+        moT = moT + musND(moB + moI)
+    Next moI
+    MT_OffScale% = moN
+End Function
+
+' The steps on beats 1 and 3 of each bar of cue mgC on which voice mgV sounds a note that is not one of
+' the cue's pad notes (in any octave); each is appended to mgAt.
+Function MT_StrongOffChord% (mgC As Integer, mgV As Integer, mgAt As String)
+    Dim mgSt As Long, mgF As Single, mgP As Integer, mgIn As Integer, mgN As Integer
+    For mgSt = 0 To MT_LoopSteps&(mgC) - 1 Step musCueDiv(mgC) * 2
+        mgF = MT_FreqAt!(mgC, mgV, mgSt)
+        If mgF > 0 Then
+            mgIn = 0
+            For mgP = 0 To musCueVCnt(mgC) - 1
+                If musCueTmpl(mgC, mgP).isPad Then
+                    If Abs(CInt(12 * Log(mgF / musCueTmpl(mgC, mgP).freq) / Log(2))) Mod 12 = 0 Then mgIn = -1
+                End If
+            Next mgP
+            If mgIn = 0 Then mgN = mgN + 1 : mgAt = mgAt + Str$(mgSt)
+        End If
+    Next mgSt
+    MT_StrongOffChord% = mgN
 End Function

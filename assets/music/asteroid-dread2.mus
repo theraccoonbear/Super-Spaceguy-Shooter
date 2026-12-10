@@ -1,0 +1,31 @@
+# asteroid-dread2.mus -- level 4, the second dread candidate (#481), a candidate score over assets/music.mus.
+# The old Am drone (abass, am_belt, ast_sub, ast_hh, unchanged) with Signal's head in A Phrygian:
+#   aheadb   the statement on a hollow low square (low brass), E3-C4 at half speed: E A A C Bb A, the
+#            head's rhythm and contour with its 2nd flattened (B to Bb). Bars 2, 10, and an octave
+#            lower (E2-C3) in bar 18.
+#   apulseb  a sparser pulse: one muffled A1 thump in Signal's dotted 3 + 1 rhythm per bar.
+#   atenseb  the tension voice, the only one allowed to clash: a slow chromatic descent on a detuned
+#            sine that beats against itself, each step swelling in over 1.5 s. A2 down to E2 in bars
+#            5-11, E3 down to A2 in bars 14-21, through the drone's bass, under the second and
+#            third statements.
+#   tools/dev musictune --mus assets/music/asteroid-dread2.mus --mus assets/music/previous-asteroid.mus --cue asteroid
+# A switches between this file and the shipped asteroid (SHIPPED score); C moves to previous-asteroid.mus.
+
+INST aheadb   0.048  6     0      0.95  SQR  A=180   R=400
+INST apulseb  0.075  0.60  0.30   0.60  A=4    R=40   D=0.12  S=0
+INST atenseb  0.018  0.80  0.009  1.00  DET  A=1500  R=1500
+
+# sig_head^-19*2 with its B flattened: written out, because the Bb is the change
+SEQ ast_head_phr  E3 6  A3 2  A3 8  C4 4  Bb3 4  A3 8
+SEQ ast_headb   R 16  +ast_head_phr@85  R 96  +ast_head_phr@95  R 96  +ast_head_phr^-12  R 80
+SEQ ast_pulseb  A1 3  A1@50 1  R 12
+SEQ ast_chrom   R 64  A2 16  G#2 16  G2 16  F#2 16  F2 16  E2 32  R 32  E3 16  D#3 16  D3 16  C#3 16  C3 16  B2 16  A#2 16  A2 16  R 48
+
+CUE asteroid  70
+VOICE abass    ast_bass
+CHORD am_belt
+CHORD ast_sub
+VOICE aheadb   ast_headb
+VOICE apulseb  ast_pulseb
+VOICE atenseb  ast_chrom
+DRUMS ast_hh

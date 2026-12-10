@@ -1,8 +1,8 @@
 # previous-asteroid.mus -- level 4's music before #481, a candidate score over assets/music.mus.
 # The ASTEROID section as it was (#141), copied verbatim: the Am drone with no theme. Every name
 # here is defined again, so this cue plays exactly the old asteroid:
-#   tools/dev musictune --mus assets/music/previous-asteroid.mus --mus assets/music/asteroid-minimal.mus --cue asteroid
-# A switches between the new asteroid (SHIPPED) and this one; C moves to asteroid-minimal.mus.
+#   tools/dev musictune --mus assets/music/asteroid-dread2.mus --mus assets/music/previous-asteroid.mus --cue asteroid
+# A switches between the shipped asteroid (SHIPPED score) and the last candidate heard; C moves between this file and asteroid-dread2.mus.
 # tests/music_test checks that the shipped asteroid's first five voices and its drums are these.
 
 # ================================================================
