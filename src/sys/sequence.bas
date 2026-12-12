@@ -294,22 +294,6 @@ Function SEQ_PrevRoster$(seqprAt As Integer)
     Next seqprI
 End Function
 
-' The mus= of the combat PLAY before task seqlmAt in the same block: the level's own cue, which
-' plays again after its boss dies (#481). "" if the block has none.
-Function SEQ_LevelMus$(seqlmAt As Integer)
-    Dim seqlmI As Integer
-    SEQ_LevelMus$ = ""
-    For seqlmI = seqlmAt - 1 To 0 Step -1
-        If seqTaskBlk(seqlmI) <> seqTaskBlk(seqlmAt) Then Exit Function
-        If seqKind(seqlmI) = SEQ_PLAY Then
-            If LCase$(SEQ_GetKV$(seqSval$(seqlmI), "type")) = "combat" Then
-                SEQ_LevelMus$ = SEQ_GetKV$(seqSval$(seqlmI), "mus")
-                Exit Function
-            End If
-        End If
-    Next seqlmI
-End Function
-
 ' Extract value for key from a "key=val key2=val2 ..." string.
 Function SEQ_GetKV$(seqgSval As String, seqgKey As String)
     Dim seqgSearch As String, seqgI As Integer, seqgStart As Integer, seqgEnd As Integer
@@ -768,7 +752,6 @@ Sub SEQ_Advance()
                     SPK_Say GTEXT_Get$("speech_boss_warning")
                     ' per-phase CSV lists (one entry per boss phase); music cue applied in boss.bas at spawn
                     SEQ_SplitCSV SEQ_GetKV$(seqSval$(seqIdx), "mus"), bossMusList$(), bossMusCnt
-                    bossDoneMus = SEQ_LevelMus$(seqIdx)
                     SEQ_SplitCSV SEQ_GetKV$(seqSval$(seqIdx), "speech"), bossSpeechList$(), bossSpeechCnt
                     bossSeekStr = Val(SEQ_GetKV$(seqSval$(seqIdx), "seek"))   ' bullet homing strength
                     bossCfgHp   = Val(SEQ_GetKV$(seqSval$(seqIdx), "hp"))     ' 0 = bosses.ini boss_hp_default
