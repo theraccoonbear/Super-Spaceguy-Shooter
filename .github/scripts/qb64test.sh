@@ -92,6 +92,7 @@ TOOLS=(
   tools/musrender
   tools/speechtune
   tools/gen_asteroid_models
+  tools/make_narrator_placeholder
 )
 
 RUN_HTTP=1

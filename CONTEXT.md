@@ -69,6 +69,7 @@ A cinematic rail-shooter written entirely in QB64-PE (QBasic). No game framework
 | `FONT_` | `src/2d/font.bas` | Bitmap font renderer with color palettes |
 | `UI_` | `src/2d/ui.bas` | Sci-fi panel UI components. Panels drawn over art (the dock, the win tally) go through `UI_Panel` / `UI_PanelFade` and their text through `UI_Text` (see-through fill `UI_SEE_ALPHA`, shared borders, 1px text shadow) -- never a raw `Line ..., BF` box; full-screen menus use the opaque `UI_DrawPanel` |
 | `CRAWL_` | `src/2d/crawl.bas` | Scrolling narrative crawl renderer |
+| `NAR_` | `src/2d/narratorlogic.bas`, `src/2d/narrator.bas` | The narrator face (#501): a 64x64 cell strip (`assets/narrator.png`) shown in a corner while the voice speaks, its mouth chosen from `SPK_CurPhone%` on the game-time speech clock. Crawl only for now. Sheet format, sound-to-cell table and drop-in steps: [docs/narrator.md](docs/narrator.md) |
 | `FX_` | `src/2d/effects.bas` | Particle and visual effects |
 | `UPG_` | `src/gameplay/upgrades.bas` | The upgrade table (from `assets/config/upgrades.ini`) and its effects |
 | `CR_` | `src/gameplay/credits.bas` | Credits earned and spent, and the end-of-run cash-in (`assets/config/economy.ini`) |
