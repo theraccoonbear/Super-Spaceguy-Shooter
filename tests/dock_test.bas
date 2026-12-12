@@ -268,7 +268,8 @@ DT_Assert dockSel = DOCK_REFUEL And dockTop = 1 And dockAmt(SUP_FUEL) = 53, "the
 DT_Assert dockMsg = "NEED 53 MORE FU TO JUMP" And dockMsgBad <> 0 And dockMsgTimer > 0, "a red NEED 53 MORE FU TO JUMP (" + dockMsg + ")"
 DT_Assert credits = 148 And fuelLevel = 10 And dockAsk = 0, "nothing bought, no dialog"
 DT_ScriptAt 148, 10, -1, "2 2 L/4 4 ENTER/6 6 L"
-DT_Assert DT_Run%(8) = 6 And dtRes(4) = DOCK_BOUGHT And credits = 0 And fuelLevel = 63, "ENTER buys the 53 for $148, then L leaves"
+dtLeft = DT_Run%(8)
+DT_Assert dtLeft = 6 And dtRes(4) = DOCK_BOUGHT And credits = 0 And fuelLevel = 63, "ENTER buys the 53 for $148, then L leaves (left" + Str$(dtLeft) + ", $" + LTrim$(Str$(credits)) + "," + Str$(fuelLevel) + " fuel)"
 DT_ScriptAt 148, 10, -1, "2 2 PAD_Y"
 dtLeft = DT_Run%(4)
 DT_Assert dtRes(2) = DOCK_SHORT And dtLeft = -1, "pad Y refuses too"
@@ -343,7 +344,8 @@ DT_Assert DOCK_TankWarnText$(fuelMax) = "TANK 100: UPGRADE TANK", "the warning: 
 DT_ScriptAt 0, -1, -1, "2 2 L"
 DT_Assert DT_Run%(4) = 2, "a full 100 tank, broke: leaves (the rest of the leg is flown dry, not refused)"
 DT_ScriptAt 196, 30, -1, "2 2 L/4 4 ENTER/6 6 L"
-DT_Assert DT_Run%(8) = 6 And dtRes(2) = DOCK_SHORT And dtRes(4) = DOCK_BOUGHT, "30 fuel + $196 can fill the tank to 100 (all it can take): L refuses until it is bought, then leaves (#497)"
+dtLeft = DT_Run%(8)
+DT_Assert dtLeft = 6 And dtRes(2) = DOCK_SHORT And dtRes(4) = DOCK_BOUGHT, "30 fuel + $196 can fill the tank to 100 (all it can take): L refuses until it is bought, then leaves (#497)"
 DT_Assert fuelLevel = fuelMax And credits = 0, "the 70 bought fill the tank"
 DT_ScriptAt 195, 30, -1, "2 2 L"
 dtLeft = DT_Run%(4)
