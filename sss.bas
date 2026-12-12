@@ -53,6 +53,7 @@ $EMBED:'assets/config/abilities.ini':'CFGABILITIES'
 $EMBED:'assets/config/powerups.ini':'CFGPOWERUPS'
 $EMBED:'assets/config/waves.ini':'CFGWAVES'
 $EMBED:'assets/config/bosses.ini':'CFGBOSSES'
+$EMBED:'assets/config/thruster.ini':'CFGTHRUSTER'
 $EMBED:'assets/config/enemies.ini':'CFGENEMIES'
 $EMBED:'assets/config/speech.ini':'CFGSPEECH'
 $EMBED:'assets/config/difficulty.ini':'CFGDIFFICULTY'
@@ -155,6 +156,8 @@ cfgAbilities = CFG_Parse$(_EMBEDDED$("CFGABILITIES"))
 cfgPowerups  = CFG_Parse$(_EMBEDDED$("CFGPOWERUPS"))
 cfgWaves     = CFG_Parse$(_EMBEDDED$("CFGWAVES"))
 cfgBosses    = CFG_Parse$(_EMBEDDED$("CFGBOSSES"))
+cfgThruster  = CFG_Parse$(_EMBEDDED$("CFGTHRUSTER"))
+THR_Load cfgThruster
 IF EAT_Load%(_EMBEDDED$("CFGENEMIES")) = 0 THEN GAME_Usage eatLoadErr
 ' every level must load, not just the one this run starts on
 DIM dlvBootI AS INTEGER
