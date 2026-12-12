@@ -1406,6 +1406,12 @@ SUB SPK_Init()
         SPK_IsPlaying% = (spkClkIdx < spkPhoneCount)
     END FUNCTION
 
+    ' The phoneme being spoken in game time (the clock SPK_IsPlaying% reads), SPK_SIL when nothing is.
+    ' Drives the narrator's mouth (src/2d/narratorlogic.bas); never read from the synth position.
+    FUNCTION SPK_CurPhone%()
+        IF spkClkIdx < spkPhoneCount THEN SPK_CurPhone% = spkPhones(spkClkIdx) ELSE SPK_CurPhone% = SPK_SIL
+    END FUNCTION
+
     ' Synth samples of the current utterance the listener has heard, given sphBufferedN output
     ' samples still queued in the device (0 if the voice has not reached the speakers yet).
     FUNCTION SPK_HeardSynth&(sphBufferedN AS LONG)

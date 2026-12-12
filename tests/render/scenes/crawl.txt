@@ -1,0 +1,7 @@
+# The chapter 1 crawl with the narrator face (#501): the face at top right, x 252-315, y 4-67, in its
+# frame over the top fade band, the text scrolling behind it, and its mouth following the voice.
+# Gameplay group: the scroll speed and the mouth come from the speech timing, which voice tuning moves.
+#! group: gameplay
+#! seed: 1
+#! args: --god --no-telem --scene crawl:stage1
+#! shots: 60,240,330,900

@@ -16,6 +16,7 @@ Sub GS_CRAWL_Update ()
         StarfieldReset -CAM_OFFSET_X, CAM_OFFSET_Y, 0
         MUS_SetCue "crawl"
         dbgMlogNarr = 0
+        NAR_Show NAR_CTX_CRAWL
     END IF
     ' In a run, ESC / pad Start open the in-run menu over the frozen crawl (pauselogic.bas)
     crawlWasOpen = escConfirm
@@ -119,6 +120,8 @@ Sub GS_CRAWL_Update ()
     FOR crawlFY = 0 TO 31
         LINE (0, scrH - 1 - crawlFY)-(scrW - 1, scrH - 1 - crawlFY), _RGBA(0, 0, 5, 200 - crawlFY * 6), BF
     NEXT crawlFY
+
+    NAR_Draw settingNarration * settingNarrSpeed * crawlVoiced
 
     IF crawlSpkOverlay AND LEN(crawlSpkW) > 0 THEN
         LINE (0, scrH - FONT_CHAR_H - 3)-(LEN(crawlSpkW) * FONT_CHAR_W + 7, scrH - 1), _RGB(0, 20, 60), BF

@@ -27,6 +27,7 @@ $EMBED:'assets/planet-05-clean.png':'PLANET05'
 $EMBED:'assets/planet-06-clean.png':'PLANET06'
 $EMBED:'assets/grotuk.png':'EMPERORIMG'
 $EMBED:'assets/dock_bg.png':'DOCKBG'
+$EMBED:'assets/narrator.png':'NARRATORPNG'
 $EMBED:'assets/32px/evasive_roll.png':'DKARTEVASIVEROLL'
 $EMBED:'assets/32px/fuel_tank.png':'DKARTFUELTANK'
 $EMBED:'assets/32px/hull_armour.png':'DKARTHULLARMOUR'
@@ -147,6 +148,7 @@ BACKDROP_Load
 XP_Load
 IF cliExplode <> "" THEN IF XP_ExplodeMissing$ <> "" THEN GAME_Usage "--explode: no explosion named '" + XP_ExplodeMissing$ + "' in assets/explosions.txt"
 DOCK_LoadArt
+NAR_Load
 FONT_BuildPalette fontPalette()
 GTEXT_LoadVars _EMBEDDED$("GAMEVALUES")
 cfgEconomy   = CFG_Parse$(_EMBEDDED$("CFGECONOMY"))
