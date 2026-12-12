@@ -139,6 +139,15 @@ Two **Proto:** switches, on in the shipped `speech.ini` and by `SPK_Init`, for t
 
 AY's onset F2 in `speech_formants.ini` is 1200 Hz (was 1640, close to EH's 1840). In the critic the switches and the new F2 together move train PER from 40.6% to 39.0% and holdout from 40.2% to 37.7%; AY from 91.4% to 24.1% wrong (EY 18 times before), AW from 88.9% to 61.1%, IH 27.2% to 20.6%, AE 64.7% to 58.8%, AO 50.8% to 43.1%. IY did not move (61.5% to 60.7%, still heard as IH), and the nasal and voiced stop classes are about 3 points worse with vowel durations on. `tests/spk_vowel_test.bas` covers the switches; `tools/voicecritic/experiments/479/` has the A/B files.
 
+### K burst (#487, on by default)
+
+Two **Proto:** switches, on in the shipped `speech.ini` and by `SPK_Init`, both needing BU, for K heard as T (59.5% wrong, T 33 times; 27 of those were a K before a pause, 13 the final K of Grotuk):
+
+- **K compact burst** (`proto_k_compact_burst`). K's burst goes through a resonator `SPK_KC_BW` (300 Hz) wide at `K.noise_fc` instead of `K.noise_bw` (700), at `SPK_KC_LV` (1.5) times `level.burst`: one dominant mid-frequency peak, as a velar burst has, against T's diffuse high burst.
+- **K multiple burst** (`proto_k_multiple_burst`). After the burst, `SPK_KM_N` - 1 (2) further transients through the same resonator, `SPK_KM_GAP` (480 samples at 48 kHz, 10 ms) apart and `SPK_KM_LEN` (96, 2 ms) long, each `SPK_KM_LV` (0.6) times as loud as the one before, added to the aspiration.
+
+In the critic the two together move train PER from 39.0% to 37.8% and holdout from 37.7% to 37.4%; K from 59.5% to 47.3% wrong (heard as T 21 times instead of 33), K before a pause from 78.6% to 50.0%. A longer K aspiration (an earlier release, its noise weighted to the vowel's F2 and F3, or through the vowel before a final K) and a burst peak that follows a back vowel (with the locus unchanged) did not help K on the train set and were left out; the #487 PR has every attempt. `tests/spk_kburst_test.bas` covers the switches; `tools/voicecritic/experiments/487/` has the A/B files.
+
 ## Public API
 
 ```basic
