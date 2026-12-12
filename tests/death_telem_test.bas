@@ -104,6 +104,18 @@ TC_Assert gameOver = 0,  "2.02  no game over"
 TC_Assert dtEnds = 0,    "2.03  session still open"
 Print ""
 
+Print "--- 2b. a death with ships to spare: the next ship comes from PLAYER_NewShip (#497) ---"
+DT_NewGame 3
+shieldMax = 100 : fuelMax = 100 : fuelLevel = 0 : fuelStranded = -1 : credits = 321
+PLAYER_TakeDamage DMG_ASTEROID, SHAKE_COLLISION, FLASH_COLLISION
+TC_Assert shipLives = 2 And lives = shieldMax, "2b.01  one ship lost, shields full again"
+TC_Assert fuelLevel = fuelMax And fuelStranded = 0, "2b.02  a full tank, no longer stranded"
+TC_Assert credits = 321 And gameOver = 0, "2b.03  credits kept, the run goes on"
+lives = 5 : fuelLevel = 3 : fuelStranded = -1
+PLAYER_NewShip
+TC_Assert lives = shieldMax And fuelLevel = fuelMax And fuelStranded = 0 And shipLives = 2, "2b.04  PLAYER_NewShip alone refills both and leaves the ship count to its caller"
+Print ""
+
 Print "--- 3. TELEM_SessionEnd called twice ---"
 DT_NewGame 1
 telemExitReason = "quit"
@@ -368,6 +380,9 @@ TELEM_NovaKill
 DT_Shape "enemy_killed/nova", "enemy_killed"
 TELEM_StageClear 2, 40.4, 61.2, 55
 DT_Shape "stage_clear", "stage_clear"
+TELEM_ShipBurned 2, 10.6, 62.2, 147, 2
+DT_Shape "ship_burned", "ship_burned"
+TC_Assert InStr(DT_Data$("ship_burned"), "chapter=2|fuel=10|need=") = 1 And InStr(DT_Data$("ship_burned"), "|credits=147|ships_left=2") > 0, "14.09  ship_burned carries the burned ship's fuel and the ships left (" + DT_Data$("ship_burned") + ")"
 TELEM_PlayerDeath
 DT_Shape "player_death", "player_death"
 telemExitReason = "death"

@@ -22,6 +22,7 @@ Sub TELEM_UpgradeBought (imapItem As String, imapLevel As Integer, imapPrice As 
 Sub TELEM_CreditBonus (imapC As Long, imapR As Double, imapP As Long) : End Sub
 Sub TELEM_FuelBought (imapA As Integer, imapP As Long, imapU As Single, imapM As Single, imapC As Integer) : End Sub
 Sub TELEM_ShieldBought (imapA As Integer, imapP As Long, imapC As Integer) : End Sub
+Sub PLAYER_NewShip : End Sub   ' player.bas: the dock's ship burn (#497), never reached here
 Sub SEQ_NextLeg (imapK As Long, imapBS As Single, imapB As Integer, imapA As Integer)
     imapK = 10 : imapBS = 0 : imapB = 0 : imapA = 0
 End Sub

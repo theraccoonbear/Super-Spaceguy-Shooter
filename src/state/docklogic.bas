@@ -15,10 +15,16 @@
 ' A supply row's amount (dockAmt) starts at what the credits fill, and goes back there after
 ' every purchase; LEFT / RIGHT change it by SUP_Step% within 1..what's missing.
 ' Leaving (the LAUNCH row or its key) when even every credit spent on fuel won't reach the next planet
-' (SUP_Stranded%) opens the stranded dialog instead (dockAsk, DOCK_ASK): its one answer is
-' YES, so only ENTER / pad A does anything there, and it ends the run (DOCK_STRANDED).
+' (SUP_Stranded%) opens the stranded dialog instead (dockAsk, DOCK_ASK). With a spare ship
+' (shipLives >= 2, dockAskTwo) it has two answers, BURN (the default) and EKE: up / down pick,
+' ENTER / pad A answer. BURN gives up a ship for a fresh one (PLAYER_NewShip: full tank and
+' shields, credits and upgrades kept) and stays docked on LAUNCH (DOCK_BURNED); EKE ends the run
+' (DOCK_STRANDED). On the last ship its one answer is YES, which ends the run. ESC and pad Start
+' open the in-run menu as anywhere in the dock; pad B does nothing there.
+' Leaving when the tank is short of the jump but the credits cover the rest (SUP_Short%, #497)
+' doesn't leave: the cursor goes to REFUEL with the shortfall as its amount (DOCK_SHORT).
 ' Results: DOCK_NONE, DOCK_MOVED, DOCK_BOUGHT, DOCK_NOFUNDS, DOCK_MAXED, DOCK_FULL, DOCK_LEAVE,
-'          DOCK_ASK, DOCK_STRANDED, and from DOCK_Frame% DOCK_PAUSED, DOCK_QUIT, DOCK_CONTROLS, DOCK_REMAP, DOCK_SETTINGS
+'          DOCK_ASK, DOCK_STRANDED, DOCK_SHORT, DOCK_BURNED, and from DOCK_Frame% DOCK_PAUSED, DOCK_QUIT, DOCK_CONTROLS, DOCK_REMAP, DOCK_SETTINGS
 ' Local variable prefix: dk*
 
 Const DOCK_REFUEL  = 1
@@ -40,12 +46,17 @@ Const DOCK_QUIT    = 10   ' the menu's CONFIRM RETREAT
 Const DOCK_CONTROLS = 11  ' the menu's CONTROLS
 Const DOCK_REMAP   = 12   ' the menu's REMAP CONTROLS
 Const DOCK_SETTINGS = 13  ' the menu's SETTINGS
+Const DOCK_SHORT   = 14   ' LAUNCH refused: the tank is short of the jump and the credits cover it (#497)
+Const DOCK_BURNED  = 15   ' the stranded dialog's BURN: a ship given up for a fresh one, still docked (#497)
 Const DOCK_TANKWARN_FRAMES = 90   ' a jump longer than the tank: NEXT JUMP NEEDS and UPGRADE TANK take turns this long
 
 Dim Shared dockSel As Integer, dockTop As Integer, dockLWas As Integer
 Dim Shared dockMsg As String, dockMsgTimer As Integer, dockMsgBad As Integer
 Dim Shared dockAmt(1 To 2) As Integer   ' amount on the REFUEL / SHIELDS rows (SUP_FUEL / SUP_SHIELD)
 Dim Shared dockAsk As Integer          ' -1 = the stranded dialog is up
+Dim Shared dockAskTwo As Integer       ' -1 = it offers BURN and EKE (a spare ship), 0 = only YES (the last ship)
+Dim Shared dockAskSel As Integer       ' its highlighted answer: 0 BURN, 1 EKE
+Dim Shared dockBurnFuel As Single      ' the fuel the burned ship had, for the ship_burned telemetry row
 ' Per-visit tallies for the dock_visit telemetry row (#387); dock.bas reads them when the visit ends.
 ' Indexed by list row. Spend is the credits actually taken, so a price change can't skew it.
 Dim Shared dockCredIn As Long, dockSpentUpg As Long, dockSpentFuel As Long, dockSpentShield As Long, dockFrames As Long
@@ -53,7 +64,7 @@ Dim Shared dockBoughtN(1 To DOCK_LAUNCH) As Integer, dockDeniedN(1 To DOCK_LAUNC
 
 Sub DOCK_Open
     dockSel = 1 : dockTop = 1
-    dockMsg = "" : dockMsgTimer = 0 : dockMsgBad = 0 : dockAsk = 0 : dockLWas = -1
+    dockMsg = "" : dockMsgTimer = 0 : dockMsgBad = 0 : dockAsk = 0 : dockAskTwo = 0 : dockAskSel = 0 : dockLWas = -1
     DOCK_ResetTally
     UPG_DockVisit
     DOCK_ResetAmts
@@ -142,7 +153,17 @@ Function DOCK_Step% (dkUp As Integer, dkDn As Integer, dkLf As Integer, dkRt As 
     dkRes = DOCK_NONE
     If dockMsgTimer > 0 Then dockMsgTimer = dockMsgTimer - 1
     If dockAsk Then
-        If dkBuy Then DOCK_Step% = DOCK_STRANDED Else DOCK_Step% = DOCK_NONE
+        DOCK_Step% = DOCK_NONE
+        If dockAskTwo Then
+            If dkUp Or dkDn Then
+                dockAskSel = 1 - dockAskSel
+                DOCK_Step% = DOCK_MOVED
+            ElseIf dkBuy Then
+                If dockAskSel = 0 Then DOCK_BurnShip : DOCK_Step% = DOCK_BURNED Else DOCK_Step% = DOCK_STRANDED
+            End If
+        ElseIf dkBuy Then
+            DOCK_Step% = DOCK_STRANDED
+        End If
         Exit Function
     End If
     If dkGo Then DOCK_Step% = DOCK_TryLeave% : Exit Function
@@ -205,10 +226,40 @@ Function DOCK_Step% (dkUp As Integer, dkDn As Integer, dkLf As Integer, dkRt As 
     DOCK_Step% = dkRes
 End Function
 
-' LAUNCH (its row or its key): leave, unless the next jump is out of reach (then ask).
+' LAUNCH (its row or its key): leave, unless the next jump is out of reach (then ask), or the
+' tank is short of it while the credits cover the rest (then point at REFUEL, preset to the gap).
 Function DOCK_TryLeave%
-    If SUP_Stranded% Then dockAsk = -1 : DOCK_TryLeave% = DOCK_ASK Else DOCK_TryLeave% = DOCK_LEAVE
+    Dim dktlShort As Integer, dktlMiss As Integer
+    If SUP_Stranded% Then
+        dockAsk = -1 : dockAskTwo = (shipLives >= 2) : dockAskSel = 0
+        DOCK_TryLeave% = DOCK_ASK
+        Exit Function
+    End If
+    dktlShort = SUP_Short%
+    If dktlShort > 0 Then
+        dktlMiss = SUP_Missing%(SUP_FUEL)
+        If dktlShort > dktlMiss Then dktlShort = dktlMiss
+        dockSel = DOCK_REFUEL : dockTop = 1 : dockSeen(DOCK_REFUEL) = -1
+        dockAmt(SUP_FUEL) = dktlShort
+        DOCK_Say "NEED" + Str$(dktlShort) + " MORE FU TO JUMP", -1
+        DOCK_TryLeave% = DOCK_SHORT
+        Exit Function
+    End If
+    DOCK_TryLeave% = DOCK_LEAVE
 End Function
+
+' The stranded dialog's BURN: one ship given up for a fresh one, still docked, the cursor on
+' LAUNCH and the supply amounts recomputed for the full tank.
+Sub DOCK_BurnShip
+    dockBurnFuel = fuelLevel
+    shipLives = shipLives - 1
+    PLAYER_NewShip
+    dockAsk = 0 : dockAskTwo = 0 : dockAskSel = 0
+    DOCK_ResetAmts
+    dockSel = DOCK_LAUNCH
+    If dockSel > dockTop + DOCK_VISIBLE - 1 Then dockTop = dockSel - DOCK_VISIBLE + 1
+    DOCK_Say "SHIP BURNED: TANK FULL", 0
+End Sub
 
 ' Name of what was just bought: the level now owned.
 Function DOCK_BoughtName$ (dknId As Integer)
