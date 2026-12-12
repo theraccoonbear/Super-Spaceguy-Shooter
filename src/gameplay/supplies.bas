@@ -16,6 +16,7 @@
 '   f = SUP_LegReach!              ...of which the tank can hold: min(need, fuelMax)
 '   o = SUP_OverTank%              -1 when the need is more than the tank holds (UPGRADE TANK)
 '   s = SUP_Stranded%              -1 when even all the fuel the credits buy won't reach SUP_LegReach!
+'   n = SUP_Short%                 whole units the tank is short of SUP_LegReach! (0 when it reaches it)
 ' Local variable prefix: sup*
 
 Const SUP_FUEL    = 1
@@ -182,4 +183,16 @@ Function SUP_Stranded%
     If supsdNeed <= 0 Then Exit Function
     supsdCan = SUP_MaxAffordable%(SUP_FUEL, levelNum)
     If fuelLevel + supsdCan < supsdNeed Then SUP_Stranded% = -1
+End Function
+
+' Whole units the tank is short of what it can take of the next leg (#497), rounded up like
+' SUP_Missing%, so buying them reaches it; 0 when the tank already reaches it, and under the
+' same exemptions as SUP_Stranded% (god mode, the tutorial, no jump ahead).
+Function SUP_Short%
+    Dim supshGap As Single
+    SUP_Short% = 0
+    If godMode Or tutorialRun Then Exit Function
+    supshGap = SUP_LegReach! - fuelLevel
+    If supshGap <= 0.001 Then Exit Function
+    SUP_Short% = -Int(-(supshGap - 0.001))
 End Function

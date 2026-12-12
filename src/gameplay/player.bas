@@ -248,9 +248,15 @@ Sub PLAYER_TakeDamage(ptDmg As Integer, ptShake As Integer, ptFlash As Integer)
             TELEM_SessionEnd
             seqRunActive = 0
         Else
-            lives = shieldMax : fuelLevel = fuelMax : fuelStranded = 0
+            PLAYER_NewShip
         End If
     End If
+End Sub
+
+' The next ship (#497): full shields and a full tank; credits, upgrades, score, laser and nova
+' carry over. A death in flight and a ship burned at the dock both call it.
+Sub PLAYER_NewShip
+    lives = shieldMax : fuelLevel = fuelMax : fuelStranded = 0
 End Sub
 
 ' Collisions (ships, the boss, asteroids): hull armour cuts the damage (#268)

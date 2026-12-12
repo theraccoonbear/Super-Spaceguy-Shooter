@@ -1,0 +1,10 @@
+# The stranded dialog with ships to spare (#497): the dock after chapter 2 with 10 fuel and $0,
+# so no fuel the credits buy reaches the jump. L at frame 30 opens it with SHIPS LEFT: 3, the
+# BURN A SHIP FOR A FRESH TANK / OR EKE OUT AN EXISTENCE? question and [ BURN ] highlighted
+# (frame 60); DOWN moves the highlight to [ EKE ] (frame 90).
+#! group: ui
+#! seed: 1
+#! args: --no-telem --scene dock2 --credits 0 --fuel 10
+#! shots: 60,90
+30 30 L
+70 70 DOWN

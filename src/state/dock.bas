@@ -105,7 +105,10 @@ Sub DOCK_Update
     Select Case dkdRes
         Case DOCK_MOVED : SND_UiMove
         Case DOCK_BOUGHT : SND_Pup
-        Case DOCK_NOFUNDS, DOCK_MAXED, DOCK_FULL, DOCK_ASK : SND_UiDeny
+        Case DOCK_NOFUNDS, DOCK_MAXED, DOCK_FULL, DOCK_ASK, DOCK_SHORT : SND_UiDeny
+        Case DOCK_BURNED
+            SND_Pup
+            TELEM_ShipBurned levelNum, dockBurnFuel, SUP_LegNeed!, credits, shipLives
         Case DOCK_STRANDED : SND_UiMove
     End Select
     DOCK_Draw
@@ -143,15 +146,32 @@ Sub DOCK_Strand
     MUS_SetCue "crawl"
 End Sub
 
-' The stranded dialog (#277), centred over the dock: why, the question, and its one answer.
+' The stranded dialog (#277), centred over the dock: why, the question, and its one answer;
+' with a spare ship (#497), the ships left and the two answers BURN and EKE.
 Sub DOCK_DrawStrandAsk
     Const DSA_X1 = 44
     Const DSA_Y1 = 64
     Const DSA_X2 = 275
     Const DSA_Y2 = 172
-    Dim dsaNeed As Single, dsaCan As Long
+    Const DSA_TWO_Y1 = 44   ' the two-answer dialog is taller: its top and bottom
+    Const DSA_TWO_Y2 = 192
+    Dim dsaNeed As Single, dsaCan As Long, dsaY As Integer
     dsaNeed = SUP_LegReach!
     dsaCan = Int(fuelLevel) + SUP_MaxAffordable%(SUP_FUEL, levelNum)
+    If dockAskTwo Then
+        dsaY = DSA_TWO_Y1
+        Line (DSA_X1, dsaY)-(DSA_X2, DSA_TWO_Y2), _RGBA(0, 0, 8, 200), BF
+        UI_Panel DSA_X1, dsaY, DSA_X2, DSA_TWO_Y2
+        UI_TextCentered 12, "NOT ENOUGH FUEL TO JUMP", dsaY + 8, 255
+        UI_TextCentered 8, "NEED " + LTrim$(Str$(-Int(-dsaNeed))) + " FU, CAN GET " + LTrim$(Str$(dsaCan)), dsaY + 26, 255
+        UI_TextCentered 8, "SHIPS LEFT: " + LTrim$(Str$(shipLives)), dsaY + 42, 255
+        UI_TextCentered 15, "BURN A SHIP FOR A FRESH TANK", dsaY + 62, 255
+        UI_TextCentered 15, "OR EKE OUT AN EXISTENCE?", dsaY + 78, 255
+        UI_MenuRow scrW \ 2 - 36, scrW \ 2 + 35, dsaY + 100 + dockAskSel * 20
+        UI_TextCentered 15, "[ BURN ]", dsaY + 100, 255
+        UI_TextCentered 15, "[ EKE ]", dsaY + 120, 255
+        Exit Sub
+    End If
     Line (DSA_X1, DSA_Y1)-(DSA_X2, DSA_Y2), _RGBA(0, 0, 8, 200), BF
     UI_Panel DSA_X1, DSA_Y1, DSA_X2, DSA_Y2
     UI_TextCentered 12, "NOT ENOUGH FUEL TO JUMP", DSA_Y1 + 8, 255

@@ -5,7 +5,8 @@
 ' the real upgrade table from assets/config/: navigating (keys, W/S, stick, d-pad,
 ' wrap-around, scrolling), buying, a purchase it can't afford, a held ENTER buying once,
 ' fuel and shields by the amount (LEFT / RIGHT, fill what you can afford, FULL, #277), the
-' stranded dialog (only YES answers it; LAUNCH and back both raise it, #277),
+' stranded dialog (on the last ship only YES answers it, #277; with a spare ship BURN or EKE, #497),
+' LAUNCH refused while the tank is short and the credits cover the rest (#497),
 ' LAUNCH, and leaving in one press with L or pad Y (ESC, pad B and pad Start leave nothing here: ESC and Start open the in-run menu, which DOCK_Frame% runs).
 '
 ' Build: ./tools/buildqb tests/dock_test.bas
@@ -24,6 +25,18 @@ Sub TELEM_UpgradeBought (dtuItem As String, dtuLevel As Integer, dtuPrice As Lon
 Sub TELEM_CreditBonus (dtcC As Long, dtcR As Double, dtcP As Long) : End Sub
 Sub TELEM_FuelBought (dtfA As Integer, dtfP As Long, dtfU As Single, dtfM As Single, dtfC As Integer) : End Sub
 Sub TELEM_ShieldBought (dtsbA As Integer, dtsbP As Long, dtsbC As Integer) : End Sub
+' player.bas (PLAYER_NewShip, the burn's fresh ship, #497) and its collaborators
+Sub TELEM_NoteFire (dtnfM As Integer) : End Sub
+Sub TELEM_NoteDodge : End Sub
+Sub TELEM_NoteArmour (dtnaN As Integer) : End Sub
+Sub TELEM_PlayerDamaged : End Sub
+Sub TELEM_PlayerDeath : End Sub
+Sub TELEM_SessionEnd : End Sub
+Sub SND_Hit : End Sub
+Sub SND_Death : End Sub
+Sub SND_Shoot : End Sub
+Dim Shared fxShakeTimer As Integer, fxFlashTimer As Integer, seqRunActive As Integer, xpIdPlayer As Integer
+Sub XP_Spawn (dtxI As Integer, dtxX As Single, dtxY As Single, dtxZ As Single, dtxVX As Single, dtxVY As Single, dtxVZ As Single, dtxS As Single) : End Sub
 ' SEQ_NextLeg (sequence.bas) reports this stub leg: dtLegKills kills (and a boss with no secs= when
 ' dtLegBoss is 1). At the dock after chapter 2: 10 kills x 4.1 s x 1.32 x 1.15 = 62.2 fuel; with
 ' the boss (+25 s) 100.2, just over the base tank
@@ -41,6 +54,7 @@ End Sub
 '$INCLUDE:'../src/gameplay/credits.bas'
 '$INCLUDE:'../src/gameplay/upgrades.bas'
 '$INCLUDE:'../src/gameplay/supplies.bas'
+'$INCLUDE:'../src/gameplay/player.bas'
 '$INCLUDE:'../src/sys/menunav.bas'
 '$INCLUDE:'../src/state/pauselogic.bas'
 '$INCLUDE:'../src/state/docklogic.bas'
@@ -214,21 +228,21 @@ dtLeft = DT_Run%(10)
 DT_Assert dtRes(6) = DOCK_NONE And dtRes(8) = DOCK_NONE And credits = 500, "LEFT / RIGHT on an upgrade row do nothing"
 
 Print ""
-Print "--- stranded: no fuel, no credits, no way out (#277) ---"
+Print "--- stranded on the last ship: no fuel, no credits, no way out (#277) ---"
+shipLives = 1
 DT_ScriptAt 0, 10, -1, "2 2 UP/4 4 ENTER/6 6 ESC/8 8 UP/10 10 DOWN/12 12 LEFT/14 14 PAD_B/16 16 PAD_START/18 18 RIGHT/20 20 ENTER"
 dtLeft = DT_Run%(24)
 DT_Assert dtRes(4) = DOCK_ASK And dockAsk <> 0, "LAUNCH with 10 fuel, $0 and a 62-fuel jump ahead: the stranded dialog"
+DT_Assert dockAskTwo = 0, "on the last ship it has its one answer only, no BURN"
 DT_Assert dtRes(6) = DOCK_NONE And dtRes(14) = DOCK_NONE And dtRes(16) = DOCK_NONE, "ESC, pad B and pad Start do nothing there"
 DT_Assert dtRes(8) = DOCK_NONE And dtRes(10) = DOCK_NONE And dtRes(12) = DOCK_NONE And dtRes(18) = DOCK_NONE And dockSel = DOCK_LAUNCH, "nor do up, down, left or right"
-DT_Assert dtRes(20) = DOCK_STRANDED And dtLeft = -1, "ENTER on [ YES ] ends the run (the dock never just leaves)"
+DT_Assert dtRes(20) = DOCK_STRANDED And dtLeft = -1 And shipLives = 1, "ENTER on [ YES ] ends the run (the dock never just leaves)"
 DT_ScriptAt 0, 10, -1, "2 2 PAD_Y/4 4 PAD_A"
 dtLeft = DT_Run%(6)
 DT_Assert dtRes(2) = DOCK_ASK And dtRes(4) = DOCK_STRANDED, "leaving with pad Y asks too; pad A answers YES"
-DT_ScriptAt 148, 10, -1, "2 2 L"
-DT_Assert DT_Run%(4) = 2, "10 fuel + $148 (53 units at $2.80) reaches 63 of 62.2: leaves"
 DT_ScriptAt 147, 10, -1, "2 2 L"
 dtLeft = DT_Run%(4)
-DT_Assert dtRes(2) = DOCK_ASK, "$147 buys only 52: 62 < 62.2, stranded"
+DT_Assert dtRes(2) = DOCK_ASK And dockAskTwo = 0, "$147 buys only 52: 62 < 62.2, stranded"
 DT_ScriptAt 0, 70, -1, "2 2 L"
 DT_Assert DT_Run%(4) = 2, "broke but 70 in the tank: leaves"
 godMode = -1
@@ -242,7 +256,82 @@ dtLegKills = 10 : dtLegBoss = 0
 DT_ScriptAt 0, 10, -1, "2 2 L"
 dtLeft = DT_Run%(4)
 DOCK_Open
-DT_Assert dockAsk = 0, "the next dock opens without the dialog"
+DT_Assert dockAsk = 0 And dockAskTwo = 0 And dockAskSel = 0, "the next dock opens without the dialog"
+shipLives = 3
+
+Print ""
+Print "--- short of the jump with the credits to cover it: LAUNCH points at REFUEL (#497) ---"
+DT_ScriptAt 148, 10, -1, "2 2 L/4 4 L"
+dtLeft = DT_Run%(6)
+DT_Assert dtRes(2) = DOCK_SHORT And dtRes(4) = DOCK_SHORT And dtLeft = -1, "10 fuel + $148 covers the 62.2 jump: L refuses, twice, and never leaves dry"
+DT_Assert dockSel = DOCK_REFUEL And dockTop = 1 And dockAmt(SUP_FUEL) = 53, "the cursor goes to REFUEL, its amount the 53 units short (" + Str$(dockAmt(SUP_FUEL)) + ")"
+DT_Assert dockMsg = "NEED 53 MORE FU TO JUMP" And dockMsgBad <> 0 And dockMsgTimer > 0, "a red NEED 53 MORE FU TO JUMP (" + dockMsg + ")"
+DT_Assert credits = 148 And fuelLevel = 10 And dockAsk = 0, "nothing bought, no dialog"
+DT_ScriptAt 148, 10, -1, "2 2 L/4 4 ENTER/6 6 L"
+dtLeft = DT_Run%(8)
+DT_Assert dtLeft = 6 And dtRes(4) = DOCK_BOUGHT And credits = 0 And fuelLevel = 63, "ENTER buys the 53 for $148, then L leaves (left" + Str$(dtLeft) + ", $" + LTrim$(Str$(credits)) + "," + Str$(fuelLevel) + " fuel)"
+DT_ScriptAt 148, 10, -1, "2 2 PAD_Y"
+dtLeft = DT_Run%(4)
+DT_Assert dtRes(2) = DOCK_SHORT And dtLeft = -1, "pad Y refuses too"
+DT_ScriptAt 148, 10, -1, "2 2 UP/4 4 ENTER"
+dtLeft = DT_Run%(6)
+DT_Assert dtRes(2) = DOCK_MOVED And dtRes(4) = DOCK_SHORT And dtLeft = -1 And dockSel = DOCK_REFUEL, "ENTER on the LAUNCH row refuses and moves the cursor to REFUEL"
+DT_ScriptAt 148, 10, -1, "2 2 UP/4 4 PAD_A"
+dtLeft = DT_Run%(6)
+DT_Assert dtRes(4) = DOCK_SHORT And dtLeft = -1, "pad A on the LAUNCH row refuses too"
+DT_ScriptAt 147, 10, -1, "2 2 L"
+dtLeft = DT_Run%(4)
+DT_Assert dtRes(2) = DOCK_ASK, "one credit less ($147, 52 units): not a refusal but the stranded dialog"
+DT_ScriptAt 3, 62, -1, "2 2 L"
+dtLeft = DT_Run%(4)
+DT_Assert dtRes(2) = DOCK_SHORT And dockAmt(SUP_FUEL) = 1 And dockMsg = "NEED 1 MORE FU TO JUMP", "62 of 62.2: 1 unit short, whole units like REFUEL's"
+DT_ScriptAt 0, 62.5, -1, "2 2 L"
+DT_Assert DT_Run%(4) = 2, "62.5 of 62.2 in the tank: leaves"
+godMode = -1
+DT_ScriptAt 500, 10, -1, "2 2 L"
+DT_Assert DT_Run%(4) = 2, "god mode: never refused"
+godMode = 0
+tutorialRun = -1
+DT_ScriptAt 500, 10, -1, "2 2 L"
+DT_Assert DT_Run%(4) = 2, "the tutorial: never refused"
+tutorialRun = 0
+dtLegKills = 0
+DT_ScriptAt 500, 10, -1, "2 2 L"
+DT_Assert DT_Run%(4) = 2, "no jump ahead (the last dock): never refused"
+dtLegKills = 10
+
+Print ""
+Print "--- stranded with a spare ship: BURN or EKE (#497) ---"
+shipLives = 3
+DT_ScriptAt 100, 10, 40, "2 2 L/4 4 DOWN/6 6 UP/8 8 PAD_DPAD_DOWN/10 10 PAD_B/12 12 LEFT/14 14 RIGHT"
+dtLeft = DT_Run%(16)
+DT_Assert dtRes(2) = DOCK_ASK And dockAskTwo <> 0, "10 fuel + $100 (35 units) can't reach 62.2, 3 ships: the two-answer dialog"
+DT_Assert dtRes(4) = DOCK_MOVED And dtRes(6) = DOCK_MOVED And dtRes(8) = DOCK_MOVED And dockAskSel = 1, "DOWN, UP and the d-pad move between [ BURN ] and [ EKE ]"
+DT_Assert dtRes(10) = DOCK_NONE And dtRes(12) = DOCK_NONE And dtRes(14) = DOCK_NONE And dockAsk <> 0, "pad B, left and right do nothing there"
+DT_ScriptAt 100, 10, 40, "2 2 L/4 4 ENTER/6 6 L"
+dtLeft = DT_Run%(8)
+DT_Assert dtRes(4) = DOCK_BURNED And shipLives = 2, "ENTER on [ BURN ] (the default): one ship burned, 2 left"
+DT_Assert fuelLevel = fuelMax And lives = shieldMax And credits = 100 And dockBurnFuel = 10, "a fresh ship: full tank, full shields, the $100 kept"
+DT_Assert dockMsg = "SHIP BURNED: TANK FULL" And dockMsgBad = 0, "the dock says SHIP BURNED: TANK FULL"
+DT_Assert dtLeft = 6, "still docked after the burn, then L leaves"
+shipLives = 2
+DT_ScriptAt 100, 10, 40, "2 2 L/4 4 ENTER"
+dtLeft = DT_Run%(6)
+DT_Assert dtRes(4) = DOCK_BURNED And dockAsk = 0 And dockSel = DOCK_LAUNCH And dtLeft = -1, "the dialog closes with the cursor on LAUNCH, still docked"
+DT_Assert dockAmt(SUP_FUEL) = 0 And shipLives = 1, "the supply amounts reset for the full tank; 2 ships -> 1"
+shipLives = 3
+DT_ScriptAt 100, 10, 40, "2 2 PAD_Y/4 4 PAD_A"
+dtLeft = DT_Run%(6)
+DT_Assert dtRes(2) = DOCK_ASK And dtRes(4) = DOCK_BURNED And shipLives = 2, "pad Y asks, pad A on [ BURN ] burns"
+shipLives = 3
+DT_ScriptAt 100, 10, 40, "2 2 L/4 4 DOWN/6 6 ENTER"
+dtLeft = DT_Run%(8)
+DT_Assert dtRes(6) = DOCK_STRANDED And shipLives = 3 And fuelLevel = 10, "ENTER on [ EKE ] ends the run, no ship burned"
+DT_ScriptAt 100, 10, 40, "2 2 PAD_Y/4 4 PAD_DPAD_DOWN/6 6 PAD_A"
+dtLeft = DT_Run%(8)
+DT_Assert dtRes(6) = DOCK_STRANDED, "pad: d-pad down to [ EKE ], A ends the run"
+DOCK_Open
+DT_Assert dockAskSel = 0, "the next dialog starts on [ BURN ] again"
 
 Print ""
 Print "--- a jump longer than the tank (#90) ---"
@@ -254,8 +343,10 @@ DT_Assert DOCK_TankWarn%(SUP_OverTank%, 180) = 0, "then back, taking turns"
 DT_Assert DOCK_TankWarnText$(fuelMax) = "TANK 100: UPGRADE TANK", "the warning: " + DOCK_TankWarnText$(fuelMax)
 DT_ScriptAt 0, -1, -1, "2 2 L"
 DT_Assert DT_Run%(4) = 2, "a full 100 tank, broke: leaves (the rest of the leg is flown dry, not refused)"
-DT_ScriptAt 196, 30, -1, "2 2 L"
-DT_Assert DT_Run%(4) = 2, "30 fuel + $196 fills the tank to 100 (all it can take): leaves"
+DT_ScriptAt 196, 30, -1, "2 2 L/4 4 ENTER/6 6 L"
+dtLeft = DT_Run%(8)
+DT_Assert dtLeft = 6 And dtRes(2) = DOCK_SHORT And dtRes(4) = DOCK_BOUGHT, "30 fuel + $196 can fill the tank to 100 (all it can take): L refuses until it is bought, then leaves (#497)"
+DT_Assert fuelLevel = fuelMax And credits = 0, "the 70 bought fill the tank"
 DT_ScriptAt 195, 30, -1, "2 2 L"
 dtLeft = DT_Run%(4)
 DT_Assert dtRes(2) = DOCK_ASK, "$195 reaches only 99 of the tank's 100: stranded"

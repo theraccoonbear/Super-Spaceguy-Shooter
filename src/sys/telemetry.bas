@@ -312,6 +312,14 @@ Sub TELEM_RunStranded(tlrsCh As Integer, tlrsFuel As Single, tlrsNeed As Single,
             + "|fuel_price=" + LTrim$(Str$(tlrsUnit))
 End Sub
 
+' A ship burned at the dock (#497): stranded with a spare ship, the player gave one up for a
+' fresh one (full tank) and stayed docked. fuel is what the burned ship had, ships_left the count after.
+Sub TELEM_ShipBurned(tlsbCh As Integer, tlsbFuel As Single, tlsbNeed As Single, tlsbCredits As Long, tlsbShips As Integer)
+    TELEM_Row "ship_burned", "chapter=" + LTrim$(Str$(tlsbCh)) + "|fuel=" + LTrim$(Str$(Int(tlsbFuel))) _
+            + "|need=" + LTrim$(Str$(tlsbNeed)) + "|credits=" + LTrim$(Str$(tlsbCredits)) _
+            + "|ships_left=" + LTrim$(Str$(tlsbShips))
+End Sub
+
 ' A leg flown (#277): from leaving the last dock (or the start) to the planet arrival, the
 ' fuel burned and the seconds spent in play, so #274 can fit economy.ini's leg fuel need.
 Sub TELEM_StageClear(tlscCh As Integer, tlscFuelUsed As Single, tlscSecs As Single, tlscFuelLeft As Single)
