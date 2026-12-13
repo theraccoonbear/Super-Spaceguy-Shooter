@@ -148,6 +148,14 @@ Two **Proto:** switches, on in the shipped `speech.ini` and by `SPK_Init`, both 
 
 In the critic the two together move train PER from 39.0% to 37.8% and holdout from 37.7% to 37.4%; K from 59.5% to 47.3% wrong (heard as T 21 times instead of 33), K before a pause from 78.6% to 50.0%. A longer K aspiration (an earlier release, its noise weighted to the vowel's F2 and F3, or through the vowel before a final K) and a burst peak that follows a back vowel (with the locus unchanged) did not help K on the train set and were left out; the #487 PR has every attempt. `tests/spk_kburst_test.bas` covers the switches; `tools/voicecritic/experiments/487/` has the A/B files.
 
+### T aspiration (#504, on by default)
+
+One **Proto:** switch, on in the shipped `speech.ini` and by `SPK_Init`, needing BU and `proto_aspiration_vowel`:
+
+- **T aspiration** (`proto_t_aspiration`). Before a vowel or sonorant, T's aspiration weights the next sound's F1, F2 and F3 resonators `SPK_TA_W1`..`SPK_TA_W3` (0.1, 0.4, 0.8) instead of 0.5, 0.7, 0.5, and adds T's burst resonator (`T.noise_fc` 4200 Hz, `T.noise_bw` 2000) at `SPK_TA_PL` (0.8): a high alveolar hiss instead of the same vowel-shaped noise P and K get. The burst, the timing, P, K and a T before a pause or consonant are unchanged.
+
+In the critic it moves train PER from 37.8% to 37.0% and holdout from 37.4% to 37.0%; T from 22.5% to 15.8% wrong (heard as P 13 times before, at most 2 now), with K (47.3% to 44.6%) and P (25.0% to 21.7%) a little better too. Also tried, and left out because they made the train set worse or did not change it: a per-stop release point (K's aspiration longer, P's shorter, which turned P into B), the same reshaping for K (narrow, at the vowel's F2) and P (low, diffuse, quieter), the aspiration of a stop before a pause through its own burst resonator (K heard as T fell, but K got worse on train), and a weaker release before another stop. The #504 PR has every attempt. `tests/spk_tasp_test.bas` covers the switch; `tools/voicecritic/experiments/504/` has the A/B files.
+
 ## Public API
 
 ```basic
