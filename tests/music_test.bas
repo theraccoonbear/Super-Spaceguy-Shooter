@@ -576,6 +576,49 @@ Next mtK
 For mtV = 0 To musVoiceCnt - 1 : musMute(mtV) = 0 : Next mtV
 MT_Assert mtPk = 0, "every voice muted: silence"
 
+' ── #493: a boss's death fades its cue out over the 75-frame transition (MUS_FadeOut, one
+' MUS_FadeTick a game frame), the cue never switches meanwhile, and the arrival cue plays at full gain ──
+Print "--- boss defeat fade-out (#493) ---"
+Dim mtFfr As Integer, mtFk As Long, mtFspf As Long, mtFs As Single, mtFacc As Double, mtFfull As Double, mtFlast As Double
+Dim mtFprev As Single, mtFmono As Integer, mtFcue As Integer, mtFstay As Integer, mtFpl As Double, mtFref As Double
+mtFspf = SAMPLE_RATE \ 60
+MT_Silence : MUS_FadeTick
+MT_Assert musFadeGain = 1 And musFadeCur = 1, "no fade running: MUS_FadeTick leaves the gain at 1"
+MUS_SetCue "boss3" : mtFcue = musCurCue
+For mtFk = 1 To SAMPLE_RATE : mtFs = MUS_MusicSample! : Next mtFk
+mtFacc = 0
+For mtFk = 1 To SAMPLE_RATE : mtFs = MUS_MusicSample! : mtFacc = mtFacc + CDbl(mtFs) * mtFs : Next mtFk
+mtFfull = Sqr(mtFacc / SAMPLE_RATE)
+MUS_FadeOut 75
+mtFprev = 1 : mtFmono = -1 : mtFstay = -1
+For mtFfr = 1 To 75
+    MUS_FadeTick
+    If musFadeGain > mtFprev Or musFadeGain < 0 Then mtFmono = 0
+    mtFprev = musFadeGain
+    If mtFfr = 37 And (musFadeGain < 0.45 Or musFadeGain > 0.55) Then mtFmono = 0
+    If musCurCue <> mtFcue Then mtFstay = 0
+    mtFacc = 0
+    For mtFk = 1 To mtFspf : mtFs = MUS_MusicSample! : mtFacc = mtFacc + CDbl(mtFs) * mtFs : Next mtFk
+    If mtFfr = 75 Then mtFlast = Sqr(mtFacc / mtFspf)
+Next mtFfr
+MT_Assert mtFmono, "the fade's gain falls from 1 every frame, through about half at frame 37"
+MT_Assert musFadeGain = 0 And musFadeCur < 0.01, "after 75 frames the gain is 0 (applied" + Str$(musFadeCur) + ")"
+MT_Assert mtFstay, "the boss cue plays (fading) through the whole transition: no switch to another cue"
+MT_Assert mtFfull > 0.01 And mtFlast < mtFfull * 0.02, "the last frame of the transition is near silent (rms" + Str$(mtFlast) + " vs" + Str$(mtFfull) + " at full)"
+MUS_SetCue "planet"
+MT_Assert musFadeGain = 1 And musFadeCur = 1 And musCueN$(musCurCue) = "planet", "the arrival cue starts at full gain"
+For mtFk = 1 To SAMPLE_RATE \ 2 : mtFs = MUS_MusicSample! : Next mtFk
+mtFacc = 0
+For mtFk = 1 To SAMPLE_RATE : mtFs = MUS_MusicSample! : mtFacc = mtFacc + CDbl(mtFs) * mtFs : Next mtFk
+mtFpl = Sqr(mtFacc / SAMPLE_RATE)
+MT_Silence : MUS_SetCue "planet"
+For mtFk = 1 To SAMPLE_RATE \ 2 : mtFs = MUS_MusicSample! : Next mtFk
+mtFacc = 0
+For mtFk = 1 To SAMPLE_RATE : mtFs = MUS_MusicSample! : mtFacc = mtFacc + CDbl(mtFs) * mtFs : Next mtFk
+mtFref = Sqr(mtFacc / SAMPLE_RATE)
+MT_Assert mtFref > 0.01 And Abs(mtFpl - mtFref) < mtFref * 0.01, "after the fade the arrival cue is as loud as it starts from silence (rms" + Str$(mtFpl) + " vs" + Str$(mtFref) + ")"
+MT_Silence
+
 Print "--- cost ---"
 Dim mtT0 As Double, mtT1 As Double, mtHeavy As Integer, mtMost As Integer
 For mtC = 0 To musCueCnt - 1

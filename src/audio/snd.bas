@@ -20,10 +20,41 @@ Dim Shared SND_UIDEL_LEN  As Long  ' 3087 samples: falling blip, delete and leav
 Dim Shared SND_UICOL_LEN  As Long  ' 4851 samples: callsign color shimmer
 Dim Shared SND_UISPIN_LEN As Long  ' 1323 samples: callsign spinner tick
 Dim Shared SND_UI_XFADE   As Long  ' 96 samples: a retriggered one-shot fades the old one out over this many
+Dim Shared SND_TINK_LEN   As Long  ' 2400 samples: shield deflection tink (#492), shorter than the fastest fire interval
 
 Dim Shared sndEnginePhase As Single
 Dim Shared sndEngineFreq  As Single
 Dim Shared sndEngineAmp   As Single
+
+' Thruster (#402): the engine voice follows a thrust demand (0..1) made each frame by THR_Update
+' (src/audio/thruster.bas) from the ship's input and speed change. Values come from
+' assets/config/thruster.ini; these defaults are the file's, for programs that never load it.
+Dim Shared thrAttackMs As Single : thrAttackMs = 121
+Dim Shared thrReleaseMs As Single : thrReleaseMs = 120
+Dim Shared thrSpeedW As Single : thrSpeedW = 0.55
+Dim Shared thrAccelW As Single : thrAccelW = 0.75
+Dim Shared thrHumPitchMin As Single : thrHumPitchMin = 75
+Dim Shared thrHumPitchMax As Single : thrHumPitchMax = 435
+Dim Shared thrHumAmpIdle As Single : thrHumAmpIdle = 0.07
+Dim Shared thrHumAmpMax As Single : thrHumAmpMax = 0.2
+Dim Shared thrRumbleLevel As Single : thrRumbleLevel = 0.5
+Dim Shared thrRumbleIdle As Single : thrRumbleIdle = 0.2
+Dim Shared thrCutMin As Single : thrCutMin = 158
+Dim Shared thrCutMax As Single : thrCutMax = 924
+Dim Shared thrDuck As Single : thrDuck = 0.6
+Dim Shared thrSmoothMs As Single : thrSmoothMs = 12
+Dim Shared thrDemand As Single   ' smoothed demand, 0..1
+Dim Shared thrTimbre As Integer : thrTimbre = 1                    ' 0 brown noise + sub, 1 jet whoosh, 2 detuned saws
+Const THR_TIMBRES = 3
+Dim Shared thrLevel As Single, thrLevelT As Single   ' body gain now / wanted this frame
+Dim Shared thrCoef As Single, thrCoefT As Single     ' filter coefficient now / wanted
+Dim Shared thrFreq As Single, thrFreqT As Single     ' body pitch (Hz) now / wanted
+Dim Shared thrSmoothC As Single, thrSpkRelC As Single
+Dim Shared thrLow As Single, thrBand As Single       ' state-variable filter, stage 1
+Dim Shared thrLow2 As Single, thrBand2 As Single     ' stage 2
+Dim Shared thrBrown As Single, thrSpk As Single, thrBrownK As Single
+Dim Shared thrPh(0 To 3) As Single, thrSubPh As Single
+Dim Shared thrNoise As Double : thrNoise = 12345
 
 ReDim Shared sndShoot(0 To 0) As Single
 ReDim Shared sndBoom(0 To 0) As Single
@@ -47,6 +78,15 @@ ReDim Shared sndCrash(0 To 0) As Single
 ReDim Shared sndOHat(0 To 0) As Single
 ReDim Shared sndDeath(0 To 0) As Single
 Dim Shared sndDeathPos As Long : sndDeathPos = -1
+
+' shield deflection tink (#492): SND_TINK_N pitch variants; a retrigger mid-tink fades the old one out
+' over SND_UI_XFADE samples instead of cutting it (see SND_Tink / SND_TinkNext!).
+Const SND_TINK_N = 5
+ReDim Shared sndTink(0 To 0, 0 To 0) As Single
+Dim Shared sndTinkCur As Integer, sndTinkPos As Long : sndTinkPos = -1
+Dim Shared sndTinkOld As Integer, sndTinkOldPos As Long : sndTinkOldPos = -1
+Dim Shared sndTinkOldGain As Single
+Dim Shared sndTinkCount As Long
 
 ' one-shot UI voice (#268): the playing sound, plus the one it replaced fading out, so a
 ' retrigger never cuts a waveform off mid-cycle (the click). See SND_UiPlay / SND_UiNext!.
@@ -350,17 +390,112 @@ Sub SND_Init()
         If sndDeath(sndK) < -1.0 Then sndDeath(sndK) = -1.0
     Next sndK
 
+    ' shield deflection tink (#492): three inharmonic plate-mode partials (1 : 1.594 : 2.136), each
+    ' decaying faster than the one below, quiet and gone in 50 ms. Variant i is (i - 2) * 0.75
+    ' semitones off the centre. No noise, so RNG_AUDIO is not advanced and no other buffer moves.
+    SND_TINK_LEN = AUD_N&(2400)
+    ReDim sndTink(0 To SND_TINK_N - 1, 0 To SND_TINK_LEN - 1) As Single
+    For sndSpI = 0 To SND_TINK_N - 1
+        sndF = 2300.0 * 2 ^ ((sndSpI - 2) * 0.75 / 12)
+        For sndK = 0 To SND_TINK_LEN - 1
+            sndGenT = sndK / audTune
+            sndTink(sndSpI, sndK) = (Sin(6.2832 * sndF * sndGenT) * 0.5 * Exp(-sndK / (480.0 * audK)) + Sin(6.2832 * sndF * 1.594 * sndGenT) * 0.3 * Exp(-sndK / (300.0 * audK)) + Sin(6.2832 * sndF * 2.136 * sndGenT) * 0.2 * Exp(-sndK / (200.0 * audK))) * SND_UiEnv!(sndK, SND_TINK_LEN, AUD_N&(22), AUD_N&(600)) * 0.16
+        Next sndK
+    Next sndSpI
+
     MUS_Load
 End Sub
 
-Sub SND_GameFill(isManeuver As Integer)
-    If isManeuver Then
-        sndEngineFreq = sndEngineFreq + (150.0 - sndEngineFreq) * 0.07
-        sndEngineAmp  = sndEngineAmp  + (0.20  - sndEngineAmp)  * 0.07
-    Else
-        sndEngineFreq = sndEngineFreq + (75.0  - sndEngineFreq) * 0.04
-        sndEngineAmp  = sndEngineAmp  + (0.07  - sndEngineAmp)  * 0.04
-    End If
+' One game frame (1/60 s) of the engine voice. thfRaw is the frame's thrust demand (0..1), smoothed
+' with separate attack and release times. The hum's pitch and level, and the body's level, filter
+' cutoff and pitch, follow it; SND_RumbleNext! then eases the last three per sample, so no
+' parameter ever steps.
+Sub SND_ThrusterFrame (thfRaw As Single)
+    Dim thfTau As Single, thfD As Single, thfFc As Single, thfLv As Single
+    thfTau = thrReleaseMs
+    If thfRaw > thrDemand Then thfTau = thrAttackMs
+    If thfTau < 1 Then thfTau = 1
+    thrDemand = thrDemand + (thfRaw - thrDemand) * (1 - Exp(-(1000 / 60) / thfTau))
+    thfD = thrDemand
+    sndEngineFreq = thrHumPitchMin + (thrHumPitchMax - thrHumPitchMin) * thfD
+    sndEngineAmp = thrHumAmpIdle + (thrHumAmpMax - thrHumAmpIdle) * thfD
+    thfFc = thrCutMin + (thrCutMax - thrCutMin) * thfD
+    If thfFc < 10 Then thfFc = 10
+    If thfFc > SAMPLE_RATE * 0.15 Then thfFc = SAMPLE_RATE * 0.15
+    thrCoefT = 2 * Sin(3.14159265 * thfFc / SAMPLE_RATE)
+    thfLv = thrRumbleLevel * (thrRumbleIdle + (1 - thrRumbleIdle) * thfD)
+    If thfLv < 0 Then thfLv = 0
+    thrLevelT = thfLv
+    thrFreqT = sndEngineFreq
+    If thrSmoothMs < 1 Then thrSmoothMs = 1
+    thrSmoothC = 1 - Exp(-1000 / (thrSmoothMs * SAMPLE_RATE))
+    thrSpkRelC = 1 - Exp(-1000 / (150 * SAMPLE_RATE))
+    thrBrownK = CSng(AUD_Decay#(0.995#))
+End Sub
+
+' The body's next output sample, in the timbre thrTimbre, scaled by the eased level and ducked while
+' narration speaks. The mixer calls it once per sample, before the engine's volSfx. It has its own
+' noise generator so it never advances RNG_AUDIO.
+'   0  brown noise (white noise integrated, so little above the cutoff) through a 2-pole resonant
+'      low-pass, over a sine an octave below the hum
+'   1  white noise through two cascaded band-passes centred on the cutoff, a jet-style whoosh
+'   2  four detuned saws an octave below the hum through the same 2-pole low-pass, a growl
+Function SND_RumbleNext!
+    Dim rnN As Single, rnDuck As Single, rnA As Single, rnOut As Single, rnHi As Single, rnI As Integer
+    Dim rnStep As Single
+    thrNoise = thrNoise * 1664525# + 1013904223#
+    thrNoise = thrNoise - Int(thrNoise / 4294967296#) * 4294967296#
+    rnN = CSng(thrNoise / 2147483648# - 1)
+    thrLevel = thrLevel + (thrLevelT - thrLevel) * thrSmoothC
+    thrCoef = thrCoef + (thrCoefT - thrCoef) * thrSmoothC
+    thrFreq = thrFreq + (thrFreqT - thrFreq) * thrSmoothC
+    rnStep = thrFreq * 0.5 / SAMPLE_RATE
+    Select Case thrTimbre
+    Case 0
+        thrBrown = thrBrown * thrBrownK + rnN * 0.05 / Sqr(audK)
+        rnHi = thrBrown - thrLow - 0.7 * thrBand
+        thrBand = thrBand + thrCoef * rnHi
+        thrLow = thrLow + thrCoef * thrBand
+        thrSubPh = thrSubPh + rnStep * 6.2832
+        If thrSubPh > 6.2832 Then thrSubPh = thrSubPh - 6.2832
+        rnOut = thrLow * 0.7 + Sin(thrSubPh) * 0.5
+    Case 1
+        rnHi = rnN * Sqr(audK) - thrLow - 1.2 * thrBand
+        thrBand = thrBand + thrCoef * rnHi
+        thrLow = thrLow + thrCoef * thrBand
+        rnHi = thrBand - thrLow2 - 1.2 * thrBand2
+        thrBand2 = thrBand2 + thrCoef * rnHi
+        thrLow2 = thrLow2 + thrCoef * thrBand2
+        rnOut = thrBand2 * 6
+    Case Else
+        rnA = 0
+        For rnI = 0 To 3
+            thrPh(rnI) = thrPh(rnI) + rnStep * (0.994 + 0.0045 * rnI)
+            If thrPh(rnI) >= 1 Then thrPh(rnI) = thrPh(rnI) - 1
+            rnA = rnA + (thrPh(rnI) * 2 - 1)
+        Next rnI
+        rnHi = rnA * 0.25 - thrLow - 0.8 * thrBand
+        thrBand = thrBand + thrCoef * rnHi
+        thrLow = thrLow + thrCoef * thrBand
+        rnHi = thrLow - thrLow2 - 0.8 * thrBand2
+        thrBand2 = thrBand2 + thrCoef * rnHi
+        thrLow2 = thrLow2 + thrCoef * thrBand2
+        rnOut = thrLow2 * 1.5
+    End Select
+    rnA = Abs(spkSampleOut)
+    If rnA > thrSpk Then thrSpk = thrSpk + (rnA - thrSpk) * 0.01 Else thrSpk = thrSpk + (rnA - thrSpk) * thrSpkRelC
+    rnDuck = 1 - thrDuck * thrSpk * 6
+    If rnDuck < 1 - thrDuck Then rnDuck = 1 - thrDuck
+    SND_RumbleNext! = rnOut * thrLevel * rnDuck * 0.22
+End Function
+
+' Switch the body's timbre, clearing the filters so the old one's state never leaks into the new.
+Sub SND_ThrusterTimbre (tbN As Integer)
+    thrTimbre = tbN Mod THR_TIMBRES
+    thrLow = 0 : thrBand = 0 : thrLow2 = 0 : thrBand2 = 0 : thrBrown = 0
+End Sub
+
+Sub SND_GameFill
     MUS_Fill 1
 End Sub
 
@@ -379,6 +514,41 @@ Sub SND_Whoosh(wscl As Single)
         sndWhooshPos = 0
     End If
 End Sub
+' The tink variant for the tvN-th tink: (tvN * 3) Mod SND_TINK_N walks every variant once per
+' SND_TINK_N tinks in a jumping order (0 3 1 4 2), so held fire never runs up or down a scale.
+Function SND_TinkVariant% (tvN As Long)
+    SND_TinkVariant% = (tvN * 3) Mod SND_TINK_N
+End Function
+
+' A player shot bounced off the boss shield. Several in one frame make one tink: a retrigger
+' before the mixer has played a sample of the current one only replaces it. One already playing
+' fades out over SND_UI_XFADE samples rather than being cut.
+Sub SND_Tink
+    If sndTinkPos > 0 Then
+        sndTinkOld = sndTinkCur : sndTinkOldPos = sndTinkPos : sndTinkOldGain = 1
+    End If
+    sndTinkCur = SND_TinkVariant%(sndTinkCount)
+    sndTinkCount = sndTinkCount + 1
+    sndTinkPos = 0
+End Sub
+
+' The tink voice's next output sample (the mixer calls it once per sample while SFX are on).
+Function SND_TinkNext!
+    Dim tnS As Single
+    If sndTinkPos >= 0 Then
+        tnS = sndTink(sndTinkCur, sndTinkPos)
+        sndTinkPos = sndTinkPos + 1
+        If sndTinkPos >= SND_TINK_LEN Then sndTinkPos = -1
+    End If
+    If sndTinkOldPos >= 0 Then
+        sndTinkOldGain = sndTinkOldGain - 1 / SND_UI_XFADE
+        If sndTinkOldGain > 0 Then tnS = tnS + sndTink(sndTinkOld, sndTinkOldPos) * sndTinkOldGain
+        sndTinkOldPos = sndTinkOldPos + 1
+        If sndTinkOldGain <= 0 Or sndTinkOldPos >= SND_TINK_LEN Then sndTinkOldPos = -1
+    End If
+    SND_TinkNext! = tnS
+End Function
+
 Sub SND_Death()
     sndBoomPos  = -1   ' suppress generic boom so death BOOM dominates
     sndHitPos   = -1

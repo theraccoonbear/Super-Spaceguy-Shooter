@@ -56,16 +56,16 @@ A compiled QB64-PE program that hits an unhandled runtime error prints `Continue
 - One-time per clone: `git config core.hooksPath tools/git-hooks` (git does not auto-discover a tracked hooks directory).
 
 ## Checklist and PR order
-The branch goes up as a draft PR as soon as it builds, so it can be pulled and played while the long checks run.
+The branch goes up as a draft PR as soon as it builds, so it can be pulled and played while CI runs the full suite.
 
 1. **Build**: `./tools/buildqb sss.bas` (or `tools/dev build`) — must complete with no errors
 2. **Smoke test**: `builds/sss --version` — must print the version and exit 0
    - Steps 1 and 2 must pass before every push. Then commit, push, and open the PR as a **draft** (`gh pr create --draft`) with `Closes #N` and its "How to test (by hand)" section.
-   - Steps 3 to 5 follow on the draft. Fix what they find and push again. Once they pass and CI is green, mark the PR ready (`gh pr ready`).
-3. **All automated tests**: `tools/test` (or `tools/dev test` in the container). It builds and runs every test in `tests/` in parallel, exactly as CI does on Linux, macOS and Windows (`.github/scripts/qb64test.sh`), then prints each test's output and a pass/fail summary. All tests must pass (exit 0) before the PR is marked ready. No exceptions.
+   - CI runs steps 3 to 6 on every push. Fix what it finds and push again. Mark the PR ready (`gh pr ready`) as soon as CI is green; no local test or render run is needed first.
+3. **All automated tests (optional locally)**: `tools/test` (or `tools/dev test` in the container). It builds and runs every test in `tests/` in parallel, exactly as CI does on Linux, macOS and Windows (`.github/scripts/qb64test.sh`), then prints each test's output and a pass/fail summary. Optional: faster feedback while iterating, not a gate. CI runs it on every push.
    - **Adding a test:** add its name on a new line in `tests/list.txt` (`merge=union`, so parallel PRs adding tests do not conflict; a duplicate line fails `tools/dev test`) and make it print `=== <name> ===` first. The runner rejects a binary that doesn't print its own banner, which is how it catches parallel-build mix-ups.
    - **Never run two native QB64-PE builds at once on one install** (e.g. two agents, or `tools/buildqb` in two terminals). On Linux and macOS qb64pe claims its temp folder without a lock, so concurrent compiles can silently produce each other's binaries (#239). `qb64test.sh` gives each worker its own QB64-PE copy; parallel agents should build through `tools/dev`, which runs each build in its own container.
-4. **Render tests**: `tools/dev render` (or `tests/render/run.sh` natively on Linux). It replays the seeded scenes in `tests/render/scenes/` and compares their screenshots with the goldens in `tests/render/golden/`; CI runs it on the Linux job.
+4. **Render tests (optional locally)**: `tools/dev render` (or `tests/render/run.sh` natively on Linux). It replays the seeded scenes in `tests/render/scenes/` and compares their screenshots with the goldens in `tests/render/golden/`; optional, not a gate. CI runs it on the Linux job.
    - **Golden changes are deliberate.** If your change is meant to alter what's on screen, re-bless with `tools/dev render --update`, look at every changed golden PNG before the PR is marked ready, and list the changed goldens and why in the PR. If a golden fails and you didn't mean to change rendering, fix the code, never the golden. Bless from the container so goldens match CI. See [`docs/testing.md`](docs/testing.md) "Render tests".
 5. **Speech dict**: if `assets/gametext.txt` or `assets/gamevalues.ini` changed, run `bash tools/bake_speech_dict` and commit `assets/speech_dict.txt`.
 6. **Full playthrough**: runs in CI as its own non-blocking job (`playthrough`); it doesn't gate PRs, a failure shows as its own red check. Don't run it locally before committing. Run it locally (`tools/dev build && tools/dev shell tests/playthrough/run.sh`, needs an empty `assets/.env`) only to debug a playthrough failure. If the game flow changes on purpose (`assets/sequence.txt`, game states, stages, bosses, crawls, input, the boot screens), update `tests/playthrough/expected.txt` (see [`docs/testing.md`](docs/testing.md)).
@@ -73,7 +73,7 @@ The branch goes up as a draft PR as soon as it builds, so it can be pulled and p
 > **Tests include the real shared state.** A test that needs game state starts with `src/sys/rng.bas`, `src/engine3d.bi` and `src/sys/dims.bas` (see `tests/dock_test.bas`) and stubs only collaborator Subs it cannot include; the sequencer tests share theirs in `tests/seq_stubs.bi`. Never copy a `Dim Shared` or `Const` from `dims.bas` into a test: `tools/check_test_dims` (run first by `qb64test.sh`) fails the suite and names the test and the variable. A new module only needs a stub if a test includes code that calls it.
 
 ## Definition of done — a task is NOT complete until ALL of these are true
-1. The checklist above is fully satisfied
+1. Build and smoke test passed before each push (checklist steps 1 and 2); the speech dict is baked when its inputs changed
 2. All changes are committed and pushed to the PR branch
 3. A PR is open against master with `Closes #N`, and marked ready (no longer a draft)
 4. **CI is green** — check with `gh pr checks <number>` and wait for all checks to pass before reporting the task complete to the user

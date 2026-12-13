@@ -73,6 +73,7 @@ Sub GS_PLAYING_Update ()
     END IF
 
     IF gameState = GS_PLAYING THEN XPD_Frame
+    IF gameState = GS_PLAYING THEN THR_DevFrame
     IF gameState = GS_PLAYING THEN EDV_Frame
 
     ' --- physics (skipped when camera orbit is active) ---
@@ -83,6 +84,7 @@ Sub GS_PLAYING_Update ()
         IF invTimer > 0 THEN invTimer = invTimer - 1
         IF planetTransitionTimer > 0 THEN
             planetTransitionTimer = planetTransitionTimer - 1
+            MUS_FadeTick
             IF planetTransitionTimer = 0 THEN SEQ_Advance
         END IF
         IF laserEnergy < laserMax THEN
@@ -325,6 +327,7 @@ Sub GS_PLAYING_Update ()
     BENCH_Lap BENCH_HUD
     TUT_Draw
     XPD_DevDraw
+    THR_DevDraw
     EDV_Draw
 
     IF camF.orbitMode THEN
@@ -343,7 +346,8 @@ Sub GS_PLAYING_Update ()
     FX_Shake backBuffer
 
     IF gameState = GS_PLAYING THEN
-        SND_GameFill isManeuver
+        THR_Update
+        SND_GameFill
     ELSE
         MUS_Fill 0
     END IF

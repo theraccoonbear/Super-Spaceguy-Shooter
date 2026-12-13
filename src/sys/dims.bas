@@ -374,6 +374,7 @@ DIM SHARED cliSceneType    AS STRING
 DIM SHARED cliGateTutorial AS INTEGER  ' --gate-tutorial (dev): the first-play tutorial gate stays on under --input-script and --scene
 DIM SHARED cliBackdropDev  AS INTEGER  ' --backdrop-dev (dev): painting coordinates under the mouse, R reloads assets/backdrops.txt
 DIM SHARED cliExplosionDev AS INTEGER  ' --explosion-dev (dev): Z cycles, X detonates, C reloads assets/explosions.txt, V stress test, in play
+DIM SHARED cliThrusterDev AS INTEGER  ' --thruster-dev (dev): [ ] pick a row, , . nudge it, V A/B, F1 knob key, \ reloads and / saves assets/config/thruster.ini, in play
 DIM SHARED cliEnemyDev AS INTEGER  '--enemy-dev (dev): T picks an enemy type, F a value, - and = nudge it, L reloads assets/config/enemies.ini, in play
 DIM SHARED cliSpeechDev    AS INTEGER  ' --speech-dev (dev): live A/B toggles for the voice (#236), I G B H M O [ toggle, U says the test line, J cycles the preset
 DIM SHARED cliNarDialogue  AS INTEGER  ' --narrator-dev (dev): crawl paragraphs alternate between the narrator characters (#501)
@@ -402,7 +403,6 @@ DIM SHARED unBlinkN        AS LONG     ' frames since the last edit; drives the 
 ' --- boss phase tickables (populated by SEQ_Advance from sequence.txt mus=/speech=/attack=/seek= CSV) ---
 DIM SHARED bossMusList$(0 To 7)
 DIM SHARED bossMusCnt        AS INTEGER
-DIM SHARED bossDoneMus       AS STRING   ' the cue after the boss dies: its level's combat mus= (#481); "" plays "game"
 DIM SHARED bossSpeechList$(0 To 7)
 DIM SHARED bossSpeechCnt     AS INTEGER
 DIM SHARED bossAttackList$(0 To 7)       ' attack= pool (#26): laser / spore / cut / devour; see attacks.bas
