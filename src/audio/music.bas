@@ -123,6 +123,12 @@ Dim Shared musCurCue As Integer : musCurCue = -1
 Dim Shared musOldCnt As Integer, musXfN As Long, musXfT As Long, musOldScale As Single, musOldLast As Single
 Dim Shared musCuePos As Long        ' samples since the cue started (or since MUS_JumpCue's step)
 Dim Shared musMute(0 To 2 * MUS_VOICE_MAX - 1) As Integer   ' a dev tool's per-voice mute; never set in the game
+' MUS_FadeOut (#493): the target gain moves once a game frame, so the fade lasts the same frames
+' at any frame rate; the applied gain glides to it every sample, so a frame's step never clicks.
+Dim Shared musFadeN As Long, musFadeT As Long
+Dim Shared musFadeGain As Single : musFadeGain = 1
+Dim Shared musFadeCur As Single  : musFadeCur = 1
+Dim Shared musFadeK As Single
 
 Dim Shared musDkPos(0 To MUS_DK_N - 1) As Long
 Dim Shared musDkGain(0 To MUS_DK_N - 1) As Single
@@ -290,6 +296,7 @@ Sub MUS_Load()
     musInstCnt = 0 : musNCount = 0 : musSeqCnt = 0 : musPadTotal = 0 : musDrumCnt = 0 : musCueCnt = 0 : musLoadErrs = 0 : musLoadErrMsg$ = ""  ' a reload (the device rate changed) starts clean
     MUS_DK_XFADE = AUD_N&(64)
     musTailK = AUD_Decay#(0.995#)
+    musFadeK = AUD_Smooth!(0.003)
 
     musLOverlay = 0
     MUS_Parse _EMBEDDED$("MUSICDATA")
@@ -602,6 +609,21 @@ Sub MUS_Reset
     For musRk = 0 To MUS_DK_N - 1 : musDkPos(musRk) = -1 : musDkOldPos(musRk) = -1 : Next musRk
     musVoiceCnt = 0 : musOldCnt = 0 : musCurCue = -1 : musDrumIdx = -1
     musXfN = 0 : musXfT = 0 : musTail = 0 : musLastVox = 0 : musOldLast = 0
+    musFadeN = 0 : musFadeT = 0 : musFadeGain = 1 : musFadeCur = 1
+End Sub
+
+' Fade the playing cue out to silence over mfoFrames game frames (a boss's death, #493), one
+' MUS_FadeTick a frame. The next cue MUS_SetCue starts plays at full volume.
+Sub MUS_FadeOut (mfoFrames As Long)
+    musFadeN = mfoFrames : musFadeT = 0
+End Sub
+
+' One game frame of MUS_FadeOut: a raised-cosine fall from 1 to 0 over its frames.
+Sub MUS_FadeTick
+    If musFadeT >= musFadeN Then Exit Sub
+    musFadeT = musFadeT + 1
+    musFadeGain = 0.5 + 0.5 * Cos(MUS_PI * musFadeT / musFadeN)
+    If musFadeT = musFadeN Then musFadeGain = 0
 End Sub
 
 Sub MUS_SetCue(musSCn$)
@@ -621,6 +643,16 @@ Sub MUS_SetCue(musSCn$)
         musTail = musTail + musOldLast
         musOldScale = 0.5 - 0.5 * Cos(MUS_PI * musXfT / musXfN)
     End If
+    ' a fade-out ends: what still sounds keeps its faded level as it fades away, the new cue is at full volume
+    If musFadeCur < 1 Then
+        musOldScale = musOldScale * musFadeCur
+        musTail = musTail * musFadeCur
+        For musSCv = 0 To MUS_DK_N - 1
+            musDkGain(musSCv) = musDkGain(musSCv) * musFadeCur
+            musDkOldGain(musSCv) = musDkOldGain(musSCv) * musFadeCur
+        Next musSCv
+    End If
+    musFadeN = 0 : musFadeT = 0 : musFadeGain = 1 : musFadeCur = 1
     For musSCv = 0 To musVoiceCnt - 1
         musVoice(MUS_OLD + musSCv) = musVoice(musSCv)
     Next musSCv
@@ -826,7 +858,9 @@ Function MUS_MusicSample!
             If musDkOldT(musMSk) >= MUS_DK_XFADE Or musDkOldPos(musMSk) >= MUS_DkLen&(musMSk) Then musDkOldPos(musMSk) = -1
         End If
     Next musMSk
-    MUS_MusicSample! = musMSs
+    musFadeCur = musFadeCur + (musFadeGain - musFadeCur) * musFadeK
+    If Abs(musFadeGain - musFadeCur) < 0.00001 Then musFadeCur = musFadeGain
+    MUS_MusicSample! = musMSs * musFadeCur
 End Function
 
 Sub MUS_Fill(musFdoSfx As Integer)

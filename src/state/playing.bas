@@ -83,6 +83,7 @@ Sub GS_PLAYING_Update ()
         IF invTimer > 0 THEN invTimer = invTimer - 1
         IF planetTransitionTimer > 0 THEN
             planetTransitionTimer = planetTransitionTimer - 1
+            MUS_FadeTick
             IF planetTransitionTimer = 0 THEN SEQ_Advance
         END IF
         IF laserEnergy < laserMax THEN

@@ -483,19 +483,36 @@ ST_Assert bossSpeechCnt = 3,                     "16.05  bossSpeechCnt=3 from sp
 ST_Assert bossSpeechList$(0) = "",               "16.06  phase 1 speech=empty (boss warning handles it)"
 ST_Assert bossSpeechList$(1) = "speech_boss_phase2", "16.07  phase 2 speech key"
 ST_Assert bossSpeechList$(2) = "speech_boss_phase3", "16.08  phase 3 speech key"
-' #481: after the boss dies, the level's own combat cue plays again (boss.bas BOSS_Defeat)
-ST_Assert bossDoneMus = "lvl3",                  "16.09  after the level 3 boss: its combat cue lvl3"
+' #493: a boss's death fades its cue out (boss.bas BOSS_Defeat) and the next task, ARRIVE, starts
+' the planet cue; nothing in between switches back to the level's combat cue
+stLastCue = ""
+SEQ_Advance   ' the boss dies: planetTransitionTimer runs out (playing.bas)
+ST_Assert gameState = GS_PLANET And stLastCue = "planet", "16.09  after the level 3 boss: ARRIVE plays planet, no combat cue (got " + stLastCue + ")"
 ST_Reset
 levelNum = 4
 ST_GoTo "boss5"
 SEQ_Advance
-ST_Assert bossDoneMus = "lvl5",                  "16.10  after the level 5 boss: lvl5"
+stLastCue = ""
+SEQ_Advance
+ST_Assert gameState = GS_PLANET And stLastCue = "planet", "16.10  after the level 5 boss: planet (got " + stLastCue + ")"
 ST_Reset
 levelNum = 5
 ST_GoTo "boss6"
 SEQ_Advance
-ST_Assert bossDoneMus = "lvl6",                  "16.11  after the level 6 boss: lvl6"
-ST_Assert SEQ_LevelMus$(3) = "" And SEQ_LevelMus$(16) = "", "16.12  no combat PLAY earlier in the block: no level cue (boss.bas then plays game)"
+stLastCue = ""
+SEQ_Advance
+ST_Assert gameState = GS_PLANET And stLastCue = "planet", "16.11  after the level 6 boss: planet (got " + stLastCue + ")"
+Dim stBossI As Integer, stBossN As Integer, stBossOk As Integer
+stBossOk = -1
+For stBossI = 0 To seqCount - 2
+    If seqKind(stBossI) = SEQ_PLAY Then
+        If LCase$(SEQ_GetKV$(seqSval$(stBossI), "type")) = "boss" Then
+            stBossN = stBossN + 1
+            If seqKind(stBossI + 1) <> SEQ_ARRIVE Then stBossOk = 0
+        End If
+    End If
+Next stBossI
+ST_Assert stBossN = 3 And stBossOk, "16.12  every boss PLAY (" + LTrim$(Str$(stBossN)) + ") is followed at once by ARRIVE, so no boss needs a post-boss combat cue"
 
 ' ────────────────────────────────────────────────────────────────────────────
 ' 17. PLAY boss seek= populates bossSeekStr
