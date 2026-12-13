@@ -1,0 +1,6 @@
+# The end-game credits crawl, the THANKS block with the $teve slingshot credit.
+# Gameplay group: the scroll speed comes from the speech timing, which voice tuning moves.
+#! group: gameplay
+#! seed: 1
+#! args: --god --no-telem --scene crawl:credits
+#! shots: 1400,1500

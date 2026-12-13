@@ -135,7 +135,7 @@ The world behind every ~4{{the_empire}}~6 banner, every imperial seal, every oat
 ~9PODMAN, GITHUB ACTIONS
 
 ~ETHANKS
-~9[NAME]
+~9$teve: THE MOON SLINGSHOT IDEA
 ~9[NAME]
 
 ~6THANKS FOR PLAYING
