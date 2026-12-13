@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # tools/test -- run the full test suite natively, in parallel, exactly as CI does
 # (.github/scripts/qb64test.sh), using the qb64pe on your PATH (as tools/buildqb does).
+# Name patterns pick a subset: tools/test narrator "audio*" (see qb64test.sh).
 # In the container: tools/dev test.   Workers: QB64_TEST_JOBS=N tools/test
 set -euo pipefail
 
@@ -10,4 +11,4 @@ if [ -z "$QB64_BIN" ]; then
     exit 1
 fi
 cd "$(dirname "$0")/.."
-QB64_BIN_DIR="$(dirname "$(realpath "$QB64_BIN")")" exec bash .github/scripts/qb64test.sh
+QB64_BIN_DIR="$(dirname "$(realpath "$QB64_BIN")")" exec bash .github/scripts/qb64test.sh "$@"

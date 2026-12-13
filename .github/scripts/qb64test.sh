@@ -10,6 +10,14 @@
 #   QB64_TEST_SHARD=I/N  run only shard I of N (1-based): every Nth test and tool,
 #                      http_queue_test in shard 1. CI splits the slow Windows suite (#341).
 #
+# Usage: qb64test.sh [--tools] [name-pattern ...]
+#   With no arguments the whole suite runs: every test, the dev tools (compile only) and
+#   http_queue_test. Name patterns are shell globs (quote them) that pick a subset:
+#   tests by their tests/list.txt name, tools by base name or path (musictune, tools/speechtune),
+#   http_queue_test by name. A filtered run skips the tools and the HTTP test unless a pattern
+#   matches them or --tools is given. A pattern that matches nothing is an error. Patterns
+#   cannot be combined with QB64_TEST_SHARD.
+#
 # Each test is built and run by one worker; its output is printed in suite order once
 # everything has finished, followed by a pass/fail summary with timings.
 #
@@ -25,6 +33,15 @@
 # through a junction. Every test must still print its own "=== <name> ===" banner,
 # so a mixed-up binary fails loudly instead.
 set -euo pipefail
+
+PATTERNS=(); WITH_TOOLS=0
+for arg in "$@"; do
+  case "$arg" in
+    --tools) WITH_TOOLS=1 ;;
+    -*) echo "ERROR: unknown option '$arg' (usage: qb64test.sh [--tools] [name-pattern ...])"; exit 1 ;;
+    *) PATTERNS+=("$arg") ;;
+  esac
+done
 
 REPODIR="$(cd "$(dirname "$0")/../.." && pwd)"
 
@@ -109,13 +126,56 @@ if [ -n "${QB64_TEST_SHARD:-}" ]; then
   echo "==> Shard $QB64_TEST_SHARD: ${#TESTS[@]} tests, ${#TOOLS[@]} tools$([ "$RUN_HTTP" = 1 ] && echo ', http_queue_test')"
 fi
 
+# Name patterns (shell globs) pick a subset: tests by their tests/list.txt name, tools by their
+# path or base name (musictune, tools/speechtune), http_queue_test by name. --tools adds every
+# tool to a filtered run. A pattern that matches nothing is an error, so a typo never runs zero
+# tests. Without patterns the whole suite runs, tools and HTTP test included.
+if [ "${#PATTERNS[@]}" -gt 0 ]; then
+  if [ -n "${QB64_TEST_SHARD:-}" ]; then
+    echo "ERROR: name patterns and QB64_TEST_SHARD cannot be combined"
+    exit 1
+  fi
+  ALL_TESTS=("${TESTS[@]}"); ALL_TOOLS=("${TOOLS[@]}")
+  TESTS=(); TOOLS=(); RUN_HTTP=0
+  UNMATCHED=()
+  for pat in "${PATTERNS[@]}"; do
+    hit=0
+    for name in "${ALL_TESTS[@]}"; do
+      # shellcheck disable=SC2053
+      if [[ "$name" == $pat ]]; then TESTS+=("$name"); hit=1; fi
+    done
+    for name in "${ALL_TOOLS[@]}"; do
+      # shellcheck disable=SC2053
+      if [[ "$name" == $pat || "${name##*/}" == $pat ]]; then TOOLS+=("$name"); hit=1; fi
+    done
+    # shellcheck disable=SC2053
+    if [[ http_queue_test == $pat ]]; then RUN_HTTP=1; hit=1; fi
+    [ "$hit" = 1 ] || UNMATCHED+=("$pat")
+  done
+  if [ "${#UNMATCHED[@]}" -gt 0 ]; then
+    echo "ERROR: no test, tool or http_queue_test matches: ${UNMATCHED[*]}"
+    exit 1
+  fi
+  [ "$WITH_TOOLS" = 1 ] && TOOLS=("${ALL_TOOLS[@]}")
+  # a name matched by two patterns builds once, in first-match order
+  dedupe() { local x; declare -A seen=(); for x in "$@"; do [ -n "${seen[$x]+y}" ] || { seen[$x]=1; echo "$x"; }; done; }
+  if [ "${#TESTS[@]}" -gt 0 ]; then mapfile -t TESTS < <(dedupe "${TESTS[@]}"); fi
+  if [ "${#TOOLS[@]}" -gt 0 ]; then mapfile -t TOOLS < <(dedupe "${TOOLS[@]}"); fi
+  echo "==> Filtered: ${#TESTS[@]} tests, ${#TOOLS[@]} tools$([ "$RUN_HTTP" = 1 ] && echo ', http_queue_test')"
+elif [ "$WITH_TOOLS" = 1 ]; then
+  echo "ERROR: --tools needs at least one name pattern (a full run already compiles the tools)"
+  exit 1
+fi
+
 RUN_LIMIT=""
 if command -v timeout &> /dev/null; then RUN_LIMIT="${QB64_TEST_RUN_TIMEOUT:-600}"; fi
 
 CPUS="$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)"
 JOBS="${QB64_TEST_JOBS:-$((CPUS / 2))}"
 [ "$JOBS" -lt 2 ] && JOBS=2
-[ "$JOBS" -gt "$((${#TESTS[@]} + ${#TOOLS[@]}))" ] && JOBS="$((${#TESTS[@]} + ${#TOOLS[@]}))"
+ITEMS=$((${#TESTS[@]} + ${#TOOLS[@]}))
+[ "$JOBS" -gt "$ITEMS" ] && JOBS="$ITEMS"
+[ "$JOBS" -lt 1 ] && JOBS=1
 
 WORK="$(mktemp -d)"
 
