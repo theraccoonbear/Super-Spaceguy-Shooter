@@ -31,6 +31,7 @@ Dim Shared utBonusLogs As Integer
 Sub TELEM_CreditBonus (tcbC As Long, tcbR As Double, tcbP As Long)
     utBonusLogs = utBonusLogs + 1
 End Sub
+Sub TELEM_ShipBonus (tsbS As Integer, tsbR As Long, tsbP As Long) : End Sub
 Dim Shared utFuelBuys As Integer, utFuelAmt As Integer, utFuelPrice As Long, utFuelUnit As Single, utFuelMult As Single, utFuelCh As Integer
 Sub TELEM_FuelBought (tfbA As Integer, tfbP As Long, tfbU As Single, tfbM As Single, tfbC As Integer)
     utFuelBuys = utFuelBuys + 1 : utFuelAmt = tfbA : utFuelPrice = tfbP : utFuelUnit = tfbU : utFuelMult = tfbM : utFuelCh = tfbC
@@ -467,6 +468,7 @@ UT_Assert CR_ParseArg%("", utArg) = 0 And CR_ParseArg%("9999999999", utArg) = 0,
 Print ""
 Print "--- end-of-run credit bonus ---"
 UT_Assert UT_Near%(crBonusRate, 1), "credit_bonus_rate from economy.ini is 1"
+UT_Assert crShipRate = 2000, "ship_bonus from economy.ini is 2000 (#494)"
 UT_Assert CR_BonusPoints&(2350, 1) = 2350, "rate 1: 2350 credits -> 2350 points"
 UT_Assert CR_BonusPoints&(2350, 0.5) = 1175 And CR_BonusPoints&(7, 0.3) = 2 And CR_BonusPoints&(10, 0.3) = 3, "decimal rates round down (7 x 0.3 -> 2, 10 x 0.3 -> 3)"
 UT_Assert CR_BonusPoints&(0, 1) = 0 And CR_BonusPoints&(500, 0) = 0, "no credits, or rate 0: nothing"
