@@ -6,7 +6,10 @@
 #   build          tools/buildqb sss.bas, then the builds/sss --version smoke test
 #   build --release  a release build (no dev-only flags) into builds/sss, then
 #                  tests/release_build_test.sh
-#   test           the full test suite (.github/scripts/qb64test.sh, same as CI)
+#   test [--tools] [names]  the full test suite (.github/scripts/qb64test.sh, same as CI), or
+#                  only the tests, tools or http_queue_test matching the glob names, e.g.
+#                  `test narrator "audio*" musictune`; a filtered run skips failfast_test.sh,
+#                  the tools and the HTTP test unless named (--tools adds every tool)
 #   render [args]  golden-screenshot render tests (tests/render/run.sh; --update
 #                  re-blesses the goldens)
 #   bake           tools/bake_speech_dict
@@ -100,7 +103,7 @@ CONTAINER_DIR="$REPO/tools/container"
 . "$REPO/tools/speech_stale.sh"
 
 usage() {
-    sed -n "2,88p" "$0" | sed 's/^# \{0,1\}//'
+    sed -n "2,96p" "$0" | sed 's/^# \{0,1\}//'
 }
 
 DRYRUN="${SSS_DEV_DRYRUN:-}"
@@ -333,7 +336,11 @@ cmd_build() {
 cmd_test() {
     pick_engine; acquire_slot; ensure_image
     RUN_TIMEOUT="$LIM_TIMEOUT"
-    run_in bash -c 'bash tests/failfast_test.sh && bash .github/scripts/qb64test.sh'
+    if [ $# -eq 0 ]; then
+        run_in bash -c 'bash tests/failfast_test.sh && bash .github/scripts/qb64test.sh'
+    else
+        run_in bash .github/scripts/qb64test.sh "$@"
+    fi
 }
 cmd_render() {
     pick_engine; acquire_slot; ensure_image
@@ -715,6 +722,19 @@ _sss_dev() {
             words="shield fuel points" ;;
         *:--difficulty)
             words="$(_sss_dev_difficulties "$repo")" ;;
+        test:*)
+            words="--tools http_queue_test"
+            if [ -f "$repo/tests/list.txt" ]; then
+                while IFS= read -r f || [ -n "$f" ]; do
+                    f="${f%$'\r'}"
+                    case "$f" in '' | '#'*) ;; *) words="$words $f" ;; esac
+                done < "$repo/tests/list.txt"
+            fi
+            # the compile-only dev tools: the TOOLS=( ... ) block in qb64test.sh
+            while IFS= read -r f; do
+                case "$f" in TOOLS=* | ')' | '') ;; *) words="$words ${f##*/}" ;; esac
+            done < <(sed -n '/^TOOLS=(/,/^)/p' "$repo/.github/scripts/qb64test.sh" 2> /dev/null | sed 's/^[[:space:]]*//')
+            ;;
         render:*)
             [ "$prev" = --update ] && words="ui gameplay all"
             words="$words --update --no-build --repeat"

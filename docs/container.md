@@ -5,7 +5,7 @@ If you'd rather not install QB64-PE natively, `tools/dev` runs everything inside
 ```bash
 tools/dev image   # build the image (done automatically on first use)
 tools/dev build   # tools/buildqb sss.bas + the --version smoke test
-tools/dev test    # full test suite (.github/scripts/qb64test.sh, same as CI)
+tools/dev test    # full test suite (.github/scripts/qb64test.sh, same as CI); `tools/dev test narrator 'audio*'` runs only the tests matching those names ([Testing](testing.md))
 tools/dev bake    # tools/bake_speech_dict
 tools/dev shell   # interactive shell in the container; `tools/dev shell <cmd>` runs one command
 tools/dev run     # play the game in the container on your display; args pass through to sss
@@ -38,7 +38,7 @@ The repo is bind-mounted at its host path, not copied, so `builds/` and every ge
 source <(<checkout>/tools/dev completion)
 ```
 
-Then Tab completes the command (`tools/dev bu` gives `build`, `tools/dev re` offers `record` and `render`) and each command's options: `build --release`, `record`'s own options plus the game flags it passes on, the game flags for `run` and `headless`, and `render`'s options, groups and scene names. After `--scene` it offers the scene names from `builds/sss --help`, which prints and exits before the game opens a window (without a `builds/sss`, or with a release build, it offers the scene types). `--input-script`, `--leaderboard-file`, `--out` and `--script` complete file names. It is registered for `./tools/dev`, `tools/dev` and that checkout's absolute path. In zsh, run `autoload -U +X bashcompinit && bashcompinit` before the `source` line.
+Then Tab completes the command (`tools/dev bu` gives `build`, `tools/dev re` offers `record` and `render`) and each command's options: `build --release`, `record`'s own options plus the game flags it passes on, the game flags for `run` and `headless`, `render`'s options, groups and scene names, and `test`'s `--tools`, test names, tool names and `http_queue_test`. After `--scene` it offers the scene names from `builds/sss --help`, which prints and exits before the game opens a window (without a `builds/sss`, or with a release build, it offers the scene types). `--input-script`, `--leaderboard-file`, `--out` and `--script` complete file names. It is registered for `./tools/dev`, `tools/dev` and that checkout's absolute path. In zsh, run `autoload -U +X bashcompinit && bashcompinit` before the `source` line.
 
 `tools/dev` itself only picks the engine, mounts and image. Anything that runs inside the container and is more than one command line is a script in `tools/container/in/`, called by path through the mount: `build.sh` (build plus the `--version` smoke test, or `--release` plus `tests/release_build_test.sh`), `current.sh` (is `builds/sss` current and loadable?), `headless.sh`, `record.sh` and `libs-ok.sh` (can the container load `builds/sss`?). Each one starts with a usage comment and can be run on its own in `tools/dev shell`, e.g. `tools/dev shell tools/container/in/headless.sh --scene title --frames 60`.
 
