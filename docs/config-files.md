@@ -8,9 +8,10 @@ Game data that isn't code lives in small `key=value` files (`;` starts a comment
 | `assets/config/economy.ini` | Credits earned per drone downed, boss, stage clear and asteroid event, with the economy maths; fuel and shield prices, the per-dock fuel surcharge and the next jump's fuel need |
 | `assets/config/upgrades.ini` | The dock's upgrade table: names, prices per level, effect values per level, and each upgrade's description |
 | `assets/config/abilities.ini` | Active ability behaviour: nova charges, radius and boss damage; roll cooldowns, length and speed; the first-purchase hints |
+| `assets/config/narrator.ini` | The narrator faces' whole-number scale, corner, margin and whether a listening face stays up, with per-character overrides (`<id>.scale`, `<id>.corner`); see [narrator.md](narrator.md#size-and-position) |
 
 A new file needs an `$EMBED` line in `sss.bas` and a `CFG_Parse$` call next to the others.
 
 **Dock background:** `assets/dock_bg.png`, a 320x240 PNG (the game's resolution; other sizes are scaled to fit), embedded at build time. Replace the file and rebuild to change it. The list sits on a see-through panel over the right two-thirds.
 
-**Narrator face:** `assets/narrator.png`, a strip of 32x32 cells with alpha (the cell size is the image height), embedded at build time. Replace the file and rebuild; the cell order and which sounds use which cell are in [narrator.md](narrator.md).
+**Narrator faces:** one folder per character, `assets/narrators/<id>/`, holding 32x32 PNG layers with alpha (`base.png`, `eyes.png`, `mouth.png`, optional `overlay.png`), embedded at build time. Replace the files and rebuild; the cell orders, which sounds use which mouth, and how to add a character are in [narrator.md](narrator.md).

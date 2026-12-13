@@ -18,6 +18,7 @@
 --backdrop-dev
 --explosion-dev
 --speech-dev
+--narrator-dev
 --explode
 --seed
 --screenshot-at

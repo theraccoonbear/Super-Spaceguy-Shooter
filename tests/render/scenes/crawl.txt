@@ -1,4 +1,4 @@
-# The chapter 1 crawl with the narrator face (#501): the 32x32 face at bottom right, x 284-315,
+# The chapter 1 crawl with the narrator face (#501): the 32x32 face (base, eyes, mouth and scanline overlay composed) at bottom right, x 284-315,
 # y 204-235, in its frame over the bottom fade band, the text scrolling behind it, and its mouth following the voice.
 # Gameplay group: the scroll speed and the mouth come from the speech timing, which voice tuning moves.
 #! group: gameplay

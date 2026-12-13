@@ -121,6 +121,7 @@ Sub GS_CRAWL_Update ()
         LINE (0, scrH - 1 - crawlFY)-(scrW - 1, scrH - 1 - crawlFY), _RGBA(0, 0, 5, 200 - crawlFY * 6), BF
     NEXT crawlFY
 
+    IF cliNarDialogue AND crawlSaidIdx >= 0 AND narCharN > 0 THEN NAR_SpeakerIdx crawlSaidIdx MOD narCharN
     NAR_Draw settingNarration * settingNarrSpeed * crawlVoiced
 
     IF crawlSpkOverlay AND LEN(crawlSpkW) > 0 THEN

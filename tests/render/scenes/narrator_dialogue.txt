@@ -1,0 +1,7 @@
+# The chapter 1 crawl with --narrator-dev (#501): paragraphs alternate between the narrator (bottom right)
+# and the pilot (bottom left, assets/config/narrator.ini): 900 the pilot reads, 975 the crossfade as the narrator takes the next paragraph, 995 the narrator reads.
+# Gameplay group: the paragraph timing and the mouths come from the speech timing, which voice tuning moves.
+#! group: gameplay
+#! seed: 1
+#! args: --god --no-telem --narrator-dev --scene crawl:stage1
+#! shots: 900,975,995
