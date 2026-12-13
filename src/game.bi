@@ -47,6 +47,8 @@
 '$INCLUDE:'sys/settingslogic.bas'
 '$INCLUDE:'sys/settingsio.bas'
 '$INCLUDE:'2d/ui.bas'
+'$INCLUDE:'2d/narratorlogic.bas'
+'$INCLUDE:'2d/narrator.bas'
 '$INCLUDE:'state/optionsnav.bas'
 '$INCLUDE:'state/options.bas'
 '$INCLUDE:'2d/prompttext.bas'

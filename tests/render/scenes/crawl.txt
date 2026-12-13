@@ -1,0 +1,7 @@
+# The chapter 1 crawl as shipped (#501): the narrator faces are off by default (enabled=0 in assets/config/narrator.ini), so no face is drawn.
+# The faces are covered by narrator_dialogue (--narrator-dev).
+# Gameplay group: the scroll speed and the mouth come from the speech timing, which voice tuning moves.
+#! group: gameplay
+#! seed: 1
+#! args: --god --no-telem --scene crawl:stage1
+#! shots: 60,240,330,900

@@ -29,6 +29,7 @@ END SUB
 Sub CRAWL_Finish()
     Dim cfNext As Integer
     spkTimeScale = 1  ' leaving mid fast-forward must not leave speech at 5x
+    NAR_Hide
     cfNext = crawlNextState
     crawlNextState = 0
     If cfNext > 0 Then

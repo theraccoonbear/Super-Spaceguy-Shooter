@@ -27,6 +27,13 @@ $EMBED:'assets/planet-05-clean.png':'PLANET05'
 $EMBED:'assets/planet-06-clean.png':'PLANET06'
 $EMBED:'assets/grotuk.png':'EMPERORIMG'
 $EMBED:'assets/dock_bg.png':'DOCKBG'
+$EMBED:'assets/narrators/narrator/base.png':'NARNARRATORBASE'
+$EMBED:'assets/narrators/narrator/eyes.png':'NARNARRATOREYES'
+$EMBED:'assets/narrators/narrator/mouth.png':'NARNARRATORMOUTH'
+$EMBED:'assets/narrators/narrator/overlay.png':'NARNARRATOROVERLAY'
+$EMBED:'assets/narrators/pilot/base.png':'NARPILOTBASE'
+$EMBED:'assets/narrators/pilot/eyes.png':'NARPILOTEYES'
+$EMBED:'assets/narrators/pilot/mouth.png':'NARPILOTMOUTH'
 $EMBED:'assets/32px/evasive_roll.png':'DKARTEVASIVEROLL'
 $EMBED:'assets/32px/fuel_tank.png':'DKARTFUELTANK'
 $EMBED:'assets/32px/hull_armour.png':'DKARTHULLARMOUR'
@@ -57,6 +64,7 @@ $EMBED:'assets/config/thruster.ini':'CFGTHRUSTER'
 $EMBED:'assets/config/enemies.ini':'CFGENEMIES'
 $EMBED:'assets/config/speech.ini':'CFGSPEECH'
 $EMBED:'assets/config/difficulty.ini':'CFGDIFFICULTY'
+$EMBED:'assets/config/narrator.ini':'CFGNARRATOR'
 $EMBED:'assets/speech_dict.txt':'SPEECHDICT'
 $EMBED:'assets/config/speech_formants.ini':'SPKFORMANTS'
 $EMBED:'assets/music.mus':'MUSICDATA'
@@ -148,6 +156,7 @@ BACKDROP_Load
 XP_Load
 IF cliExplode <> "" THEN IF XP_ExplodeMissing$ <> "" THEN GAME_Usage "--explode: no explosion named '" + XP_ExplodeMissing$ + "' in assets/explosions.txt"
 DOCK_LoadArt
+NAR_Load
 FONT_BuildPalette fontPalette()
 GTEXT_LoadVars _EMBEDDED$("GAMEVALUES")
 cfgEconomy   = CFG_Parse$(_EMBEDDED$("CFGECONOMY"))

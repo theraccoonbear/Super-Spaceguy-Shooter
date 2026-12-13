@@ -377,6 +377,7 @@ DIM SHARED cliExplosionDev AS INTEGER  ' --explosion-dev (dev): Z cycles, X deto
 DIM SHARED cliThrusterDev AS INTEGER  ' --thruster-dev (dev): [ ] pick a row, , . nudge it, V A/B, F1 knob key, \ reloads and / saves assets/config/thruster.ini, in play
 DIM SHARED cliEnemyDev AS INTEGER  '--enemy-dev (dev): T picks an enemy type, F a value, - and = nudge it, L reloads assets/config/enemies.ini, in play
 DIM SHARED cliSpeechDev    AS INTEGER  ' --speech-dev (dev): live A/B toggles for the voice (#236), I G B H M O [ toggle, U says the test line, J cycles the preset
+DIM SHARED cliNarDialogue  AS INTEGER  ' --narrator-dev (dev): crawl paragraphs alternate between the narrator characters (#501)
 DIM SHARED cliExplode      AS STRING   ' --explode name@frame,...: spawn these explosions ahead of the ship on those frames
 DIM SHARED cliCrawls       AS INTEGER  ' --crawls: open the crawl browser instead of the game
 DIM SHARED cliFrames       AS LONG     ' --frames N: quit after N frames (0 = never)

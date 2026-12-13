@@ -21,6 +21,7 @@
 --explosion-dev
 --thruster-dev
 --speech-dev
+--narrator-dev
 --explode
 --seed
 --credits
