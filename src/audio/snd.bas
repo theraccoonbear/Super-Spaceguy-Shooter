@@ -20,6 +20,7 @@ Dim Shared SND_UIDEL_LEN  As Long  ' 3087 samples: falling blip, delete and leav
 Dim Shared SND_UICOL_LEN  As Long  ' 4851 samples: callsign color shimmer
 Dim Shared SND_UISPIN_LEN As Long  ' 1323 samples: callsign spinner tick
 Dim Shared SND_UI_XFADE   As Long  ' 96 samples: a retriggered one-shot fades the old one out over this many
+Dim Shared SND_TINK_LEN   As Long  ' 2400 samples: shield deflection tink (#492), shorter than the fastest fire interval
 
 Dim Shared sndEnginePhase As Single
 Dim Shared sndEngineFreq  As Single
@@ -77,6 +78,15 @@ ReDim Shared sndCrash(0 To 0) As Single
 ReDim Shared sndOHat(0 To 0) As Single
 ReDim Shared sndDeath(0 To 0) As Single
 Dim Shared sndDeathPos As Long : sndDeathPos = -1
+
+' shield deflection tink (#492): SND_TINK_N pitch variants; a retrigger mid-tink fades the old one out
+' over SND_UI_XFADE samples instead of cutting it (see SND_Tink / SND_TinkNext!).
+Const SND_TINK_N = 5
+ReDim Shared sndTink(0 To 0, 0 To 0) As Single
+Dim Shared sndTinkCur As Integer, sndTinkPos As Long : sndTinkPos = -1
+Dim Shared sndTinkOld As Integer, sndTinkOldPos As Long : sndTinkOldPos = -1
+Dim Shared sndTinkOldGain As Single
+Dim Shared sndTinkCount As Long
 
 ' one-shot UI voice (#268): the playing sound, plus the one it replaced fading out, so a
 ' retrigger never cuts a waveform off mid-cycle (the click). See SND_UiPlay / SND_UiNext!.
@@ -380,6 +390,19 @@ Sub SND_Init()
         If sndDeath(sndK) < -1.0 Then sndDeath(sndK) = -1.0
     Next sndK
 
+    ' shield deflection tink (#492): three inharmonic plate-mode partials (1 : 1.594 : 2.136), each
+    ' decaying faster than the one below, quiet and gone in 50 ms. Variant i is (i - 2) * 0.75
+    ' semitones off the centre. No noise, so RNG_AUDIO is not advanced and no other buffer moves.
+    SND_TINK_LEN = AUD_N&(2400)
+    ReDim sndTink(0 To SND_TINK_N - 1, 0 To SND_TINK_LEN - 1) As Single
+    For sndSpI = 0 To SND_TINK_N - 1
+        sndF = 2300.0 * 2 ^ ((sndSpI - 2) * 0.75 / 12)
+        For sndK = 0 To SND_TINK_LEN - 1
+            sndGenT = sndK / audTune
+            sndTink(sndSpI, sndK) = (Sin(6.2832 * sndF * sndGenT) * 0.5 * Exp(-sndK / (480.0 * audK)) + Sin(6.2832 * sndF * 1.594 * sndGenT) * 0.3 * Exp(-sndK / (300.0 * audK)) + Sin(6.2832 * sndF * 2.136 * sndGenT) * 0.2 * Exp(-sndK / (200.0 * audK))) * SND_UiEnv!(sndK, SND_TINK_LEN, AUD_N&(22), AUD_N&(600)) * 0.16
+        Next sndK
+    Next sndSpI
+
     MUS_Load
 End Sub
 
@@ -491,6 +514,41 @@ Sub SND_Whoosh(wscl As Single)
         sndWhooshPos = 0
     End If
 End Sub
+' The tink variant for the tvN-th tink: (tvN * 3) Mod SND_TINK_N walks every variant once per
+' SND_TINK_N tinks in a jumping order (0 3 1 4 2), so held fire never runs up or down a scale.
+Function SND_TinkVariant% (tvN As Long)
+    SND_TinkVariant% = (tvN * 3) Mod SND_TINK_N
+End Function
+
+' A player shot bounced off the boss shield. Several in one frame make one tink: a retrigger
+' before the mixer has played a sample of the current one only replaces it. One already playing
+' fades out over SND_UI_XFADE samples rather than being cut.
+Sub SND_Tink
+    If sndTinkPos > 0 Then
+        sndTinkOld = sndTinkCur : sndTinkOldPos = sndTinkPos : sndTinkOldGain = 1
+    End If
+    sndTinkCur = SND_TinkVariant%(sndTinkCount)
+    sndTinkCount = sndTinkCount + 1
+    sndTinkPos = 0
+End Sub
+
+' The tink voice's next output sample (the mixer calls it once per sample while SFX are on).
+Function SND_TinkNext!
+    Dim tnS As Single
+    If sndTinkPos >= 0 Then
+        tnS = sndTink(sndTinkCur, sndTinkPos)
+        sndTinkPos = sndTinkPos + 1
+        If sndTinkPos >= SND_TINK_LEN Then sndTinkPos = -1
+    End If
+    If sndTinkOldPos >= 0 Then
+        sndTinkOldGain = sndTinkOldGain - 1 / SND_UI_XFADE
+        If sndTinkOldGain > 0 Then tnS = tnS + sndTink(sndTinkOld, sndTinkOldPos) * sndTinkOldGain
+        sndTinkOldPos = sndTinkOldPos + 1
+        If sndTinkOldGain <= 0 Or sndTinkOldPos >= SND_TINK_LEN Then sndTinkOldPos = -1
+    End If
+    SND_TinkNext! = tnS
+End Function
+
 Sub SND_Death()
     sndBoomPos  = -1   ' suppress generic boom so death BOOM dominates
     sndHitPos   = -1

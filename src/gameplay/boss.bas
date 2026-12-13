@@ -233,6 +233,7 @@ Sub BOSS_Update
                 telemShotsHit = telemShotsHit + 1
                 If bossShieldT > 0 Then
                     XP_Spawn xpIdSpark, bullets(bssJ).px, bullets(bssJ).py, bullets(bssJ).pz, 0, 0, 0, 1
+                    SND_Tink
                     _Continue
                 End If
                 BOSS_Hit 1

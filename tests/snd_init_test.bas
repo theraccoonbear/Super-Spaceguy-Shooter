@@ -13,6 +13,7 @@ $CONSOLE:ONLY
 '$INCLUDE:'../src/sys/failfast.bi'
 $EMBED:'assets/music.mus':'MUSICDATA'
 $EMBED:'assets/sequence.txt':'SEQTXT'
+$EMBED:'assets/config/upgrades.ini':'UPGINI'
 
 Sub DBG_Print (dpMsg As String) : End Sub
 '$INCLUDE:'../src/sys/rng.bas'
@@ -212,6 +213,127 @@ For sndTK = 0 To SND_UIMOVE_LEN - 1
     If Abs(sndUiMove(sndTK)) > sndTPeak Then sndTPeak = Abs(sndUiMove(sndTK))
 Next sndTK
 ST_Assert sndTPeak > 0.15, "the check means something: a hard cut at the tick's peak would step by" + Str$(sndTPeak)
+
+' ── shield deflection tink (#492): every blocked shot tinks, so it must be short, quiet, vary in
+' pitch in a fixed order, and a retrigger must not click ──
+Print ""
+Print "--- shield deflection tink (#492) ---"
+' the fastest fire interval: the lowest RAPID FIRE cooldown in upgrades.ini, counted in frames as
+' PLAYER_Fire spends it (fireTimer drops FIRE_TICK a frame)
+Dim stUpRest As String, stUpLn As String, stUpP As Integer, stUpMin As Single, stUpV As Single, stFireFr As Integer
+stUpRest = _EMBEDDED$("UPGINI") : stUpMin = 1E9
+Do While Len(stUpRest) > 0
+    stUpP = InStr(stUpRest, Chr$(10))
+    If stUpP > 0 Then stUpLn = Left$(stUpRest, stUpP - 1) : stUpRest = Mid$(stUpRest, stUpP + 1) Else stUpLn = stUpRest : stUpRest = ""
+    If Left$(stUpLn, 10) = "upg_rapid=" Then
+        stUpLn = Mid$(stUpLn, _InStrRev(stUpLn, "|") + 1) + ","
+        Do While InStr(stUpLn, ",") > 0
+            stUpV = Val(Left$(stUpLn, InStr(stUpLn, ",") - 1))
+            If stUpV > 0 And stUpV < stUpMin Then stUpMin = stUpV
+            stUpLn = Mid$(stUpLn, InStr(stUpLn, ",") + 1)
+        Loop
+    End If
+Loop
+stFireFr = Int(stUpMin / FIRE_TICK + 0.0001)
+ST_Assert stUpMin < 1E9 And stFireFr >= 1, "upgrades.ini gives the fastest fire cooldown (" + LTrim$(Str$(stUpMin)) + " =" + Str$(stFireFr) + " frames)"
+ST_Assert SND_TINK_LEN < SAMPLE_RATE * stFireFr / 60, "a tink (" + LTrim$(Str$(SND_TINK_LEN)) + " samples) ends before the next volley at the fastest fire rate (" + LTrim$(Str$(SAMPLE_RATE * stFireFr \ 60)) + ")"
+
+' level: quieter than the shot itself, and every variant starts and ends at exactly 0
+Dim stTkV As Integer, stTkPk As Single, stTkShPk As Single, stTkEdge As Integer, stTkZc(0 To SND_TINK_N - 1) As Long
+stTkEdge = -1
+For stTkV = 0 To SND_TINK_N - 1
+    If sndTink(stTkV, 0) <> 0 Or sndTink(stTkV, SND_TINK_LEN - 1) <> 0 Then stTkEdge = 0
+    For sndTK = 0 To SND_TINK_LEN - 1
+        If Abs(sndTink(stTkV, sndTK)) > stTkPk Then stTkPk = Abs(sndTink(stTkV, sndTK))
+        If sndTK > 0 Then
+            If (sndTink(stTkV, sndTK) >= 0) <> (sndTink(stTkV, sndTK - 1) >= 0) Then stTkZc(stTkV) = stTkZc(stTkV) + 1
+        End If
+    Next sndTK
+Next stTkV
+For sndTK = 0 To SND_SHOOT_LEN - 1
+    If Abs(sndShoot(sndTK)) > stTkShPk Then stTkShPk = Abs(sndShoot(sndTK))
+Next sndTK
+ST_Assert stTkEdge, "every tink variant's first and last samples are exactly 0"
+ST_Assert stTkPk > 0.05 And stTkPk < stTkShPk, "tink is audible but quieter than the shot (peak" + Str$(stTkPk) + " vs shot" + Str$(stTkShPk) + ")"
+
+' pitch: the variants rise, each within 2 semitones of the centre one, and the outer two differ by over a semitone
+Dim stTkRise As Integer, stTkR As Single, stTkIn As Integer
+stTkRise = -1 : stTkIn = -1
+For stTkV = 0 To SND_TINK_N - 1
+    If stTkV > 0 Then
+        If stTkZc(stTkV) <= stTkZc(stTkV - 1) Then stTkRise = 0
+    End If
+    stTkR = stTkZc(stTkV) / stTkZc(SND_TINK_N \ 2)
+    If stTkR < 2 ^ (-2 / 12) Or stTkR > 2 ^ (2 / 12) Then stTkIn = 0
+    Print "      variant" + Str$(stTkV) + ":" + Str$(stTkZc(stTkV)) + " zero crossings, x" + Str$(stTkR) + " the centre's"
+Next stTkV
+ST_Assert stTkRise, "tink variants rise in pitch"
+ST_Assert stTkIn, "every tink variant is within 2 semitones of the centre"
+ST_Assert stTkZc(SND_TINK_N - 1) / stTkZc(0) > 2 ^ (1 / 12), "the outer variants differ by more than a semitone"
+
+' selection: a fixed function of the tink count, in range, every variant once per SND_TINK_N tinks,
+' never the same twice running
+Dim stTkN As Long, stTkSeen As Integer, stTkOk As Integer, stTkPrevV As Integer, stTkBadRun As Integer
+stTkOk = -1 : stTkPrevV = -1
+For stTkN = 0 To 199
+    stTkV = SND_TinkVariant%(stTkN)
+    If stTkV < 0 Or stTkV >= SND_TINK_N Or stTkV <> SND_TinkVariant%(stTkN) Then stTkOk = 0
+    If stTkV = stTkPrevV Then stTkBadRun = -1
+    stTkPrevV = stTkV
+    If stTkN Mod SND_TINK_N = 0 Then stTkSeen = 0
+    stTkSeen = stTkSeen Or 2 ^ stTkV
+    If stTkN Mod SND_TINK_N = SND_TINK_N - 1 And stTkSeen <> 2 ^ SND_TINK_N - 1 Then stTkOk = 0
+Next stTkN
+ST_Assert stTkOk, "variant choice is deterministic, in 0.." + LTrim$(Str$(SND_TINK_N - 1)) + ", each once per" + Str$(SND_TINK_N) + " tinks"
+ST_Assert stTkBadRun = 0, "no variant plays twice in a row"
+Dim stTkCnt0 As Long
+sndTinkPos = -1 : sndTinkOldPos = -1 : stTkCnt0 = sndTinkCount
+SND_Tink
+ST_Assert sndTinkCur = SND_TinkVariant%(stTkCnt0) And sndTinkCount = stTkCnt0 + 1 And sndTinkPos = 0, "SND_Tink plays the counter's variant and advances the counter"
+
+' several shots blocked in one frame make one tink: no second voice, no doubled level
+SND_Tink : SND_Tink
+ST_Assert sndTinkOldPos = -1 And sndTinkPos = 0, "tinks before the mixer runs replace each other (one voice, no stacking)"
+
+' a retrigger mid-tink at any phase adds no step beyond the tink's own steepest; a hard cut would
+sndTinkPos = -1 : sndTinkOldPos = -1 : sndTPrev = 0 : sndTBase = 0
+SND_Tink
+For sndTK = 0 To SND_TINK_LEN + 10
+    sndTCur = SND_TinkNext!
+    If Abs(sndTCur - sndTPrev) > sndTBase Then sndTBase = Abs(sndTCur - sndTPrev)
+    sndTPrev = sndTCur
+Next sndTK
+ST_Assert sndTinkPos = -1 And sndTinkOldPos = -1 And sndTCur = 0, "a tink plays out to silence"
+sndTPrev = 0 : sndTStep = 0
+For sndTN = 1 To 16
+    SND_Tink
+    For sndTK = 1 To 37 + sndTN * 53
+        sndTCur = SND_TinkNext!
+        If Abs(sndTCur - sndTPrev) > sndTStep Then sndTStep = Abs(sndTCur - sndTPrev)
+        sndTPrev = sndTCur
+    Next sndTK
+Next sndTN
+ST_Assert sndTStep <= sndTBase * 1.5 + 0.01, "retriggering mid-tink adds no step (worst" + Str$(sndTStep) + " vs own" + Str$(sndTBase) + ")"
+ST_Assert stTkPk > sndTBase * 1.5 + 0.01, "the check means something: a hard cut at the tink's peak would step by" + Str$(stTkPk)
+
+' a 3-shot volley's bullets blocked on consecutive frames (the angled side shots can land a frame
+' apart): each frame tinks, three blocked in one frame still make one, and no retrigger clicks
+sndTinkPos = -1 : sndTinkOldPos = -1 : sndTPrev = 0 : sndTStep = 0 : stTkCnt0 = sndTinkCount
+Dim stTkF As Integer, stTkFrameOk As Integer
+stTkFrameOk = -1
+For stTkF = 1 To 4
+    SND_Tink : SND_Tink : SND_Tink
+    If sndTinkPos <> 0 Then stTkFrameOk = 0
+    If stTkF > 1 And sndTinkOldPos < 0 Then stTkFrameOk = 0   ' the previous frame's tink is fading, not cut
+    For sndTK = 1 To SAMPLE_RATE \ 60
+        sndTCur = SND_TinkNext!
+        If Abs(sndTCur - sndTPrev) > sndTStep Then sndTStep = Abs(sndTCur - sndTPrev)
+        sndTPrev = sndTCur
+    Next sndTK
+Next stTkF
+ST_Assert stTkFrameOk And sndTinkCount = stTkCnt0 + 12, "3 blocked shots a frame for 4 frames: every hit counted, one tink voice a frame, the last frame's fading out"
+ST_Assert sndTStep <= sndTBase * 1.5 + 0.01, "a tink on each of 4 consecutive frames adds no step (worst" + Str$(sndTStep) + " vs own" + Str$(sndTBase) + ")"
+sndTinkPos = -1 : sndTinkOldPos = -1
 
 ' ── music data (#268): SND_Init above ran the real MUS_Load on assets/music.mus ──
 Print ""

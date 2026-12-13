@@ -41,8 +41,8 @@ Sub DBG_Print (arMsg As String) : End Sub
 '$INCLUDE:'../src/audio/snd.bas'
 '$INCLUDE:'../src/audio/music.bas'
 
-Const AR_MAX = 40
-Const AR_GOLDEN = 32          ' the first AR_GOLDEN renders have a golden hash; the rest are only compared across rates
+Const AR_MAX = 41
+Const AR_GOLDEN = 33          ' the first AR_GOLDEN renders have a golden hash; the rest are only compared across rates
 Const AR_PH_MAX = 256
 
 Type AR_Result
@@ -140,6 +140,11 @@ Sub AR_Run
         For arK = 0 To SND_UISPIN_LEN - 1 : AR_HashAdd sndUiSpin(arI, arK) : Next arK
     Next arI
     AR_Record "uiSpin"
+    AR_HashBegin
+    For arI = 0 To SND_TINK_N - 1
+        For arK = 0 To SND_TINK_LEN - 1 : AR_HashAdd sndTink(arI, arK) : Next arK
+    Next arI
+    AR_Record "tink"
 
     ' the UI voice: a chime, retriggered mid-sound by a deny buzz (the old one fades out)
     AR_HashBegin
@@ -268,7 +273,7 @@ End Function
 
 Function AR_Tonal% (arNm As String)
     Select Case arNm
-        Case "shoot", "hit", "pup", "kick", "uiMove", "uiDeny", "uiDel", "uiCol", "uiSpin", "engineSine", "musEmperor"
+        Case "shoot", "hit", "pup", "kick", "uiMove", "uiDeny", "uiDel", "uiCol", "uiSpin", "tink", "engineSine", "musEmperor"
             AR_Tonal% = -1
     End Select
 End Function
@@ -285,6 +290,7 @@ Sub AR_CheckRate (arR As Long)
         arTol = 1.0001
         Select Case arName
             Case "uiSpin" : arTol = 39
+            Case "tink" : arTol = SND_TINK_N
             Case "musSwitch" : arTol = 3
             Case "uiVoice", "engine" : arTol = 2
             Case "speechNatural", "speechFast", "speechClear", "speechClearFast", "speechShipped" : arTol = arPr.phN + 1
@@ -390,6 +396,7 @@ GoldenTable:
     Data "uiDel", 3087, 3027762150
     Data "uiCol", 4851, 3257485782
     Data "uiSpin", 51597, 2901996156
+    Data "tink", 12000, 3245750045
     Data "uiVoice", 8500, 2494549898
     Data "engine", 6000, 1171652785
     Data "blip", 16286, 145993343
