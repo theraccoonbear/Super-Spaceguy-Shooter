@@ -104,6 +104,8 @@ Function SPK_PrKey$ (sprP As Integer)
         Case SPK_PR_KC: SPK_PrKey$ = "proto_k_compact_burst"
         Case SPK_PR_KM: SPK_PrKey$ = "proto_k_multiple_burst"
         Case SPK_PR_TASP: SPK_PrKey$ = "proto_t_aspiration"
+        Case SPK_PR_GC: SPK_PrKey$ = "proto_g_compact_burst"
+        Case SPK_PR_GV: SPK_PrKey$ = "proto_g_voice_onset"
         Case Else: SPK_PrKey$ = ""
     End Select
 End Function
@@ -128,6 +130,8 @@ Function SPK_PrName$ (spqP As Integer)
         Case SPK_PR_KC: SPK_PrName$ = "Proto: K compact burst"
         Case SPK_PR_KM: SPK_PrName$ = "Proto: K multiple burst"
         Case SPK_PR_TASP: SPK_PrName$ = "Proto: T aspiration"
+        Case SPK_PR_GC: SPK_PrName$ = "Proto: G compact burst"
+        Case SPK_PR_GV: SPK_PrName$ = "Proto: G voice onset"
         Case Else: SPK_PrName$ = ""
     End Select
 End Function
@@ -152,6 +156,8 @@ Function SPK_PrDesc$ (spuP As Integer)
         Case SPK_PR_KC: SPK_PrDesc$ = "K: a narrow, louder burst, unlike T's (#487)"
         Case SPK_PR_KM: SPK_PrDesc$ = "K: two release transients after the burst (#487)"
         Case SPK_PR_TASP: SPK_PrDesc$ = "T: aspiration high, toward F3 and its burst peak (#504)"
+        Case SPK_PR_GC: SPK_PrDesc$ = "G: a narrow burst, twice as loud (#519)"
+        Case SPK_PR_GV: SPK_PrDesc$ = "G: voicing fades in over 20 ms after the burst (#519)"
         Case Else: SPK_PrDesc$ = ""
     End Select
 End Function
