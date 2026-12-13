@@ -335,6 +335,76 @@ ST_Assert stTkFrameOk And sndTinkCount = stTkCnt0 + 12, "3 blocked shots a frame
 ST_Assert sndTStep <= sndTBase * 1.5 + 0.01, "a tink on each of 4 consecutive frames adds no step (worst" + Str$(sndTStep) + " vs own" + Str$(sndTBase) + ")"
 sndTinkPos = -1 : sndTinkOldPos = -1
 
+' ── power-up pickup chime (#510): one per kind on the UI voice; it must start and end at exactly 0,
+' be audible but under the explosion, rise note by note, differ by kind and not click on a retrigger ──
+Print ""
+Print "--- power-up pickup chime (#510) ---"
+Dim stChK As Integer, stChN As Integer, stChEdge As Integer, stChPk As Single, stChBoomPk As Single, stChRise As Integer
+Dim stChZc(0 To 3) As Long, stChSeg As Long, stChAt As Long, stChKinds As Integer
+stChEdge = -1 : stChRise = -1 : stChKinds = -1
+For sndTK = 0 To SND_BOOM_LEN - 1
+    If Abs(sndBoom(sndTK)) > stChBoomPk Then stChBoomPk = Abs(sndBoom(sndTK))
+Next sndTK
+For stChK = 1 To 3
+    sndTId = SND_UI_CHIME + stChK - 1
+    sndTLen = SND_UiLen&(sndTId)
+    If sndTLen <> SND_CHIME_LEN Or SND_UiSample!(sndTId, 0) <> 0 Or SND_UiSample!(sndTId, sndTLen - 1) <> 0 Then stChEdge = 0
+    stChPk = 0
+    For sndTK = 0 To sndTLen - 1
+        If Abs(SND_UiSample!(sndTId, sndTK)) > stChPk Then stChPk = Abs(SND_UiSample!(sndTId, sndTK))
+    Next sndTK
+    ST_Assert stChPk > 0.08 And stChPk < 0.5 And stChPk < stChBoomPk, "chime" + Str$(stChK) + ": audible, under the explosion (peak" + Str$(stChPk) + ", boom" + Str$(stChBoomPk) + ")"
+    For stChN = 0 To 3
+        If stChN > 0 Then
+            If SND_ChimeNote!(stChK, stChN) <= SND_ChimeNote!(stChK, stChN - 1) Then stChRise = 0
+        End If
+    Next stChN
+    If stChK > 1 Then
+        If SND_ChimeNote!(stChK, 0) = SND_ChimeNote!(stChK - 1, 0) Then stChKinds = 0
+    End If
+Next stChK
+ST_Assert stChEdge, "every chime is SND_CHIME_LEN long, its first and last samples exactly 0"
+ST_Assert stChRise, "each kind's notes rise (root, third, fifth, octave)"
+ST_Assert stChKinds, "the three kinds start on different notes"
+ST_Assert SND_ChimeNote!(0, 0) = SND_ChimeNote!(1, 0) And SND_ChimeNote!(9, 3) = SND_ChimeNote!(1, 3), "an unknown kind plays the points chime"
+' the zero-crossing rate of the newest note's window climbs as each note enters (kind 1)
+stChSeg = AUD_N&(2400)
+For stChN = 0 To 3
+    stChAt = stChN * stChSeg
+    For sndTK = stChAt + 1 To stChAt + stChSeg - 1
+        If (sndChime(0, sndTK) >= 0) <> (sndChime(0, sndTK - 1) >= 0) Then stChZc(stChN) = stChZc(stChN) + 1
+    Next sndTK
+Next stChN
+ST_Assert stChZc(3) > stChZc(0), "the chime ends higher than it starts (zero crossings" + Str$(stChZc(0)) + " ->" + Str$(stChZc(3)) + " per note window)"
+' SND_PupChime plays the kind's chime, an out-of-range kind the points one
+sndUiCurPos = -1 : sndUiOldPos = -1
+SND_PupChime 3
+ST_Assert sndUiCur = SND_UI_CHIME + 2 And sndUiCurPos = 0, "SND_PupChime 3 plays the fuel chime"
+SND_PupChime 7
+ST_Assert sndUiCur = SND_UI_CHIME, "SND_PupChime with an unknown kind plays the points chime"
+' a retrigger mid-chime at any phase adds no step beyond the chime's own steepest
+For stChK = 1 To 3
+    sndTId = SND_UI_CHIME + stChK - 1
+    sndUiCurPos = -1 : sndUiOldPos = -1 : sndTPrev = 0 : sndTBase = 0
+    SND_UiPlay sndTId
+    For sndTK = 0 To SND_UiLen&(sndTId) + 10
+        sndTCur = SND_UiNext!
+        If Abs(sndTCur - sndTPrev) > sndTBase Then sndTBase = Abs(sndTCur - sndTPrev)
+        sndTPrev = sndTCur
+    Next sndTK
+    sndUiCurPos = -1 : sndUiOldPos = -1 : sndTPrev = 0 : sndTStep = 0
+    For sndTN = 1 To 12
+        SND_UiPlay sndTId
+        For sndTK = 1 To 441 + sndTN * 29
+            sndTCur = SND_UiNext!
+            If Abs(sndTCur - sndTPrev) > sndTStep Then sndTStep = Abs(sndTCur - sndTPrev)
+            sndTPrev = sndTCur
+        Next sndTK
+    Next sndTN
+    ST_Assert sndTStep <= sndTBase * 1.5 + 0.01, "chime" + Str$(stChK) + ": retriggering mid-sound adds no step (worst" + Str$(sndTStep) + " vs own" + Str$(sndTBase) + ")"
+Next stChK
+sndUiCurPos = -1 : sndUiOldPos = -1
+
 ' ── music data (#268): SND_Init above ran the real MUS_Load on assets/music.mus ──
 Print ""
 Print "--- music.mus loads whole; the dock cue (#268) ---"

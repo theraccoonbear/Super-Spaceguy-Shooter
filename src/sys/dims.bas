@@ -29,6 +29,7 @@ CONST SND_UI_DEL    = 5
 CONST SND_UI_COLOR  = 6
 CONST SND_UI_SPIN   = 7    ' + i: the callsign spinner's tick for UN_SPIN_SET character i (0-based)
 CONST SND_UI_SPIN_N = 39   ' = Len(UN_SPIN_SET); callsign_pad_test checks
+CONST SND_UI_CHIME  = SND_UI_SPIN + SND_UI_SPIN_N   ' + kind - 1: the power-up pickup chime for PUP_POINTS, PUP_SHIELD, PUP_FUEL (#510)
 CONST SND_UI_OK     = SND_UI_PUP
 CONST SND_UI_BACK   = SND_UI_DEL
 DIM SHARED uiSfx AS INTEGER
@@ -375,6 +376,9 @@ DIM SHARED cliGateTutorial AS INTEGER  ' --gate-tutorial (dev): the first-play t
 DIM SHARED cliBackdropDev  AS INTEGER  ' --backdrop-dev (dev): painting coordinates under the mouse, R reloads assets/backdrops.txt
 DIM SHARED cliExplosionDev AS INTEGER  ' --explosion-dev (dev): Z cycles, X detonates, C reloads assets/explosions.txt, V stress test, in play
 DIM SHARED cliThrusterDev AS INTEGER  ' --thruster-dev (dev): [ ] pick a row, , . nudge it, V A/B, F1 knob key, \ reloads and / saves assets/config/thruster.ini, in play
+DIM SHARED cliPupDev      AS INTEGER  ' --pup-dev (dev): K switches pickups between the new chime and the old UI chime (A/B), Y plays the next kind, in play (#510)
+DIM SHARED pupSfxOld      AS INTEGER  ' -1 while --pup-dev has pickups play the old UI chime
+DIM SHARED pupDevKind     AS INTEGER  ' the kind --pup-dev previews
 DIM SHARED cliEnemyDev AS INTEGER  '--enemy-dev (dev): T picks an enemy type, F a value, - and = nudge it, L reloads assets/config/enemies.ini, in play
 DIM SHARED cliSpeechDev    AS INTEGER  ' --speech-dev (dev): live A/B toggles for the voice (#236), I G B H M O [ toggle, U says the test line, J cycles the preset
 DIM SHARED cliExplode      AS STRING   ' --explode name@frame,...: spawn these explosions ahead of the ship on those frames

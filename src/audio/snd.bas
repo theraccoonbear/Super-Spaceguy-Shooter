@@ -21,6 +21,7 @@ Dim Shared SND_UICOL_LEN  As Long  ' 4851 samples: callsign color shimmer
 Dim Shared SND_UISPIN_LEN As Long  ' 1323 samples: callsign spinner tick
 Dim Shared SND_UI_XFADE   As Long  ' 96 samples: a retriggered one-shot fades the old one out over this many
 Dim Shared SND_TINK_LEN   As Long  ' 2400 samples: shield deflection tink (#492), shorter than the fastest fire interval
+Dim Shared SND_CHIME_LEN  As Long  ' 16800 samples: the in-play power-up pickup chime (#510), one per kind
 
 Dim Shared sndEnginePhase As Single
 Dim Shared sndEngineFreq  As Single
@@ -88,6 +89,13 @@ Dim Shared sndTinkOld As Integer, sndTinkOldPos As Long : sndTinkOldPos = -1
 Dim Shared sndTinkOldGain As Single
 Dim Shared sndTinkCount As Long
 
+' power-up pickup chime (#510): a rising bell arpeggio, one per kind (points, shield, fuel), played
+' on the UI voice as SND_UI_CHIME + kind - 1. Brighter and longer than the UI confirm sound it replaces
+' in play, and nothing like the hit and explosion noise.
+Const SND_CHIME_N = 3
+Const SND_CHIME_NOTES = 4
+ReDim Shared sndChime(0 To 0, 0 To 0) As Single
+
 ' one-shot UI voice (#268): the playing sound, plus the one it replaced fading out, so a
 ' retrigger never cuts a waveform off mid-cycle (the click). See SND_UiPlay / SND_UiNext!.
 ReDim Shared sndUiMove(0 To 0) As Single
@@ -112,6 +120,7 @@ Sub SND_Init()
     Dim sndGenNz As Single, sndGenHP As Single, sndGenPX As Single
     Dim sndDLK As Single, sndSpI As Integer
     Dim sndNz As _Unsigned Long, sndGenMt As Single, sndPole As Double
+    Dim sndChN As Integer, sndChAt As Long
 
     sndEngineFreq = 80.0 : sndEngineAmp = 0.07
 
@@ -403,6 +412,27 @@ Sub SND_Init()
         Next sndK
     Next sndSpI
 
+    ' power-up pickup chime (#510): four bell notes 50 ms apart climbing a major arpeggio, each a
+    ' fundamental with a fading octave and a slightly sharp twelfth for sparkle. The kinds differ in
+    ' root (SND_ChimeNote!). Made last and without noise, so no other buffer or RNG draw moves.
+    SND_CHIME_LEN = AUD_N&(16800)
+    ReDim sndChime(0 To SND_CHIME_N - 1, 0 To SND_CHIME_LEN - 1) As Single
+    For sndSpI = 0 To SND_CHIME_N - 1
+        For sndK = 0 To SND_CHIME_LEN - 1
+            sndGenMt = 0
+            For sndChN = 0 To SND_CHIME_NOTES - 1
+                sndChAt = sndChN * AUD_N&(2400)
+                If sndK >= sndChAt Then
+                    sndF = SND_ChimeNote!(sndSpI + 1, sndChN)
+                    sndGenT = (sndK - sndChAt) / audTune
+                    sndGenPh = (sndK - sndChAt) / audK
+                    sndGenMt = sndGenMt + (0.6 + 0.15 * sndChN) * (Sin(6.2832 * sndF * sndGenT) * Exp(-sndGenPh / 4800.0) + Sin(6.2832 * sndF * 2.0 * sndGenT) * 0.3 * Exp(-sndGenPh / 1800.0) + Sin(6.2832 * sndF * 3.01 * sndGenT) * 0.12 * Exp(-sndGenPh / 900.0))
+                End If
+            Next sndChN
+            sndChime(sndSpI, sndK) = sndGenMt * SND_UiEnv!(sndK, SND_CHIME_LEN, AUD_N&(22), AUD_N&(2400)) * 0.13
+        Next sndK
+    Next sndSpI
+
     MUS_Load
 End Sub
 
@@ -503,6 +533,28 @@ Sub SND_Shoot() : sndShootPos  = 0 : End Sub
 Sub SND_Boom()  : sndBoomPos   = 0 : End Sub
 Sub SND_Hit()   : sndHitPos    = 0 : End Sub
 Sub SND_Pup()   : SND_UiPlay SND_UI_PUP : End Sub
+' The pickup chime for a power-up of kind pcKind (1 points, 2 shield, 3 fuel; any other plays points).
+Sub SND_PupChime (pcKind As Integer)
+    If pcKind < 1 Or pcKind > SND_CHIME_N Then SND_UiPlay SND_UI_CHIME Else SND_UiPlay SND_UI_CHIME + pcKind - 1
+End Sub
+
+' Pitch (Hz at the 44100 tuning) of note cnN (0-based) of kind cnKind's chime: a major arpeggio,
+' root, third, fifth, octave, on C6 for points, D6 for shield and A5 for fuel.
+Function SND_ChimeNote! (cnKind As Integer, cnN As Integer)
+    Dim cnRoot As Single
+    Select Case cnKind
+        Case 2 : cnRoot = 1174.66
+        Case 3 : cnRoot = 880.0
+        Case Else : cnRoot = 1046.5
+    End Select
+    Select Case cnN
+        Case 0 : SND_ChimeNote! = cnRoot
+        Case 1 : SND_ChimeNote! = cnRoot * 1.25
+        Case 2 : SND_ChimeNote! = cnRoot * 1.5
+        Case Else : SND_ChimeNote! = cnRoot * 2
+    End Select
+End Function
+
 Sub SND_UiMove() : SND_UiPlay SND_UI_MOVE : End Sub
 Sub SND_UiDeny() : SND_UiPlay SND_UI_DENY : End Sub
 Sub SND_Whoosh(wscl As Single)
@@ -583,6 +635,7 @@ Function SND_UiLen& (ulId As Integer)
         Case SND_UI_DEL   : SND_UiLen& = SND_UIDEL_LEN
         Case SND_UI_COLOR : SND_UiLen& = SND_UICOL_LEN
         Case SND_UI_SPIN To SND_UI_SPIN + SND_UI_SPIN_N - 1 : SND_UiLen& = SND_UISPIN_LEN
+        Case SND_UI_CHIME To SND_UI_CHIME + SND_CHIME_N - 1 : SND_UiLen& = SND_CHIME_LEN
         Case Else        : SND_UiLen& = 0
     End Select
 End Function
@@ -596,6 +649,7 @@ Function SND_UiSample! (usId As Integer, usPos As Long)
         Case SND_UI_DEL   : SND_UiSample! = sndUiDel(usPos)
         Case SND_UI_COLOR : SND_UiSample! = sndUiCol(usPos)
         Case SND_UI_SPIN To SND_UI_SPIN + SND_UI_SPIN_N - 1 : SND_UiSample! = sndUiSpin(usId - SND_UI_SPIN, usPos)
+        Case SND_UI_CHIME To SND_UI_CHIME + SND_CHIME_N - 1 : SND_UiSample! = sndChime(usId - SND_UI_CHIME, usPos)
         Case Else        : SND_UiSample! = 0
     End Select
 End Function
