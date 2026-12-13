@@ -156,6 +156,15 @@ One **Proto:** switch, on in the shipped `speech.ini` and by `SPK_Init`, needing
 
 In the critic it moves train PER from 37.8% to 37.0% and holdout from 37.4% to 37.0%; T from 22.5% to 15.8% wrong (heard as P 13 times before, at most 2 now), with K (47.3% to 44.6%) and P (25.0% to 21.7%) a little better too. Also tried, and left out because they made the train set worse or did not change it: a per-stop release point (K's aspiration longer, P's shorter, which turned P into B), the same reshaping for K (narrow, at the vowel's F2) and P (low, diffuse, quieter), the aspiration of a stop before a pause through its own burst resonator (K heard as T fell, but K got worse on train), and a weaker release before another stop. The #504 PR has every attempt. `tests/spk_tasp_test.bas` covers the switch; `tools/voicecritic/experiments/504/` has the A/B files.
 
+### G burst and voice onset (#519, on by default)
+
+Two **Proto:** switches, on in the shipped `speech.ini` and by `SPK_Init`, both needing BU:
+
+- **G compact burst** (`proto_g_compact_burst`). G's release burst goes through a resonator `SPK_GC_BW` = 300 Hz wide (instead of `G.noise_bw`, 700) at the same centre (the velar locus F2 with `proto_velar_locus` and a vowel or sonorant next to it, else `G.noise_fc`), `SPK_GC_LV` = 2 times `level.voiced_burst`: a compact velar peak, as K's (#487).
+- **G voice onset** (`proto_g_voice_onset`). The voicing after G's release (the buzz and the release glide into the next sound) fades in linearly over `SPK_GV_LEN` = 960 samples at 48 kHz (20 ms), so the burst is heard on its own first: a short-lag voice onset instead of full voicing straight after the burst. The closure, the burst and every duration are unchanged.
+
+In the critic the two together move train PER from 37.0% to 35.8% and holdout from 37.0% to 36.6%; G from 76.6% to 53.2% wrong, G before R or L (mostly the G of Grotuk) from 21 of 23 wrong to 14, with K, D and B within 2 errors. Also tried, and left out because they did not help G or the train set: a louder or longer burst alone, two further release transients (as K's, which made K worse), a louder closure voice bar, a velar pinch (the onset F3 just above F2), a burst before R or L placed by the vowel after the liquid or at a fixed centre, an earlier or later release before R or L, and noise through the next sound's formants after the burst. The #519 PR has every attempt. `tests/spk_gburst_test.bas` covers the switches; `tools/voicecritic/experiments/519/` has the A/B files.
+
 ## Public API
 
 ```basic

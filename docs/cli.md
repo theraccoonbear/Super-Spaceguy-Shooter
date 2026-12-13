@@ -78,7 +78,9 @@ Two more prototype rows follow those (#455): **Proto: voiced fricatives** (`prot
 
 **Proto: K compact burst** and **Proto: K multiple burst** (`proto_k_compact_burst`, `proto_k_multiple_burst`, #487, on in the shipped voice; need Stop bursts) follow them: K's burst goes through a narrower resonator at 1.5 times the level, and two fading release transients follow it. See "K burst" in `src/sys/README-speech.md`.
 
-**Proto: T aspiration** (`proto_t_aspiration`, #504, on in the shipped voice; needs Stop bursts and Proto: P T K aspiration) comes last: T's aspiration before a vowel leans on the vowel's F3 and T's 4.2 kHz burst resonator, a high hiss instead of the vowel-shaped noise P and K share. See "T aspiration" in `src/sys/README-speech.md`.
+**Proto: T aspiration** (`proto_t_aspiration`, #504, on in the shipped voice; needs Stop bursts and Proto: P T K aspiration) follows them: T's aspiration before a vowel leans on the vowel's F3 and T's 4.2 kHz burst resonator, a high hiss instead of the vowel-shaped noise P and K share. See "T aspiration" in `src/sys/README-speech.md`.
+
+**Proto: G compact burst** and **Proto: G voice onset** (`proto_g_compact_burst`, `proto_g_voice_onset`, #519, on in the shipped voice; need Stop bursts) come last: G's burst goes through a narrower resonator at twice the level, and the voicing after G's release fades in over 20 ms. See "G burst and voice onset" in `src/sys/README-speech.md`.
 
 **Speech-only dev loop (#458):** `tools/dev voicerender [--rebuild] [--build-only] <lines> <outdir>` builds `tools/voicerender.bas` (about 15 s, against 90 to 120 s for the full game) only when it or an input changed, printing `>>> voicerender up to date` otherwise, then renders one WAV per line of `<lines>` with the game's synthesizer (no display needed). The inputs that make it (and `speechtune`) stale are listed once, in `tools/speech_stale.sh`, which `tools/dev` and `tools/dev critic` both source.
 
