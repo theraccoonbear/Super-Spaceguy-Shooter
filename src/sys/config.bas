@@ -13,6 +13,7 @@
 '   assets/config/speech.ini       the voice's phrase intonation knobs (speechcfg.bas)
 '   assets/config/speech_formants.ini  the voice's formant, duration and level tables (speech.bas, SPK_FmRead%)
 '   assets/config/difficulty.ini  difficulty levels and their multipliers (cfgDifficulty, in difficulty.bas)
+'   assets/config/narrator.ini    the narrator faces' scale, corner, margin and listener (NAR_Config in narratorlogic.bas)
 ' sss.bas parses each embedded file once at startup:
 '   store$ = CFG_Parse$(text$)     parsed lookup: key + Chr$(1) + value + Chr$(2) + ...
 '   v$ = CFG_Get$(store$, key$)    the value, or "" when the key is missing

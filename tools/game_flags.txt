@@ -22,6 +22,7 @@
 --thruster-dev
 --pup-dev
 --speech-dev
+--narrator-dev
 --explode
 --seed
 --credits
