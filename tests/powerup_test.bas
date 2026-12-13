@@ -271,8 +271,12 @@ PT_Assert PUP_BOB_AMP < pupGrabR / 4, "the bob is under a quarter of the grab ra
 PT_Assert ptlkPMin >= 0 And ptlkPMax <= 1 And ptlkPMax - ptlkPMin > 0.95, "the pulse runs the whole 0..1 range (" + Str$(ptlkPMin) + " .." + Str$(ptlkPMax) + ")"
 PT_Assert ptlkOk, "bob and pulse are a fixed function of time and slot (no RNG, no clock)"
 PT_Assert PUP_Bob!(1, 1) <> PUP_Bob!(1, 2), "power-ups in different slots bob out of step"
-PT_Assert PUP_FrameR!(0, 0) = PUP_FRAME_MIN And PUP_FrameR!(1, 1) = PUP_FRAME_MIN + 1, "a far power-up's frame is never under" + Str$(PUP_FRAME_MIN) + " pixels, and still breathes"
-PT_Assert PUP_FrameR!(20, 0) > 20 And PUP_FrameR!(20, 1) > PUP_FrameR!(20, 0), "a near power-up's frame is wider than its model and grows with the pulse"
+PT_Assert PT_Near%(PUP_FrameR!(0, 0.5), PUP_FRAME_MIN) And PT_Near%(PUP_FrameR!(1, 0.5), PUP_FRAME_MIN), "a far power-up's frame rests at" + Str$(PUP_FRAME_MIN) + " pixels, however small the model"
+PT_Assert PUP_FrameR!(20, 0) > 20 And PUP_FrameR!(20, 1) > PUP_FrameR!(20, 0.5), "a near power-up's frame is wider than its model and grows with the pulse"
+PT_Assert PT_Near%(PUP_FrameR!(20, 1) / PUP_FrameR!(20, 0.5), 1 + PUP_FRAME_SWELL) And PT_Near%(PUP_FrameR!(20, 0) / PUP_FrameR!(20, 0.5), 1 - PUP_FRAME_SWELL) And PUP_FRAME_SWELL >= 0.1 And PUP_FRAME_SWELL <= 0.15, "the frame swells and shrinks" + Str$(PUP_FRAME_SWELL * 100) + "% of its size"
+PT_Assert Abs(6.2831853 / (PUP_PULSE_RATE * 0.025) - 60) < 1.5, "the pulse repeats every 60 frames, 1 s (" + Str$(6.2831853 / (PUP_PULSE_RATE * 0.025)) + " frames)"
+PT_Assert 6.2831853 / (PUP_SPIN_RATE * 0.025) >= 120 And 6.2831853 / (PUP_SPIN_RATE * 0.025) <= 180, "the frame turns once every 2 to 3 s (" + Str$(6.2831853 / (PUP_SPIN_RATE * 0.025)) + " frames)"
+PT_Assert PUP_FrameAng!(4, 1) <> PUP_FrameAng!(4, 2) And PT_Near%(PUP_FrameAng!(4, 3), PUP_FrameAng!(4, 3)) And PUP_FrameAng!(4.025, 1) > PUP_FrameAng!(4, 1), "the frame turns with tt, each slot out of step"
 PT_Assert PUP_AuraClr~&(300) = _RGBA32(PUP_AURA_R, PUP_AURA_G, PUP_AURA_B, 255) And PUP_AuraClr~&(-5) = _RGBA32(PUP_AURA_R, PUP_AURA_G, PUP_AURA_B, 0), "the aura colour clamps its alpha to 0..255"
 
 Dim ptlkHue As Single, ptlkSat As Single, ptlkGap As Single, ptlkWho As String

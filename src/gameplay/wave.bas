@@ -23,6 +23,7 @@ Sub WAVE_Spawn
     Dim wvCX As Single, wvCY As Single, wvCZ As Single, wvVX As Single
     Dim wvDX(0 To 4) As Single, wvDY(0 To 4) As Single, wvDZ(0 To 4) As Single
     Dim wvI As Integer
+    Dim wvPK As Integer, wvPX As Single, wvPY As Single, wvPZ As Single
     Dim wvTypeName As String
     Dim wvAstProg As Single, wvAstInterval As Single, wvAstElapsed As Single
 
@@ -204,28 +205,45 @@ Sub WAVE_Spawn
 
         ' power-up: pup_chance per wave, kind by pup_weights, in a lane the player can see and reach
         If RNG!(RNG_GAME) < pupChance Then
-            For wvI = 1 To MAX_POWERUPS
-                If powerups(wvI).active = 0 Then
-                    powerups(wvI).active  = -1
-                    powerups(wvI).meshIdx = WAVE_PupMesh%(PUP_PickKind%(RNG!(RNG_GAME)))
-                    powerups(wvI).px  = player.px + pupSpawnX + RNG!(RNG_GAME) * pupSpawnXVar
-                    powerups(wvI).py  = player.py + (RNG!(RNG_GAME) * 2 - 1) * pupSpreadY
-                    powerups(wvI).pz  = player.pz + (RNG!(RNG_GAME) * 2 - 1) * pupSpreadZ
-                    powerups(wvI).vx  = -pupSpeed
-                    powerups(wvI).rx  = 0 : powerups(wvI).ry = 0 : powerups(wvI).rz = 0
-                    powerups(wvI).drx = 0 : powerups(wvI).dry = 0 : powerups(wvI).drz = 0
-                    If powerups(wvI).meshIdx = MESH_PUP_POINTS Then
-                        powerups(wvI).drx = 3.0
-                    Else
-                        powerups(wvI).dry = 2.0
-                        powerups(wvI).rz  = 15
-                    End If
-                    powerups(wvI).scl = 1.0
-                    Exit For
-                End If
-            Next wvI
+            wvI = WAVE_PupFree%
+            If wvI > 0 Then
+                wvPK = PUP_PickKind%(RNG!(RNG_GAME))
+                wvPX = player.px + pupSpawnX + RNG!(RNG_GAME) * pupSpawnXVar
+                wvPY = player.py + (RNG!(RNG_GAME) * 2 - 1) * pupSpreadY
+                wvPZ = player.pz + (RNG!(RNG_GAME) * 2 - 1) * pupSpreadZ
+                WAVE_PupPlace wvI, wvPK, wvPX, wvPY, wvPZ
+            End If
         End If
     End If
+End Sub
+
+' The first free power-up slot, 0 when all MAX_POWERUPS are in play.
+Function WAVE_PupFree%
+    Dim wvpfI As Integer
+    WAVE_PupFree% = 0
+    For wvpfI = 1 To MAX_POWERUPS
+        If powerups(wvpfI).active = 0 Then WAVE_PupFree% = wvpfI : Exit Function
+    Next wvpfI
+End Function
+
+' Put a power-up of kind wvppKind in slot wvppI at (x, y, z), drifting toward the ship and spinning
+' as its kind does. Draws nothing from an RNG: the caller picks kind and place.
+Sub WAVE_PupPlace (wvppI As Integer, wvppKind As Integer, wvppX As Single, wvppY As Single, wvppZ As Single)
+    powerups(wvppI).active  = -1
+    powerups(wvppI).meshIdx = WAVE_PupMesh%(wvppKind)
+    powerups(wvppI).px  = wvppX
+    powerups(wvppI).py  = wvppY
+    powerups(wvppI).pz  = wvppZ
+    powerups(wvppI).vx  = -pupSpeed
+    powerups(wvppI).rx  = 0 : powerups(wvppI).ry = 0 : powerups(wvppI).rz = 0
+    powerups(wvppI).drx = 0 : powerups(wvppI).dry = 0 : powerups(wvppI).drz = 0
+    If powerups(wvppI).meshIdx = MESH_PUP_POINTS Then
+        powerups(wvppI).drx = 3.0
+    Else
+        powerups(wvppI).dry = 2.0
+        powerups(wvppI).rz  = 15
+    End If
+    powerups(wvppI).scl = 1.0
 End Sub
 
 Function WAVE_PupMesh% (wvpmKind As Integer)

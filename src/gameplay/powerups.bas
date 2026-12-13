@@ -16,7 +16,8 @@
 ' and the pure parts of how one is drawn (#510; playing.bas draws):
 '   y = PUP_Bob!(t, slot)             the drawn-only bob (world units) of the power-up in that slot
 '   p = PUP_Pulse!(t, slot)           0..1, the pulse of its glow and frame
-'   r = PUP_FrameR!(px, p)            half-width in pixels of the diamond frame round a model px pixels high
+'   r = PUP_FrameR!(px, p)            half-width in pixels of the square frame round a model px pixels high
+'   a = PUP_FrameAng!(t, slot)        the frame's turn, radians
 '   c = PUP_AuraClr~&(alpha)          the colour reserved for power-ups (no enemy, shot or boss uses it)
 ' Local variable prefix: pup*
 
@@ -34,8 +35,10 @@ Const PUP_CLEAR_PULL  = 0.1     ' ...and this share of the sideways gap per fram
 ' crossing reticle all use the true position, and nothing here draws from an RNG.
 Const PUP_BOB_AMP   = 0.22   ' world units up and down
 Const PUP_BOB_RATE  = 2.1    ' radians per unit of tt (tt gains 1.5 a second): one bob every 2 s
-Const PUP_PULSE_RATE = 5     ' radians per unit of tt: a pulse about every 0.84 s
-Const PUP_FRAME_MIN = 5      ' pixels: the frame's smallest half-width, so a far power-up still reads as one
+Const PUP_PULSE_RATE = 4.2   ' radians per unit of tt (tt gains 0.025 a frame): a pulse every 60 frames, 1 s
+Const PUP_FRAME_MIN = 5      ' pixels: the frame's smallest half-width at rest, so a far power-up still reads as one
+Const PUP_FRAME_SWELL = 0.12  ' the frame grows and shrinks this share of its size with the pulse
+Const PUP_SPIN_RATE = 1.68    ' radians per unit of tt: the frame turns once every 150 frames, 2.5 s
 Const PUP_AURA_R = 255       ' hot pink, hue ~320: between the enemies' purples (~280) and their reds (~0)
 Const PUP_AURA_G = 80
 Const PUP_AURA_B = 200
@@ -191,12 +194,13 @@ Function PUP_Pulse! (puuT As Single, puuSlot As Integer)
     PUP_Pulse! = 0.5 + 0.5 * Sin(puuT * PUP_PULSE_RATE + puuSlot * 1.3)
 End Function
 
-' A little wider than the model, breathing with the pulse, never under PUP_FRAME_MIN pixels.
+' A little wider than the model (never under PUP_FRAME_MIN pixels at rest), swelling and shrinking
+' PUP_FRAME_SWELL with the pulse.
 Function PUP_FrameR! (pufPx As Single, pufP As Single)
     Dim pufR As Single
-    pufR = pufPx * (1.4 + 0.25 * pufP)
-    If pufR < PUP_FRAME_MIN + pufP Then pufR = PUP_FRAME_MIN + pufP
-    PUP_FrameR! = pufR
+    pufR = pufPx * 1.55
+    If pufR < PUP_FRAME_MIN Then pufR = PUP_FRAME_MIN
+    PUP_FrameR! = pufR * (1 + PUP_FRAME_SWELL * (2 * pufP - 1))
 End Function
 
 Function PUP_AuraClr~& (puaA As Integer)
@@ -205,4 +209,10 @@ Function PUP_AuraClr~& (puaA As Integer)
     If puaAl < 0 Then puaAl = 0
     If puaAl > 255 Then puaAl = 255
     PUP_AuraClr~& = _RGBA32(PUP_AURA_R, PUP_AURA_G, PUP_AURA_B, puaAl)
+End Function
+
+' The frame's turn, radians: a fixed function of tt (which counts frames) and the slot, so each
+' power-up turns out of step with the others.
+Function PUP_FrameAng! (pufaT As Single, pufaSlot As Integer)
+    PUP_FrameAng! = pufaT * PUP_SPIN_RATE + pufaSlot * 1.7
 End Function

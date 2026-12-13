@@ -422,12 +422,14 @@ Sub GS_PLAYING_PupHalos
     NEXT gphI
 End Sub
 
-' Over the scene (#510): a pink diamond round each power-up that breathes with its pulse, never
-' smaller than PUP_FRAME_MIN pixels so a far one still reads as a pickup, with a white glint
-' twinkling at its top point. No enemy is drawn with either.
+' Over the scene (#510): a pink square round each power-up, turning once every 2.5 s and swelling
+' and shrinking with its 1 s pulse, never smaller than about PUP_FRAME_MIN pixels so a far one still
+' reads as a pickup, with a white glint twinkling at one corner. Both run off tt, which counts
+' frames, and each slot is out of step. No enemy is drawn with either.
 Sub GS_PLAYING_PupFrames
-    Dim gpfI As Integer, gpfOk As Integer, gpfOk2 As Integer, gpfA As Integer, gpfW As Integer
+    Dim gpfI As Integer, gpfOk As Integer, gpfOk2 As Integer, gpfA As Integer, gpfW As Integer, gpfK As Integer
     Dim gpfSX As Single, gpfSY As Single, gpfEX As Single, gpfEY As Single, gpfR As Single, gpfP As Single, gpfFade As Single, gpfY As Single
+    Dim gpfAng As Single, gpfCX(0 To 4) As Single, gpfCY(0 To 4) As Single, gpfOX(0 To 4) As Single, gpfOY(0 To 4) As Single
     _DEST backBuffer
     FOR gpfI = 1 TO MAX_POWERUPS
         IF powerups(gpfI).active THEN
@@ -442,17 +444,20 @@ Sub GS_PLAYING_PupFrames
                     IF gpfFade > 1 THEN gpfFade = 1
                     IF gpfR < 120 AND gpfFade > 0 THEN
                         gpfA = INT((150 + 100 * gpfP) * gpfFade)
-                        LINE (gpfSX, gpfSY - gpfR)-(gpfSX + gpfR, gpfSY), PUP_AuraClr~&(gpfA)
-                        LINE (gpfSX + gpfR, gpfSY)-(gpfSX, gpfSY + gpfR), PUP_AuraClr~&(gpfA)
-                        LINE (gpfSX, gpfSY + gpfR)-(gpfSX - gpfR, gpfSY), PUP_AuraClr~&(gpfA)
-                        LINE (gpfSX - gpfR, gpfSY)-(gpfSX, gpfSY - gpfR), PUP_AuraClr~&(gpfA)
-                        LINE (gpfSX, gpfSY - gpfR - 1)-(gpfSX + gpfR + 1, gpfSY), PUP_AuraClr~&(gpfA \ 3)
-                        LINE (gpfSX + gpfR + 1, gpfSY)-(gpfSX, gpfSY + gpfR + 1), PUP_AuraClr~&(gpfA \ 3)
-                        LINE (gpfSX, gpfSY + gpfR + 1)-(gpfSX - gpfR - 1, gpfSY), PUP_AuraClr~&(gpfA \ 3)
-                        LINE (gpfSX - gpfR - 1, gpfSY)-(gpfSX, gpfSY - gpfR - 1), PUP_AuraClr~&(gpfA \ 3)
+                        gpfAng = PUP_FrameAng!(tt, gpfI)
+                        FOR gpfK = 0 TO 4
+                            gpfCX(gpfK) = gpfSX + gpfR * COS(gpfAng + gpfK * 1.5707963)
+                            gpfCY(gpfK) = gpfSY + gpfR * SIN(gpfAng + gpfK * 1.5707963)
+                            gpfOX(gpfK) = gpfSX + (gpfR + 1) * COS(gpfAng + gpfK * 1.5707963)
+                            gpfOY(gpfK) = gpfSY + (gpfR + 1) * SIN(gpfAng + gpfK * 1.5707963)
+                        NEXT gpfK
+                        FOR gpfK = 0 TO 3
+                            LINE (gpfCX(gpfK), gpfCY(gpfK))-(gpfCX(gpfK + 1), gpfCY(gpfK + 1)), PUP_AuraClr~&(gpfA)
+                            LINE (gpfOX(gpfK), gpfOY(gpfK))-(gpfOX(gpfK + 1), gpfOY(gpfK + 1)), PUP_AuraClr~&(gpfA \ 3)
+                        NEXT gpfK
                         gpfW = INT(255 * gpfP * gpfP * gpfFade)
-                        LINE (gpfSX - 2, gpfSY - gpfR)-(gpfSX + 2, gpfSY - gpfR), _RGBA32(255, 255, 255, gpfW)
-                        LINE (gpfSX, gpfSY - gpfR - 2)-(gpfSX, gpfSY - gpfR + 2), _RGBA32(255, 255, 255, gpfW)
+                        LINE (gpfCX(0) - 2, gpfCY(0))-(gpfCX(0) + 2, gpfCY(0)), _RGBA32(255, 255, 255, gpfW)
+                        LINE (gpfCX(0), gpfCY(0) - 2)-(gpfCX(0), gpfCY(0) + 2), _RGBA32(255, 255, 255, gpfW)
                     END IF
                 END IF
             END IF
@@ -461,10 +466,11 @@ Sub GS_PLAYING_PupFrames
 End Sub
 
 ' --pup-dev (#510): K switches the pickup sound between the new chime and the old UI chime and
-' plays it; Y moves to the next kind and plays it.
+' plays it; Y moves to the next kind and plays it; P puts one of that kind in the ship's path, as
+' far ahead as a wave's power-ups start (no RNG draw). P does nothing in play otherwise.
 Sub GS_PLAYING_PupDev
-    STATIC gpdHeldK AS INTEGER, gpdHeldY AS INTEGER, gpdKind AS INTEGER
-    Dim gpdDown As Integer
+    STATIC gpdHeldK AS INTEGER, gpdHeldY AS INTEGER, gpdHeldP AS INTEGER, gpdKind AS INTEGER
+    Dim gpdDown As Integer, gpdSlot As Integer, gpdX As Single, gpdY As Single, gpdZ As Single
     IF cliPupDev = 0 THEN EXIT SUB
     IF gpdKind < 1 THEN gpdKind = PUP_SHIELD
     gpdDown = KEY_Down%(107) OR KEY_Down%(75)
@@ -479,14 +485,23 @@ Sub GS_PLAYING_PupDev
         IF pupSfxOld THEN SND_Pup ELSE SND_PupChime gpdKind
     END IF
     gpdHeldY = gpdDown
+    gpdDown = KEY_Down%(112) OR KEY_Down%(80)
+    IF gpdDown AND gpdHeldP = 0 THEN
+        gpdSlot = WAVE_PupFree%
+        IF gpdSlot > 0 THEN
+            gpdX = player.px + pupSpawnX : gpdY = player.py : gpdZ = player.pz
+            WAVE_PupPlace gpdSlot, gpdKind, gpdX, gpdY, gpdZ
+        END IF
+    END IF
+    gpdHeldP = gpdDown
     pupDevKind = gpdKind
 End Sub
 
 Sub GS_PLAYING_PupDevDraw
     Dim gpdTxt As String
     IF cliPupDev = 0 THEN EXIT SUB
-    IF pupSfxOld THEN gpdTxt = "PICKUP SFX: OLD" ELSE gpdTxt = "PICKUP SFX: NEW"
-    gpdTxt = gpdTxt + " " + UCASE$(PUP_KindName$(pupDevKind)) + "  K:A/B Y:KIND"
+    IF pupSfxOld THEN gpdTxt = "SFX OLD" ELSE gpdTxt = "SFX NEW"
+    gpdTxt = gpdTxt + " " + UCASE$(PUP_KindName$(pupDevKind)) + " K:A/B Y:KIND P:SPAWN"
     _DEST backBuffer
     FONT_PrintAlpha fontPalette(11), backBuffer, gpdTxt, 4, scrH - 28, 220
 End Sub

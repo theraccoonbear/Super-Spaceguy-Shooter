@@ -376,7 +376,7 @@ DIM SHARED cliGateTutorial AS INTEGER  ' --gate-tutorial (dev): the first-play t
 DIM SHARED cliBackdropDev  AS INTEGER  ' --backdrop-dev (dev): painting coordinates under the mouse, R reloads assets/backdrops.txt
 DIM SHARED cliExplosionDev AS INTEGER  ' --explosion-dev (dev): Z cycles, X detonates, C reloads assets/explosions.txt, V stress test, in play
 DIM SHARED cliThrusterDev AS INTEGER  ' --thruster-dev (dev): [ ] pick a row, , . nudge it, V A/B, F1 knob key, \ reloads and / saves assets/config/thruster.ini, in play
-DIM SHARED cliPupDev      AS INTEGER  ' --pup-dev (dev): K switches pickups between the new chime and the old UI chime (A/B), Y plays the next kind, in play (#510)
+DIM SHARED cliPupDev      AS INTEGER  ' --pup-dev (dev): P spawns the selected kind ahead of the ship, Y picks the next kind, K A/B the pickup sound, in play (#510)
 DIM SHARED pupSfxOld      AS INTEGER  ' -1 while --pup-dev has pickups play the old UI chime
 DIM SHARED pupDevKind     AS INTEGER  ' the kind --pup-dev previews
 DIM SHARED cliEnemyDev AS INTEGER  '--enemy-dev (dev): T picks an enemy type, F a value, - and = nudge it, L reloads assets/config/enemies.ini, in play
