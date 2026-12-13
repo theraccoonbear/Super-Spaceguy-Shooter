@@ -1,6 +1,6 @@
 # The narrator faces
 
-While the voice reads a crawl, a small 32x32 face shows in a corner of the screen: its eyes blink and its mouth follows the speech. Each face is a **character**, built from a few PNG layers in its own folder, `assets/narrators/<id>/`. Replace the PNGs and rebuild: no code changes are needed. Two characters ship as placeholders: `narrator` (a grey monitor with cyan LED eyes, bottom right) and `pilot` (an orange helmet around a face, bottom left).
+While the voice reads a crawl, a small 32x32 face shows in a corner of the screen: its eyes blink and its mouth follows the speech. Each face is a **character**, built from a few PNG layers in its own folder, `assets/narrators/<id>/`. Replace the PNGs and rebuild: no code changes are needed. Two characters ship as placeholders: `narrator` (a grey monitor with cyan LED eyes, bottom right) and `pilot` (an orange helmet around a face, bottom left). **The faces ship off**: nothing shows in normal play. `--narrator-dev` turns them on for a run (see below), or set `enabled=1` in `assets/config/narrator.ini` and rebuild.
 
 ## The layers
 
@@ -65,6 +65,7 @@ The voice is a phoneme synthesizer with 40 sounds (`src/audio/speech.bas`, ARPAb
 
 | Key | Values | Default | What it does |
 |---|---|---|---|
+| `enabled` | 0 or 1 | 0 | Master switch: 0 shows no faces and the crawl does no narrator work per frame; 1 shows them (rebuild after changing). `--narrator-dev` shows them regardless |
 | `scale` | 1, 2 or 3 | 1 | Whole-number zoom: a 32 px face draws at 32, 64 or 96 px, nearest neighbour. A fraction (`1.5`) is rounded to the nearest whole number, with a warning; anything outside 1 to 3 is clamped |
 | `corner` | `bottom_right`, `bottom_left`, `top_right`, `top_left` | `bottom_right` | The corner a face sits in (its screen slot) |
 | `margin` | 2 to 100 | 4 | Pixels from the corner's two screen edges to the face; the 2 px frame sits inside this gap |
@@ -87,10 +88,10 @@ At the defaults the face is at x 284-315, y 204-235 (bottom right) or x 4-35, y 
 1. Draw the layers at 32x32 and save them over the files in `assets/narrators/narrator/` (or `pilot/`): `base.png`, `eyes.png`, `mouth.png`, and `overlay.png` if the character has one.
 2. Rebuild: `tools/dev build` (or `./tools/buildqb sss.bas` with a native QB64-PE). The PNGs are embedded into the game at build time.
 3. Look at it:
-   - `tools/dev run --scene crawl:stage1` plays the chapter 1 crawl read by `narrator` (narration must be on in Settings).
-   - `tools/dev run --narrator-dev --scene crawl:stage1` plays it with the paragraphs read in turn by each character (`narrator`, `pilot`, `narrator`, ...): the way to see the second character and a speaker switch.
+   - `tools/dev run --scene crawl:stage1` plays the chapter 1 crawl with no face (the shipped default); set `enabled=1` in the ini and rebuild to see the `narrator` face alone (narration must be on in Settings).
+   - `tools/dev run --narrator-dev --scene crawl:stage1` turns the faces on and plays it with the paragraphs read in turn by each character (`narrator`, `pilot`, `narrator`, ...): the way to see the second character and a speaker switch.
    - `tools/dev run --crawls` lists every crawl; ENTER plays one, and ←/→ picks the narration speed for the session. Add `--narrator-dev` to alternate the speakers there too.
-4. The render tests take screenshots of the faces: `tests/render/scenes/crawl.txt` (the narrator) and `tests/render/scenes/narrator_dialogue.txt` (a speaker switch). New art changes them: re-bless with `tools/dev render --update crawl narrator_dialogue` and look at the new `tests/render/golden/crawl-*.png` and `narrator_dialogue-*.png` (see [testing](testing.md#render-tests)).
+4. The render tests take screenshots of the faces: `tests/render/scenes/crawl.txt` (the shipped default: no face) and `tests/render/scenes/narrator_dialogue.txt` (a speaker switch). New art changes them: re-bless with `tools/dev render --update crawl narrator_dialogue` and look at the new `tests/render/golden/crawl-*.png` and `narrator_dialogue-*.png` (see [testing](testing.md#render-tests)).
 
 Adding or removing optional cells (HALF, CLOSED, FV, L) needs no code change either. Adding or removing a character's `overlay.png` does: its `$EMBED` line in `sss.bas` and its `NAR_LoadChar` line (see [Adding a character](#adding-a-character)), since the build fails on an embedded file that isn't there.
 

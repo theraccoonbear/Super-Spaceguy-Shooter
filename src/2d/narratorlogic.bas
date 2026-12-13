@@ -30,7 +30,7 @@
 '
 ' NAR_AddChar%(id$)      register a character (once, at load): its index, -1 when the table is full
 ' NAR_CharIndex%(id$)    a character's index, -1 when unknown
-' NAR_Config store$      settings from a CFG_Parse$ store (narrator.ini); problems go to narCfgWarn$
+' NAR_Config store$      settings from a CFG_Parse$ store (narrator.ini); problems go to narCfgWarn$; enabled=1 sets narEnabled
 ' NAR_Show ctx           start showing in a context (NAR_CTX_*): the first character speaks, fades reset
 ' NAR_Speaker id$ / NAR_SpeakerIdx i   who speaks from now on (an unknown id is ignored)
 ' NAR_Hide               stop: every face fades out over the next NAR_Step calls, then the context clears
@@ -96,6 +96,7 @@ Dim Shared narCharCorner(0 To NAR_MAX_CHARS - 1) As Integer
 Dim Shared narCharFade(0 To NAR_MAX_CHARS - 1) As Integer ' 0 (hidden) .. NAR_FADE (opaque)
 Dim Shared narCharSeen(0 To NAR_MAX_CHARS - 1) As Integer ' -1 once it has spoken since NAR_Show
 Dim Shared narMargin As Integer   ' screen edge to cell, px
+Dim Shared narEnabled As Integer  ' -1 = enabled=1 in narrator.ini (the master switch; --narrator-dev also turns the faces on)
 Dim Shared narListener As Integer ' -1 = listener=show
 Dim Shared narCfgWarn As String   ' NAR_Config's problems, "; " separated ("" = none)
 
@@ -191,6 +192,7 @@ End Function
 Sub NAR_Config (ncfStore As String)
     Dim ncfScale As Integer, ncfCorner As Integer, ncfI As Integer, ncfL As String
     narCfgWarn = ""
+    narEnabled = (LTrim$(RTrim$(CFG_Get$(ncfStore, "enabled"))) = "1")
     ncfScale = NAR_ParseWhole%(CFG_Get$(ncfStore, "scale"), NAR_DEF_SCALE, 1, NAR_MAX_SCALE, "scale")
     ncfCorner = NAR_ParseCorner%(CFG_Get$(ncfStore, "corner"), NAR_BR, "corner")
     narMargin = NAR_ParseWhole%(CFG_Get$(ncfStore, "margin"), NAR_DEF_MARGIN, NAR_MIN_MARGIN, NAR_MAX_MARGIN, "margin")

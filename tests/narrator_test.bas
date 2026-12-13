@@ -158,10 +158,12 @@ NT_Assert NAR_AddChar%("narrator") = 0 And narCharN = 2, "registering again retu
 NT_Assert NAR_CharIndex%("pilot") = 1 And NAR_CharIndex%("nobody") = -1, "NAR_CharIndex% finds a character, -1 for an unknown one"
 NAR_Config CFG_Parse$(_Embedded$("CFGNARRATOR"))
 NT_Assert narCfgWarn = "", "the shipped narrator.ini loads without a warning" + narCfgWarn
+NT_Assert narEnabled = 0, "shipped: the faces are off (enabled=0)"
 NT_Assert narCharScale(0) = 1 And narCharScale(1) = 1, "shipped: scale 1 for both"
 NT_Assert narCharCorner(0) = NAR_BR And narCharCorner(1) = NAR_BL, "shipped: narrator bottom right, pilot bottom left"
 NT_Assert narMargin = 4 And narListener = 0, "shipped: margin 4, the listener hidden"
 NAR_Config ""
+NT_Assert narEnabled = 0, "no ini: off"
 NT_Assert narCfgWarn = "" And narCharScale(1) = 1 And narCharCorner(1) = NAR_BR And narMargin = 4 And narListener = 0, "no ini: scale 1, bottom right, margin 4, listener hidden"
 narCfgWarn = ""
 NT_Assert NAR_ParseWhole%("2", 1, 1, 3, "scale") = 2 And narCfgWarn = "", "scale=2: 2"
@@ -187,6 +189,12 @@ NT_Assert narCfgWarn = "", "a full ini: no warning"
 NT_Assert narCharScale(0) = 2 And narCharCorner(0) = NAR_BR, "narrator: the global scale 2, its own corner bottom right"
 NT_Assert narCharScale(1) = 3 And narCharCorner(1) = NAR_TL, "pilot: its own scale 3, the global corner top left"
 NT_Assert narMargin = 10 And narListener = -1, "margin 10, listener=show"
+NAR_Config NT_Store$("enabled=1")
+NT_Assert narEnabled = -1 And narCfgWarn = "", "enabled=1: on"
+NAR_Config NT_Store$("enabled=0")
+NT_Assert narEnabled = 0, "enabled=0: off"
+NAR_Config NT_Store$("enabled=yes")
+NT_Assert narEnabled = 0, "anything but 1: off"
 NAR_Config NT_Store$("margin=1|listener=maybe|pilot.scale=1.5|pilot.corner=left")
 NT_Assert narMargin = 2 And narListener = 0 And narCharScale(1) = 2 And narCharCorner(1) = NAR_BR, "bad values: margin 1 -> 2, listener -> hide, pilot.scale 1.5 -> 2, pilot.corner -> the default"
 NT_Assert InStr(narCfgWarn, "margin") > 0 And InStr(narCfgWarn, "listener") > 0 And InStr(narCfgWarn, "pilot.scale") > 0 And InStr(narCfgWarn, "pilot.corner") > 0, "each bad value is named in the warning"
@@ -216,6 +224,7 @@ NT_Assert NAR_CharX%(0, 32) = 284 And NAR_CharY%(0, 32) = 204 And NAR_CharX%(1, 
 
 Print "--- 7. show, fade, tail, hide ---"
 NAR_Config ""
+NT_Assert narEnabled = 0, "no ini: off"
 NT_Assert NAR_Alpha% = 0 And narCtx = NAR_CTX_NONE, "hidden before NAR_Show"
 NAR_Step -1
 NT_Assert NAR_Alpha% = 0, "speech alone shows nothing without a context"

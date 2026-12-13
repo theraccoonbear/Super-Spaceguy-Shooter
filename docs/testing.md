@@ -50,7 +50,7 @@ Golden-screenshot tests catch rendering regressions (blend state, font alpha, ov
 | `boss3` | lead-aimed bolts with closing impact rings, then spore clouds |
 | `boss5` | a cut's warning lines, then its beam |
 | `boss6` | devour's pull streaks and chevrons |
-| `crawl` | the chapter 1 crawl with the narrator face (layers composed, scanline overlay) at bottom right: hidden before the voice starts, then three mouth shapes, the text scrolling behind it (gameplay group: the speech timing moves it) |
+| `crawl` | the chapter 1 crawl as shipped, with no narrator face (they ship off; the faces are covered by `narrator_dialogue`), the text scrolling (gameplay group: the speech timing moves it) |
 | `narrator_dialogue` | the same crawl with `--narrator-dev`: the pilot (bottom left) reads a paragraph, then crossfades to the narrator (bottom right) for the next: a speaker switch (gameplay group) |
 
 Each scene is in one of two groups, set by a `#! group:` line in its file (`ui` if there is none). **ui** scenes (title, About, consent, callsign, dock) gate: a mismatch fails the run and CI. **gameplay** scenes (bosses, `playing2`, `pickups`, and the pause dialogs over live play) move with every tuning tweak before v0.1 (#319), so for now a mismatch is reported (per-group summary, a CI `::warning::` per scene, diffs uploaded) but doesn't fail the run. Don't re-bless gameplay goldens per PR during tuning. The switch is `GAMEPLAY_GATING=0` near the top of `tests/render/run.sh`. **At v0.1** (release checklist): re-bless the gameplay goldens once from the final build (`tools/dev render --update gameplay`), then flip it to `1`.

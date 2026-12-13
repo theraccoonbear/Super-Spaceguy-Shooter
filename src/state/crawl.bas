@@ -16,7 +16,7 @@ Sub GS_CRAWL_Update ()
         StarfieldReset -CAM_OFFSET_X, CAM_OFFSET_Y, 0
         MUS_SetCue "crawl"
         dbgMlogNarr = 0
-        NAR_Show NAR_CTX_CRAWL
+        IF narEnabled OR cliNarDialogue THEN NAR_Show NAR_CTX_CRAWL
     END IF
     ' In a run, ESC / pad Start open the in-run menu over the frozen crawl (pauselogic.bas)
     crawlWasOpen = escConfirm
