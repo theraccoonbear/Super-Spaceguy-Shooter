@@ -5,8 +5,9 @@
 '   2. the full phoneme -> cell table on an 8-cell sheet, as docs/narrator.md gives it
 '   3. the fallbacks: FV -> NARROW, L -> NARROW, R -> ROUND when the sheet lacks those cells
 '   4. idle cells: IDLE, BLINK on a fixed frame pattern only when the sheet has a BLINK cell
-'   5. show / fade in / tail / fade out / hide over frames, and the per-context position
+'   5. show / fade in / tail / fade out / hide over frames, and the per-context position for 32 and 64 px
 '   6. SPK_CurPhone% follows the game-time clock through a spoken line and is SPK_SIL when silent
+'   7. the cell size and count inferred from the sheet: square cells as tall as the image, at most 8
 '
 ' Build: tools/dev test (builds and runs every test)
 ' Run:   builds/narrator_test   (exit 0 = all pass)
@@ -102,8 +103,16 @@ Print "--- 5. show, fade, tail, hide ---"
 NT_Assert NAR_Alpha% = 0 And narCtx = NAR_CTX_NONE, "hidden before NAR_Show"
 NAR_Step -1
 NT_Assert NAR_Alpha% = 0, "speech alone shows nothing without a context"
-NT_Assert NAR_CtxX%(NAR_CTX_CRAWL) = 252 And NAR_CtxY%(NAR_CTX_CRAWL) = 4, "crawl: top right, cell at 252,4"
-NT_Assert NAR_CtxX%(NAR_CTX_CRAWL) + NAR_CELL + 1 < 320 And NAR_CtxY%(NAR_CTX_CRAWL) >= 2, "crawl: the cell and its 2 px frame fit on the 320x240 screen"
+NT_Assert NAR_CtxX%(NAR_CTX_CRAWL, 32) = 284 And NAR_CtxY%(NAR_CTX_CRAWL, 32) = 204, "crawl, 32 px: bottom right, cell at 284,204"
+NT_Assert NAR_CtxX%(NAR_CTX_CRAWL, 64) = 252 And NAR_CtxY%(NAR_CTX_CRAWL, 64) = 172, "crawl, 64 px: bottom right, cell at 252,172"
+ntOk = -1
+For ntCells = 16 To 64 Step 16
+    If NAR_CtxX%(NAR_CTX_CRAWL, ntCells) + ntCells - 1 + 2 + 2 <> 319 Or NAR_CtxY%(NAR_CTX_CRAWL, ntCells) + ntCells - 1 + 2 + 2 <> 239 Then ntOk = 0
+    If NAR_CtxX%(NAR_CTX_CRAWL, ntCells) - 2 < 0 Or NAR_CtxY%(NAR_CTX_CRAWL, ntCells) - 2 < 0 Then ntOk = 0
+Next ntCells
+NT_Assert ntOk, "crawl: any size keeps the cell and its 2 px frame 2 px in from the right and bottom edges"
+NT_Assert NAR_CtxX%(NAR_CTX_CRAWL, 32) - 2 > 236, "crawl, 32 px: the frame clears the fast-forward hint (x 83-236)"
+NT_Assert NAR_CtxX%(NAR_CTX_CRAWL, 32) > (320 + 31 * 8) \ 2 - 1, "crawl, 32 px: a line under 32 chars ends left of the cell"
 NAR_Show NAR_CTX_CRAWL
 For ntI = 1 To 30 : NAR_Step 0 : Next ntI
 NT_Assert NAR_Alpha% = 0, "shown but silent: stays hidden"
@@ -169,6 +178,17 @@ NT_Assert ntSawM And ntSawV, "ABOVE (AH B AH V): the clock passes B (CLOSED) and
 NT_Assert SPK_IsPlaying% = 0 And SPK_CurPhone% = SPK_SIL, "after the line: SPK_SIL"
 SPK_Say "ABOVE" : SPK_Say ""
 NT_Assert SPK_CurPhone% = SPK_SIL, "a cut line (SPK_Say empty) is silent at once"
+
+Print "--- 7. cell size and count from the sheet ---"
+NT_Assert NAR_CELL = 32, "the documented cell size is 32"
+NT_Assert NAR_SheetCells%(256, 32) = 8, "256x32: 8 cells of 32"
+NT_Assert NAR_SheetCells%(512, 64) = 8, "512x64: 8 cells of 64"
+NT_Assert NAR_SheetCells%(160, 32) = 5 And NAR_SheetCells%(192, 32) = 6 And NAR_SheetCells%(224, 32) = 7, "32 px: 5, 6 and 7 cells"
+NT_Assert NAR_SheetCells%(320, 64) = 5, "320x64: 5 cells of 64"
+NT_Assert NAR_SheetCells%(128, 32) = 4, "128x32: 4 cells (too few: the built-in face)"
+NT_Assert NAR_SheetCells%(512, 32) = NAR_MAX_CELLS And NAR_SheetCells%(300, 32) = NAR_MAX_CELLS, "past 8 cells: capped at 8"
+NT_Assert NAR_SheetCells%(250, 32) = 7, "a part cell at the right is ignored"
+NT_Assert NAR_SheetCells%(512, 0) = 0, "no height: no cells"
 
 Print ""
 Print "=== " + LTrim$(Str$(ntPassed + ntFailed)) + " tests: " + LTrim$(Str$(ntPassed)) + " passed, " + LTrim$(Str$(ntFailed)) + " failed ==="

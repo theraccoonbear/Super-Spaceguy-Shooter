@@ -1,11 +1,11 @@
 # The narrator sprite
 
-While the voice reads a crawl, a 64x64 face shows in the top right corner of the screen and its mouth follows the speech. The art is one PNG, `assets/narrator.png`. Replace that file and rebuild: no code changes are needed.
+While the voice reads a crawl, a small 32x32 face shows in the bottom right corner of the screen and its mouth follows the speech. The art is one PNG, `assets/narrator.png`. Replace that file and rebuild: no code changes are needed.
 
 ## The sheet
 
-- A horizontal strip of **64x64 cells**, left to right, with no gaps or borders: 64 px tall and 64 px wide per cell (8 cells = 512x64).
-- The game counts the cells from the width (width / 64). Extra cells past the eighth are ignored.
+- A horizontal strip of **32x32 cells**, left to right, with no gaps or borders: 32 px tall and 32 px wide per cell (8 cells = 256x32).
+- The cell size comes from the image height: cells are square, as wide as the image is tall, and the game counts them from the width (width / height). Extra cells past the eighth, and a part cell at the right, are ignored. 32 is the documented size; another square size (a 512x64 strip of 64x64 cells, say) also works and is drawn at that size, still in the bottom right corner.
 - **PNG with alpha.** Transparent pixels show the crawl behind the face. Partial alpha is fine. The face sits in a thin see-through panel frame (2 px larger than the cell on each side), so it does not need its own border.
 - Drawn 1:1, never scaled: paint it at the size it shows.
 - 32-bit colour, no palette limit.
@@ -23,7 +23,22 @@ While the voice reads a crawl, a 64x64 face shows in the top right corner of the
 
 **Missing optional cells.** Without cell 5, F and V use NARROW. Without cell 6, L uses NARROW and R uses ROUND. Without cell 7, the face never blinks. Because cells are counted from the left, a sheet can't have cell 7 without cells 5 and 6: give it all 8, or stop at 5, 6 or 7.
 
-**Too few cells.** With fewer than 5 cells (or an image under 64 px tall, or one that does not load), the game prints a warning, `NARRATOR WARNING: ...`, to the terminal it was started from (on Windows, with `--debug`), and draws a plain built-in face instead.
+**Too few cells.** With fewer than 5 cells (an image less than 5 times as wide as it is tall, or one that does not load), the game prints a warning, `NARRATOR WARNING: ...`, to the terminal it was started from (on Windows, with `--debug`), and draws a plain built-in 32x32 face instead.
+
+### Drawing mouths at 32 px
+
+- The mouth gets roughly a 12x10 px area. Each shape changes for only a frame or two, so it reads by its outline, not its detail.
+- Give every mouth cell a different silhouette, and keep everything else (head, eyes, outline) identical across cells so only the mouth moves:
+  - CLOSED: a short, thick bar, lips pressed;
+  - NARROW: a wide, low slot (3 to 4 px tall);
+  - OPEN: the tallest shape (8 to 10 px);
+  - ROUND: a small ring, narrower than the others;
+  - FV: teeth over a thick lower lip, no dark gap below;
+  - L: open, with the tongue raised to the teeth;
+  - IDLE and BLINK: a 1 px line.
+- Use one or two strong colours for the mouth against a dark face. Teeth and tongue as single rows or small blocks read better than shading.
+- Keep the mouth in the same place in every cell; a jump between cells looks like the head moving.
+- Check it at 1:1 in the game, not zoomed in an editor.
 
 ### Every synth sound
 
@@ -43,7 +58,7 @@ The voice is a phoneme synthesizer with 40 sounds (`src/audio/speech.bas`, ARPAb
 - It fades in over 10 frames when the voice starts and stays while the crawl is read, through the short gaps between paragraphs. About 1.5 seconds after the voice stops, it fades out.
 - With narration off in the settings, or on a crawl that is never narrated (the credits), it doesn't show.
 - The mouth follows the game's speech clock, so a held fast-forward makes it move faster with the voice.
-- Its position is 252,4 to 315,67, over the band where the crawl text fades out at the top. Each paragraph starts speaking as it enters at the bottom, so the text under the face has mostly been read.
+- At 32x32 it sits at 284,204 to 315,235, 4 px in from the right and bottom edges, in a panel frame 2 px larger on each side. The crawl text is centred and at most 34 characters (272 px) wide, ending at x 295: the face covers the last 1.5 characters of a full-width line and none of a line under 32 characters. It is drawn over the bottom fade band, so the band does not dim it.
 
 ## Dropping in a new sheet
 

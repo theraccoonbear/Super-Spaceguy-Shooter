@@ -13,4 +13,4 @@ A new file needs an `$EMBED` line in `sss.bas` and a `CFG_Parse$` call next to t
 
 **Dock background:** `assets/dock_bg.png`, a 320x240 PNG (the game's resolution; other sizes are scaled to fit), embedded at build time. Replace the file and rebuild to change it. The list sits on a see-through panel over the right two-thirds.
 
-**Narrator face:** `assets/narrator.png`, a strip of 64x64 cells with alpha, embedded at build time. Replace the file and rebuild; the cell order and which sounds use which cell are in [narrator.md](narrator.md).
+**Narrator face:** `assets/narrator.png`, a strip of 32x32 cells with alpha (the cell size is the image height), embedded at build time. Replace the file and rebuild; the cell order and which sounds use which cell are in [narrator.md](narrator.md).

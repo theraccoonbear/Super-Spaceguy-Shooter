@@ -1,6 +1,8 @@
 ' make_narrator_placeholder.bas -- writes assets/narrator.png: the placeholder narrator sheet (#501).
-' A plain machine face (a monitor with LED eyes) in all 8 cells, one mouth shape per cell, in the
-' order docs/narrator.md gives: IDLE CLOSED NARROW OPEN ROUND FV L BLINK. Transparent around the head.
+' A plain machine face (a monitor with LED eyes) in all 8 cells of 32x32, one mouth shape per cell, in
+' the order docs/narrator.md gives: IDLE CLOSED NARROW OPEN ROUND FV L BLINK. Transparent around the
+' head. At 32 px each mouth is a few blocky pixels, each with its own outline: a thin line, a thick
+' pressed bar, a low slot, a tall box, a ring, a bar with a lip below, a box with a raised tongue.
 ' The real art replaces the PNG; this only keeps the game showing something until then.
 ' Regenerate (from the repo root):
 '   tools/dev shell bash -c './tools/buildqb tools/make_narrator_placeholder.bas && builds/make_narrator_placeholder'
@@ -9,7 +11,7 @@ $Console:Only
 Option _Explicit
 '$INCLUDE:'../src/sys/failfast.bi'
 
-Const MNP_CELL = 64
+Const MNP_CELL = 32
 Const MNP_CELLS = 8
 
 Dim Shared mnpImg As Long
@@ -35,7 +37,7 @@ If mnpChk >= -1 Then Print "make_narrator_placeholder: could not read back " + m
 If _Width(mnpChk) <> MNP_CELL * MNP_CELLS Or _Height(mnpChk) <> MNP_CELL Then mnpBad = -1
 _Source mnpChk
 If _Alpha32(Point(0, 0)) <> 0 Then mnpBad = -1
-If _Alpha32(Point(8, 30)) <> 255 Then mnpBad = -1
+If _Alpha32(Point(3, 15)) <> 255 Then mnpBad = -1
 If mnpBad Then Print "make_narrator_placeholder: " + mnpOut + " did not read back as written" : System 1
 Print "make_narrator_placeholder: wrote " + mnpOut + " (" + LTrim$(Str$(MNP_CELLS)) + " cells of" + Str$(MNP_CELL) + "x" + LTrim$(Str$(MNP_CELL)) + ")"
 System 0
@@ -60,51 +62,48 @@ Sub MNP_DrawCell (mcCell As Integer)
     mcTongue = _RGBA32(230, 90, 120, 255)
 
     ' antenna, head (corners cut), screen
-    Line (mcX + 31, 0)-(mcX + 32, 1), _RGBA32(255, 70, 70, 255), BF
-    Line (mcX + 31, 2)-(mcX + 32, 4), _RGBA32(120, 140, 170, 255), BF
-    Line (mcX + 6, 5)-(mcX + 57, 60), _RGBA32(60, 74, 98, 255), BF
-    Line (mcX + 6, 5)-(mcX + 57, 60), _RGBA32(130, 150, 185, 255), B
-    PSet (mcX + 6, 5), _RGBA32(0, 0, 0, 0) : PSet (mcX + 57, 5), _RGBA32(0, 0, 0, 0)
-    PSet (mcX + 6, 60), _RGBA32(0, 0, 0, 0) : PSet (mcX + 57, 60), _RGBA32(0, 0, 0, 0)
-    Line (mcX + 10, 10)-(mcX + 53, 55), _RGBA32(6, 14, 28, 255), BF
-    Line (mcX + 10, 10)-(mcX + 53, 55), _RGBA32(0, 120, 170, 255), B
+    PSet (mcX + 15, 0), _RGBA32(255, 70, 70, 255) : PSet (mcX + 16, 0), _RGBA32(255, 70, 70, 255)
+    Line (mcX + 15, 1)-(mcX + 16, 2), _RGBA32(120, 140, 170, 255), BF
+    Line (mcX + 3, 3)-(mcX + 28, 30), _RGBA32(60, 74, 98, 255), BF
+    Line (mcX + 3, 3)-(mcX + 28, 30), _RGBA32(130, 150, 185, 255), B
+    PSet (mcX + 3, 3), _RGBA32(0, 0, 0, 0) : PSet (mcX + 28, 3), _RGBA32(0, 0, 0, 0)
+    PSet (mcX + 3, 30), _RGBA32(0, 0, 0, 0) : PSet (mcX + 28, 30), _RGBA32(0, 0, 0, 0)
+    Line (mcX + 5, 5)-(mcX + 26, 28), _RGBA32(6, 14, 28, 255), BF
 
     ' eyes: LED bars, a line when blinking
     If mcCell = 7 Then
-        Line (mcX + 17, 22)-(mcX + 25, 22), mcGlow
-        Line (mcX + 38, 22)-(mcX + 46, 22), mcGlow
+        Line (mcX + 8, 11)-(mcX + 12, 11), mcGlow
+        Line (mcX + 19, 11)-(mcX + 23, 11), mcGlow
     Else
-        Line (mcX + 17, 19)-(mcX + 25, 24), mcGlow, BF
-        Line (mcX + 38, 19)-(mcX + 46, 24), mcGlow, BF
+        Line (mcX + 8, 9)-(mcX + 12, 12), mcGlow, BF
+        Line (mcX + 19, 9)-(mcX + 23, 12), mcGlow, BF
     End If
 
     Select Case mcCell
         Case 0, 7 ' IDLE, BLINK: a thin neutral line
-            Line (mcX + 20, 41)-(mcX + 43, 42), mcGlow, BF
-        Case 1 ' CLOSED: lips pressed together, a short thick bar
-            Line (mcX + 22, 39)-(mcX + 41, 43), mcGlow, BF
-            Line (mcX + 22, 41)-(mcX + 41, 41), mcDark
-        Case 2 ' NARROW: a slot showing the teeth
-            Line (mcX + 18, 38)-(mcX + 45, 44), mcDark, BF
-            Line (mcX + 18, 38)-(mcX + 45, 44), mcGlow, B
-            Line (mcX + 19, 39)-(mcX + 44, 40), mcTeeth, BF
-        Case 3 ' OPEN: wide, teeth on top, tongue below
-            Line (mcX + 19, 34)-(mcX + 44, 51), mcDark, BF
-            Line (mcX + 19, 34)-(mcX + 44, 51), mcGlow, B
-            Line (mcX + 20, 35)-(mcX + 43, 36), mcTeeth, BF
-            Line (mcX + 24, 47)-(mcX + 39, 50), mcTongue, BF
-        Case 4 ' ROUND: a small "oo"
-            MNP_Ellipse mcX + 32, 42, 7, 7, mcGlow
-            MNP_Ellipse mcX + 32, 42, 5, 5, mcDark
-        Case 5 ' FV: upper teeth resting on the lower lip
-            Line (mcX + 19, 38)-(mcX + 44, 45), mcDark, BF
-            Line (mcX + 19, 38)-(mcX + 44, 38), mcGlow
-            Line (mcX + 20, 39)-(mcX + 43, 41), mcTeeth, BF
-            Line (mcX + 19, 42)-(mcX + 44, 45), mcGlow, BF
-        Case 6 ' L: open, the tongue tip up behind the teeth
-            Line (mcX + 19, 36)-(mcX + 44, 47), mcDark, BF
-            Line (mcX + 19, 36)-(mcX + 44, 47), mcGlow, B
-            Line (mcX + 20, 37)-(mcX + 43, 38), mcTeeth, BF
-            Line (mcX + 28, 39)-(mcX + 35, 46), mcTongue, BF
+            Line (mcX + 11, 21)-(mcX + 20, 21), mcGlow
+        Case 1 ' CLOSED: lips pressed together, a short thick bar with a dark seam
+            Line (mcX + 12, 20)-(mcX + 19, 22), mcGlow, BF
+            Line (mcX + 12, 21)-(mcX + 19, 21), mcDark
+        Case 2 ' NARROW: a wide low slot, the teeth across its top
+            Line (mcX + 9, 19)-(mcX + 22, 22), mcGlow, B
+            Line (mcX + 10, 20)-(mcX + 21, 20), mcTeeth
+            Line (mcX + 10, 21)-(mcX + 21, 21), mcDark
+        Case 3 ' OPEN: a tall box, teeth on top, tongue below
+            Line (mcX + 10, 16)-(mcX + 21, 26), mcDark, BF
+            Line (mcX + 10, 16)-(mcX + 21, 26), mcGlow, B
+            Line (mcX + 11, 17)-(mcX + 20, 17), mcTeeth
+            Line (mcX + 13, 23)-(mcX + 18, 25), mcTongue, BF
+        Case 4 ' ROUND: a small ring, the "oo"
+            MNP_Ellipse mcX + 16, 21, 4, 4, mcGlow
+            MNP_Ellipse mcX + 16, 21, 2, 2, mcDark
+        Case 5 ' FV: upper teeth resting on a thick lower lip
+            Line (mcX + 10, 19)-(mcX + 21, 20), mcTeeth, BF
+            Line (mcX + 10, 21)-(mcX + 21, 23), mcGlow, BF
+        Case 6 ' L: open, the tongue tip raised to the teeth
+            Line (mcX + 10, 17)-(mcX + 21, 25), mcDark, BF
+            Line (mcX + 10, 17)-(mcX + 21, 25), mcGlow, B
+            Line (mcX + 11, 18)-(mcX + 20, 18), mcTeeth
+            Line (mcX + 14, 19)-(mcX + 17, 24), mcTongue, BF
     End Select
 End Sub

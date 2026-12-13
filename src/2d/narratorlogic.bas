@@ -1,16 +1,16 @@
 ' narratorlogic.bas -- the narrator sprite's state: where it shows, its fade, and which cell (#501, #500)
 '
-' The narrator is a 64x64 face drawn over a screen while the voice speaks. This file knows nothing
+' The narrator is a small face (32x32 cells) drawn over a screen while the voice speaks. This file knows nothing
 ' about images or the speech engine: the caller hands NAR_Step whether the voice is speaking, and
 ' NAR_MouthOf% / NAR_CellFor% turn a phoneme ID (SPK_* in src/audio/speech.bas) into a sheet cell.
 ' src/2d/narrator.bas loads the sheet and draws. Tests drive this with plain numbers.
 '
-' The sheet (assets/narrator.png, see docs/narrator.md) is a strip of 64x64 cells, left to right:
+' The sheet (assets/narrator.png, see docs/narrator.md) is a strip of square cells, left to right:
 '   0 IDLE    not speaking                 4 ROUND   OW UW UH AO OY W
 '   1 CLOSED  M B P, silence inside speech 5 FV      F V            (optional: else NARROW)
 '   2 NARROW  most consonants, IY IH EY    6 L       L R            (optional: else L NARROW, R ROUND)
 '   3 OPEN    AA AE AH AY AW EH ER         7 BLINK   now and then while idle (optional: else never)
-' Cells 0-4 are required.
+' Cells 0-4 are required. The cell size is the sheet's height (32 documented); NAR_SheetCells% counts them.
 '
 ' Timing is the narrator's own frame counter (narFrame, from NAR_Show), never TIMER or an RNG_*
 ' stream, so render goldens and the determinism check see the same picture every run.
@@ -21,10 +21,14 @@
 ' NAR_Alpha%           0..255 opacity for this frame (0 = draw nothing)
 ' NAR_MouthOf%(ph, n)  the cell for phoneme ph on a sheet of n cells, fallbacks applied
 ' NAR_CellFor%(speaking, ph, n, frame)  the cell to draw: the mouth while speaking, else IDLE or BLINK
-' NAR_CtxX% / NAR_CtxY%(ctx)  top-left corner of the cell in a context (the per-context position table)
+' NAR_SheetCells%(w, h)  usable cells on a w x h sheet: square cells of h px, at most NAR_MAX_CELLS
+' NAR_CtxX% / NAR_CtxY%(ctx, size)  top-left corner of a size x size cell in a context (the position table)
 ' Shared state is nar*
 
-Const NAR_CELL = 64          ' cell width and height in pixels
+Const NAR_CELL = 32          ' the documented cell size, and the built-in face's size when no sheet loads
+Const NAR_SCR_W = 320
+Const NAR_SCR_H = 240
+Const NAR_EDGE = 4           ' screen edge to cell: the 2 px panel frame plus a 2 px gap
 Const NAR_IDLE = 0
 Const NAR_CLOSED = 1
 Const NAR_NARROW = 2
@@ -50,20 +54,30 @@ Dim Shared narFadeLv As Integer   ' 0 (hidden) .. NAR_FADE (opaque)
 Dim Shared narTailLeft As Integer ' frames left before an idle narrator fades out
 Dim Shared narFrame As Long       ' frames since NAR_Show (idle blink timing)
 
-' Where the cell goes in each context. Crawl: top right, x 252-315, y 4-67, mostly in the 48 px top
-' fade band, over text that has already been spoken (each paragraph starts speaking as its first line
-' reaches the bottom of the screen, so a bottom corner would cover the lines being read). The top left
-' holds the --speech-dev readout and the bottom left the dev word overlay.
-Function NAR_CtxX% (ncxCtx As Integer)
+' Where a size x size cell goes in each context. Crawl: the bottom right corner, NAR_EDGE px in from
+' both edges (32 px: x 284-315, y 204-235). The centred text column ends at x 295, so the cell covers
+' the last 12 px (1.5 chars) of a full 34-char line; shorter lines (under 32 chars) clear it. The top
+' left holds the --speech-dev readout, the bottom left the dev word overlay, and the bottom centre the
+' fast-forward hint (x 83-236), all clear of it.
+Function NAR_CtxX% (ncxCtx As Integer, ncxSize As Integer)
     Select Case ncxCtx
-        Case NAR_CTX_CRAWL : NAR_CtxX% = 252
+        Case NAR_CTX_CRAWL : NAR_CtxX% = NAR_SCR_W - NAR_EDGE - ncxSize
     End Select
 End Function
 
-Function NAR_CtxY% (ncyCtx As Integer)
+Function NAR_CtxY% (ncyCtx As Integer, ncySize As Integer)
     Select Case ncyCtx
-        Case NAR_CTX_CRAWL : NAR_CtxY% = 4
+        Case NAR_CTX_CRAWL : NAR_CtxY% = NAR_SCR_H - NAR_EDGE - ncySize
     End Select
+End Function
+
+' Square cells as tall as the sheet, counted from the width and capped at NAR_MAX_CELLS.
+Function NAR_SheetCells% (nscW As Integer, nscH As Integer)
+    Dim nscN As Integer
+    If nscH < 1 Then Exit Function
+    nscN = nscW \ nscH
+    If nscN > NAR_MAX_CELLS Then nscN = NAR_MAX_CELLS
+    NAR_SheetCells% = nscN
 End Function
 
 Sub NAR_Show (nsCtx As Integer)
