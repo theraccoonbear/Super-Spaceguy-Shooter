@@ -58,6 +58,7 @@ $EMBED:'assets/config/economy.ini':'CFGECONOMY'
 $EMBED:'assets/config/upgrades.ini':'CFGUPGRADES'
 $EMBED:'assets/config/abilities.ini':'CFGABILITIES'
 $EMBED:'assets/config/powerups.ini':'CFGPOWERUPS'
+$EMBED:'assets/config/slingshot.ini':'CFGSLINGSHOT'
 $EMBED:'assets/config/waves.ini':'CFGWAVES'
 $EMBED:'assets/config/bosses.ini':'CFGBOSSES'
 $EMBED:'assets/config/thruster.ini':'CFGTHRUSTER'
@@ -165,6 +166,7 @@ cfgAbilities = CFG_Parse$(_EMBEDDED$("CFGABILITIES"))
 cfgPowerups  = CFG_Parse$(_EMBEDDED$("CFGPOWERUPS"))
 cfgWaves     = CFG_Parse$(_EMBEDDED$("CFGWAVES"))
 cfgBosses    = CFG_Parse$(_EMBEDDED$("CFGBOSSES"))
+cfgSlingshot = CFG_Parse$(_EMBEDDED$("CFGSLINGSHOT"))
 cfgThruster  = CFG_Parse$(_EMBEDDED$("CFGTHRUSTER"))
 THR_Load cfgThruster
 IF EAT_Load%(_EMBEDDED$("CFGENEMIES")) = 0 THEN GAME_Usage eatLoadErr
@@ -236,7 +238,7 @@ ELSEIF cliScene <> "" THEN
         ' code-started crawl (e.g. death_final): play it; the sequence then continues at the title
         CRAWL_Prep seqJumpCrawl$, scrH
         gameState = GS_CRAWL
-    ELSEIF cliSceneType = "playing" THEN
+    ELSEIF cliSceneType = "playing" OR cliSceneType = "slingshot" THEN
         GAME_ResetState
         levelNum = Val(Mid$(cliScene, Len(cliSceneType) + 1)) - 1  ' SEQ_Advance PLAY +1s to N
         IF levelNum < 0 THEN levelNum = 0

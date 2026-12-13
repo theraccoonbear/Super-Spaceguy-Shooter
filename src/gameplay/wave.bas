@@ -30,6 +30,8 @@ Sub WAVE_Spawn
     diffScale = diffTime / DIFF_RAMP_DURATION
     If diffScale > 1.0 Then diffScale = 1.0
 
+    If levelType = LEVEL_SLINGSHOT Then SLINGSHOT_Spawn : Exit Sub   ' the moon slingshot: its own debris, no enemies (#356)
+
     ' --- asteroid field level: pattern-based spawning, no enemies ---
     If levelType = LEVEL_ASTEROID Then
         Dim wvAstDur As Single

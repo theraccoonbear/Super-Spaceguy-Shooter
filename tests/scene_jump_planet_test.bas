@@ -39,7 +39,7 @@ Function SimPlayingN%(spN As Integer)
     ' Mirror GAME_ResetState
     gameState    = GS_TITLE
     score        = 0 : highScore = 0 : stageKillTarget = 0
-    levelNum     = 0 : levelType = 0 : bltActive = 0
+    levelNum     = 0 : levelType = 0 : bltActive = 0 : slgHeldLevel = 0
     settingNerf  = 0 : diffTime = 0 : diffScale = 0
     planetCurrent = PLANET_COUNT : planetNameIdx = PLANET_COUNT
     planetTimer  = 0 : boss.warnTimer = 0 : tt = 0
@@ -106,7 +106,7 @@ Print ""
 Print "--- --scene dockN ---"
 Dim sdN As Integer, sdAt As Integer
 For sdN = 1 To 5
-    gameState = GS_TITLE : levelNum = sdN : planetCurrent = sdN : planetNameIdx = sdN
+    gameState = GS_TITLE : levelNum = sdN : planetCurrent = sdN : planetNameIdx = sdN : slgHeldLevel = 0   ' GAME_ResetState clears the hold
     SEQ_Load _EMBEDDED$("SEQTXT")
     sdAt = SEQ_JumpToScene("dock" + LTrim$(Str$(sdN)))
     ST_Assert sdAt >= 0 And seqKind(sdAt) = SEQ_DOCK And seqLabel$(sdAt) = "level" + LTrim$(Str$(sdN)), "dock" + LTrim$(Str$(sdN)) + " lands on the level" + LTrim$(Str$(sdN)) + " DOCK task"

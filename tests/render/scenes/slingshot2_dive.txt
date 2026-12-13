@@ -1,0 +1,7 @@
+# Level 2 moon slingshot (#356), unsteered: the moon's pull drags the ship out of the pocket on the
+# moon side (red gates, PULLING INTO THE MOON), then the moon dive (--god: the stage restarts unhurt).
+#! group: gameplay
+#! seed: 1
+#! args: --god --no-telem --scene slingshot2
+#! shots: 600,700,760,790
+0 800 FIRE

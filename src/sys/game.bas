@@ -9,7 +9,7 @@
 Sub GAME_ResetState
     Dim grI As Integer
 
-    tutorialRun = 0
+    tutorialRun = 0 : slgHeldLevel = 0 : slgStartReq = 0
     DLV_Begin
     GAME_LoadTuning
     UPG_Reset
@@ -61,6 +61,7 @@ Sub GAME_LoadTuning
     If PUP_Load% = 0 Then GAME_Usage pupLoadErr
     If WVT_Load% = 0 Then GAME_Usage wvtLoadErr
     If BHP_Load% = 0 Then GAME_Usage bhpLoadErr
+    If SLG_Load% = 0 Then GAME_Usage slgLoadErr
 End Sub
 
 Sub GAME_NewGame

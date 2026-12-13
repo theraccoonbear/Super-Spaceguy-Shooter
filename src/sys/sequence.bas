@@ -11,7 +11,7 @@
 '     voice=0: scrolls at the normal crawl speed and is never narrated, whatever the narration setting
 '   EMPEROR mus=<cue>
 '   TITLE  mus=<cue>
-'   PLAY   type=combat|boss|asteroid  mus=<cue>  [trigger=<n>]
+'   PLAY   type=combat|boss|asteroid|slingshot  mus=<cue>  [trigger=<n>]
 '     trigger: enemy kills that end the combat phase (nerf: * NERF_FACTOR, at least 1)
 '   ARRIVE mus=<cue>
 '   DOCK   [mus=<cue>]   upgrade dock (src/state/dock.bas); none after the last stage
@@ -81,7 +81,7 @@ Dim Shared seqJumpCrawl$   ' set by SEQ_JumpToScene when --scene names a code-st
 ' SEQ_SceneList$ can only list these, so --help and the parser cannot drift apart.
 ' consent and username are started by sss.bas itself, not by the sequence.
 Const SEQ_TUTORIAL_LABEL = "tutorial"   ' the secret block GAME_StartTutorial enters
-Const SEQ_SCENE_TYPES =" crawl playing boss dock title emperor consent username tutorial "
+Const SEQ_SCENE_TYPES =" crawl playing slingshot boss dock title emperor consent username tutorial "
 
 ' The scene type of a --scene name: trailing digits stripped, lowercased; "crawl:" for crawl:<key>.
 Function SEQ_SceneType$(sstSpec As String)
@@ -503,6 +503,10 @@ Function SEQ_JumpToScene%(seqjSpec As String)
             seqjTaskKind    = SEQ_PLAY
             seqjPlaySub     = "playing"   ' matches combat or asteroid (not boss)
             seqjTargetLabel = "level" + LTrim$(Str$(seqjNum))
+        Case "slingshot"
+            seqjTaskKind    = SEQ_PLAY
+            seqjPlaySub     = "slingshot"
+            seqjTargetLabel = "level" + LTrim$(Str$(seqjNum))
         Case "boss"
             seqjTaskKind    = SEQ_PLAY
             seqjPlaySub     = "boss"
@@ -577,6 +581,7 @@ Function SEQ_SceneList$()
     Dim seqpCNums(0 To SEQ_MAX - 1) As Integer, seqpCCnt As Integer
     Dim seqpPNums(0 To SEQ_MAX - 1) As Integer, seqpPCnt As Integer
     Dim seqpBNums(0 To SEQ_MAX - 1) As Integer, seqpBCnt As Integer
+    Dim seqpSNums(0 To SEQ_MAX - 1) As Integer, seqpSCnt As Integer
     Dim seqpDNums(0 To SEQ_MAX - 1) As Integer, seqpDCnt As Integer
     Dim seqpHasTitle As Integer, seqpHasEmp As Integer
     Dim seqpJ As Integer, seqpTypes As String, seqpType As String
@@ -603,6 +608,8 @@ Function SEQ_SceneList$()
                             seqpPNums(seqpPCnt) = seqpN : seqpPCnt = seqpPCnt + 1
                         Case "boss"
                             seqpBNums(seqpBCnt) = seqpN : seqpBCnt = seqpBCnt + 1
+                        Case "slingshot"
+                            seqpSNums(seqpSCnt) = seqpN : seqpSCnt = seqpSCnt + 1
                     End Select
             End Select
         End If
@@ -619,6 +626,8 @@ Function SEQ_SceneList$()
                 If seqpCCnt > 0 Then seqpLine = seqpType + SEQ_FmtNums$(seqpCNums(), seqpCCnt, -1)
             Case "playing"
                 If seqpPCnt > 0 Then seqpLine = seqpType + SEQ_FmtNums$(seqpPNums(), seqpPCnt, -1)
+            Case "slingshot"
+                If seqpSCnt > 0 Then seqpLine = seqpType + SEQ_FmtNums$(seqpSNums(), seqpSCnt, 0)
             Case "boss"
                 If seqpBCnt > 0 Then seqpLine = seqpType + SEQ_FmtNums$(seqpBNums(), seqpBCnt, -1)
             Case "dock"
@@ -716,7 +725,8 @@ Sub SEQ_Advance()
             seqaMus  = SEQ_GetKV$(seqSval$(seqIdx), "mus")
             Select Case seqaType
                 Case "combat"
-                    levelNum  = levelNum + 1
+                    If slgHeldLevel = 0 Then levelNum = levelNum + 1
+                    slgHeldLevel = 0
                     levelType = LEVEL_COMBAT
                     bltActive = 0
                     seqaTrig  = Val(SEQ_GetKV$(seqSval$(seqIdx), "trigger"))
@@ -757,6 +767,24 @@ Sub SEQ_Advance()
                     bossCfgHp   = Val(SEQ_GetKV$(seqSval$(seqIdx), "hp"))     ' 0 = bosses.ini boss_hp_default
                     bossModel   = SEQ_GetKV$(seqSval$(seqIdx), "model")      ' bastion (none), hydra or orbiter
                     SEQ_SplitCSV UCase$(SEQ_GetKV$(seqSval$(seqIdx), "attack")), bossAttackList$(), bossAttackCnt
+                Case "slingshot"
+                    ' the level's first PLAY (#356): counts the level, so the combat PLAY after it doesn't
+                    levelNum       = levelNum + 1
+                    slgHeldLevel   = -1
+                    levelType      = LEVEL_SLINGSHOT
+                    stageKillTarget = 2147483647
+                    planetTimer    = 0
+                    planetBgR      = 3.0
+                    planetBgAlpha  = 245.0
+                    slgStartReq    = -1
+                    If diffTime < (levelNum - 1) * (DIFF_RAMP_DURATION / DIFF_STAGE_COUNT) Then
+                        diffTime = (levelNum - 1) * (DIFF_RAMP_DURATION / DIFF_STAGE_COUNT)
+                    End If
+                    diffScale = diffTime / DIFF_RAMP_DURATION
+                    If diffScale > 1.0 Then diffScale = 1.0
+                    MUS_SetCue seqaMus
+                    StarfieldReset player.px - CAM_OFFSET_X, CAM_OFFSET_Y, 0
+                    gameState = GS_PLAYING
                 Case "asteroid"
                     levelNum       = levelNum + 1
                     DBG_Print "[SEQ] PLAY asteroid fired: levelNum=" + Str$(levelNum) + " seqIdx=" + Str$(seqIdx)

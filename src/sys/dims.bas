@@ -80,6 +80,7 @@ CONST HIT_SCALE        = 1.5    ' enemy AABB scale factor for hit detection (vis
 CONST LEVEL_COMBAT   = 0
 CONST LEVEL_ASTEROID = 1
 CONST LEVEL_BOSS     = 2
+CONST LEVEL_SLINGSHOT = 3   ' the moon slingshot prototype (#356): src/gameplay/slingshot.bas, src/state/slingshot.bas
 
 ' --- camera ---
 CONST CAM_OFFSET_X  = 6.5
@@ -250,6 +251,8 @@ DIM SHARED thrusterScale AS SINGLE
 ' --- gameplay timers / misc ---
 DIM SHARED levelNum      AS INTEGER
 DIM SHARED levelType     AS INTEGER
+DIM SHARED slgStartReq   AS INTEGER   ' -1: SEQ_Advance entered a slingshot PLAY; its first frame sets the stage up (src/state/slingshot.bas)
+DIM SHARED slgHeldLevel  AS INTEGER   ' -1: the slingshot already counted this level, so the combat PLAY after it does not add 1 to levelNum
 DIM SHARED astParsecs        AS INTEGER                          ' parsec display total for the asteroid stage HUD gauge
 Const ASTFIELD_DURATION      = 120.0  ' tt-ticks to survive the asteroid stage (≈80s at 60fps)
 DIM SHARED astFieldStart AS SINGLE

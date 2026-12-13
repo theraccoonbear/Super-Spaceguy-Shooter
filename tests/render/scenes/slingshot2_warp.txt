@@ -1,0 +1,8 @@
+# Level 2 moon slingshot (#356), failing outward: the ship steers away from the moon, out of the
+# pocket (violet gates, the steer arrow, DRIFTING TO THE WORMHOLE), then the wormhole's swirl.
+#! group: gameplay
+#! seed: 1
+#! args: --god --no-telem --scene slingshot2
+#! shots: 100,200,260,300
+0 400 LEFT
+0 400 UP

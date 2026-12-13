@@ -113,9 +113,13 @@ Sub GS_PLAYING_Update ()
             PLAYER_Update held(E3D_KEY_UP) OR held(E3D_KEY_W), held(E3D_KEY_DOWN) OR held(E3D_KEY_S), held(E3D_KEY_LEFT) OR held(E3D_KEY_A), held(E3D_KEY_RIGHT) OR held(E3D_KEY_D)
 
             IF gameState = GS_PLAYING THEN
-                fuelLevel = fuelLevel - FUEL_DRAIN * dlvFFuelBurn
-                telemLegFuel = telemLegFuel + FUEL_DRAIN * dlvFFuelBurn : telemLegFrames = telemLegFrames + 1
-                IF isManeuver THEN fuelLevel = fuelLevel - FUEL_DRAIN_BOOST * dlvFFuelBurn : telemLegFuel = telemLegFuel + FUEL_DRAIN_BOOST * dlvFFuelBurn
+                IF levelType = LEVEL_SLINGSHOT THEN
+                    SLINGSHOT_Fuel
+                ELSE
+                    fuelLevel = fuelLevel - FUEL_DRAIN * dlvFFuelBurn
+                    telemLegFuel = telemLegFuel + FUEL_DRAIN * dlvFFuelBurn : telemLegFrames = telemLegFrames + 1
+                    IF isManeuver THEN fuelLevel = fuelLevel - FUEL_DRAIN_BOOST * dlvFFuelBurn : telemLegFuel = telemLegFuel + FUEL_DRAIN_BOOST * dlvFFuelBurn
+                END IF
                 IF fuelLevel <= 0 THEN
                     fuelLevel = 0
                     IF fuelStranded = 0 THEN TELEM_FuelExhausted
@@ -162,6 +166,7 @@ Sub GS_PLAYING_Update ()
                     IF gspAstNear = 0 THEN astForceTarget = -1
                 END IF
             END IF
+            IF levelType = LEVEL_SLINGSHOT AND gameState = GS_PLAYING THEN SLINGSHOT_Update
             IF tutorialRun = 0 THEN WAVE_Spawn
             IF cliPup <> "" THEN GAME_DevPups
 
@@ -255,12 +260,17 @@ Sub GS_PLAYING_Update ()
         cam.POS.y = player.py + camF.orbitR * SIN(camF.orbitPhi)
         cam.POS.z = player.pz + camF.orbitR * COS(camF.orbitPhi) * SIN(camF.orbitTheta)
     END IF
-    E3D_MatLookAt cam, viewMat
-    E3D_MatMul projMat, viewMat, vpMat
+    IF levelType = LEVEL_SLINGSHOT AND gameState = GS_PLAYING THEN
+        SLINGSHOT_Camera
+    ELSE
+        E3D_MatLookAt cam, viewMat
+        E3D_MatMul projMat, viewMat, vpMat
+    END IF
 
     _DEST backBuffer
     LINE (0, 0)-(scrW - 1, scrH - 1), _RGBA(0, 0, 5, 185), BF
     E3D_StarfieldDraw vpMat, scrW, scrH
+    IF levelType = LEVEL_SLINGSHOT THEN SLINGSHOT_DrawBack
     IF bltActive THEN
         Dim gspBltVpX As Single, gspBltVpY As Single, gspBltVpW As Single, gspBltFwd As Single
         gspBltFwd = cam.POS.x + 500.0
@@ -317,6 +327,7 @@ Sub GS_PLAYING_Update ()
     BENCH_Lap BENCH_PARTICLES
 
     COMBAT_OverlayDraw
+    IF levelType = LEVEL_SLINGSHOT THEN SLINGSHOT_DrawPocket
     GS_PLAYING_PupMarks
     ABL_Draw
 
@@ -324,6 +335,7 @@ Sub GS_PLAYING_Update ()
     FX_Draw vpMat, scrW, scrH
     BENCH_Lap BENCH_FX
     HUD_Draw
+    IF levelType = LEVEL_SLINGSHOT AND gameState = GS_PLAYING THEN SLINGSHOT_DrawHud
     BENCH_Lap BENCH_HUD
     TUT_Draw
     XPD_DevDraw

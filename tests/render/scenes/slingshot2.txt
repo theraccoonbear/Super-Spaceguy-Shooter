@@ -1,0 +1,8 @@
+# Level 2 moon slingshot (#356), under --nerf so it flies itself in 300 frames: the approach with the
+# moon off-centre and the pocket's gates (60), rounding the moon with the camera rolled and the moon
+# huge (190), the slingshot's FOV kick and star streaks (265).
+#! group: gameplay
+#! seed: 1
+#! args: --god --nerf --no-telem --scene slingshot2
+#! shots: 60,130,190,230,265
+0 300 FIRE

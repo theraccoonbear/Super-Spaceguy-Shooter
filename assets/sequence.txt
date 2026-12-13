@@ -14,7 +14,8 @@
 ;            tools/bake_speech_dict skips its text. Without it the crawl is narrated when narration is on.
 ; CARD   img=<image-key>  mus=<cue>   (EMPEROR is a backward-compat alias)
 ; TITLE  mus=<cue>
-; PLAY   type=combat|boss|asteroid  mus=<cue>  [trigger=<n>]
+; PLAY   type=combat|boss|asteroid|slingshot  mus=<cue>  [trigger=<n>]
+;   type=slingshot: the moon slingshot prototype (#356), tuned in assets/config/slingshot.ini; --scene slingshotN
 ;   type=boss: mus=cue1,cue2,cue3       -- comma list, one cue per boss phase (tickable)
 ;              speech=key1,key2,key3  -- comma list of gametext keys (empty entry = no speech)
 ;              seek=N -- boss bullet homing strength per frame (0=straight, 0.05=moderate curve)
@@ -51,6 +52,7 @@ level:1
 
 level:2
     CRAWL txt=stage2 mus=crawl
+    PLAY type=slingshot mus=lvl2
     PLAY type=combat mus=lvl2 trigger=18 roster=solo,vcol,arrow
     ARRIVE mus=planet
     DOCK mus=dock
