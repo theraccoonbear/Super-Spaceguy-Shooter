@@ -1,6 +1,6 @@
 ' slingshot.bas -- the gravitational slingshot around a moon (#356, prototype): pure logic
 '
-' The stage is a progress p from 0 to 1 over slg_secs. The pocket (the approach window) is a
+' The stage is a progress p from 0 to 1 over slg_secs. The Q Zone (the pocket in code: the approach window) is a
 ' circle in the ship's Y/Z plane whose centre and radius follow p; the moon pulls the ship toward
 ' its side; a gauge drains once the ship has been outside the pocket for slg_grace seconds. All
 ' tuning is assets/config/slingshot.ini. No rendering, no game objects, no RNG here, so tests

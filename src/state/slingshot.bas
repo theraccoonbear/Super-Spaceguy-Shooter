@@ -1040,7 +1040,7 @@ Sub SLINGSHOT_DrawHud
     If slgsLoops > 0 Then FONT_PrintCenteredAlpha fontPalette(5), backBuffer, "WORMHOLE LOOPS" + Str$(slgsLoops), 42, scrW, 200
 
     ' the gauge, bottom centre
-    FONT_PrintAlpha fontPalette(11), backBuffer, "ORBIT", scrW \ 2 - 50, scrH - 16, 255
+    FONT_PrintAlpha fontPalette(11), backBuffer, "Q ZONE", scrW \ 2 - 54, scrH - 16, 255
     sshFill = Int(slgGauge * 50)
     Line (scrW \ 2 + 4, scrH - 14)-(scrW \ 2 + 56, scrH - 5), _RGB(15, 20, 30), BF
     sshClr = SLINGSHOT_Clr&(255)
@@ -1052,7 +1052,7 @@ Sub SLINGSHOT_DrawHud
     If slgsPhase = SLGS_FLY And slgsInside = 0 And settingNerf = 0 Then
         sshA = 160 + Int(95 * Sin(tt * 16))
         If slgOutT <= slgGrace Then
-            FONT_PrintCenteredAlpha fontPalette(14), backBuffer, "HOLD THE WINDOW", scrH - 30, scrW, sshA
+            FONT_PrintCenteredAlpha fontPalette(14), backBuffer, "LEAVING THE Q ZONE", scrH - 30, scrW, sshA
         ElseIf SLG_Side!(player.py, player.pz, slgsP) > 0 Then
             FONT_PrintCenteredAlpha fontPalette(12), backBuffer, "PULLING INTO THE MOON", scrH - 30, scrW, sshA
         Else
