@@ -10,6 +10,9 @@
 ' moon (SLG_Bend!, SLG_PathAt), the moon's art-directed radius and limb gap, and the procedural
 ' moon (src/2d/planetgen.bas): the hash, a repeatable surface built in slices, the shading's fall
 ' from the light to the terminator, and a baked disc's clear outside and soft edge.
+' The atmospheric heating's curve (SLG_Heat!): none off the rounding, a shimmer building to its
+' peak at the closest pass, the moon-side boost, the cut at the release, and bad values rejected;
+' the moon's fade from the dark (SLG_MoonShow!) and the wormhole tendrils' ini checks.
 '
 ' Build: ./tools/buildqb tests/slingshot_test.bas
 ' Run:   builds/slingshot_test    (exit 0 = pass, exit 1 = any failure)
@@ -222,6 +225,66 @@ ST_Assert ST_Near%(SLG_MoonR!(1), 420, 0.01), "  420 as it falls behind"
 ST_Assert SLG_MoonR!(slgRoundA * 0.5) < 22 + (150 - 22) * 0.5, "  growing late in the approach (eased in)"
 ST_Assert ST_Near%(SLG_MoonLimb!(stMid), 86, 0.01) And ST_Near%(SLG_MoonLimb!(slgRoundB), 52, 0.01), "the limb 86 px off mid-rounding, 52 at its closest"
 ST_Assert SLG_MoonLimb!(1) > 250, "  and far off at the end"
+
+Print ""
+Print "--- atmospheric heating while skimming the limb ---"
+Dim stHeatMax As Single, stHeatAt As Single, stHeatPrev As Single, stRise As Integer, stQ As Single, stHv As Single
+ST_Assert SLG_Heat!(0.2, 0) = 0 And SLG_Heat!(slgRoundA, 0) = 0 And SLG_Heat!(0.95, 0) = 0, "none on the approach or after the rounding"
+ST_Assert SLG_Heat!(0.2, 50) = 0 And SLG_Heat!(0.95, 50) = 0, "  not even deep on the moon side"
+ST_Assert SLG_Heat!(slgRoundB, 0) = 0 And SLG_Heat!(slgRoundB, 50) = 0, "cut out at the SLINGSHOT! release"
+stQ = SLG_Heat!(slgRoundA + 0.002, 0)
+ST_Assert stQ > 0 And stQ < 0.2, "a faint shimmer as the rounding starts (" + LTrim$(Str$(stQ)) + ")"
+stHeatMax = 0 : stHeatAt = 0 : stHeatPrev = 0 : stRise = -1
+For stI = 1 To 399
+    stQ = slgRoundA + (slgRoundB - slgRoundA) * stI / 400
+    stHv = SLG_Heat!(stQ, 0)
+    If stHv > stHeatMax Then stHeatMax = stHv : stHeatAt = stQ
+    If stQ > stMid And stHv < stHeatPrev Then stRise = 0
+    stHeatPrev = stHv
+Next stI
+ST_Assert stHeatMax > 0.97 And stHeatAt > slgRoundB - 0.002, "peak at the closest pass, just before the release (" + LTrim$(Str$(stHeatMax)) + ")"
+ST_Assert stRise, "  building all through the second half of the rounding"
+ST_Assert SLG_Heat!(stMid, 0) < 0.5, "  still well below the peak mid-rounding"
+stR = SLG_PocketR!(stMid)
+ST_Assert ST_Near%(SLG_Heat!(stMid, stR), SLG_Heat!(stMid, 0) + 0.45, 0.0001), "drifting to the moon-side edge adds slg_heat_side"
+ST_Assert SLG_Heat!(stMid, stR * 0.5) > SLG_Heat!(stMid, 0) And SLG_Heat!(stMid, stR * 0.5) < SLG_Heat!(stMid, stR), "  in proportion on the way there"
+ST_Assert SLG_Heat!(stMid, stR * 3) = SLG_Heat!(stMid, stR), "  no more past the edge"
+ST_Assert SLG_Heat!(stMid, -stR) = SLG_Heat!(stMid, 0), "  and nothing for the outer side"
+ST_Assert SLG_Heat!(slgRoundB - 0.002, stR) <= 1, "never above 1"
+ST_Assert ST_LoadWith%("slg_heat_limb_near", "95") = 0, "rejects slg_heat_limb_near beyond slg_heat_limb_far"
+ST_Assert ST_LoadWith%("slg_heat_shimmer", "1.5") = 0, "rejects slg_heat_shimmer above 1"
+ST_Assert ST_LoadWith%("slg_heat_curve", "0") = 0, "rejects slg_heat_curve=0"
+ST_Assert ST_LoadWith%("slg_heat_side", "-0.1") = 0, "rejects a negative slg_heat_side"
+ST_Assert ST_LoadWith%("slg_heat_ease", "0") = 0, "rejects slg_heat_ease=0"
+ST_Assert ST_LoadWith%("slg_heat_glow", "300") = 0, "rejects a glow alpha above 255"
+ST_Assert ST_LoadWith%("slg_heat_core_g", "-1") = 0, "rejects a negative colour"
+ST_Assert ST_LoadWith%("slg_heat_bow_span", "200") = 0, "rejects a bow-shock span over 180"
+ST_Assert ST_LoadWith%("slg_spark_life", "0") = 0, "rejects slg_spark_life=0"
+cfgSlingshot = CFG_Parse$(_EMBEDDED$("CFGSLINGSHOT"))
+stOk = SLG_Load%
+ST_Assert stOk <> 0, "  and the real ini loads again"
+
+Print ""
+Print "--- the moon emerging from the dark, the wormhole's tendrils ---"
+ST_Assert SLG_MoonShow!(0) = 0 And SLG_MoonShow!(slgMoonFadeEnd) = 1 And SLG_MoonShow!(slgRoundA) = 1, "the moon: hidden at the start, fully shown by slg_moon_fade_end and through the rounding"
+stRise = -1 : stHeatPrev = 0
+For stI = 1 To 100
+    stHv = SLG_MoonShow!(slgMoonFadeEnd * stI / 100)
+    If stHv < stHeatPrev Or stHv - stHeatPrev > 0.03 Then stRise = 0
+    stHeatPrev = stHv
+Next stI
+ST_Assert stRise, "  easing in without a jump (at most 0.03 a step over 100 steps)"
+ST_Assert SLG_MoonShow!(slgMoonFadeEnd * 0.1) < 0.05, "  barely there early on"
+ST_Assert SLG_Secs!(0) * 60 * slgMoonFadeEnd > 300, "  over several seconds of a normal approach"
+ST_Assert ST_LoadWith%("slg_moon_fade_end", "0.5") = 0, "rejects a moon fade lasting into the rounding"
+ST_Assert ST_LoadWith%("slg_moon_fade_size", "0") = 0, "rejects slg_moon_fade_size=0"
+ST_Assert ST_LoadWith%("slg_moon_ready_frames", "0") = 0, "rejects slg_moon_ready_frames=0"
+ST_Assert ST_LoadWith%("slg_tendrils", "40") = 0, "rejects more than 32 tendrils"
+ST_Assert ST_LoadWith%("slg_tendril_reach_drift", "10") = 0, "rejects a drifting reach shorter than the calm one"
+ST_Assert ST_LoadWith%("slg_tendril_alpha_drift", "256") = 0, "rejects a tendril alpha above 255"
+cfgSlingshot = CFG_Parse$(_EMBEDDED$("CFGSLINGSHOT"))
+stOk = SLG_Load%
+ST_Assert stOk <> 0, "  and the real ini loads again"
 
 Print ""
 Print "--- the procedural moon (src/2d/planetgen.bas) ---"

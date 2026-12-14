@@ -25,6 +25,8 @@
 '                                  (SLG_PathStep p, s, h, x, lat, phi: one h-unit step of it from s)
 '   r = SLG_MoonR!(p)  l = SLG_MoonLimb!(p)   the moon's screen radius, and the gap in pixels from
 '                                  the view's vanishing point to its limb (negative: past it)
+'   h = SLG_Heat!(p, side)         0..1: atmospheric heating while skimming the limb (side: SLG_Side!)
+'   f = SLG_MoonShow!(p)           0..1: the moon emerging from the dark over the early approach
 ' Local variable prefix: slg*
 
 Const SLG_NONE = 0
@@ -51,6 +53,15 @@ Dim Shared slgRingCount As Integer, slgRingGap As Single, slgRingNear As Single,
 Dim Shared slgRingFade As Single, slgRingDots As Integer, slgBendR As Single, slgBendBase As Single
 Dim Shared slgWarpTint As Single, slgWarpTwist As Single, slgWarpArms As Integer, slgWarpStreaks As Integer
 Dim Shared slgWarnBand As Single, slgWarnTint As Single
+Dim Shared slgHeatShimmer As Single, slgHeatLimbFar As Single, slgHeatLimbNear As Single, slgHeatCurve As Single, slgHeatSide As Single
+Dim Shared slgHeatEase As Single, slgHeatFace As Single, slgHeatFlicker As Single
+Dim Shared slgHeatGlow As Single, slgHeatGlowR As Single, slgHeatGlowOfs As Single, slgHeatBow As Single, slgHeatBowR As Single, slgHeatBowSpan As Single
+Dim Shared slgHeatLimbGlow As Single, slgHeatLimbSpan As Single
+Dim Shared slgHeatHotR As Single, slgHeatHotG As Single, slgHeatHotB As Single, slgHeatCoreR As Single, slgHeatCoreG As Single, slgHeatCoreB As Single
+Dim Shared slgSparkRate As Single, slgSparkLen As Single, slgSparkLife As Single, slgSparkSpeed As Single
+Dim Shared slgMoonFadeEnd As Single, slgMoonFadeCurve As Single, slgMoonFadeSize As Single, slgMoonFadeDark As Single, slgMoonReadyFrames As Single
+Dim Shared slgTendrils As Integer, slgTendrilReach As Single, slgTendrilReachDrift As Single, slgTendrilAlpha As Single, slgTendrilAlphaDrift As Single
+Dim Shared slgTendrilSpread As Single, slgTendrilCurl As Single, slgTendrilSway As Single, slgTendrilDrift As Single
 Dim Shared slgGauge As Single, slgOutT As Single
 
 Function SLG_Num! (slgnKey As String)
@@ -125,6 +136,46 @@ Function SLG_Load%
     slgWarpStreaks = SLG_Num!("slg_warp_streaks")
     slgWarnBand = SLG_Num!("slg_warn_band")
     slgWarnTint = SLG_Num!("slg_warn_tint")
+    slgHeatShimmer = SLG_Num!("slg_heat_shimmer")
+    slgHeatLimbFar = SLG_Num!("slg_heat_limb_far")
+    slgHeatLimbNear = SLG_Num!("slg_heat_limb_near")
+    slgHeatCurve = SLG_Num!("slg_heat_curve")
+    slgHeatSide = SLG_Num!("slg_heat_side")
+    slgHeatEase = SLG_Num!("slg_heat_ease")
+    slgHeatFace = SLG_Num!("slg_heat_face")
+    slgHeatFlicker = SLG_Num!("slg_heat_flicker")
+    slgHeatGlow = SLG_Num!("slg_heat_glow")
+    slgHeatGlowR = SLG_Num!("slg_heat_glow_r")
+    slgHeatGlowOfs = SLG_Num!("slg_heat_glow_ofs")
+    slgHeatBow = SLG_Num!("slg_heat_bow")
+    slgHeatBowR = SLG_Num!("slg_heat_bow_r")
+    slgHeatBowSpan = SLG_Num!("slg_heat_bow_span") * _PI / 180
+    slgHeatLimbGlow = SLG_Num!("slg_heat_limb_glow")
+    slgHeatLimbSpan = SLG_Num!("slg_heat_limb_span")
+    slgHeatHotR = SLG_Num!("slg_heat_hot_r")
+    slgHeatHotG = SLG_Num!("slg_heat_hot_g")
+    slgHeatHotB = SLG_Num!("slg_heat_hot_b")
+    slgHeatCoreR = SLG_Num!("slg_heat_core_r")
+    slgHeatCoreG = SLG_Num!("slg_heat_core_g")
+    slgHeatCoreB = SLG_Num!("slg_heat_core_b")
+    slgSparkRate = SLG_Num!("slg_spark_rate")
+    slgSparkLen = SLG_Num!("slg_spark_len")
+    slgSparkLife = SLG_Num!("slg_spark_life")
+    slgSparkSpeed = SLG_Num!("slg_spark_speed")
+    slgMoonFadeEnd = SLG_Num!("slg_moon_fade_end")
+    slgMoonFadeCurve = SLG_Num!("slg_moon_fade_curve")
+    slgMoonFadeSize = SLG_Num!("slg_moon_fade_size")
+    slgMoonFadeDark = SLG_Num!("slg_moon_fade_dark")
+    slgMoonReadyFrames = SLG_Num!("slg_moon_ready_frames")
+    slgTendrils = SLG_Num!("slg_tendrils")
+    slgTendrilReach = SLG_Num!("slg_tendril_reach")
+    slgTendrilReachDrift = SLG_Num!("slg_tendril_reach_drift")
+    slgTendrilAlpha = SLG_Num!("slg_tendril_alpha")
+    slgTendrilAlphaDrift = SLG_Num!("slg_tendril_alpha_drift")
+    slgTendrilSpread = SLG_Num!("slg_tendril_spread") * _PI / 180
+    slgTendrilCurl = SLG_Num!("slg_tendril_curl")
+    slgTendrilSway = SLG_Num!("slg_tendril_sway")
+    slgTendrilDrift = SLG_Num!("slg_tendril_drift")
     If slgLoadErr <> "" Then Exit Function
     If slgSecs <= 0 Or slgNerfSecs <= 0 Or slgSpeed <= 0 Then slgLoadErr = "config/slingshot.ini needs slg_secs, slg_nerf_secs and slg_speed above 0" : Exit Function
     If slgRoundA <= 0 Or slgRoundB <= slgRoundA Or slgRoundB >= 1 Then slgLoadErr = "config/slingshot.ini needs 0 < slg_round_start < slg_round_end < 1" : Exit Function
@@ -138,7 +189,19 @@ Function SLG_Load%
     If slgBendR <= 0 Or slgBendBase < 0 Then slgLoadErr = "config/slingshot.ini: slg_bend_r above 0, slg_bend_base not negative" : Exit Function
     If slgMoonR0 <= 0 Or slgMoonR1 <= 0 Or slgMoonR2 <= 0 Or slgMoonR3 <= 0 Or slgMoonCraters < 0 Then slgLoadErr = "config/slingshot.ini: moon radii above 0, slg_moon_craters not negative" : Exit Function
     If slgWarpArms < 1 Or slgWarpStreaks < 0 Or slgWarpTint < 0 Or slgWarnBand <= 0 Or slgWarnTint < 0 Then slgLoadErr = "config/slingshot.ini: slg_warp_arms at least 1, slg_warn_band above 0, tints and streaks not negative" : Exit Function
+    If slgHeatShimmer < 0 Or slgHeatShimmer > 1 Or slgHeatLimbFar <= slgHeatLimbNear Or slgHeatCurve <= 0 Or slgHeatSide < 0 Then slgLoadErr = "config/slingshot.ini: slg_heat_shimmer 0..1, slg_heat_limb_far above slg_heat_limb_near, slg_heat_curve above 0, slg_heat_side not negative" : Exit Function
+    If slgHeatEase <= 0 Or slgHeatEase > 1 Or slgHeatFace < 0 Or slgHeatFace > 1 Or slgHeatFlicker < 0 Or slgHeatFlicker > 1 Then slgLoadErr = "config/slingshot.ini: slg_heat_ease above 0 up to 1, slg_heat_face and slg_heat_flicker 0..1" : Exit Function
+    If SLG_Byte%(slgHeatGlow) = 0 Or SLG_Byte%(slgHeatBow) = 0 Or SLG_Byte%(slgHeatLimbGlow) = 0 Or SLG_Byte%(slgHeatHotR) = 0 Or SLG_Byte%(slgHeatHotG) = 0 Or SLG_Byte%(slgHeatHotB) = 0 Or SLG_Byte%(slgHeatCoreR) = 0 Or SLG_Byte%(slgHeatCoreG) = 0 Or SLG_Byte%(slgHeatCoreB) = 0 Then slgLoadErr = "config/slingshot.ini: heat alphas and colours 0..255" : Exit Function
+    If slgHeatGlowR <= 0 Or slgHeatGlowOfs < 0 Or slgHeatBowR <= 0 Or slgHeatBowSpan <= 0 Or slgHeatBowSpan > _PI Or slgHeatLimbSpan <= 0 Then slgLoadErr = "config/slingshot.ini: slg_heat_glow_r, slg_heat_bow_r and slg_heat_limb_span above 0, slg_heat_glow_ofs not negative, slg_heat_bow_span 0..180" : Exit Function
+    If slgSparkRate < 0 Or slgSparkLen <= 0 Or slgSparkLife < 1 Or slgSparkSpeed <= 0 Then slgLoadErr = "config/slingshot.ini: slg_spark_rate not negative, slg_spark_len and slg_spark_speed above 0, slg_spark_life at least 1" : Exit Function
+    If slgMoonFadeEnd <= 0 Or slgMoonFadeEnd >= slgRoundA Or slgMoonFadeCurve <= 0 Or slgMoonFadeSize <= 0 Or slgMoonFadeSize > 1 Or slgMoonFadeDark < 0 Or slgMoonFadeDark > 1 Or slgMoonReadyFrames < 1 Then slgLoadErr = "config/slingshot.ini: 0 < slg_moon_fade_end < slg_round_start, slg_moon_fade_curve above 0, slg_moon_fade_size above 0 up to 1, slg_moon_fade_dark 0..1, slg_moon_ready_frames at least 1" : Exit Function
+    If slgTendrils < 0 Or slgTendrils > 32 Or slgTendrilReach <= 0 Or slgTendrilReachDrift < slgTendrilReach Or SLG_Byte%(slgTendrilAlpha) = 0 Or SLG_Byte%(slgTendrilAlphaDrift) = 0 Or slgTendrilSpread < 0 Or slgTendrilSpread > _PI(2) Or slgTendrilSway < 0 Or slgTendrilDrift < 0 Then slgLoadErr = "config/slingshot.ini: slg_tendrils 0..32, slg_tendril_reach above 0 and up to slg_tendril_reach_drift, tendril alphas 0..255, slg_tendril_spread 0..360, sway and drift not negative" : Exit Function
     SLG_Load% = -1
+End Function
+
+' -1 for a value 0..255 (an alpha or a colour channel)
+Function SLG_Byte% (slgyV As Single)
+    SLG_Byte% = (slgyV >= 0 And slgyV <= 255)
 End Function
 
 Function SLG_Secs! (slgsNerf As Integer)
@@ -325,4 +388,32 @@ End Function
 
 Function SLG_MoonLimb! (slglP As Single)
     SLG_MoonLimb! = SLG_Knots!(slglP, slgLimb0, slgLimb1, slgLimb2, slgLimb3, slgLimb4)
+End Function
+
+' Atmospheric heating, 0..1: how deep the ship is in the moon's thin exosphere. Nothing outside
+' the rounding, and nothing from its end (the SLINGSHOT! release). Inside it, a faint shimmer
+' (slg_heat_shimmer) building with the rounding's progress times the limb's closeness (the gap
+' from slg_heat_limb_far down to slg_heat_limb_near pixels), to 1 at the closest pass; plus
+' slg_heat_side at the pocket's moon-side edge and beyond (side: SLG_Side!, + = moon side).
+Function SLG_Heat! (slgtP As Single, slgtSide As Single)
+    Dim slgtU As Single, slgtK As Single, slgtH As Single, slgtS As Single
+    SLG_Heat! = 0
+    If slgtP <= slgRoundA Or slgtP >= slgRoundB Then Exit Function
+    slgtU = (slgtP - slgRoundA) / (slgRoundB - slgRoundA)
+    slgtK = (slgHeatLimbFar - SLG_MoonLimb!(slgtP)) / (slgHeatLimbFar - slgHeatLimbNear)
+    If slgtK < 0 Then slgtK = 0
+    If slgtK > 1 Then slgtK = 1
+    slgtH = slgHeatShimmer + (1 - slgHeatShimmer) * (slgtU * slgtK) ^ slgHeatCurve
+    slgtS = slgtSide / SLG_PocketR!(slgtP)
+    If slgtS < 0 Then slgtS = 0
+    If slgtS > 1 Then slgtS = 1
+    slgtH = slgtH + slgHeatSide * slgtS
+    If slgtH > 1 Then slgtH = 1
+    SLG_Heat! = slgtH
+End Function
+
+' How far the moon has emerged from the dark on the approach, 0..1: eased in from progress 0 to
+' slg_moon_fade_end (smoothstep ^ slg_moon_fade_curve), then fully shown.
+Function SLG_MoonShow! (slgfP As Single)
+    SLG_MoonShow! = SLG_Smooth!(0, slgMoonFadeEnd, slgfP) ^ slgMoonFadeCurve
 End Function

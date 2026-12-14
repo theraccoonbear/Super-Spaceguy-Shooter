@@ -2,9 +2,12 @@
 # fast-forwarded): the approach with the gates bending gently toward the small moon (130), the
 # rounding with the camera lifted and rolled, the gates curving around the moon's limb and
 # disappearing over it, the limb a horizon to the side (160, 190), the limb pressing close at the
-# end of the rounding (230, 250), the slingshot's FOV kick and star streaks (265).
+# end of the rounding (230, 250), the slingshot's FOV kick and star streaks (265). Atmospheric
+# heating while skimming the limb: a faint glow building (215, 230), the plasma glow, bow shock
+# and sparks at the closest pass (250, 252), cut at the SLINGSHOT! release (265). The wormhole's
+# tendrils curl in from the far edge throughout (30, 60, 130).
 #! group: gameplay
 #! seed: 1
 #! args: --god --nerf --no-telem --scene slingshot2
-#! shots: 60,130,160,190,230,250,265
+#! shots: 30,60,130,160,190,215,230,250,252,265
 0 300 FIRE

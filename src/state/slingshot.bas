@@ -10,9 +10,11 @@
 '   SLINGSHOT_Spawn      from WAVE_Spawn: sparse debris placed around the pocket
 '   SLINGSHOT_Camera     in place of the look-at: offsets, roll, FOV (cam.up and projMat stay untouched)
 '   SLINGSHOT_DrawBack   after the starfield, before the 3D scene: star sweep/streaks, the stars
-'                        pulled into the wormhole, the moon, the wormhole's edge pull, the gates
-'                        ahead and the ship-plane brackets (so the ship and debris draw over them)
-'   SLINGSHOT_DrawPocket after the scene: the steer arrow, clear of the ship
+'                        pulled into the wormhole, the moon, the wormhole's tendrils and edge pull, the gates
+'                        ahead and the ship-plane brackets (so the ship and debris draw over them);
+'                        while skimming the limb, the atmospheric heating's glow along the limb, and
+'                        the plasma glow and bow shock around the ship, under the gates
+'   SLINGSHOT_DrawPocket after the scene: the heat's sparks, then the steer arrow, clear of the ship
 '   SLINGSHOT_DrawHud    after the HUD: the gauge, phase, warnings, the wormhole and dive overlays
 ' Local variable prefix: ss*
 
@@ -22,6 +24,7 @@ Const SLGS_DIVE = 2
 Const SLGS_PATH_STEP = 2
 Const SLGS_PATH_MAX = 400
 Const SLGS_MOON_TURN = 1.9
+Const SLGS_WARP_ROWS = 30
 
 Dim Shared slgsFrame As Long, slgsTotal As Long, slgsP As Single
 Dim Shared slgsPhase As Integer, slgsT As Integer, slgsLoops As Integer, slgsShips As Integer
@@ -32,10 +35,17 @@ Dim Shared slgsPathN As Integer, slgsPathX(0 To SLGS_PATH_MAX) As Single, slgsPa
 Dim Shared slgsAstY(1 To MAX_ASTEROIDS) As Single, slgsAstZ(1 To MAX_ASTEROIDS) As Single
 ' the moon this frame (screen), and its fade-in once its surface (built a slice a frame) is ready
 Dim Shared slgsMoonX As Single, slgsMoonY As Single, slgsMoonR As Single, slgsMoonDX As Single, slgsMoonDY As Single
-Dim Shared slgsMoonFade As Single
+Dim Shared slgsMoonFade As Single, slgsMoonShow As Single, slgsTick As Long
 ' the wormhole's per-pixel swirl: phase (0..1023 of a turn) and weight for each screen pixel
 ReDim Shared slgsWPh(0) As Integer, slgsWW(0) As Integer
-Dim Shared slgsSin(0 To 1023) As Single, slgsWarpReady As Integer
+Dim Shared slgsSin(0 To 1023) As Single, slgsWarpReady As Integer, slgsWarpRow As Long
+' atmospheric heating: the heat shown (SLG_Heat!, eased) and the hot sparks streaking back, their
+' X ahead of the ship, Y/Z in the world, velocity, age and life in frames
+Const SLGS_SPARKS = 32
+Dim Shared slgsHeat As Single
+Dim Shared slgsSkX(1 To SLGS_SPARKS) As Single, slgsSkY(1 To SLGS_SPARKS) As Single, slgsSkZ(1 To SLGS_SPARKS) As Single
+Dim Shared slgsSkVX(1 To SLGS_SPARKS) As Single, slgsSkVY(1 To SLGS_SPARKS) As Single, slgsSkVZ(1 To SLGS_SPARKS) As Single
+Dim Shared slgsSkAge(1 To SLGS_SPARKS) As Integer, slgsSkLife(1 To SLGS_SPARKS) As Integer
 
 ' The stage's first frame after SEQ_Advance (slgStartReq) and every restart.
 Sub SLINGSHOT_Begin
@@ -44,7 +54,7 @@ Sub SLINGSHOT_Begin
     SLINGSHOT_Restart
     slgsPhase = SLGS_FLY
     If pgnStage = 0 Then PGN_Begin slgMoonSeed, slgMoonCraters, SLGS_MOON_TURN
-    If slgsWarpReady = 0 Then SLINGSHOT_WarpTables
+    SLINGSHOT_WarpTables
 End Sub
 
 ' Back to the stage start: progress 0, the ship on the pocket's first centre, a full gauge, no debris.
@@ -58,6 +68,7 @@ Sub SLINGSHOT_Restart
     camF.lagY = player.py : camF.lagZ = player.pz : camF.fwdY = 0 : camF.fwdZ = 0
     SLG_GaugeReset
     slgsInside = -1 : slgsWarnI = 0
+    SLINGSHOT_HeatOff
     For ssrI = 1 To MAX_ASTEROIDS : asteroids(ssrI).active = 0 : Next ssrI
     For ssrI = 1 To MAX_BULLETS : bullets(ssrI).active = 0 : Next ssrI
     SLINGSHOT_Path
@@ -110,9 +121,11 @@ Sub SLINGSHOT_Update
     Dim ssuG As Single, ssuO As Integer, ssuI As Integer, ssuK As Single, ssuSw As Single, ssuW As Single
 
     If slgStartReq Then slgStartReq = 0 : SLINGSHOT_Begin
-    ' the moon's surface, a slice a frame until it is ready; then the moon fades in over half a second
+    slgsTick = slgsTick + 1
+    ' the moon's surface, a slice a frame until it is ready; then it may show (slg_moon_ready_frames)
     If pgnStage > 0 And pgnReady = 0 Then ssuO = PGN_Step%
-    If pgnReady And slgsMoonFade < 1 Then slgsMoonFade = slgsMoonFade + 1 / 30
+    SLINGSHOT_WarpTables
+    If pgnReady And slgsMoonFade < 1 Then slgsMoonFade = slgsMoonFade + 1 / slgMoonReadyFrames
     If slgsMoonFade > 1 Then slgsMoonFade = 1
     ' a ship was lost here (the moon, or debris): this level type restarts the stage
     If shipLives <> slgsShips Then
@@ -197,6 +210,7 @@ Sub SLINGSHOT_Update
     End Select
 
     SLINGSHOT_Path
+    SLINGSHOT_Heat
     For ssuI = 1 To MAX_ASTEROIDS
         If asteroids(ssuI).active Then SLINGSHOT_BendRock ssuI
     Next ssuI
@@ -211,6 +225,216 @@ Sub SLINGSHOT_Success
     slgsPhase = SLGS_FLY
     SEQ_Advance
 End Sub
+
+' No heat and no sparks: off the rounding, at the release, and in the wormhole and the dive.
+Sub SLINGSHOT_HeatOff
+    Dim sshI As Integer
+    slgsHeat = 0
+    For sshI = 1 To SLGS_SPARKS : slgsSkLife(sshI) = 0 : Next sshI
+End Sub
+
+' One frame of atmospheric heating: the heat eases toward SLG_Heat! (cut at once when that is 0),
+' the sparks move and age, and now and then a burst of them peels off ahead of the ship on the moon
+' side. Every choice is a fixed hash of the frame, so it never touches an RNG stream.
+Sub SLINGSHOT_Heat
+    Dim sshT As Single, sshI As Integer, sshK As Integer, sshN As Integer, sshS As Long
+    Dim sshA As Single, sshM As Single, sshC As Single, sshSp As Single, sshVM As Single, sshVC As Single
+    If slgsPhase <> SLGS_FLY Then SLINGSHOT_HeatOff : Exit Sub
+    sshT = SLG_Heat!(slgsP, SLG_Side!(player.py, player.pz, slgsP))
+    If sshT <= 0 Then SLINGSHOT_HeatOff : Exit Sub
+    slgsHeat = slgsHeat + (sshT - slgsHeat) * slgHeatEase
+    For sshI = 1 To SLGS_SPARKS
+        If slgsSkLife(sshI) > 0 Then
+            slgsSkX(sshI) = slgsSkX(sshI) + slgsSkVX(sshI)
+            slgsSkY(sshI) = slgsSkY(sshI) + slgsSkVY(sshI)
+            slgsSkZ(sshI) = slgsSkZ(sshI) + slgsSkVZ(sshI)
+            slgsSkAge(sshI) = slgsSkAge(sshI) + 1
+            If slgsSkAge(sshI) >= slgsSkLife(sshI) Then slgsSkLife(sshI) = 0
+        End If
+    Next sshI
+    If PGN_Hash!(slgsFrame, 1, 1601) >= slgSparkRate / 60 * slgsHeat * slgsHeat Then Exit Sub
+    sshN = 1 + Int(PGN_Hash!(slgsFrame, 2, 1601) * (1 + 2 * slgsHeat))
+    For sshK = 1 To sshN
+        For sshI = 1 To SLGS_SPARKS
+            If slgsSkLife(sshI) = 0 Then Exit For
+        Next sshI
+        If sshI > SLGS_SPARKS Then Exit Sub
+        sshS = 16 + sshK * 8
+        sshA = 2 + 7 * PGN_Hash!(slgsFrame, sshS, 1601)
+        sshM = 0.4 + 1.4 * PGN_Hash!(slgsFrame, sshS + 1, 1601)
+        sshC = (PGN_Hash!(slgsFrame, sshS + 2, 1601) - 0.5) * 2.6
+        sshSp = slgSparkSpeed * (0.7 + 0.6 * PGN_Hash!(slgsFrame, sshS + 3, 1601))
+        sshVM = -(0.01 + 0.04 * PGN_Hash!(slgsFrame, sshS + 4, 1601))
+        sshVC = (PGN_Hash!(slgsFrame, sshS + 5, 1601) - 0.5) * 0.05
+        slgsSkX(sshI) = sshA
+        slgsSkY(sshI) = player.py + slgMoonY * sshM + slgMoonZ * sshC
+        slgsSkZ(sshI) = player.pz + slgMoonZ * sshM - slgMoonY * sshC
+        slgsSkVX(sshI) = -sshSp
+        slgsSkVY(sshI) = slgMoonY * sshVM + slgMoonZ * sshVC
+        slgsSkVZ(sshI) = slgMoonZ * sshVM - slgMoonY * sshVC
+        slgsSkAge(sshI) = 0
+        slgsSkLife(sshI) = 1 + Int(slgSparkLife * (0.6 + 0.4 * PGN_Hash!(slgsFrame, sshS + 6, 1601)))
+    Next sshK
+End Sub
+
+' The ship on screen and its leading side: a unit screen vector between the direction of travel
+' (toward the view's vanishing point) and the moon, slg_heat_face of the way to the moon.
+Sub SLINGSHOT_HeatLead (sslX As Single, sslY As Single, sslLX As Single, sslLY As Single, sslOk As Integer)
+    Dim sslAX As Single, sslAY As Single, sslOk2 As Integer, sslL As Single
+    COMBAT_Project player.px, player.py, player.pz, sslX, sslY, sslOk
+    COMBAT_Project player.px + 12, player.py, player.pz, sslAX, sslAY, sslOk2
+    sslLX = sslAX - sslX : sslLY = sslAY - sslY
+    sslL = Sqr(sslLX * sslLX + sslLY * sslLY)
+    If sslOk2 = 0 Or sslL < 0.01 Then sslLX = 0 : sslLY = -1 Else sslLX = sslLX / sslL : sslLY = sslLY / sslL
+    sslLX = sslLX * (1 - slgHeatFace) + slgsMoonDX * slgHeatFace
+    sslLY = sslLY * (1 - slgHeatFace) + slgsMoonDY * slgHeatFace
+    sslL = Sqr(sslLX * sslLX + sslLY * sslLY)
+    If sslL < 0.01 Then sslLX = 0 : sslLY = -1 Else sslLX = sslLX / sslL : sslLY = sslLY / sslL
+End Sub
+
+' This frame's flicker, 1 - slg_heat_flicker .. 1.
+Function SLINGSHOT_Flicker! (ssfK As Long)
+    SLINGSHOT_Flicker! = 1 - slgHeatFlicker * PGN_Hash!(slgsFrame, ssfK, 1777)
+End Function
+
+' A colour between the heat's orange (0) and its white core (1), at alpha a.
+Function SLINGSHOT_HeatClr& (sscT As Single, sscA As Single)
+    Dim sscAl As Long
+    sscAl = Int(sscA)
+    If sscAl < 0 Then sscAl = 0
+    If sscAl > 255 Then sscAl = 255
+    SLINGSHOT_HeatClr& = _RGBA32(slgHeatHotR + (slgHeatCoreR - slgHeatHotR) * sscT, slgHeatHotG + (slgHeatCoreG - slgHeatHotG) * sscT, slgHeatHotB + (slgHeatCoreB - slgHeatHotB) * sscT, sscAl)
+End Function
+
+' A faint glow along the moon's limb where the ship passes, before the gates (they stay on top).
+Sub SLINGSHOT_DrawLimbHeat
+    Dim sslX As Single, sslY As Single, sslLX As Single, sslLY As Single, sslOk As Integer
+    Dim sslJ As Integer, sslI As Integer, sslTh As Single, sslSp As Single, sslR As Single, sslPh As Single, sslW As Single
+    Dim sslX1 As Single, sslY1 As Single, sslX2 As Single, sslY2 As Single, sslA As Single
+    If slgsHeat < 0.01 Or slgsMoonShow <= 0 Or slgsMoonR < 20 Then Exit Sub
+    SLINGSHOT_HeatLead sslX, sslY, sslLX, sslLY, sslOk
+    If sslOk = 0 Then Exit Sub
+    sslTh = _Atan2(sslY - slgsMoonY, sslX - slgsMoonX)
+    sslSp = slgHeatLimbSpan / slgsMoonR / 2
+    sslA = slgHeatLimbGlow * slgsHeat * slgsMoonShow * SLINGSHOT_Flicker!(5)
+    For sslJ = 0 To 3
+        sslR = slgsMoonR + 0.5 + sslJ * 1.5
+        For sslI = 0 To 24
+            sslPh = (sslI / 12 - 1)
+            sslX2 = slgsMoonX + Cos(sslTh + sslPh * sslSp) * sslR
+            sslY2 = slgsMoonY + Sin(sslTh + sslPh * sslSp) * sslR
+            sslW = 1 - sslPh * sslPh
+            If sslI > 0 Then Line (sslX1, sslY1)-(sslX2, sslY2), SLINGSHOT_HeatClr&(0.6 - sslJ * 0.2, sslA * sslW * (1 - sslJ / 4))
+            sslX1 = sslX2 : sslY1 = sslY2
+        Next sslI
+    Next sslJ
+End Sub
+
+' The plasma glow behind the ship's leading side and the bow-shock arc ahead of it, before the
+' 3D scene (the ship covers them) and before the gates (the rings stay on top).
+Sub SLINGSHOT_DrawHeat
+    Dim sshX As Single, sshY As Single, sshLX As Single, sshLY As Single, sshOk As Integer
+    Dim sshJ As Integer, sshI As Integer, sshTh As Single, sshR As Single, sshPh As Single, sshRr As Single
+    Dim sshX1 As Single, sshY1 As Single, sshX2 As Single, sshY2 As Single, sshA As Single, sshW As Single
+    If slgsHeat < 0.01 Or gameState <> GS_PLAYING Or slgsPhase <> SLGS_FLY Then Exit Sub
+    SLINGSHOT_HeatLead sshX, sshY, sshLX, sshLY, sshOk
+    If sshOk = 0 Then Exit Sub
+    SLINGSHOT_HeatGlow sshX + sshLX * slgHeatGlowOfs, sshY + sshLY * slgHeatGlowOfs, slgHeatGlowR * (0.75 + 0.25 * slgsHeat), slgHeatGlow * slgsHeat * SLINGSHOT_Flicker!(3)
+    SLINGSHOT_HeatGlow sshX + sshLX * slgHeatGlowOfs * 2, sshY + sshLY * slgHeatGlowOfs * 2, slgHeatGlowR * 0.5, slgHeatGlow * slgsHeat * SLINGSHOT_Flicker!(6) * 0.8
+    sshTh = _Atan2(sshLY, sshLX)
+    sshR = slgHeatBowR * (0.85 + 0.15 * slgsHeat)
+    sshA = slgHeatBow * slgsHeat * SLINGSHOT_Flicker!(4)
+    For sshJ = -1 To 1
+        sshRr = sshR + sshJ
+        For sshI = 0 To 16
+            sshPh = sshI / 8 - 1
+            sshW = sshRr * (1 + 0.3 * sshPh * sshPh)
+            sshX2 = sshX + Cos(sshTh + sshPh * slgHeatBowSpan) * sshW
+            sshY2 = sshY + Sin(sshTh + sshPh * slgHeatBowSpan) * sshW
+            If sshI > 0 Then Line (sshX1, sshY1)-(sshX2, sshY2), SLINGSHOT_HeatClr&(0.5 - sshJ * 0.5, sshA * (1 - sshPh * sshPh) * (1 - 0.55 * Abs(sshJ)) * (0.7 + 0.3 * PGN_Hash!(slgsFrame, 40 + sshI + 20 * sshJ, 1777)))
+            sshX1 = sshX2 : sshY1 = sshY2
+        Next sshI
+    Next sshJ
+End Sub
+
+' The sparks: bright head, fading tail back along their motion, drawn after the scene (they are
+' fast and pass in front), gone before they reach the camera.
+Sub SLINGSHOT_DrawSparks
+    Dim ssdI As Integer, ssdJ As Integer, ssdHX As Single, ssdV As Single, ssdTX As Single, ssdTY As Single, ssdTZ As Single
+    Dim ssdX As Single, ssdY As Single, ssdX2 As Single, ssdY2 As Single, ssdOk As Integer, ssdOk2 As Integer
+    Dim ssdL As Single, ssdA As Single, ssdF As Single
+    If slgsHeat < 0.01 Then Exit Sub
+    For ssdI = 1 To SLGS_SPARKS
+        If slgsSkLife(ssdI) > 0 Then
+            ssdHX = player.px + slgsSkX(ssdI)
+            If ssdHX > cam.POS.x + 1 Then
+                ssdV = Sqr(slgsSkVX(ssdI) ^ 2 + slgsSkVY(ssdI) ^ 2 + slgsSkVZ(ssdI) ^ 2) + 0.0001
+                ssdTX = ssdHX - slgsSkVX(ssdI) / ssdV * slgSparkLen
+                ssdTY = slgsSkY(ssdI) - slgsSkVY(ssdI) / ssdV * slgSparkLen
+                ssdTZ = slgsSkZ(ssdI) - slgsSkVZ(ssdI) / ssdV * slgSparkLen
+                COMBAT_Project ssdHX, slgsSkY(ssdI), slgsSkZ(ssdI), ssdX, ssdY, ssdOk
+                COMBAT_Project ssdTX, ssdTY, ssdTZ, ssdX2, ssdY2, ssdOk2
+                If ssdOk And ssdOk2 Then
+                    ssdL = Sqr((ssdX2 - ssdX) ^ 2 + (ssdY2 - ssdY) ^ 2)
+                    If ssdL > 80 Then ssdX2 = ssdX + (ssdX2 - ssdX) * 80 / ssdL : ssdY2 = ssdY + (ssdY2 - ssdY) * 80 / ssdL
+                    ssdA = 255 * (1 - slgsSkAge(ssdI) / slgsSkLife(ssdI))
+                    If slgsSkAge(ssdI) < 2 Then ssdA = ssdA * (slgsSkAge(ssdI) + 1) / 3
+                    ' tail to head in three pieces, dim orange to white
+                    For ssdJ = 0 To 2
+                        ssdF = ssdJ / 3
+                        Line (ssdX2 + (ssdX - ssdX2) * ssdF, ssdY2 + (ssdY - ssdY2) * ssdF)-(ssdX2 + (ssdX - ssdX2) * (ssdF + 1 / 3), ssdY2 + (ssdY - ssdY2) * (ssdF + 1 / 3)), SLINGSHOT_HeatClr&(ssdJ / 2, ssdA * (0.2 + 0.4 * ssdJ))
+                    Next ssdJ
+                    PSet (ssdX, ssdY), SLINGSHOT_HeatClr&(1, ssdA)
+                    PSet (ssdX + 1, ssdY), SLINGSHOT_HeatClr&(1, ssdA * 0.6)
+                    PSet (ssdX, ssdY + 1), SLINGSHOT_HeatClr&(1, ssdA * 0.6)
+                End If
+            End If
+        End If
+    Next ssdI
+End Sub
+
+$Checking:Off
+' A soft additive disc at (x, y): orange at its edge, white-hot in the middle, peak alpha a.
+' Clipped to the screen, so this runs unchecked.
+Sub SLINGSHOT_HeatGlow (ssgX As Single, ssgY As Single, ssgR As Single, ssgA As Single)
+    Dim ssgM As _MEM, ssgPX As Long, ssgPY As Long, ssgX0 As Long, ssgX1 As Long, ssgY0 As Long, ssgY1 As Long, ssgW As Long
+    Dim ssgDX As Single, ssgDY As Single, ssgD2 As Single, ssgT As Single, ssgK As Single, ssgC As Single, ssgPix As _Unsigned Long
+    Dim ssgR2 As Single, ssgRd As Long, ssgGr As Long, ssgBl As Long, ssgOff As _Offset
+    If ssgA < 1 Or ssgR < 1 Then Exit Sub
+    ssgW = scrW
+    ssgX0 = Int(ssgX - ssgR) : ssgX1 = Int(ssgX + ssgR) : ssgY0 = Int(ssgY - ssgR) : ssgY1 = Int(ssgY + ssgR)
+    If ssgX0 < 0 Then ssgX0 = 0
+    If ssgY0 < 0 Then ssgY0 = 0
+    If ssgX1 > scrW - 1 Then ssgX1 = scrW - 1
+    If ssgY1 > scrH - 1 Then ssgY1 = scrH - 1
+    If ssgX1 < ssgX0 Or ssgY1 < ssgY0 Then Exit Sub
+    ssgR2 = ssgR * ssgR
+    ssgM = _MemImage(backBuffer)
+    For ssgPY = ssgY0 To ssgY1
+        ssgDY = ssgPY + 0.5 - ssgY
+        For ssgPX = ssgX0 To ssgX1
+            ssgDX = ssgPX + 0.5 - ssgX
+            ssgD2 = ssgDX * ssgDX + ssgDY * ssgDY
+            If ssgD2 < ssgR2 Then
+                ssgT = 1 - Sqr(ssgD2) / ssgR
+                ssgK = ssgA * ssgT * (0.4 + 0.6 * ssgT) / 255
+                ssgC = ssgT * ssgT
+                ssgOff = ssgM.OFFSET + (ssgPY * ssgW + ssgPX) * 4
+                _MemGet ssgM, ssgOff, ssgPix
+                ssgRd = _Red32(ssgPix) + Int((slgHeatHotR + (slgHeatCoreR - slgHeatHotR) * ssgC) * ssgK)
+                ssgGr = _Green32(ssgPix) + Int((slgHeatHotG + (slgHeatCoreG - slgHeatHotG) * ssgC) * ssgK)
+                ssgBl = _Blue32(ssgPix) + Int((slgHeatHotB + (slgHeatCoreB - slgHeatHotB) * ssgC) * ssgK)
+                If ssgRd > 255 Then ssgRd = 255
+                If ssgGr > 255 Then ssgGr = 255
+                If ssgBl > 255 Then ssgBl = 255
+                ssgPix = _RGB32(ssgRd, ssgGr, ssgBl)
+                _MemPut ssgM, ssgOff, ssgPix
+            End If
+        Next ssgPX
+    Next ssgPY
+    _MemFree ssgM
+End Sub
+$Checking:On
 
 ' The well's fuel model (slingshot.ini): coasting is cheap, steering costs. The wormhole and the
 ' dive burn nothing.
@@ -317,25 +541,35 @@ Sub SLINGSHOT_MoonAt
         ssmR = ssmR * (1 + 1.5 * ssmT)
         ssmL = ssmL - (ssmL + 150) * ssmT
     End If
+    slgsMoonShow = slgsMoonFade * SLG_MoonShow!(slgsP)
+    ssmR = ssmR * (slgMoonFadeSize + (1 - slgMoonFadeSize) * slgsMoonShow)
     slgsMoonR = ssmR
     slgsMoonX = ssmAX + slgsMoonDX * (ssmL + ssmR)
     slgsMoonY = ssmAY + slgsMoonDY * (ssmL + ssmR)
 End Sub
 
 ' The moon, drawn per pixel at the radius it is shown at (src/2d/planetgen.bas), only the part on
-' screen, fading in once its surface is ready.
+' screen, emerging from the dark over the approach (SLG_MoonShow!: brightness, opacity, size).
 Sub SLINGSHOT_DrawMoon
-    If slgsMoonFade <= 0 Or slgsMoonR < 1 Then Exit Sub
-    PGN_Render backBuffer, slgsMoonX, slgsMoonY, slgsMoonR, 0.9, 0.95, 1.0, slgsMoonFade, -1
+    Dim ssmB As Single
+    If slgsMoonShow <= 0 Or slgsMoonR < 1 Then Exit Sub
+    ssmB = slgMoonFadeDark + (1 - slgMoonFadeDark) * slgsMoonShow
+    PGN_Render backBuffer, slgsMoonX, slgsMoonY, slgsMoonR, 0.9 * ssmB, 0.95 * ssmB, 1.0 * ssmB, slgsMoonShow, -1
 End Sub
 
-' The wormhole's swirl, once: each pixel's spiral phase (arms around, twist out) and weight
-' (densest in the middle).
+' The wormhole's swirl: each pixel's spiral phase (arms around, twist out) and weight (densest in
+' the middle). Built SLGS_WARP_ROWS rows a call, one call a frame from the stage's first frame, so
+' no one frame pays for the whole screen; slgsWarpReady once it is done.
 Sub SLINGSHOT_WarpTables
-    Dim sswX As Long, sswY As Long, sswDX As Single, sswDY As Single, sswR As Single, sswPh As Single, sswI As Long
-    ReDim slgsWPh(0 To scrW * scrH - 1) As Integer, slgsWW(0 To scrW * scrH - 1) As Integer
-    For sswI = 0 To 1023 : slgsSin(sswI) = Sin(sswI * _PI(2) / 1024) : Next sswI
-    For sswY = 0 To scrH - 1
+    Dim sswX As Long, sswY As Long, sswDX As Single, sswDY As Single, sswR As Single, sswPh As Single, sswI As Long, sswY1 As Long
+    If slgsWarpReady Then Exit Sub
+    If slgsWarpRow = 0 Then
+        ReDim slgsWPh(0 To scrW * scrH - 1) As Integer, slgsWW(0 To scrW * scrH - 1) As Integer
+        For sswI = 0 To 1023 : slgsSin(sswI) = Sin(sswI * _PI(2) / 1024) : Next sswI
+    End If
+    sswY1 = slgsWarpRow + SLGS_WARP_ROWS - 1
+    If sswY1 > scrH - 1 Then sswY1 = scrH - 1
+    For sswY = slgsWarpRow To sswY1
         For sswX = 0 To scrW - 1
             sswDX = sswX + 0.5 - scrW / 2 : sswDY = sswY + 0.5 - scrH / 2
             sswR = Sqr(sswDX * sswDX + sswDY * sswDY) + 1
@@ -345,7 +579,8 @@ Sub SLINGSHOT_WarpTables
             slgsWW(sswI) = Int(255 * (0.3 + 0.7 / (1 + (sswR / 80) ^ 2)))
         Next sswX
     Next sswY
-    slgsWarpReady = -1
+    slgsWarpRow = sswY1 + 1
+    If slgsWarpRow >= scrH Then slgsWarpReady = -1
 End Sub
 
 ' How strongly the wormhole has the ship: up over the first half, held through the flash, gone by the end.
@@ -498,6 +733,49 @@ Sub SLINGSHOT_WarnPull
 End Sub
 $Checking:On
 
+' The wormhole's presence all through the stage: violet wisps curling in from just past the screen
+' edge on its side (away from the moon), swaying and rippling. Faint and short on target, longer and
+' brighter drifting out toward it (slgsWarnI); at the warp they reach in to the middle and wind with
+' the swirl. Under the gates, the ship and debris (drawn before them).
+Sub SLINGSHOT_DrawTendrils
+    Dim sstK As Integer, sstJ As Integer, sstI As Single, sstW As Single, sstExt As Single, sstCX As Single, sstCY As Single
+    Dim sstWX As Single, sstWY As Single, sstReach As Single, sstAl As Single, sstTh0 As Single, sstA As Single, sstLen As Single
+    Dim sstCurl As Single, sstPh As Single, sstS As Single, sstR As Single, sstTh As Single, sstE As Single
+    Dim sstX1 As Single, sstY1 As Single, sstX2 As Single, sstY2 As Single, sstC As Long
+    If gameState <> GS_PLAYING Or slgTendrils < 1 Then Exit Sub
+    sstI = slgsWarnI : sstW = 0
+    If slgsPhase = SLGS_WARP Then sstW = SLINGSHOT_WarpI!
+    If sstW > sstI Then sstI = sstW
+    sstWX = -slgsMoonDX : sstWY = -slgsMoonDY
+    sstExt = Abs(sstWX) * scrW / 2 + Abs(sstWY) * scrH / 2
+    sstCX = scrW / 2 + sstWX * (sstExt + 24) : sstCY = scrH / 2 + sstWY * (sstExt + 24)
+    sstCX = sstCX + (scrW / 2 - sstCX) * sstW : sstCY = sstCY + (scrH / 2 - sstCY) * sstW
+    sstReach = slgTendrilReach + (slgTendrilReachDrift - slgTendrilReach) * sstI + 24 + 160 * sstW
+    sstAl = slgTendrilAlpha + (slgTendrilAlphaDrift - slgTendrilAlpha) * sstI
+    sstTh0 = _Atan2(-sstWY, -sstWX)
+    For sstK = 1 To slgTendrils
+        sstA = sstTh0 + (PGN_Hash!(sstK, 1, 523) - 0.5) * slgTendrilSpread + 0.25 * Sin(slgsTick * slgTendrilSway + sstK * 1.7)
+        sstA = sstA + sstW * slgsT * 0.05
+        sstLen = sstReach * (0.6 + 0.4 * PGN_Hash!(sstK, 2, 523))
+        sstCurl = slgTendrilCurl * (0.6 + 0.8 * PGN_Hash!(sstK, 3, 523)) * (1 + 0.3 * Sin(slgsTick * slgTendrilDrift * 0.3 + sstK)) + sstW * slgWarpTwist
+        sstPh = slgsTick * slgTendrilDrift * (0.6 + 0.8 * PGN_Hash!(sstK, 4, 523)) + sstK * 2.3
+        For sstJ = 0 To 16
+            sstS = sstJ / 16
+            sstR = sstS * sstLen
+            sstTh = sstA + sstCurl * sstS * sstS + 0.22 * sstS * Sin(sstPh + sstS * 5)
+            sstX2 = sstCX + Cos(sstTh) * sstR : sstY2 = sstCY + Sin(sstTh) * sstR
+            If sstJ > 0 Then
+                sstE = 1 - sstS
+                If sstS < 0.25 Then sstE = sstE * sstS * 4
+                sstC = _RGBA32(170 + Int(60 * sstS), 90 + Int(80 * sstS), 255, Int(sstAl * sstE))
+                Line (sstX1, sstY1)-(sstX2, sstY2), sstC
+                If sstS < 0.6 Then Line (sstX1 + 1, sstY1)-(sstX2 + 1, sstY2), _RGBA32(150, 80, 240, Int(sstAl * sstE * 0.5))
+            End If
+            sstX1 = sstX2 : sstY1 = sstY2
+        Next sstJ
+    Next sstK
+End Sub
+
 Sub SLINGSHOT_DrawBack
     Dim ssbI As Integer, ssbX As Single, ssbY As Single, ssbX2 As Single, ssbY2 As Single, ssbOk As Integer, ssbOk2 As Integer
     Dim ssbL As Single, ssbW As Single
@@ -517,8 +795,11 @@ Sub SLINGSHOT_DrawBack
 
     SLINGSHOT_MoonAt
     SLINGSHOT_DrawMoon
+    SLINGSHOT_DrawLimbHeat
     If slgsPhase = SLGS_WARP Then SLINGSHOT_WarpStars SLINGSHOT_WarpI!
+    SLINGSHOT_DrawTendrils
     SLINGSHOT_WarnPull
+    SLINGSHOT_DrawHeat
     SLINGSHOT_DrawGates
 End Sub
 
@@ -617,8 +898,9 @@ Sub SLINGSHOT_DrawPocket
     Dim ssdK As Integer, ssdClr As Long, ssdTX As Single, ssdTY As Single, ssdOk As Integer, ssdOk2 As Integer
     Dim ssdPX As Single, ssdPY As Single, ssdLen As Single, ssdUX As Single, ssdUY As Single, ssdIn As Single
     If gameState <> GS_PLAYING Or slgsPhase = SLGS_WARP Then Exit Sub
-    If slgsInside Then Exit Sub
     _DEST backBuffer
+    SLINGSHOT_DrawSparks
+    If slgsInside Then Exit Sub
     COMBAT_Project player.px, player.py, player.pz, ssdPX, ssdPY, ssdOk
     ssdUX = SLG_PocketY!(slgsP) - player.py : ssdUY = SLG_PocketZ!(slgsP) - player.pz
     ssdLen = Sqr(ssdUX * ssdUX + ssdUY * ssdUY) + 0.0001
