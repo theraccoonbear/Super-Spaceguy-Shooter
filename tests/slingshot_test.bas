@@ -6,6 +6,10 @@
 ' model, --nerf, and whole stages flown frame by frame: a pilot who holds the pocket succeeds
 ' with several attempts' worth of fuel in a tank, one who steers outward is thrown into the
 ' wormhole, and an unsteered ship (out of fuel) is pulled into the moon, which ends a run of loops.
+' Then the look of it: --nerf flies the same world faster, the trajectory ahead bends toward the
+' moon (SLG_Bend!, SLG_PathAt), the moon's art-directed radius and limb gap, and the procedural
+' moon (src/2d/planetgen.bas): the hash, a repeatable surface built in slices, the shading's fall
+' from the light to the terminator, and a baked disc's clear outside and soft edge.
 '
 ' Build: ./tools/buildqb tests/slingshot_test.bas
 ' Run:   builds/slingshot_test    (exit 0 = pass, exit 1 = any failure)
@@ -17,6 +21,7 @@ $EMBED:'assets/config/slingshot.ini':'CFGSLINGSHOT'
 
 '$INCLUDE:'../src/sys/config.bas'
 '$INCLUDE:'../src/gameplay/slingshot.bas'
+'$INCLUDE:'../src/2d/planetgen.bas'
 
 Dim Shared stPassed As Integer, stFailed As Integer
 
@@ -102,6 +107,10 @@ ST_Assert ST_LoadWith%("slg_round_end", "0.3") = 0, "rejects round_end before ro
 ST_Assert ST_LoadWith%("slg_drain", "0") = 0, "rejects slg_drain=0"
 ST_Assert ST_LoadWith%("slg_grav_base", "-1") = 0, "rejects negative gravity"
 ST_Assert ST_LoadWith%("slg_crash_depth", "0") = 0, "rejects slg_crash_depth=0"
+ST_Assert ST_LoadWith%("slg_ring_count", "0") = 0, "rejects slg_ring_count=0"
+ST_Assert ST_LoadWith%("slg_bend_r", "0") = 0, "rejects slg_bend_r=0"
+ST_Assert ST_LoadWith%("slg_moon_r_peak", "0") = 0, "rejects a moon radius of 0"
+ST_Assert ST_LoadWith%("slg_warp_arms", "0") = 0, "rejects slg_warp_arms=0"
 cfgSlingshot = CFG_Parse$(Left$(_EMBEDDED$("CFGSLINGSHOT"), InStr(_EMBEDDED$("CFGSLINGSHOT"), "slg_warp_frames") - 1))
 stOk = SLG_Load%
 ST_Assert stOk = 0 And InStr(slgLoadErr, "has no slg_warp_frames") > 0, "a missing key is named"
@@ -175,6 +184,91 @@ Print "--- fuel ---"
 ST_Assert ST_Near%(SLG_FuelBurn!(0), 0.003, 0.00001), "coasting: 0.003 a frame (open flight 0.0185)"
 ST_Assert ST_Near%(SLG_FuelBurn!(-1), 0.013, 0.00001), "steering: 0.013 a frame"
 
+Print ""
+Print "--- the world under --nerf ---"
+ST_Assert ST_Near%(SLG_WorldLen!, 0.6 * 36 * 60, 0.01), "the stage is 1296 world units"
+ST_Assert ST_Near%(SLG_Speed!(0), 0.6, 0.0001), "0.6 a frame"
+ST_Assert ST_Near%(SLG_Speed!(-1) * 300, SLG_WorldLen!, 0.05), "--nerf: the same world in 300 frames"
+
+Print ""
+Print "--- the trajectory bends toward the moon ---"
+Dim stX As Single, stL As Single, stF As Single, stX2 As Single, stL2 As Single, stF2 As Single, stK As Single, stMid As Single
+stMid = (slgRoundA + slgRoundB) / 2
+ST_Assert SLG_Bend!(0) = 0 And SLG_Bend!(1) = 0, "straight at the start and the end"
+stK = SLG_Bend!(stMid)
+ST_Assert ST_Near%(stK, (0.25 + 1) / 140, 0.00001), "hardest mid-rounding: (0.25 + 1) / slg_bend_r"
+ST_Assert SLG_Bend!(0.2) > 0 And SLG_Bend!(0.2) < stK * 0.25, "a little on the approach"
+SLG_PathAt stMid, 0, stX, stL, stF
+ST_Assert stX = 0 And stL = 0 And stF = 0, "0 ahead is the ship"
+SLG_PathAt stMid, 10, stX, stL, stF
+ST_Assert ST_Near%(stL, stK * 100 / 2, 0.01) And ST_Near%(stF, stK * 10, 0.001), "10 ahead: lateral ~ k d^2 / 2, turned ~ k d"
+ST_Assert stX < 10 And stX > 9.9, "  and a little short of 10 along the heading"
+SLG_PathAt stMid, 150, stX, stL, stF
+SLG_PathAt stMid, 151, stX2, stL2, stF2
+ST_Assert stL > 30 And stL2 > stL And stF2 > stF, "150 ahead the bend is plain (" + LTrim$(Str$(Int(stL))) + " units toward the moon) and still growing"
+ST_Assert ST_Near%(Sqr(stX * stX + stL * stL), 150, 15), "  the chord stays near the path length"
+stX = 0 : stL = 0 : stF = 0
+For stI = 0 To 74 : SLG_PathStep stMid, stI * 2, 2, stX, stL, stF : Next stI
+SLG_PathAt stMid, 150, stX2, stL2, stF2
+ST_Assert ST_Near%(stX, stX2, 0.001) And ST_Near%(stL, stL2, 0.001) And ST_Near%(stF, stF2, 0.0001), "  SLG_PathStep 2 units at a time walks the same path"
+SLG_PathAt 0, 150, stX, stL, stF
+ST_Assert stL < 1, "at the start the path ahead is all but straight"
+
+Print ""
+Print "--- the moon's screen path ---"
+ST_Assert ST_Near%(SLG_MoonR!(0), 22, 0.001) And ST_Near%(SLG_MoonR!(slgRoundA), 150, 0.01), "radius 22 far off, 150 at the rounding"
+ST_Assert ST_Near%(SLG_MoonR!(stMid), 620, 0.01) And ST_Near%(SLG_MoonR!(slgRoundB), 620, 0.01), "  620 (a horizon) from mid-rounding to its end"
+ST_Assert ST_Near%(SLG_MoonR!(1), 420, 0.01), "  420 as it falls behind"
+ST_Assert SLG_MoonR!(slgRoundA * 0.5) < 22 + (150 - 22) * 0.5, "  growing late in the approach (eased in)"
+ST_Assert ST_Near%(SLG_MoonLimb!(stMid), 86, 0.01) And ST_Near%(SLG_MoonLimb!(slgRoundB), 52, 0.01), "the limb 86 px off mid-rounding, 52 at its closest"
+ST_Assert SLG_MoonLimb!(1) > 250, "  and far off at the end"
+
+Print ""
+Print "--- the procedural moon (src/2d/planetgen.bas) ---"
+Dim stH As Single, stHMin As Single, stHMax As Single, stSame As Integer, stImg As Long, stM As _MEM, stPix As _Unsigned Long
+Dim stA1 As Single, stA2 As Single, stA3 As Single, stS1 As Single, stS2 As Single, stS3 As Single, stAMin As Single, stAMax As Single
+stHMin = 1 : stHMax = 0 : stSame = -1
+For stI = 1 To 2000
+    stH = PGN_Hash!(stI, stI * 7, 356)
+    If stH < stHMin Then stHMin = stH
+    If stH > stHMax Then stHMax = stH
+    If PGN_Hash!(stI, stI * 7, 356) <> stH Then stSame = 0
+Next stI
+ST_Assert stHMin >= 0 And stHMax < 1 And stHMin < 0.01 And stHMax > 0.99, "hash: 0 <= v < 1, spread over the range"
+ST_Assert stSame And PGN_Hash!(1, 2, 3) <> PGN_Hash!(2, 1, 3) And PGN_Hash!(1, 2, 3) <> PGN_Hash!(1, 2, 4), "  repeatable, and each input matters"
+PGN_Begin 356, 800, 1.9
+stI = 0
+Do While PGN_Step% = 0 : stI = stI + 1 : Loop
+ST_Assert stI > 40 And stI < 100, "the surface is built in" + Str$(stI + 1) + " slices"
+stA1 = PGN_Albedo!(1.0, 0.2) : stA2 = PGN_Albedo!(2.5, -0.4) : stA3 = PGN_Albedo!(4.0, 0.7)
+stAMin = 1 : stAMax = 0
+For stI = 0 To 199
+    stH = PGN_Albedo!(stI * 0.0314, (stI Mod 20) * 0.1 - 1)
+    If stH < stAMin Then stAMin = stH
+    If stH > stAMax Then stAMax = stH
+Next stI
+ST_Assert stAMin >= 0.05 And stAMax <= 1 And stAMax - stAMin > 0.2, "albedo 0.05..1 with maria and highlands (" + LTrim$(Str$(stAMin)) + ".." + LTrim$(Str$(stAMax)) + ")"
+PGN_Generate 356, 800, 1.9
+ST_Assert PGN_Albedo!(1.0, 0.2) = stA1 And PGN_Albedo!(2.5, -0.4) = stA2 And PGN_Albedo!(4.0, 0.7) = stA3, "the same seed gives the same moon, sliced or at once"
+PGN_Generate 357, 800, 1.9
+ST_Assert PGN_Albedo!(1.0, 0.2) <> stA1 Or PGN_Albedo!(2.5, -0.4) <> stA2, "another seed, another moon"
+PGN_Generate 356, 800, 1.9
+' along the great circle from the sub-light point to the terminator, the light falls steadily
+stS1 = PGN_Shade!(PGN_LX / Sqr(PGN_LX ^ 2 + PGN_LY ^ 2 + PGN_LZ ^ 2), PGN_LY / Sqr(PGN_LX ^ 2 + PGN_LY ^ 2 + PGN_LZ ^ 2), PGN_LZ / Sqr(PGN_LX ^ 2 + PGN_LY ^ 2 + PGN_LZ ^ 2), 0, 0, 0, 0)
+stS2 = PGN_Shade!(0, 0, 1, 0, 0, 0, 0)
+stS3 = PGN_Shade!(1, 0, 0, 0, 0, _Pi / 2, 0)
+ST_Assert ST_Near%(stS1, 1, 0.001) And stS2 < stS1 And stS2 > stS3, "shading: full facing the light, less at the centre, least on the far limb"
+ST_Assert ST_Near%(PGN_Shade!(-PGN_LX, -PGN_LY, -PGN_LZ, 0, 0, 0, 0), PGN_AMBIENT, 0.0001), "  the night side gets only the ambient"
+stImg = PGN_BakeDisc&(40, 1, 1, 1)
+stM = _MemImage(stImg)
+_MemGet stM, stM.OFFSET + (1 * 82 + 1) * 4, stPix
+ST_Assert _Alpha32(stPix) = 0, "a disc: clear outside"
+_MemGet stM, stM.OFFSET + (41 * 82 + 41) * 4, stPix
+ST_Assert _Alpha32(stPix) = 255 And _Red32(stPix) > 20, "  opaque and lit at the centre"
+_MemGet stM, stM.OFFSET + (41 * 82 + 1) * 4, stPix
+ST_Assert _Alpha32(stPix) > 0 And _Alpha32(stPix) < 255, "  a soft one-pixel edge"
+_MemFree stM
+_FreeImage stImg
 Print ""
 Print "--- whole stages, frame by frame ---"
 stO = ST_Fly%(1, 0)

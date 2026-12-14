@@ -11,6 +11,7 @@
 '$INCLUDE:'gameplay/wavetiming.bas'
 '$INCLUDE:'gameplay/bosshp.bas'
 '$INCLUDE:'gameplay/slingshot.bas'
+'$INCLUDE:'2d/planetgen.bas'
 '$INCLUDE:'2d/marquee.bas'
 '$INCLUDE:'state/pauselogic.bas'
 '$INCLUDE:'state/docklogic.bas'

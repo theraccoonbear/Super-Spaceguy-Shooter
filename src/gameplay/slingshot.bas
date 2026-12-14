@@ -17,6 +17,14 @@
 '   SLG_GaugeReset / SLG_GaugeStep inside, outDist, nerf     the gauge (slgGauge, slgOutT), one frame
 '   o = SLG_Outcome%(p, y, z, nerf)  SLG_NONE / SLG_DIVE / SLG_WORMHOLE / SLG_SUCCESS this frame
 '   f = SLG_FuelBurn!(steering)    fuel burnt this frame in the well
+'   w = SLG_WorldLen!              the stage's length in world units (the same under --nerf)
+'   v = SLG_Speed!(nerf)           world units a frame (--nerf: the same world, fast-forwarded)
+'   k = SLG_Bend!(p)               the trajectory's curvature toward the moon, radians per world unit
+'   SLG_PathAt p, d, x, lat, phi   the trajectory d units ahead of progress p, in the frame of the
+'                                  ship's heading at p: x ahead, lat toward the moon, phi its turn
+'                                  (SLG_PathStep p, s, h, x, lat, phi: one h-unit step of it from s)
+'   r = SLG_MoonR!(p)  l = SLG_MoonLimb!(p)   the moon's screen radius, and the gap in pixels from
+'                                  the view's vanishing point to its limb (negative: past it)
 ' Local variable prefix: slg*
 
 Const SLG_NONE = 0
@@ -34,9 +42,15 @@ Dim Shared slgGrace As Single, slgDrain As Single, slgDrainUnit As Single, slgRe
 Dim Shared slgGravBase As Single, slgGravRound As Single, slgFuelBase As Single, slgFuelSteer As Single
 Dim Shared slgDebrisSecs As Single, slgDebrisX As Single, slgDebrisRMin As Single, slgDebrisRMax As Single
 Dim Shared slgWarpFrames As Integer, slgDiveFrames As Integer
-Dim Shared slgCamRoll As Single, slgCamBank As Single, slgCamSwing As Single, slgCamLook As Single, slgFovKick As Single
+Dim Shared slgCamRoll As Single, slgCamBank As Single, slgCamSwing As Single, slgCamLook As Single, slgFovKick As Single, slgCamLift As Single
 Dim Shared slgStarSweep As Single, slgStarStreak As Single
-Dim Shared slgMoonR0 As Single, slgMoonR1 As Single, slgMoonR2 As Single
+Dim Shared slgMoonR0 As Single, slgMoonR1 As Single, slgMoonR2 As Single, slgMoonR3 As Single
+Dim Shared slgLimb0 As Single, slgLimb1 As Single, slgLimb2 As Single, slgLimb3 As Single, slgLimb4 As Single
+Dim Shared slgMoonSweep As Single, slgMoonSeed As Long, slgMoonCraters As Long
+Dim Shared slgRingCount As Integer, slgRingGap As Single, slgRingNear As Single, slgRingThin As Single
+Dim Shared slgRingFade As Single, slgRingDots As Integer, slgBendR As Single, slgBendBase As Single
+Dim Shared slgWarpTint As Single, slgWarpTwist As Single, slgWarpArms As Integer, slgWarpStreaks As Integer
+Dim Shared slgWarnBand As Single, slgWarnTint As Single
 Dim Shared slgGauge As Single, slgOutT As Single
 
 Function SLG_Num! (slgnKey As String)
@@ -80,6 +94,7 @@ Function SLG_Load%
     slgCamRoll = SLG_Num!("slg_cam_roll")
     slgCamBank = SLG_Num!("slg_cam_bank")
     slgCamSwing = SLG_Num!("slg_cam_swing")
+    slgCamLift = SLG_Num!("slg_cam_lift")
     slgCamLook = SLG_Num!("slg_cam_look")
     slgFovKick = SLG_Num!("slg_cam_fov_kick")
     slgStarSweep = SLG_Num!("slg_star_sweep")
@@ -87,6 +102,29 @@ Function SLG_Load%
     slgMoonR0 = SLG_Num!("slg_moon_r_far")
     slgMoonR1 = SLG_Num!("slg_moon_r_round")
     slgMoonR2 = SLG_Num!("slg_moon_r_peak")
+    slgMoonR3 = SLG_Num!("slg_moon_r_exit")
+    slgLimb0 = SLG_Num!("slg_limb_far")
+    slgLimb1 = SLG_Num!("slg_limb_round")
+    slgLimb2 = SLG_Num!("slg_limb_mid")
+    slgLimb3 = SLG_Num!("slg_limb_close")
+    slgLimb4 = SLG_Num!("slg_limb_exit")
+    slgMoonSweep = SLG_Num!("slg_moon_sweep") * _PI / 180
+    slgMoonSeed = SLG_Num!("slg_moon_seed")
+    slgMoonCraters = SLG_Num!("slg_moon_craters")
+    slgRingCount = SLG_Num!("slg_ring_count")
+    slgRingGap = SLG_Num!("slg_ring_gap")
+    slgRingNear = SLG_Num!("slg_ring_near")
+    slgRingThin = SLG_Num!("slg_ring_thin")
+    slgRingFade = SLG_Num!("slg_ring_fade")
+    slgRingDots = SLG_Num!("slg_ring_dots")
+    slgBendR = SLG_Num!("slg_bend_r")
+    slgBendBase = SLG_Num!("slg_bend_base")
+    slgWarpTint = SLG_Num!("slg_warp_tint")
+    slgWarpTwist = SLG_Num!("slg_warp_twist")
+    slgWarpArms = SLG_Num!("slg_warp_arms")
+    slgWarpStreaks = SLG_Num!("slg_warp_streaks")
+    slgWarnBand = SLG_Num!("slg_warn_band")
+    slgWarnTint = SLG_Num!("slg_warn_tint")
     If slgLoadErr <> "" Then Exit Function
     If slgSecs <= 0 Or slgNerfSecs <= 0 Or slgSpeed <= 0 Then slgLoadErr = "config/slingshot.ini needs slg_secs, slg_nerf_secs and slg_speed above 0" : Exit Function
     If slgRoundA <= 0 Or slgRoundB <= slgRoundA Or slgRoundB >= 1 Then slgLoadErr = "config/slingshot.ini needs 0 < slg_round_start < slg_round_end < 1" : Exit Function
@@ -96,6 +134,10 @@ Function SLG_Load%
     If slgGravBase < 0 Or slgGravRound < 0 Or slgFuelBase < 0 Or slgFuelSteer < 0 Then slgLoadErr = "config/slingshot.ini: gravity and fuel values can't be negative" : Exit Function
     If slgDebrisSecs <= 0 Or slgDebrisRMax < slgDebrisRMin Then slgLoadErr = "config/slingshot.ini: slg_debris_secs above 0, slg_debris_r_max >= slg_debris_r_min" : Exit Function
     If slgWarpFrames < 2 Or slgDiveFrames < 1 Then slgLoadErr = "config/slingshot.ini: slg_warp_frames at least 2, slg_dive_frames at least 1" : Exit Function
+    If slgRingCount < 1 Or slgRingCount > 64 Or slgRingGap <= 0 Or slgRingNear < 0 Or slgRingFade <= 0 Or slgRingDots < 0 Then slgLoadErr = "config/slingshot.ini: slg_ring_count 1..64, slg_ring_gap and slg_ring_fade above 0, slg_ring_near and slg_ring_dots not negative" : Exit Function
+    If slgBendR <= 0 Or slgBendBase < 0 Then slgLoadErr = "config/slingshot.ini: slg_bend_r above 0, slg_bend_base not negative" : Exit Function
+    If slgMoonR0 <= 0 Or slgMoonR1 <= 0 Or slgMoonR2 <= 0 Or slgMoonR3 <= 0 Or slgMoonCraters < 0 Then slgLoadErr = "config/slingshot.ini: moon radii above 0, slg_moon_craters not negative" : Exit Function
+    If slgWarpArms < 1 Or slgWarpStreaks < 0 Or slgWarpTint < 0 Or slgWarnBand <= 0 Or slgWarnTint < 0 Then slgLoadErr = "config/slingshot.ini: slg_warp_arms at least 1, slg_warn_band above 0, tints and streaks not negative" : Exit Function
     SLG_Load% = -1
 End Function
 
@@ -218,4 +260,69 @@ End Function
 ' In the well the ship coasts: a small base burn, and steering thrust costs fuel.
 Function SLG_FuelBurn! (slgfSteer As Integer)
     If slgfSteer Then SLG_FuelBurn! = slgFuelBase + slgFuelSteer Else SLG_FuelBurn! = slgFuelBase
+End Function
+
+' The world under --nerf is the same length, flown faster: what is on screen at a given progress
+' (gates, the bend, debris) is the same in both.
+Function SLG_WorldLen!
+    SLG_WorldLen! = slgSpeed * slgSecs * 60
+End Function
+
+Function SLG_Speed! (slgvNerf As Integer)
+    SLG_Speed! = SLG_WorldLen! / (SLG_Secs!(slgvNerf) * 60)
+End Function
+
+' The moon's pull bends the trajectory toward it: a little over the approach, hardest through the
+' rounding (radius slg_bend_r), straight again after the slingshot.
+Function SLG_Bend! (slgbP As Single)
+    If slgbP <= 0 Or slgbP >= 1 Then SLG_Bend! = 0 : Exit Function
+    SLG_Bend! = (slgBendBase * SLG_Smooth!(0, slgRoundA, slgbP) * (1 - SLG_Smooth!(slgRoundB, 1, slgbP)) + SLG_Round!(slgbP)) / slgBendR
+End Function
+
+' One step of h world units along the trajectory from s units ahead of progress p (midpoint rule).
+Sub SLG_PathStep (slgaP As Single, slgaS As Single, slgaH As Single, slgaX As Single, slgaLat As Single, slgaPhi As Single)
+    Dim slgaK As Single, slgaM As Single
+    slgaK = SLG_Bend!(slgaP + (slgaS + slgaH * 0.5) / SLG_WorldLen!)
+    slgaM = slgaPhi + slgaK * slgaH * 0.5
+    slgaX = slgaX + Cos(slgaM) * slgaH
+    slgaLat = slgaLat + Sin(slgaM) * slgaH
+    slgaPhi = slgaPhi + slgaK * slgaH
+End Sub
+
+' Walks the curving trajectory from progress p for d world units in 2-unit steps.
+Sub SLG_PathAt (slgaP As Single, slgaD As Single, slgaX As Single, slgaLat As Single, slgaPhi As Single)
+    Dim slgaS As Single, slgaH As Single
+    slgaX = 0 : slgaLat = 0 : slgaPhi = 0 : slgaS = 0
+    Do While slgaS < slgaD
+        slgaH = slgaD - slgaS
+        If slgaH > 2 Then slgaH = 2
+        SLG_PathStep slgaP, slgaS, slgaH, slgaX, slgaLat, slgaPhi
+        slgaS = slgaS + slgaH
+    Loop
+End Sub
+
+' Five knots at 0, the start of the rounding, its middle, its end and 1: eased in up to the
+' first, smoothstep between the others.
+Function SLG_Knots! (slgkP As Single, slgkV0 As Single, slgkV1 As Single, slgkV2 As Single, slgkV3 As Single, slgkV4 As Single)
+    Dim slgkM As Single
+    slgkM = (slgRoundA + slgRoundB) / 2
+    If slgkP < slgRoundA Then
+        SLG_Knots! = slgkV0 + (slgkV1 - slgkV0) * (slgkP / slgRoundA) ^ 2
+    ElseIf slgkP < slgkM Then
+        SLG_Knots! = slgkV1 + (slgkV2 - slgkV1) * SLG_Smooth!(slgRoundA, slgkM, slgkP)
+    ElseIf slgkP < slgRoundB Then
+        SLG_Knots! = slgkV2 + (slgkV3 - slgkV2) * SLG_Smooth!(slgkM, slgRoundB, slgkP)
+    Else
+        SLG_Knots! = slgkV3 + (slgkV4 - slgkV3) * SLG_Smooth!(slgRoundB, 1, slgkP)
+    End If
+End Function
+
+' The moon grows on the approach and is a horizon through the rounding (peak radius held to its
+' end), then shrinks as it falls behind.
+Function SLG_MoonR! (slgmP As Single)
+    SLG_MoonR! = SLG_Knots!(slgmP, slgMoonR0, slgMoonR1, slgMoonR2, slgMoonR2, slgMoonR3)
+End Function
+
+Function SLG_MoonLimb! (slglP As Single)
+    SLG_MoonLimb! = SLG_Knots!(slglP, slgLimb0, slgLimb1, slgLimb2, slgLimb3, slgLimb4)
 End Function
