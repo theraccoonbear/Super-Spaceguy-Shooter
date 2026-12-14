@@ -12,7 +12,8 @@
 ' from the light to the terminator, and a baked disc's clear outside and soft edge.
 ' The atmospheric heating's curve (SLG_Heat!): none off the rounding, a shimmer building to its
 ' peak at the closest pass, the moon-side boost, the cut at the release, and bad values rejected;
-' the moon's fade from the dark (SLG_MoonShow!) and the wormhole tendrils' ini checks.
+' the moon's fade from the dark (SLG_MoonShow!) and the wormhole tendrils' ini checks; the play
+' layer's ghost prediction (SLG_Predict), debris crossings (SLG_CrossFrames!, SLG_Hits%) and switches.
 '
 ' Build: ./tools/buildqb tests/slingshot_test.bas
 ' Run:   builds/slingshot_test    (exit 0 = pass, exit 1 = any failure)
@@ -332,6 +333,49 @@ _MemGet stM, stM.OFFSET + (41 * 82 + 1) * 4, stPix
 ST_Assert _Alpha32(stPix) > 0 And _Alpha32(stPix) < 255, "  a soft one-pixel edge"
 _MemFree stM
 _FreeImage stImg
+Print ""
+Print "--- the play layer: ghosts and debris intercepts ---"
+Dim stGY As Single, stGZ As Single, stGY2 As Single, stGZ2 As Single, stLY As Single, stLZ As Single, stA As Single, stN As Long
+ST_Assert slgRollScenery = -1 And slgGhosts = -1 And slgIntercepts = -1, "the three play-layer switches are on in the shipped ini"
+SLG_Predict 0.3, 0, 0, 0.14, 1.5, -2, 0.1, 0.05, stGY, stGZ
+ST_Assert stGY = 1.5 And stGZ = -2, "ghost 0 frames on: where the ship is"
+' with the velocity alone: the difference from a ship at rest is the eased-off glide v (1-a) (1 - (1-a)^n) / a
+stA = 0.14 : stN = 40
+SLG_Predict 0.3, stN, 0, stA, 0, 0, 0.12, -0.06, stGY, stGZ
+SLG_Predict 0.3, stN, 0, stA, 0, 0, 0, 0, stGY2, stGZ2
+ST_Assert ST_Near%(stGY - stGY2, 0.12 * (1 - stA) * (1 - (1 - stA) ^ stN) / stA, 0.0005) And ST_Near%(stGZ - stGZ2, -0.06 * (1 - stA) * (1 - (1 - stA) ^ stN) / stA, 0.0005), "  the velocity eases off as the ship's does (" + LTrim$(Str$(stGY - stGY2)) + " units)"
+' at rest: exactly the moon's pull, frame by frame, the way the stage plays it
+stLY = 0 : stLZ = 0
+For stI = 1 To 90
+    stLY = stLY + SLG_Gravity!(0.5 + stI / (36 * 60)) * slgMoonY
+    stLZ = stLZ + SLG_Gravity!(0.5 + stI / (36 * 60)) * slgMoonZ
+Next stI
+SLG_Predict 0.5, 90, 0, stA, 0, 0, 0, 0, stGY, stGZ
+ST_Assert ST_Near%(stGY, stLY, 0.0001) And ST_Near%(stGZ, stLZ, 0.0001), "  at rest it drifts by the moon's pull (" + LTrim$(Str$(Sqr(stGY ^ 2 + stGZ ^ 2))) + " units in 1.5 s)"
+ST_Assert stGY * slgMoonY + stGZ * slgMoonZ > 0, "  toward the moon"
+SLG_Predict 0.5, 90, -1, stA, 0, 0, 0, 0, stGY2, stGZ2
+ST_Assert Sqr(stGY2 ^ 2 + stGZ2 ^ 2) > Sqr(stGY ^ 2 + stGZ ^ 2), "  --nerf: the same frames cover more of the stage, so the pull differs"
+SLG_Predict 0.99, 600, 0, stA, 0, 0, 0, 0, stGY, stGZ
+ST_Assert Sqr(stGY ^ 2 + stGZ ^ 2) < 1, "  past the end of the stage the pull stays the end's (released)"
+' an unsteered ship drifts out of the pocket in the rounding: the ghost at the gate shows it
+stY = SLG_PocketY!(0.55) : stZ = SLG_PocketZ!(0.55)
+SLG_Predict 0.55, 60, 0, stA, stY, stZ, 0, 0, stGY, stGZ
+ST_Assert SLG_Inside%(stGY, stGZ, 0.55 + 60 / (36 * 60)) = 0, "a ship coasting from the pocket centre mid-rounding is out of the gate a second on"
+ST_Assert ST_Near%(SLG_CrossFrames!(30, -0.6), 50, 0.0001), "debris 30 ahead closing at 0.6 a frame crosses in 50 frames"
+ST_Assert SLG_CrossFrames!(-1, -0.6) = -1 And SLG_CrossFrames!(30, 0) = -1 And SLG_CrossFrames!(30, 0.2) = -1, "  never, if it has passed or is not closing"
+ST_Assert SLG_Hits%(1, 1, 1.5, 2, 1.2) And SLG_Hits%(1, 1, 2, 2, 1.2) = 0, "a crossing within range hits, one further off misses"
+ST_Assert SLG_Hits%(0, 0, 1.8, 0, 1.8), "  the edge of the range counts"
+ST_Assert ST_LoadWith%("slg_ghosts", "2") = 0, "rejects a switch that is not 0 or 1"
+ST_Assert ST_LoadWith%("slg_ghost_count", "0") = 0, "rejects slg_ghost_count=0"
+ST_Assert ST_LoadWith%("slg_roll_moon", "1.5") = 0, "rejects slg_roll_moon above 1"
+ST_Assert ST_LoadWith%("slg_intercept_r_far", "0.5") = 0, "rejects an intercept ring growing as it closes"
+ST_Assert ST_LoadWith%("slg_intercept_secs", "0") = 0, "rejects slg_intercept_secs=0"
+stOk = ST_LoadWith%("slg_roll_scenery_only", "0")
+ST_Assert stOk <> 0 And slgRollScenery = 0, "every switch can be turned off"
+cfgSlingshot = CFG_Parse$(_EMBEDDED$("CFGSLINGSHOT"))
+stOk = SLG_Load%
+ST_Assert stOk <> 0, "  and the real ini loads again"
+
 Print ""
 Print "--- whole stages, frame by frame ---"
 stO = ST_Fly%(1, 0)

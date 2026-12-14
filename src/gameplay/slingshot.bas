@@ -27,6 +27,8 @@
 '                                  the view's vanishing point to its limb (negative: past it)
 '   h = SLG_Heat!(p, side)         0..1: atmospheric heating while skimming the limb (side: SLG_Side!)
 '   f = SLG_MoonShow!(p)           0..1: the moon emerging from the dark over the early approach
+'   SLG_Predict p, n, nerf, accel, y, z, vy, vz, oy, oz   the ship n frames on with no input (ghosts)
+'   t = SLG_CrossFrames!(dx, vx)  k = SLG_Hits%(ay, az, sy, sz, r)   debris crossing the ship's plane
 ' Local variable prefix: slg*
 
 Const SLG_NONE = 0
@@ -62,6 +64,9 @@ Dim Shared slgSparkRate As Single, slgSparkLen As Single, slgSparkLife As Single
 Dim Shared slgMoonFadeEnd As Single, slgMoonFadeCurve As Single, slgMoonFadeSize As Single, slgMoonFadeDark As Single, slgMoonReadyFrames As Single
 Dim Shared slgTendrils As Integer, slgTendrilReach As Single, slgTendrilReachDrift As Single, slgTendrilAlpha As Single, slgTendrilAlphaDrift As Single
 Dim Shared slgTendrilSpread As Single, slgTendrilCurl As Single, slgTendrilSway As Single, slgTendrilDrift As Single
+Dim Shared slgRollScenery As Integer, slgRollMoon As Single
+Dim Shared slgGhosts As Integer, slgGhostCount As Integer, slgGhostAlpha As Single, slgGhostSize As Single
+Dim Shared slgIntercepts As Integer, slgInterceptSecs As Single, slgInterceptHit As Single, slgInterceptRFar As Single, slgInterceptRNear As Single
 Dim Shared slgGauge As Single, slgOutT As Single
 
 Function SLG_Num! (slgnKey As String)
@@ -176,6 +181,17 @@ Function SLG_Load%
     slgTendrilCurl = SLG_Num!("slg_tendril_curl")
     slgTendrilSway = SLG_Num!("slg_tendril_sway")
     slgTendrilDrift = SLG_Num!("slg_tendril_drift")
+    slgRollScenery = SLG_Num!("slg_roll_scenery_only")
+    slgRollMoon = SLG_Num!("slg_roll_moon")
+    slgGhosts = SLG_Num!("slg_ghosts")
+    slgGhostCount = SLG_Num!("slg_ghost_count")
+    slgGhostAlpha = SLG_Num!("slg_ghost_alpha")
+    slgGhostSize = SLG_Num!("slg_ghost_size")
+    slgIntercepts = SLG_Num!("slg_intercepts")
+    slgInterceptSecs = SLG_Num!("slg_intercept_secs")
+    slgInterceptHit = SLG_Num!("slg_intercept_hit")
+    slgInterceptRFar = SLG_Num!("slg_intercept_r_far")
+    slgInterceptRNear = SLG_Num!("slg_intercept_r_near")
     If slgLoadErr <> "" Then Exit Function
     If slgSecs <= 0 Or slgNerfSecs <= 0 Or slgSpeed <= 0 Then slgLoadErr = "config/slingshot.ini needs slg_secs, slg_nerf_secs and slg_speed above 0" : Exit Function
     If slgRoundA <= 0 Or slgRoundB <= slgRoundA Or slgRoundB >= 1 Then slgLoadErr = "config/slingshot.ini needs 0 < slg_round_start < slg_round_end < 1" : Exit Function
@@ -196,12 +212,23 @@ Function SLG_Load%
     If slgSparkRate < 0 Or slgSparkLen <= 0 Or slgSparkLife < 1 Or slgSparkSpeed <= 0 Then slgLoadErr = "config/slingshot.ini: slg_spark_rate not negative, slg_spark_len and slg_spark_speed above 0, slg_spark_life at least 1" : Exit Function
     If slgMoonFadeEnd <= 0 Or slgMoonFadeEnd >= slgRoundA Or slgMoonFadeCurve <= 0 Or slgMoonFadeSize <= 0 Or slgMoonFadeSize > 1 Or slgMoonFadeDark < 0 Or slgMoonFadeDark > 1 Or slgMoonReadyFrames < 1 Then slgLoadErr = "config/slingshot.ini: 0 < slg_moon_fade_end < slg_round_start, slg_moon_fade_curve above 0, slg_moon_fade_size above 0 up to 1, slg_moon_fade_dark 0..1, slg_moon_ready_frames at least 1" : Exit Function
     If slgTendrils < 0 Or slgTendrils > 32 Or slgTendrilReach <= 0 Or slgTendrilReachDrift < slgTendrilReach Or SLG_Byte%(slgTendrilAlpha) = 0 Or SLG_Byte%(slgTendrilAlphaDrift) = 0 Or slgTendrilSpread < 0 Or slgTendrilSpread > _PI(2) Or slgTendrilSway < 0 Or slgTendrilDrift < 0 Then slgLoadErr = "config/slingshot.ini: slg_tendrils 0..32, slg_tendril_reach above 0 and up to slg_tendril_reach_drift, tendril alphas 0..255, slg_tendril_spread 0..360, sway and drift not negative" : Exit Function
+    If SLG_Switch%(slgRollScenery) = 0 Or SLG_Switch%(slgGhosts) = 0 Or SLG_Switch%(slgIntercepts) = 0 Then slgLoadErr = "config/slingshot.ini: slg_roll_scenery_only, slg_ghosts and slg_intercepts are 0 (off) or 1 (on)" : Exit Function
+    If slgRollMoon < 0 Or slgRollMoon > 1 Or slgGhostCount < 1 Or slgGhostCount > 8 Or SLG_Byte%(slgGhostAlpha) = 0 Or slgGhostSize <= 0 Then slgLoadErr = "config/slingshot.ini: slg_roll_moon 0..1, slg_ghost_count 1..8, slg_ghost_alpha 0..255, slg_ghost_size above 0" : Exit Function
+    If slgInterceptSecs <= 0 Or slgInterceptHit <= 0 Or slgInterceptRNear <= 0 Or slgInterceptRFar < slgInterceptRNear Then slgLoadErr = "config/slingshot.ini: slg_intercept_secs, slg_intercept_hit and slg_intercept_r_near above 0, slg_intercept_r_far at least slg_intercept_r_near" : Exit Function
+    If slgRollScenery Then slgRollScenery = -1
+    If slgGhosts Then slgGhosts = -1
+    If slgIntercepts Then slgIntercepts = -1
     SLG_Load% = -1
 End Function
 
 ' -1 for a value 0..255 (an alpha or a colour channel)
 Function SLG_Byte% (slgyV As Single)
     SLG_Byte% = (slgyV >= 0 And slgyV <= 255)
+End Function
+
+' -1 for an on/off switch: 0 or 1
+Function SLG_Switch% (slgwV As Single)
+    SLG_Switch% = (slgwV = 0 Or slgwV = 1)
 End Function
 
 Function SLG_Secs! (slgsNerf As Integer)
@@ -416,4 +443,34 @@ End Function
 ' slg_moon_fade_end (smoothstep ^ slg_moon_fade_curve), then fully shown.
 Function SLG_MoonShow! (slgfP As Single)
     SLG_MoonShow! = SLG_Smooth!(0, slgMoonFadeEnd, slgfP) ^ slgMoonFadeCurve
+End Function
+
+' Where the ship will be frames frames from now with no further input, from (y, z) moving at
+' (vy, vz) a frame at progress p: each frame the velocity eases toward 0 by accel (the ship's
+' PLAYER_ACCEL), the ship moves by it, then the moon's pull at that frame's progress drifts it, the
+' order the game plays a frame in. Returns (outY, outZ).
+Sub SLG_Predict (slgqP As Single, slgqFrames As Long, slgqNerf As Integer, slgqAccel As Single, slgqY As Single, slgqZ As Single, slgqVY As Single, slgqVZ As Single, slgqOutY As Single, slgqOutZ As Single)
+    Dim slgqK As Long, slgqTotal As Single, slgqVY2 As Single, slgqVZ2 As Single, slgqG As Single, slgqPk As Single
+    slgqTotal = SLG_Secs!(slgqNerf) * 60
+    slgqOutY = slgqY : slgqOutZ = slgqZ : slgqVY2 = slgqVY : slgqVZ2 = slgqVZ
+    For slgqK = 1 To slgqFrames
+        slgqVY2 = slgqVY2 * (1 - slgqAccel) : slgqVZ2 = slgqVZ2 * (1 - slgqAccel)
+        slgqOutY = slgqOutY + slgqVY2 : slgqOutZ = slgqOutZ + slgqVZ2
+        slgqPk = slgqP + slgqK / slgqTotal
+        If slgqPk > 1 Then slgqPk = 1
+        slgqG = SLG_Gravity!(slgqPk)
+        slgqOutY = slgqOutY + slgqG * slgMoonY : slgqOutZ = slgqOutZ + slgqG * slgMoonZ
+    Next slgqK
+End Sub
+
+' Frames until something dx world units ahead, closing at vx a frame (negative: toward the ship),
+' crosses the ship's plane; -1 if it never will.
+Function SLG_CrossFrames! (slgxDX As Single, slgxVX As Single)
+    If slgxDX < 0 Or slgxVX >= 0 Then SLG_CrossFrames! = -1 : Exit Function
+    SLG_CrossFrames! = slgxDX / -slgxVX
+End Function
+
+' -1 when a crossing at (ay, az) passes within r of the ship at (sy, sz).
+Function SLG_Hits% (slghAY As Single, slghAZ As Single, slghSY As Single, slghSZ As Single, slghR As Single)
+    SLG_Hits% = ((slghAY - slghSY) ^ 2 + (slghAZ - slghSZ) ^ 2 <= slghR * slghR)
 End Function

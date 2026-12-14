@@ -9,12 +9,15 @@
 '   SLINGSHOT_Fuel       in place of the open-flight fuel burn
 '   SLINGSHOT_Spawn      from WAVE_Spawn: sparse debris placed around the pocket
 '   SLINGSHOT_Camera     in place of the look-at: offsets, roll, FOV (cam.up and projMat stay untouched)
+'                        (two views: rolled for the scenery, unrolled for the play layer)
 '   SLINGSHOT_DrawBack   after the starfield, before the 3D scene: star sweep/streaks, the stars
 '                        pulled into the wormhole, the moon, the wormhole's tendrils and edge pull, the gates
 '                        ahead and the ship-plane brackets (so the ship and debris draw over them);
 '                        while skimming the limb, the atmospheric heating's glow along the limb, and
-'                        the plasma glow and bow shock around the ship, under the gates
-'   SLINGSHOT_DrawPocket after the scene: the heat's sparks, then the steer arrow, clear of the ship
+'                        the plasma glow and bow shock around the ship, under the gates; then the
+'                        ghosts. From the limb glow on it projects through the play layer's view
+'   SLINGSHOT_DrawPocket after the scene: the heat's sparks, the debris intercept rings, then the
+'                        steer arrow, clear of the ship
 '   SLINGSHOT_DrawHud    after the HUD: the gauge, phase, warnings, the wormhole and dive overlays
 ' Local variable prefix: ss*
 
@@ -30,6 +33,8 @@ Dim Shared slgsFrame As Long, slgsTotal As Long, slgsP As Single
 Dim Shared slgsPhase As Integer, slgsT As Integer, slgsLoops As Integer, slgsShips As Integer
 Dim Shared slgsScroll As Single, slgsDebrisT As Single, slgsInside As Integer
 Dim Shared slgsRoll As Single, slgsWarnI As Single
+' the frame's two views: rolled for the scenery, unrolled for the play layer (slg_roll_scenery_only)
+Dim Shared slgsVpRoll As E3D_Matrix4, slgsVpLevel As E3D_Matrix4
 ' the trajectory ahead, every SLGS_PATH_STEP units (SLINGSHOT_Path), and each debris rock's rail Y/Z
 Dim Shared slgsPathN As Integer, slgsPathX(0 To SLGS_PATH_MAX) As Single, slgsPathLat(0 To SLGS_PATH_MAX) As Single, slgsPathPhi(0 To SLGS_PATH_MAX) As Single
 Dim Shared slgsAstY(1 To MAX_ASTEROIDS) As Single, slgsAstZ(1 To MAX_ASTEROIDS) As Single
@@ -487,9 +492,10 @@ End Sub
 ' instead of running straight from the vanishing point; pushed out of the turn, looking along the
 ' tangent (a touch into the turn), rolled until the moon lies to the side (plus slg_cam_roll, and
 ' banked with sideways speed), the FOV widened at the slingshot. A copy of cam takes the roll and
-' FOV, so cam.up and projMat are never changed.
+' FOV, so cam.up and projMat are never changed. With slg_roll_scenery_only the roll goes only into
+' slgsVpRoll (the scenery); slgsVpLevel and viewMat keep cam.up (the play layer, SLINGSHOT_PlayLayer).
 Sub SLINGSHOT_Camera
-    Dim sscC As E3D_Camera, sscProj As E3D_Matrix4
+    Dim sscC As E3D_Camera, sscProj As E3D_Matrix4, sscView As E3D_Matrix4
     Dim sscR As Single, sscS As Single, sscRoll As Single, sscLift As Single
     sscR = SLG_Round!(slgsP)
     If slgsPhase = SLGS_DIVE Then sscR = sscR + (1 - sscR) * slgsT / slgDiveFrames
@@ -505,11 +511,24 @@ Sub SLINGSHOT_Camera
     If slgsPhase = SLGS_WARP Then sscRoll = sscRoll + slgsT * slgsT * 0.0012
     slgsRoll = sscRoll
     sscC = cam
-    sscC.up.x = 0 : sscC.up.y = Cos(sscRoll) : sscC.up.z = Sin(sscRoll)
     sscC.fov = GAME_FOV + slgFovKick * sscS
-    E3D_MatLookAt sscC, viewMat
     E3D_MatPerspective sscC, scrW / scrH, sscProj
-    E3D_MatMul sscProj, viewMat, vpMat
+    ' the play layer: unrolled when slg_roll_scenery_only, else the same rolled view
+    If slgRollScenery Then
+        E3D_MatLookAt sscC, viewMat
+        E3D_MatMul sscProj, viewMat, slgsVpLevel
+    End If
+    sscC.up.x = 0 : sscC.up.y = Cos(sscRoll) : sscC.up.z = Sin(sscRoll)
+    E3D_MatLookAt sscC, sscView
+    E3D_MatMul sscProj, sscView, slgsVpRoll
+    If slgRollScenery = 0 Then viewMat = sscView : slgsVpLevel = slgsVpRoll
+    vpMat = slgsVpRoll
+End Sub
+
+' From the scenery to the play layer: the rest of the frame (gates, ghosts, the 3D scene, the
+' overlays) projects through the unrolled view (slgsVpLevel). Outside play both are the frame's vpMat.
+Sub SLINGSHOT_PlayLayer
+    vpMat = slgsVpLevel
 End Sub
 
 ' The moon this frame: off to the moon side of the view's vanishing point (the screen direction the
@@ -518,10 +537,18 @@ End Sub
 Sub SLINGSHOT_MoonAt
     Dim ssmAX As Single, ssmAY As Single, ssmBX As Single, ssmBY As Single, ssmOk As Integer, ssmOk2 As Integer
     Dim ssmL As Single, ssmR As Single, ssmT As Single, ssmA As Single, ssmC As Single, ssmS As Single, ssmDX As Single
-    Dim ssmPY As Single, ssmPZ As Single
+    Dim ssmPY As Single, ssmPZ As Single, ssmRX As Single, ssmRY As Single, ssmRX2 As Single, ssmRY2 As Single
     ssmPY = SLG_PocketY!(slgsP) : ssmPZ = SLG_PocketZ!(slgsP)
-    COMBAT_Project player.px + 400, ssmPY, ssmPZ, ssmAX, ssmAY, ssmOk
-    COMBAT_Project player.px + 400, ssmPY + slgMoonY * 40, ssmPZ + slgMoonZ * 40, ssmBX, ssmBY, ssmOk2
+    ' placed in the play layer's view (the gates bend toward it there), turned slg_roll_moon of the
+    ' way to where the rolled scenery view puts it
+    COMBAT_ProjectM slgsVpLevel, scrW, scrH, player.px + 400, ssmPY, ssmPZ, ssmAX, ssmAY, ssmOk
+    COMBAT_ProjectM slgsVpLevel, scrW, scrH, player.px + 400, ssmPY + slgMoonY * 40, ssmPZ + slgMoonZ * 40, ssmBX, ssmBY, ssmOk2
+    If slgRollMoon > 0 And ssmOk And ssmOk2 Then
+        COMBAT_ProjectM slgsVpRoll, scrW, scrH, player.px + 400, ssmPY, ssmPZ, ssmRX, ssmRY, ssmOk
+        COMBAT_ProjectM slgsVpRoll, scrW, scrH, player.px + 400, ssmPY + slgMoonY * 40, ssmPZ + slgMoonZ * 40, ssmRX2, ssmRY2, ssmOk2
+        ssmAX = ssmAX + (ssmRX - ssmAX) * slgRollMoon : ssmAY = ssmAY + (ssmRY - ssmAY) * slgRollMoon
+        ssmBX = ssmBX + (ssmRX2 - ssmBX) * slgRollMoon : ssmBY = ssmBY + (ssmRY2 - ssmBY) * slgRollMoon
+    End If
     If ssmOk And ssmOk2 And (Abs(ssmBX - ssmAX) + Abs(ssmBY - ssmAY)) > 0.01 Then
         ssmL = Sqr((ssmBX - ssmAX) ^ 2 + (ssmBY - ssmAY) ^ 2)
         slgsMoonDX = (ssmBX - ssmAX) / ssmL : slgsMoonDY = (ssmBY - ssmAY) / ssmL
@@ -780,6 +807,7 @@ Sub SLINGSHOT_DrawBack
     Dim ssbI As Integer, ssbX As Single, ssbY As Single, ssbX2 As Single, ssbY2 As Single, ssbOk As Integer, ssbOk2 As Integer
     Dim ssbL As Single, ssbW As Single
     _DEST backBuffer
+    If gameState <> GS_PLAYING Then slgsVpRoll = vpMat : slgsVpLevel = vpMat
     ' streaks: each star drawn back along its motion, longer at the slingshot and in the sweep
     ssbL = 0.4 + slgStarStreak * SLG_Sling!(slgsP)
     ssbW = slgStarSweep * SLG_Round!(slgsP) * 6
@@ -795,12 +823,14 @@ Sub SLINGSHOT_DrawBack
 
     SLINGSHOT_MoonAt
     SLINGSHOT_DrawMoon
-    SLINGSHOT_DrawLimbHeat
     If slgsPhase = SLGS_WARP Then SLINGSHOT_WarpStars SLINGSHOT_WarpI!
     SLINGSHOT_DrawTendrils
     SLINGSHOT_WarnPull
+    SLINGSHOT_PlayLayer
+    SLINGSHOT_DrawLimbHeat
     SLINGSHOT_DrawHeat
     SLINGSHOT_DrawGates
+    SLINGSHOT_DrawGhosts
 End Sub
 
 ' The pocket's colour: green inside, amber in the grace second, red (moon side) or violet (outer
@@ -893,6 +923,68 @@ Sub SLINGSHOT_DrawGates
     Next ssdQ
 End Sub
 
+' Ghosts: where the ship will be at each of the next slg_ghost_count gates' depth with no further
+' input (SLG_Predict), a faint ship outline on the bent trajectory, green inside that gate and red
+' outside, fading with distance. Play layer, before the 3D scene (the ship covers them).
+Sub SLINGSHOT_DrawGhosts
+    Dim ssgK As Integer, ssgN As Integer, ssgD As Single, ssgP As Single, ssgY As Single, ssgZ As Single, ssgOfs As Single
+    Dim ssgWX As Single, ssgWY As Single, ssgWZ As Single, ssgPhi As Single, ssgSX As Single, ssgSY As Single, ssgEX As Single, ssgEY As Single
+    Dim ssgOk As Integer, ssgOk2 As Integer, ssgS As Single, ssgA As Single, ssgClr As Long
+    If slgGhosts = 0 Or gameState <> GS_PLAYING Or slgsPhase <> SLGS_FLY Then Exit Sub
+    ssgOfs = slgsScroll - Int(slgsScroll / slgRingGap) * slgRingGap
+    ssgK = 0 : ssgN = 0
+    Do While ssgN < slgGhostCount And ssgK < slgRingCount
+        ssgK = ssgK + 1
+        ssgD = ssgK * slgRingGap - ssgOfs
+        ssgP = slgsP + ssgD / SLG_WorldLen!
+        If ssgP > 1 Then Exit Do
+        If ssgD >= slgRingNear Then
+            ssgN = ssgN + 1
+            SLG_Predict slgsP, CLng(ssgD / SLG_Speed!(settingNerf)), settingNerf, PLAYER_ACCEL, player.py, player.pz, playerVY, playerVZ, ssgY, ssgZ
+            SLINGSHOT_PathPoint ssgD, ssgY * slgMoonZ - ssgZ * slgMoonY, ssgY * slgMoonY + ssgZ * slgMoonZ, ssgWX, ssgWY, ssgWZ, ssgPhi
+            COMBAT_Project ssgWX, ssgWY, ssgWZ, ssgSX, ssgSY, ssgOk
+            COMBAT_Project ssgWX, ssgWY + slgGhostSize * 0.5, ssgWZ, ssgEX, ssgEY, ssgOk2
+            If ssgOk And ssgOk2 Then
+                If (ssgSX - slgsMoonX) ^ 2 + (ssgSY - slgsMoonY) ^ 2 >= (slgsMoonR - 2) ^ 2 Then
+                    ssgS = Sqr((ssgEX - ssgSX) ^ 2 + (ssgEY - ssgSY) ^ 2)
+                    If ssgS < 5 Then ssgS = 5
+                    If ssgS > 18 Then ssgS = 18
+                    ssgA = slgGhostAlpha * (1 - 0.6 * (ssgN - 1) / slgGhostCount)
+                    If SLG_Inside%(ssgY, ssgZ, ssgP) Then ssgClr = _RGBA32(210, 245, 255, ssgA) Else ssgClr = _RGBA32(255, 110, 90, ssgA)
+                    ' seen from behind: wings, and the hull rising to its fin
+                    Line (ssgSX - ssgS * 1.6, ssgSY + ssgS * 0.2)-(ssgSX + ssgS * 1.6, ssgSY + ssgS * 0.2), ssgClr
+                    Line (ssgSX - ssgS * 0.5, ssgSY + ssgS * 0.2)-(ssgSX, ssgSY - ssgS * 0.6), ssgClr
+                    Line (ssgSX + ssgS * 0.5, ssgSY + ssgS * 0.2)-(ssgSX, ssgSY - ssgS * 0.6), ssgClr
+                End If
+            End If
+        End If
+    Loop
+End Sub
+
+' Intercepts: each piece of debris crossing the ship's plane within slg_intercept_secs gets a
+' ring there (combat's impact ring), shrinking as it closes; red when it will pass within
+' slg_intercept_hit of where the ship will be by then with no further input. Play layer, after the
+' scene and before the steer arrow.
+Sub SLINGSHOT_DrawIntercepts
+    Dim ssiI As Integer, ssiT As Single, ssiF As Single, ssiY As Single, ssiZ As Single, ssiR As Single
+    If slgIntercepts = 0 Or gameState <> GS_PLAYING Or slgsPhase <> SLGS_FLY Then Exit Sub
+    For ssiI = 1 To MAX_ASTEROIDS
+        If asteroids(ssiI).active Then
+            ssiT = SLG_CrossFrames!(asteroids(ssiI).px - player.px, asteroids(ssiI).vx)
+            If ssiT >= 0 And ssiT <= slgInterceptSecs * 60 Then
+                ssiF = ssiT / (slgInterceptSecs * 60)
+                ssiR = slgInterceptRNear + (slgInterceptRFar - slgInterceptRNear) * ssiF
+                SLG_Predict slgsP, CLng(ssiT), settingNerf, PLAYER_ACCEL, player.py, player.pz, playerVY, playerVZ, ssiY, ssiZ
+                If SLG_Hits%(slgsAstY(ssiI), slgsAstZ(ssiI), ssiY, ssiZ, slgInterceptHit) Then
+                    COMBAT_ImpactRing player.px, slgsAstY(ssiI), slgsAstZ(ssiI), ssiR, ssiF, 255, 90, 60
+                Else
+                    COMBAT_ImpactRing player.px, slgsAstY(ssiI), slgsAstZ(ssiI), ssiR, 0.6 + 0.4 * ssiF, 120, 220, 255
+                End If
+            End If
+        End If
+    Next ssiI
+End Sub
+
 ' Off-centre: an arrow from beside the ship toward the window, starting clear of the ship's body.
 Sub SLINGSHOT_DrawPocket
     Dim ssdK As Integer, ssdClr As Long, ssdTX As Single, ssdTY As Single, ssdOk As Integer, ssdOk2 As Integer
@@ -900,6 +992,7 @@ Sub SLINGSHOT_DrawPocket
     If gameState <> GS_PLAYING Or slgsPhase = SLGS_WARP Then Exit Sub
     _DEST backBuffer
     SLINGSHOT_DrawSparks
+    SLINGSHOT_DrawIntercepts
     If slgsInside Then Exit Sub
     COMBAT_Project player.px, player.py, player.pz, ssdPX, ssdPY, ssdOk
     ssdUX = SLG_PocketY!(slgsP) - player.py : ssdUY = SLG_PocketZ!(slgsP) - player.pz

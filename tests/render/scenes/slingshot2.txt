@@ -5,9 +5,11 @@
 # end of the rounding (230, 250), the slingshot's FOV kick and star streaks (265). Atmospheric
 # heating while skimming the limb: a faint glow building (215, 230), the plasma glow, bow shock
 # and sparks at the closest pass (250, 252), cut at the SLINGSHOT! release (265). The wormhole's
-# tendrils curl in from the far edge throughout (30, 60, 130).
+# tendrils curl in from the far edge throughout (30, 60, 130). With slg_roll_scenery_only the stars
+# and their streaks roll while the play layer and the moon stay level (160, 190, 230); ghosts mark where
+# the ship will be at the next gates with no input (red: outside them, 105, 130).
 #! group: gameplay
 #! seed: 1
 #! args: --god --nerf --no-telem --scene slingshot2
-#! shots: 30,60,130,160,190,215,230,250,252,265
+#! shots: 30,60,105,130,160,190,215,230,250,252,265
 0 300 FIRE
