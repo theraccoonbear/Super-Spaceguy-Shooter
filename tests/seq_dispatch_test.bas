@@ -677,8 +677,9 @@ ST_Assert SEQ_SceneTypeOk%("slingshot"),                              "25.15  sl
 ST_Assert InStr(SEQ_SceneList$, "  slingshot" + Chr$(10)) > 0 And InStr(SEQ_SceneList$, "slingshot[") = 0, "25.16  --help lists slingshot (no slingshotN while the main flow has none)"
 ' turned on: the one PLAY line added to level 2, as assets/sequence.txt describes
 st25T = _EMBEDDED$("SEQTXT")
-st25L = "    CRAWL txt=stage2 mus=crawl" + Chr$(10)
+st25L = "    CRAWL txt=stage2 mus=crawl"   ' no line ending: a Windows checkout has CRLF
 st25P = InStr(st25T, st25L)
+If st25P > 0 Then st25P = InStr(st25P, st25T, Chr$(10)) : st25L = Chr$(10)   ' insert after the line's own LF
 ST_Assert st25P > 0,                                                  "25.17  level 2's crawl line is where the note says"
 SEQ_Load Left$(st25T, st25P - 1 + Len(st25L)) + "    PLAY type=slingshot mus=lvl2" + Chr$(10) + Mid$(st25T, st25P + Len(st25L))
 ST_Assert SEQ_Validate$ = "" And seqCount = 39,                       "25.18  turned on: still valid, one task more"
