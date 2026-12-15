@@ -16,6 +16,8 @@
 ' layer's ghost prediction (SLG_Predict), debris crossings (SLG_CrossFrames!, SLG_Hits%) and switches.
 ' The exit after the slingshot: its progress, the launch kick, the whip, the eases (all done by the
 ' hand-over), the moon swinging off, the card after the HUD, the crosshair fade, bad values; PGN_Free.
+' The sound's curves: the wind's floor and build (progress and the moon's closeness), the roar from the
+' heat (with the moon-side boost), the release's swell, cut and tail into the exit, the crack's frame.
 '
 ' Build: ./tools/buildqb tests/slingshot_test.bas
 ' Run:   builds/slingshot_test    (exit 0 = pass, exit 1 = any failure)
@@ -438,6 +440,39 @@ ST_Assert PGN_BakeDisc&(8, 1, 1, 1) = 0, "  nothing to draw"
 PGN_Begin 356, 800, 1.9
 Do While PGN_Step% = 0 : Loop
 ST_Assert PGN_Albedo!(1.0, 0.2) = stA1 And PGN_Albedo!(2.5, -0.4) = stA2 And PGN_Albedo!(4.0, 0.7) = stA3, "  built again: the same moon"
+Print ""
+Print "--- the sound: wind, roar, the release ---"
+Dim stsW As Single, stsPrev As Single, stsMono As Integer, stsH0 As Single, stsH1 As Single
+ST_Assert ST_Near%(slgSndWind, 0.4, 0.0001) And ST_Near%(slgSndRoar, 0.55, 0.0001) And ST_Near%(slgSndSwellEnd, 0.12, 0.0001) And ST_Near%(slgSndTail, 0.25, 0.0001), "the shipped sound: wind 0.4, roar 0.55, a swell over 0.12 of the release, a 0.25 tail"
+ST_Assert SLG_SndNear!(0) = 0 And ST_Near%(SLG_SndNear!(slgRoundB), 1, 0.0001), "closeness: none at the start, full at the closest pass"
+ST_Assert ST_Near%(SLG_SndWind!(0), slgSndWindFloor, 0.0001), "wind: a faint floor at the start (" + Str$(SLG_SndWind!(0)) + ")"
+ST_Assert SLG_SndWind!(0.2) < 0.3, "  still faint a fifth of the way in (" + Str$(SLG_SndWind!(0.2)) + ")"
+stsMono = -1 : stsPrev = -1
+For stI = 0 To 170
+    stsW = SLG_SndWind!(stI / 200)
+    If stsW < stsPrev - 0.0001 Then stsMono = 0
+    stsPrev = stsW
+Next stI
+ST_Assert stsMono, "  only builds up to slg_round_end"
+ST_Assert ST_Near%(SLG_SndWind!(slgRoundB), 1, 0.0001) And ST_Near%(SLG_SndWind!(1), 1, 0.0001), "  a roaring rush at slg_round_end, held after (the release shapes it)"
+ST_Assert SLG_SndRoar!(0) = 0 And SLG_SndRoar!(1) = 1 And SLG_SndRoar!(0.25) < SLG_SndRoar!(0.5) And SLG_SndRoar!(0.5) < 0.5, "roar: silent with no heat, full at full heat, rising with it"
+stsH0 = SLG_Heat!(0.65, 0) : stsH1 = SLG_Heat!(0.65, SLG_PocketR!(0.65))
+ST_Assert stsH1 > stsH0 And SLG_SndRoar!(stsH1) > SLG_SndRoar!(stsH0), "  drifting moon-side raises it, as it raises the glow"
+ST_Assert SLG_SndRel!(0.5) = 1 And SLG_SndRel!(slgRoundB - 0.001) = 1 And ST_Near%(SLG_SndRel!(slgRoundB), 1, 0.0001), "release: no change before SLINGSHOT!, no jump at it"
+ST_Assert SLG_SndRel!(slgRoundB + (1 - slgRoundB) * slgSndSwellEnd * 0.999) > 1 + slgSndSwell * 0.99, "  swells to 1 + slg_snd_swell"
+ST_Assert ST_Near%(SLG_SndRel!(slgRoundB + (1 - slgRoundB) * slgSndSwellEnd * 1.01), slgSndTail, 0.0001) And ST_Near%(SLG_SndRel!(1), slgSndTail, 0.0001), "  then cuts to slg_snd_tail and holds to the end of the stage"
+ST_Assert ST_Near%(SLG_SndExit!(0), SLG_SndRel!(1), 0.0001) And SLG_SndExit!(slgSndTailEnd) = 0 And SLG_SndExit!(1) = 0, "  the tail carries into the exit with no jump, gone by slg_snd_tail_end"
+ST_Assert SLG_SndRelease%(slgRoundB - 0.01, slgRoundB + 0.01) And SLG_SndRelease%(slgRoundB + 0.01, slgRoundB + 0.02) = 0 And SLG_SndRelease%(0.5, 0.6) = 0 And SLG_SndRelease%(0.9, 0) = 0, "  the crack: once, on the frame progress crosses slg_round_end (not on a restart)"
+ST_Assert ST_LoadWith%("slg_snd_wind_floor", "1.5") = 0, "rejects slg_snd_wind_floor above 1"
+ST_Assert ST_LoadWith%("slg_snd_limb_far", "40") = 0, "rejects slg_snd_limb_far below slg_snd_limb_near"
+ST_Assert ST_LoadWith%("slg_snd_wind_hi", "100") = 0, "rejects a wind band whose top is below its bottom"
+ST_Assert ST_LoadWith%("slg_snd_swell_end", "0") = 0, "rejects slg_snd_swell_end=0"
+ST_Assert ST_LoadWith%("slg_snd_smooth_ms", "0") = 0, "rejects slg_snd_smooth_ms=0"
+ST_Assert ST_LoadWith%("slg_snd_thr_duck", "2") = 0, "rejects slg_snd_thr_duck above 1"
+ST_Assert ST_LoadWith%("slg_snd_roar", "-1") = 0, "rejects a negative roar"
+cfgSlingshot = CFG_Parse$(_EMBEDDED$("CFGSLINGSHOT"))
+stOk = SLG_Load%
+ST_Assert stOk <> 0, "  and the real ini loads again"
 Print ""
 Print "--- whole stages, frame by frame ---"
 stO = ST_Fly%(1, 0)

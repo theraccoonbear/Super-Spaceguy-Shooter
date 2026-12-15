@@ -56,6 +56,17 @@ Dim Shared thrBrown As Single, thrSpk As Single, thrBrownK As Single
 Dim Shared thrPh(0 To 3) As Single, thrSubPh As Single
 Dim Shared thrNoise As Double : thrNoise = 12345
 
+' The moon slingshot's voice (#356): wind, roar and the release crack, driven a frame at a time by
+' the stage (SND_SlgFrame) and mixed by SND_SlgNext!. Its noise has its own generator, so it never
+' advances RNG_AUDIO or the thruster's; thrSlgDuck ducks the engine under the wind.
+Dim Shared slwWind As Single, slwWindT As Single, slwCoef As Single, slwCoefT As Single, slwRoar As Single, slwRoarT As Single
+Dim Shared slwHiss As Single, slwCrackle As Single, slwSmoothC As Single, slwGust As Single
+Dim Shared slwLow As Single, slwBand As Single, slwLow2 As Single, slwBand2 As Single
+Dim Shared slwRLow As Single, slwHLow As Single, slwCkE As Single, slwCkK As Single
+Dim Shared slwCrackPos As Long, slwCrackLen As Long, slwCrackGain As Single, slwCrackPh As Single
+Dim Shared slwNoise As Double : slwNoise = 424242
+Dim Shared thrSlgDuck As Single : slwCrackPos = -1
+
 ReDim Shared sndShoot(0 To 0) As Single
 ReDim Shared sndBoom(0 To 0) As Single
 ReDim Shared sndHit(0 To 0) As Single
@@ -419,11 +430,13 @@ Sub SND_ThrusterFrame (thfRaw As Single)
     thfD = thrDemand
     sndEngineFreq = thrHumPitchMin + (thrHumPitchMax - thrHumPitchMin) * thfD
     sndEngineAmp = thrHumAmpIdle + (thrHumAmpMax - thrHumAmpIdle) * thfD
+    sndEngineAmp = sndEngineAmp * (1 - thrSlgDuck)
     thfFc = thrCutMin + (thrCutMax - thrCutMin) * thfD
     If thfFc < 10 Then thfFc = 10
     If thfFc > SAMPLE_RATE * 0.15 Then thfFc = SAMPLE_RATE * 0.15
     thrCoefT = 2 * Sin(3.14159265 * thfFc / SAMPLE_RATE)
     thfLv = thrRumbleLevel * (thrRumbleIdle + (1 - thrRumbleIdle) * thfD)
+    thfLv = thfLv * (1 - thrSlgDuck)   ' under the slingshot's wind (SND_SlgFrame)
     If thfLv < 0 Then thfLv = 0
     thrLevelT = thfLv
     thrFreqT = sndEngineFreq
@@ -655,4 +668,97 @@ Function SND_BlipNext!
         sndBlipTimer = sndBlipTimer - 1
     End If
     SND_BlipNext! = blpOut
+End Function
+
+' --- the moon slingshot's voice (#356) ---
+
+' One game frame of it. sfWind and sfRoar are the levels wanted (0 = silent), sfHz the wind band's
+' centre (its brightness), sfHiss and sfCrackle how much of the roar is hiss and crackle, sfSmoothMs
+' how fast the voice follows, sfDuck the share the engine sound ducks by. SND_SlgNext! eases to them.
+Sub SND_SlgFrame (sfWind As Single, sfHz As Single, sfRoar As Single, sfHiss As Single, sfCrackle As Single, sfSmoothMs As Single, sfDuck As Single)
+    Dim sfFc As Single
+    sfFc = sfHz
+    If sfFc < 20 Then sfFc = 20
+    If sfFc > SAMPLE_RATE * 0.15 Then sfFc = SAMPLE_RATE * 0.15
+    slwCoefT = 2 * Sin(3.14159265 * sfFc / SAMPLE_RATE)
+    ' a narrower (darker) band passes less noise: keep the level the same whatever its centre
+    slwWindT = sfWind * 4 * Sqr(1000 / sfFc)
+    slwRoarT = sfRoar
+    slwHiss = sfHiss : slwCrackle = sfCrackle
+    If sfSmoothMs < 1 Then sfSmoothMs = 1
+    slwSmoothC = 1 - Exp(-1000 / (sfSmoothMs * SAMPLE_RATE))
+    slwCkK = CSng(AUD_Decay#(0.992#))
+    thrSlgDuck = sfDuck
+    If thrSlgDuck < 0 Then thrSlgDuck = 0
+    If thrSlgDuck > 1 Then thrSlgDuck = 1
+End Sub
+
+' The release crack: a noise snap over a falling thump, at level scGain.
+Sub SND_SlgCrack (scGain As Single)
+    slwCrackPos = 0 : slwCrackPh = 0 : slwCrackGain = scGain
+    slwCrackLen = CLng(SAMPLE_RATE * 0.9)
+End Sub
+
+' Silence at once: levels, filters, the crack and the engine's duck.
+Sub SND_SlgStop
+    slwWind = 0 : slwWindT = 0 : slwRoar = 0 : slwRoarT = 0 : slwCoef = 0 : slwCoefT = 0
+    slwLow = 0 : slwBand = 0 : slwLow2 = 0 : slwBand2 = 0 : slwRLow = 0 : slwHLow = 0 : slwCkE = 0
+    slwCrackPos = -1 : thrSlgDuck = 0
+End Sub
+
+' The voice's next output sample; the mixer calls it once per sample, with the other effects.
+'   wind   white noise through two band-passes at the eased centre, with a slow gust
+'   roar   a low rumble (one-pole low-pass noise), a hiss (the noise above a one-pole low-pass) and
+'          crackle (short decaying pops, more of them the hotter it is)
+'   crack  a noise snap over a thump gliding down from 90 to 40 Hz
+Function SND_SlgNext!
+    Dim snN As Single, snP As Single, snHi As Single, snW As Single, snR As Single, snC As Single, snDuck As Single, snT As Single
+    If slwCrackPos < 0 And slwWindT = 0 And slwRoarT = 0 And slwWind < 0.0005 And slwRoar < 0.0005 Then
+        slwWind = 0 : slwRoar = 0
+        SND_SlgNext! = 0
+        Exit Function
+    End If
+    slwNoise = slwNoise * 1664525# + 1013904223#
+    slwNoise = slwNoise - Int(slwNoise / 4294967296#) * 4294967296#
+    snN = CSng(slwNoise / 2147483648# - 1)
+    slwNoise = slwNoise * 1664525# + 1013904223#
+    slwNoise = slwNoise - Int(slwNoise / 4294967296#) * 4294967296#
+    snP = CSng(slwNoise / 4294967296#)
+    slwWind = slwWind + (slwWindT - slwWind) * slwSmoothC
+    slwCoef = slwCoef + (slwCoefT - slwCoef) * slwSmoothC
+    slwRoar = slwRoar + (slwRoarT - slwRoar) * slwSmoothC
+
+    snHi = snN * Sqr(audK) - slwLow - 1.4 * slwBand
+    slwBand = slwBand + slwCoef * snHi
+    slwLow = slwLow + slwCoef * slwBand
+    snHi = slwBand - slwLow2 - 1.4 * slwBand2
+    slwBand2 = slwBand2 + slwCoef * snHi
+    slwLow2 = slwLow2 + slwCoef * slwBand2
+    slwGust = slwGust + 6.2832 * 0.37 / SAMPLE_RATE
+    If slwGust > 6.2832 Then slwGust = slwGust - 6.2832
+    snW = slwBand2 * slwWind * (0.85 + 0.15 * Sin(slwGust) * Sin(slwGust * 2.3 + 1))
+
+    snR = 0
+    If slwRoar > 0.0005 Then
+        slwRLow = slwRLow + (snN * Sqr(audK) - slwRLow) * (6.2832 * 90 / SAMPLE_RATE)
+        slwHLow = slwHLow + (snN - slwHLow) * 0.33 / audK
+        If snP < slwRoar * slwRoar * slwCrackle * 0.0025 / audK Then slwCkE = 0.6 + 0.4 * snP / (slwRoar * slwRoar * slwCrackle * 0.0025 / audK)
+        slwCkE = slwCkE * slwCkK
+        snR = slwRoar * (slwRLow * 6 + (snN - slwHLow) * 0.35 * slwHiss + snN * slwCkE * 0.8)
+    End If
+
+    snC = 0
+    If slwCrackPos >= 0 Then
+        snT = slwCrackPos / SAMPLE_RATE
+        slwCrackPh = slwCrackPh + 6.2832 * (40 + 50 * Exp(-snT / 0.08)) / SAMPLE_RATE
+        If slwCrackPh > 6.2832 Then slwCrackPh = slwCrackPh - 6.2832
+        snC = (snN * Exp(-snT / 0.012) + Sin(slwCrackPh) * 0.9 * Exp(-snT / 0.18)) * slwCrackGain * 0.5
+        slwCrackPos = slwCrackPos + 1
+        If slwCrackPos >= slwCrackLen Then slwCrackPos = -1
+    End If
+
+    ' ducked under narration the way the engine is
+    snDuck = 1 - thrDuck * thrSpk * 6
+    If snDuck < 1 - thrDuck Then snDuck = 1 - thrDuck
+    SND_SlgNext! = (snW + snR) * snDuck * 0.6 + snC
 End Function

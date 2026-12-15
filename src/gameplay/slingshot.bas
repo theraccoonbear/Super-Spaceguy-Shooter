@@ -36,6 +36,13 @@
 '   e = SLG_ExitMoon!(u)  s = SLG_ExitMoonShow!(u)   the moon swung away (0..1) and how much of it shows
 '   a = SLG_ExitCard!(u)           0..1: the SLINGSHOT +1000 card, in after the HUD is out, out by u=1
 '   a = SLG_ExitCross!(left)       0..1: the crosshair fading in, left frames of slg_exit_cross_frames to go
+' The stage's sound (slg_snd_* in slingshot.ini; the voice itself is SND_SlgFrame / SND_SlgNext! in snd.bas):
+'   w = SLG_SndWind!(p)            0..1: the approach wind, from progress and the limb's closeness, held from
+'                                  slg_round_end (k = SLG_SndNear!(p): the closeness alone, 0..1)
+'   r = SLG_SndRoar!(heat)         0..1: the hull-deflection roar from the eased heat (side boost included)
+'   e = SLG_SndRel!(p)             the release: 1 until slg_round_end, a swell, then the cut to slg_snd_tail
+'   e = SLG_SndExit!(u)            the tail through the exit, eased to 0 by slg_snd_tail_end
+'   k = SLG_SndRelease%(p0, p1)    -1 on the frame progress crosses slg_round_end (the crack)
 ' Local variable prefix: slg*
 
 Const SLG_NONE = 0
@@ -78,6 +85,9 @@ Dim Shared slgExitFrames As Integer, slgExitKick As Single, slgExitKickEnd As Si
 Dim Shared slgExitMoonSwing As Single, slgExitMoonPush As Single, slgExitMoonShrink As Single, slgExitMoonFade As Single, slgExitMoonEnd As Single
 Dim Shared slgExitTendrilEnd As Single, slgExitCamEnd As Single, slgExitHudEnd As Single, slgExitCardIn As Single, slgExitCardOut As Single
 Dim Shared slgExitCrossFrames As Integer, slgExitGrace As Single
+Dim Shared slgSndWind As Single, slgSndWindFloor As Single, slgSndWindCurve As Single, slgSndWindNear As Single, slgSndLimbFar As Single, slgSndLimbNear As Single
+Dim Shared slgSndWindLo As Single, slgSndWindHi As Single, slgSndRoar As Single, slgSndRoarCurve As Single, slgSndHiss As Single, slgSndCrackle As Single
+Dim Shared slgSndSwell As Single, slgSndSwellEnd As Single, slgSndTail As Single, slgSndTailEnd As Single, slgSndCrack As Single, slgSndSmoothMs As Single, slgSndThrDuck As Single
 Dim Shared slgGauge As Single, slgOutT As Single
 
 Function SLG_Num! (slgnKey As String)
@@ -221,6 +231,25 @@ Function SLG_Load%
     slgExitCardOut = SLG_Num!("slg_exit_card_out")
     slgExitCrossFrames = SLG_Num!("slg_exit_cross_frames")
     slgExitGrace = SLG_Num!("slg_exit_grace")
+    slgSndWind = SLG_Num!("slg_snd_wind")
+    slgSndWindFloor = SLG_Num!("slg_snd_wind_floor")
+    slgSndWindCurve = SLG_Num!("slg_snd_wind_curve")
+    slgSndWindNear = SLG_Num!("slg_snd_wind_near")
+    slgSndLimbFar = SLG_Num!("slg_snd_limb_far")
+    slgSndLimbNear = SLG_Num!("slg_snd_limb_near")
+    slgSndWindLo = SLG_Num!("slg_snd_wind_lo")
+    slgSndWindHi = SLG_Num!("slg_snd_wind_hi")
+    slgSndRoar = SLG_Num!("slg_snd_roar")
+    slgSndRoarCurve = SLG_Num!("slg_snd_roar_curve")
+    slgSndHiss = SLG_Num!("slg_snd_hiss")
+    slgSndCrackle = SLG_Num!("slg_snd_crackle")
+    slgSndSwell = SLG_Num!("slg_snd_swell")
+    slgSndSwellEnd = SLG_Num!("slg_snd_swell_end")
+    slgSndTail = SLG_Num!("slg_snd_tail")
+    slgSndTailEnd = SLG_Num!("slg_snd_tail_end")
+    slgSndCrack = SLG_Num!("slg_snd_crack")
+    slgSndSmoothMs = SLG_Num!("slg_snd_smooth_ms")
+    slgSndThrDuck = SLG_Num!("slg_snd_thr_duck")
     If slgLoadErr <> "" Then Exit Function
     If slgSecs <= 0 Or slgNerfSecs <= 0 Or slgSpeed <= 0 Then slgLoadErr = "config/slingshot.ini needs slg_secs, slg_nerf_secs and slg_speed above 0" : Exit Function
     If slgRoundA <= 0 Or slgRoundB <= slgRoundA Or slgRoundB >= 1 Then slgLoadErr = "config/slingshot.ini needs 0 < slg_round_start < slg_round_end < 1" : Exit Function
@@ -248,6 +277,10 @@ Function SLG_Load%
     If SLG_Frac%(slgExitKickEnd) = 0 Or SLG_Frac%(slgExitWhipEnd) = 0 Or SLG_Frac%(slgExitMoonEnd) = 0 Or SLG_Frac%(slgExitTendrilEnd) = 0 Or SLG_Frac%(slgExitCamEnd) = 0 Or SLG_Frac%(slgExitHudEnd) = 0 Then slgLoadErr = "config/slingshot.ini: slg_exit_kick_end, _whip_end, _moon_end, _tendril_end, _cam_end and _hud_end above 0 up to 1" : Exit Function
     If slgExitMoonFade < 0 Or slgExitMoonFade >= slgExitMoonEnd Or slgExitMoonShrink < 0 Or slgExitMoonShrink >= 1 Or slgExitMoonPush < 0 Or slgExitWhipLook < 0 Or slgExitKickEnd <= 0.04 Then slgLoadErr = "config/slingshot.ini: 0 <= slg_exit_moon_fade < slg_exit_moon_end, slg_exit_moon_shrink 0 up to below 1, slg_exit_moon_push and slg_exit_whip_look not negative, slg_exit_kick_end above 0.04" : Exit Function
     If slgExitCardIn <= slgExitHudEnd Or slgExitCardOut <= slgExitCardIn Or slgExitCardOut >= 1 Then slgLoadErr = "config/slingshot.ini: slg_exit_hud_end < slg_exit_card_in < slg_exit_card_out < 1" : Exit Function
+    If slgSndWind < 0 Or slgSndRoar < 0 Or slgSndCrack < 0 Or slgSndSwell < 0 Or slgSndCrackle < 0 Or slgSndHiss < 0 Then slgLoadErr = "config/slingshot.ini: slg_snd_wind, _roar, _crack, _swell, _crackle and _hiss not negative" : Exit Function
+    If slgSndWindFloor < 0 Or slgSndWindFloor > 1 Or slgSndWindNear < 0 Or slgSndWindNear > 1 Or slgSndTail < 0 Or slgSndTail > 1 Or slgSndThrDuck < 0 Or slgSndThrDuck > 1 Then slgLoadErr = "config/slingshot.ini: slg_snd_wind_floor, _wind_near, _tail and _thr_duck 0..1" : Exit Function
+    If slgMoonR2 <= slgMoonR0 Or slgSndWindCurve <= 0 Or slgSndRoarCurve <= 0 Or slgSndLimbFar <= slgSndLimbNear Or slgSndWindLo < 20 Or slgSndWindHi <= slgSndWindLo Or slgSndSmoothMs < 1 Then slgLoadErr = "config/slingshot.ini: slg_moon_r_peak above slg_moon_r_far, slg_snd_wind_curve and _roar_curve above 0, slg_snd_limb_far above _limb_near, 20 <= slg_snd_wind_lo < _wind_hi, slg_snd_smooth_ms at least 1" : Exit Function
+    If SLG_Frac%(slgSndSwellEnd) = 0 Or SLG_Frac%(slgSndTailEnd) = 0 Then slgLoadErr = "config/slingshot.ini: slg_snd_swell_end and slg_snd_tail_end above 0 up to 1" : Exit Function
     If slgRollScenery Then slgRollScenery = -1
     If slgGhosts Then slgGhosts = -1
     If slgIntercepts Then slgIntercepts = -1
@@ -562,4 +595,64 @@ End Function
 ' After the hand-over: the crosshair's opacity with left frames of slg_exit_cross_frames to go.
 Function SLG_ExitCross! (slgexLeft As Long)
     SLG_ExitCross! = SLG_Smooth!(0, slgExitCrossFrames, slgExitCrossFrames - slgexLeft)
+End Function
+
+' --- the stage's sound ---
+
+' How close the moon is, 0..1: its size (0 at slg_moon_r_far, 1 at slg_moon_r_peak) times the limb's
+' gap, from half at slg_snd_limb_far pixels or more to all of it at slg_snd_limb_near or less: 0 at
+' the start, about 0.6 mid-rounding, 1 at the closest pass.
+Function SLG_SndNear! (slgnnP As Single)
+    Dim slgnnK As Single, slgnnS As Single
+    slgnnK = (slgSndLimbFar - SLG_MoonLimb!(slgnnP)) / (slgSndLimbFar - slgSndLimbNear)
+    If slgnnK < 0 Then slgnnK = 0
+    If slgnnK > 1 Then slgnnK = 1
+    slgnnS = (SLG_MoonR!(slgnnP) - slgMoonR0) / (slgMoonR2 - slgMoonR0)
+    If slgnnS < 0 Then slgnnS = 0
+    If slgnnS > 1 Then slgnnS = 1
+    SLG_SndNear! = slgnnS * (0.5 + 0.5 * slgnnK)
+End Function
+
+' The approach wind, 0..1: slg_snd_wind_floor at the start, building to 1 at slg_round_end from the
+' progress there (^ slg_snd_wind_curve) and, slg_snd_wind_near of it, the limb's closeness; held at
+' its slg_round_end value after (SLG_SndRel! shapes the release).
+Function SLG_SndWind! (slgswP As Single)
+    Dim slgswQ As Single, slgswU As Single, slgswW As Single
+    slgswQ = slgswP
+    If slgswQ > slgRoundB Then slgswQ = slgRoundB
+    If slgswQ < 0 Then slgswQ = 0
+    slgswU = slgswQ / slgRoundB
+    slgswW = slgSndWindFloor + (1 - slgSndWindFloor) * ((1 - slgSndWindNear) * slgswU ^ slgSndWindCurve + slgSndWindNear * SLG_SndNear!(slgswQ))
+    If slgswW > 1 Then slgswW = 1
+    SLG_SndWind! = slgswW
+End Function
+
+' The hull-deflection roar, 0..1, from the eased heat (which already carries the moon-side boost).
+Function SLG_SndRoar! (slgsrH As Single)
+    If slgsrH <= 0 Then SLG_SndRoar! = 0 : Exit Function
+    If slgsrH >= 1 Then SLG_SndRoar! = 1 : Exit Function
+    SLG_SndRoar! = slgsrH ^ slgSndRoarCurve
+End Function
+
+' The release: 1 before slg_round_end; from there a swell up to 1 + slg_snd_swell over the first
+' slg_snd_swell_end of what is left of the stage, then the cut down to slg_snd_tail.
+Function SLG_SndRel! (slgslP As Single)
+    Dim slgslT As Single
+    If slgslP < slgRoundB Then SLG_SndRel! = 1 : Exit Function
+    slgslT = (slgslP - slgRoundB) / (1 - slgRoundB)
+    If slgslT < slgSndSwellEnd Then
+        SLG_SndRel! = 1 + slgSndSwell * SLG_Smooth!(0, slgSndSwellEnd, slgslT)
+    Else
+        SLG_SndRel! = slgSndTail
+    End If
+End Function
+
+' The tail through the exit: slg_snd_tail, eased out by u = slg_snd_tail_end.
+Function SLG_SndExit! (slgsxU As Single)
+    SLG_SndExit! = slgSndTail * SLG_ExitOut!(slgsxU, slgSndTailEnd)
+End Function
+
+' -1 on the frame the progress crosses slg_round_end (from p0 last frame to p1 now): the crack.
+Function SLG_SndRelease% (slgsr0 As Single, slgsr1 As Single)
+    SLG_SndRelease% = (slgsr0 < slgRoundB And slgsr1 >= slgRoundB)
 End Function

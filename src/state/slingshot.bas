@@ -7,7 +7,9 @@
 '   SLINGSHOT_Update     after PLAYER_Update: progress, gravity, the gauge, the outcome, transitions, the
 '                        exit after the success (SLGS_EXIT: the view, the ship, the HUD and the moon eased
 '                        back over slg_exit_frames, then SLINGSHOT_Handover frees the moon and starts combat),
-'                        the trajectory ahead (slgsPathX/Lat/Phi) and the debris bent along it
+'                        the trajectory ahead (slgsPathX/Lat/Phi) and the debris bent along it; then
+'                        SLINGSHOT_Sound: the wind, roar and release crack (SND_SlgFrame, snd.bas), and the
+'                        --slingshot-dev A/B (K: the new sound or the old)
 '   SLINGSHOT_Fuel       in place of the open-flight fuel burn
 '   SLINGSHOT_Spawn      from WAVE_Spawn: sparse debris placed around the pocket
 '   SLINGSHOT_Camera     in place of the look-at: offsets, roll, FOV (cam.up and projMat stay untouched)
@@ -20,7 +22,8 @@
 '                        ghosts. From the limb glow on it projects through the play layer's view
 '   SLINGSHOT_DrawPocket after the scene: the heat's sparks, the debris intercept rings, then the
 '                        steer arrow, clear of the ship
-'   SLINGSHOT_DrawHud    after the HUD: the gauge, phase, warnings, the wormhole and dive overlays
+'   SLINGSHOT_DrawHud    after the HUD: the gauge, phase, warnings, the wormhole and dive overlays,
+'                        and under --slingshot-dev the A/B's label
 ' Local variable prefix: ss*
 
 Const SLGS_FLY = 0
@@ -40,6 +43,9 @@ Dim Shared slgsRoll As Single, slgsWarnI As Single, slgsLift As Single
 ' the exit (SLGS_EXIT): its frame and progress u, and what it eases back from (taken at its start)
 Dim Shared slgsExF As Long, slgsExU As Single, slgsExRoll0 As Single, slgsExLift0 As Single, slgsExSign As Single
 Dim Shared slgsExY0 As Single, slgsExZ0 As Single, slgsExLagY0 As Single, slgsExLagZ0 As Single, slgsExFwdY0 As Single, slgsExFwdZ0 As Single
+' the sound (SLINGSHOT_Sound): last frame's progress (the release crack), the roar held from before the
+' release, and the --slingshot-dev A/B (-1: the old sound, the one-shot whooshes alone)
+Dim Shared slgsSndP As Single, slgsSndRoar As Single, slgsSndOld As Integer, slgsSndKWas As Integer
 ' the frame's two views: rolled for the scenery, unrolled for the play layer (slg_roll_scenery_only)
 Dim Shared slgsVpRoll As E3D_Matrix4, slgsVpLevel As E3D_Matrix4
 ' the trajectory ahead, every SLGS_PATH_STEP units (SLINGSHOT_Path), and each debris rock's rail Y/Z
@@ -66,6 +72,7 @@ Sub SLINGSHOT_Begin
     SLINGSHOT_Restart
     slgsPhase = SLGS_FLY
     If pgnStage = 0 Then PGN_Begin slgMoonSeed, slgMoonCraters, SLGS_MOON_TURN
+    SND_SlgStop : slgsSndP = 0 : slgsSndRoar = 0
     SLINGSHOT_WarpTables
 End Sub
 
@@ -237,6 +244,7 @@ Sub SLINGSHOT_Update
 
     SLINGSHOT_Path
     SLINGSHOT_Heat
+    SLINGSHOT_Sound
     For ssuI = 1 To MAX_ASTEROIDS
         If asteroids(ssuI).active Then SLINGSHOT_BendRock ssuI
     Next ssuI
@@ -271,10 +279,38 @@ End Sub
 ' Frees what the stage built for itself; SLINGSHOT_Begin builds it again on the next entry.
 Sub SLINGSHOT_Free
     PGN_Free
+    SND_SlgStop
     ReDim slgsWPh(0) As Integer, slgsWW(0) As Integer
     slgsWarpReady = 0 : slgsWarpRow = 0
     slgsMoonFade = 0
     SLINGSHOT_HeatOff
+End Sub
+
+' One frame of the stage's sound (slg_snd_* in slingshot.ini): the wind from progress and the limb,
+' the roar from the eased heat, both swelled then cut at the release (the crack on that frame) and
+' fading out through the exit; the wormhole and the moon dive silence it under their whoosh.
+' --slingshot-dev: K switches between this and the old sound (the whooshes alone).
+Sub SLINGSHOT_Sound
+    Dim sssW As Single, sssE As Single, sssK As Integer
+    If cliSlingshotDev Then
+        sssK = KEY_Down%(75) Or KEY_Down%(107)
+        If sssK <> 0 And slgsSndKWas = 0 Then slgsSndOld = Not slgsSndOld
+        slgsSndKWas = sssK
+    End If
+    If slgsSndOld Then SND_SlgStop : slgsSndP = slgsP : Exit Sub
+    Select Case slgsPhase
+        Case SLGS_FLY
+            If SLG_SndRelease%(slgsSndP, slgsP) Then SND_SlgCrack slgSndCrack
+            If slgsP < slgRoundB Then slgsSndRoar = SLG_SndRoar!(slgsHeat)
+            sssE = SLG_SndRel!(slgsP)
+        Case SLGS_EXIT
+            sssE = SLG_SndExit!(slgsExU)
+        Case Else
+            sssE = 0
+    End Select
+    sssW = SLG_SndWind!(slgsP)
+    SND_SlgFrame slgSndWind * sssW * sssE, slgSndWindLo + (slgSndWindHi - slgSndWindLo) * sssW, slgSndRoar * slgsSndRoar * sssE, slgSndHiss, slgSndCrackle, slgSndSmoothMs, slgSndThrDuck * sssW * sssE
+    slgsSndP = slgsP
 End Sub
 
 ' This frame's slingshot burst (FOV kick, star streaks and their speed): the release on the stage,
@@ -1121,6 +1157,12 @@ End Sub
 Sub SLINGSHOT_DrawHud
     Dim sshFill As Integer, sshClr As Long, sshA As Integer, sshTxt As String, sshPal As Integer, sshU As Single, sshI As Single, sshK As Single
     _DEST backBuffer
+    ' --slingshot-dev: which sound is playing (K switches)
+    If cliSlingshotDev Then
+        If slgsSndOld Then sshTxt = "SOUND: OLD  K: A/B" : sshPal = 5 Else sshTxt = "SOUND: NEW  K: A/B" : sshPal = 11
+        FONT_PrintAlpha fontPalette(sshPal), backBuffer, sshTxt, 4, scrH - 30, 230
+        sshTxt = ""
+    End If
     ' the wormhole: the swirl and the streaks pulled in over everything, a flash hiding the jump back
     If slgsPhase = SLGS_WARP Then
         sshI = SLINGSHOT_WarpI!
