@@ -14,6 +14,8 @@
 ' peak at the closest pass, the moon-side boost, the cut at the release, and bad values rejected;
 ' the moon's fade from the dark (SLG_MoonShow!) and the wormhole tendrils' ini checks; the play
 ' layer's ghost prediction (SLG_Predict), debris crossings (SLG_CrossFrames!, SLG_Hits%) and switches.
+' The exit after the slingshot: its progress, the launch kick, the whip, the eases (all done by the
+' hand-over), the moon swinging off, the card after the HUD, the crosshair fade, bad values; PGN_Free.
 '
 ' Build: ./tools/buildqb tests/slingshot_test.bas
 ' Run:   builds/slingshot_test    (exit 0 = pass, exit 1 = any failure)
@@ -376,6 +378,66 @@ cfgSlingshot = CFG_Parse$(_EMBEDDED$("CFGSLINGSHOT"))
 stOk = SLG_Load%
 ST_Assert stOk <> 0, "  and the real ini loads again"
 
+Print ""
+Print "--- the exit: from the slingshot back to normal play ---"
+Dim stxU As Single, stxK As Single, stxKMax As Single, stxW As Single, stxWMax As Single, stxWMin As Single, stxMono As Integer, stxPrev As Single
+ST_Assert slgExitFrames = 210 And ST_Near%(slgExitGrace, 2.5, 0.0001) And slgExitCrossFrames = 45, "the shipped exit: 210 frames (3.5 s), a 2.5 s grace before the first wave, the crosshair in over 45 frames"
+ST_Assert SLG_ExitU!(0) = 0 And ST_Near%(SLG_ExitU!(105), 0.5, 0.0001) And SLG_ExitU!(210) = 1 And SLG_ExitU!(400) = 1, "u runs 0..1 over slg_exit_frames, held at 1 after"
+' the launch: from 0, as the stage leaves it, in and back out by slg_exit_kick_end
+ST_Assert SLG_Sling!(1) = 0 And SLG_ExitKick!(0) = 0, "the launch starts from no kick, where the stage's release ends (no snap)"
+stxKMax = 0 : stxMono = -1 : stxPrev = 2
+For stI = 0 To 200
+    stxU = stI / 200
+    stxK = SLG_ExitKick!(stxU)
+    If stxK > stxKMax Then stxKMax = stxK
+    If stxU > 0.04 And stxK > stxPrev + 0.000001 Then stxMono = 0
+    If stxU > 0.04 Then stxPrev = stxK
+Next stI
+ST_Assert ST_Near%(stxKMax, slgExitKick, 0.01) And stxMono, "  peaks at slg_exit_kick (" + LTrim$(Str$(stxKMax)) + ") once in, then only eases out"
+ST_Assert SLG_ExitKick!(slgExitKickEnd) = 0 And SLG_ExitKick!(1) = 0, "  gone by slg_exit_kick_end: the stars are the normal starfield again"
+' the whip: a snap, one small swing back, settled
+stxWMax = -1 : stxWMin = 1
+For stI = 0 To 400
+    stxW = SLG_Whip!(slgExitWhipEnd * stI / 400)
+    If stxW > stxWMax Then stxWMax = stxW : stxU = stI / 400
+    If stxW < stxWMin Then stxWMin = stxW
+Next stI
+ST_Assert SLG_Whip!(0) = 0 And SLG_Whip!(slgExitWhipEnd) = 0 And SLG_Whip!(1) = 0, "whip: none at the start, settled by slg_exit_whip_end"
+ST_Assert ST_Near%(stxWMax, 0.61, 0.01) And stxU > 0.1 And stxU < 0.25, "  snaps out to ~0.61 early (w=" + LTrim$(Str$(stxU)) + ")"
+ST_Assert stxWMin < -0.05 And stxWMin > -0.15, "  and swings back past centre once, a little (" + LTrim$(Str$(stxWMin)) + ")"
+' every step's ease runs 1 -> 0 and is done before the hand-over
+ST_Assert SLG_ExitOut!(0, slgExitCamEnd) = 1 And SLG_ExitOut!(slgExitCamEnd, slgExitCamEnd) = 0 And ST_Near%(SLG_ExitOut!(slgExitCamEnd / 2, slgExitCamEnd), 0.5, 0.0001), "an exit ease: 1 at the start, half way at e/2, 0 at e"
+ST_Assert SLG_ExitOut!(1, slgExitCamEnd) = 0 And SLG_ExitOut!(1, slgExitHudEnd) = 0 And SLG_ExitOut!(1, slgExitTendrilEnd) = 0, "  roll, lift and the ship's offset, the slingshot HUD and the tendrils are all gone at the hand-over"
+ST_Assert SLG_ExitMoon!(0) = 0 And SLG_ExitMoon!(slgExitMoonEnd) = 1 And SLG_ExitMoonShow!(0) = 1 And SLG_ExitMoonShow!(slgExitMoonFade) = 1 And SLG_ExitMoonShow!(slgExitMoonEnd) = 0, "the moon: swings away from where it is, shows fully until slg_exit_moon_fade, gone by slg_exit_moon_end"
+' the card: only once the slingshot HUD is gone, gone again by the hand-over
+stxMono = -1
+For stI = 0 To 200
+    stxU = stI / 200
+    If SLG_ExitCard!(stxU) > 0 And SLG_ExitOut!(stxU, slgExitHudEnd) > 0 Then stxMono = 0
+Next stI
+ST_Assert stxMono, "card: never over the slingshot HUD"
+ST_Assert SLG_ExitCard!(slgExitCardIn) = 1 And SLG_ExitCard!((slgExitCardIn + slgExitCardOut) / 2) = 1 And SLG_ExitCard!(1) = 0, "  full from slg_exit_card_in to slg_exit_card_out, gone at the hand-over"
+ST_Assert SLG_ExitCross!(slgExitCrossFrames) = 0 And SLG_ExitCross!(0) = 1 And SLG_ExitCross!(slgExitCrossFrames \ 2) > 0.3 And SLG_ExitCross!(slgExitCrossFrames \ 2) < 0.7, "crosshair: from clear at the hand-over to full slg_exit_cross_frames later"
+ST_Assert ST_LoadWith%("slg_exit_frames", "1") = 0, "rejects slg_exit_frames=1"
+ST_Assert ST_LoadWith%("slg_exit_card_in", "0.1") = 0, "rejects a card that comes in before the slingshot HUD is out"
+ST_Assert ST_LoadWith%("slg_exit_card_out", "1") = 0, "rejects a card still full at the hand-over"
+ST_Assert ST_LoadWith%("slg_exit_moon_fade", "0.8") = 0, "rejects a moon fade starting after the moon's end"
+ST_Assert ST_LoadWith%("slg_exit_kick_end", "0.03") = 0, "rejects a launch that ends before it is in"
+ST_Assert ST_LoadWith%("slg_exit_kick", "1.5") = 0, "rejects slg_exit_kick above 1"
+ST_Assert ST_LoadWith%("slg_exit_cam_end", "0") = 0, "rejects slg_exit_cam_end=0"
+ST_Assert ST_LoadWith%("slg_exit_cross_frames", "0") = 0, "rejects slg_exit_cross_frames=0"
+stOk = ST_LoadWith%("slg_exit_kick", "0")
+ST_Assert stOk <> 0 And SLG_ExitKick!(0.1) = 0, "slg_exit_kick=0: no launch kick"
+cfgSlingshot = CFG_Parse$(_EMBEDDED$("CFGSLINGSHOT"))
+stOk = SLG_Load%
+ST_Assert stOk <> 0, "  and the real ini loads again"
+' the hand-over frees the moon's surface; the next entry builds the same moon again
+PGN_Free
+ST_Assert pgnReady = 0 And pgnStage = 0 And UBound(pgnAlb) = 0 And UBound(pgnLit) = 0 And UBound(pgnH) = 0, "PGN_Free: nothing ready, the surface's tables dropped"
+ST_Assert PGN_BakeDisc&(8, 1, 1, 1) = 0, "  nothing to draw"
+PGN_Begin 356, 800, 1.9
+Do While PGN_Step% = 0 : Loop
+ST_Assert PGN_Albedo!(1.0, 0.2) = stA1 And PGN_Albedo!(2.5, -0.4) = stA2 And PGN_Albedo!(4.0, 0.7) = stA3, "  built again: the same moon"
 Print ""
 Print "--- whole stages, frame by frame ---"
 stO = ST_Fly%(1, 0)

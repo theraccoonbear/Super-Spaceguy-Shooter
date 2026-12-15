@@ -40,9 +40,9 @@ Sub TELEM_ShieldBought (tsbA As Integer, tsbP As Long, tsbC As Integer)
     utShieldBuys = utShieldBuys + 1 : utShieldAmt = tsbA : utShieldPrice = tsbP : utShieldCh = tsbC
 End Sub
 ' SEQ_NextLeg (sequence.bas) reports this stub leg
-Dim Shared utLegKills As Long, utLegBossSecs As Single, utLegBoss As Integer, utLegAst As Integer
-Sub SEQ_NextLeg (snlK As Long, snlBS As Single, snlB As Integer, snlA As Integer)
-    snlK = utLegKills : snlBS = utLegBossSecs : snlB = utLegBoss : snlA = utLegAst
+Dim Shared utLegKills As Long, utLegBossSecs As Single, utLegBoss As Integer, utLegAst As Integer, utLegSlg As Integer
+Sub SEQ_NextLeg (snlK As Long, snlBS As Single, snlB As Integer, snlA As Integer, snlS As Integer)
+    snlK = utLegKills : snlBS = utLegBossSecs : snlB = utLegBoss : snlA = utLegAst : snlS = utLegSlg
 End Sub
 
 '$INCLUDE:'../src/gameplay/difficulty.bas'
@@ -346,6 +346,10 @@ levelNum = 4 : utLegKills = 18 : utLegBossSecs = 25 : utLegAst = 0
 UT_Assert UT_Close%(SUP_LegNeed!, 89.87), "chapter 5: 18 x 1.9 s + boss 2's secs=25 = 59.2 s -> 89.9"
 levelNum = 5 : utLegKills = 24 : utLegBossSecs = 32
 UT_Assert UT_Close%(SUP_LegNeed!, 106.87), "chapter 6: 24 x 1.6 s + boss 3's secs=32 = 70.4 s -> 106.9"
+UT_Assert UT_Near%(supSlgSecs, 20), "a moon slingshot (#356) 20 s (fuel_slingshot_secs)"
+levelNum = 1 : utLegKills = 18 : utLegBossSecs = 0 : utLegSlg = 1
+UT_Assert UT_Close%(SUP_LegNeed!, 136.92), "chapter 2 opened by the slingshot: 70.2 + 20 s = 90.2 s -> 136.9"
+utLegSlg = 0
 levelNum = 2 : utLegKills = 12 : utLegBossSecs = 0 : utLegBoss = 1
 UT_Assert UT_Close%(SUP_LegNeed!, 112.64), "a boss with no secs= uses fuel_boss_secs: 49.2 + 25 s -> 112.6"
 UT_Assert SUP_OverTank% And UT_Near%(SUP_LegReach!, 100), "longer than the base tank: over the tank, the tank can take 100 of it"

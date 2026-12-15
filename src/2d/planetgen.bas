@@ -13,6 +13,7 @@
 '   v = PGN_Hash!(a, b, salt)       a fixed number 0 <= v < 1 from three integers
 '   PGN_Generate seed, craters, lonOff   build and light the surface; pgnReady = -1
 '   PGN_Begin seed, craters, lonOff : ready = PGN_Step%   the same, one slice of work a call
+'   PGN_Free                        drop the surface (back to before PGN_Begin); the next PGN_Begin rebuilds it
 '   a = PGN_Albedo!(lon, lat)       the surface's albedo at a point (radians), bilinear
 '   b = PGN_Shade!(nx, ny, nz, gE, gN, lon, lat)   light on a surface point (view frame), ambient..1
 '   PGN_Render dst, cx, cy, r, tr, tg, tb, alpha, blend   draw the disc into image dst, tinted
@@ -139,6 +140,15 @@ Sub PGN_Begin (pgSeed As Long, pgCraters As Long, pgLonOff As Single)
     ReDim pgnAlb(0 To pgN - 1) As Single, pgnLit(0 To pgN - 1) As Single
     ReDim pgnGE(0 To pgN - 1) As Single, pgnGN(0 To pgN - 1) As Single
     ReDim pgnH(0 To pgN - 1) As Single
+End Sub
+
+' Drops the surface's tables (the slingshot's exit, #356): nothing is ready and the next
+' PGN_Begin starts again from stage 1.
+Sub PGN_Free
+    ReDim pgnAlb(0) As Single, pgnGE(0) As Single, pgnGN(0) As Single, pgnLit(0) As Single
+    ReDim pgnLat(0, 0, 0, 0) As Single
+    ReDim pgnM2(0) As Single, pgnD2(0) As Single, pgnH(0) As Single
+    pgnReady = 0 : pgnStage = 0 : pgnPos = 0
 End Sub
 
 Sub PGN_Generate (pgSeed As Long, pgCraters As Long, pgLonOff As Single)

@@ -9,7 +9,7 @@
 Sub GAME_ResetState
     Dim grI As Integer
 
-    tutorialRun = 0 : slgHeldLevel = 0 : slgStartReq = 0
+    tutorialRun = 0 : slgHeldLevel = 0 : slgStartReq = 0 : slgExitT = 0
     DLV_Begin
     GAME_LoadTuning
     UPG_Reset

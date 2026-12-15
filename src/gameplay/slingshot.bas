@@ -29,6 +29,13 @@
 '   f = SLG_MoonShow!(p)           0..1: the moon emerging from the dark over the early approach
 '   SLG_Predict p, n, nerf, accel, y, z, vy, vz, oy, oz   the ship n frames on with no input (ghosts)
 '   t = SLG_CrossFrames!(dx, vx)  k = SLG_Hits%(ay, az, sy, sz, r)   debris crossing the ship's plane
+' The exit after the slingshot (SLGS_EXIT in the state file), u = SLG_ExitU!(frame) running 0..1:
+'   k = SLG_ExitKick!(u)           0..slg_exit_kick: the launch's FOV kick and star streaks, in and eased out
+'   w = SLG_Whip!(u)               the camera whip: a snap that overshoots once and settles (about -0.1..0.61)
+'   k = SLG_ExitOut!(u, e)         1 at u=0 easing to 0 at u=e (roll, lift, the ship's offset, HUD, tendrils)
+'   e = SLG_ExitMoon!(u)  s = SLG_ExitMoonShow!(u)   the moon swung away (0..1) and how much of it shows
+'   a = SLG_ExitCard!(u)           0..1: the SLINGSHOT +1000 card, in after the HUD is out, out by u=1
+'   a = SLG_ExitCross!(left)       0..1: the crosshair fading in, left frames of slg_exit_cross_frames to go
 ' Local variable prefix: slg*
 
 Const SLG_NONE = 0
@@ -67,6 +74,10 @@ Dim Shared slgTendrilSpread As Single, slgTendrilCurl As Single, slgTendrilSway 
 Dim Shared slgRollScenery As Integer, slgRollMoon As Single
 Dim Shared slgGhosts As Integer, slgGhostCount As Integer, slgGhostAlpha As Single, slgGhostSize As Single
 Dim Shared slgIntercepts As Integer, slgInterceptSecs As Single, slgInterceptHit As Single, slgInterceptRFar As Single, slgInterceptRNear As Single
+Dim Shared slgExitFrames As Integer, slgExitKick As Single, slgExitKickEnd As Single, slgExitWhip As Single, slgExitWhipLook As Single, slgExitWhipEnd As Single
+Dim Shared slgExitMoonSwing As Single, slgExitMoonPush As Single, slgExitMoonShrink As Single, slgExitMoonFade As Single, slgExitMoonEnd As Single
+Dim Shared slgExitTendrilEnd As Single, slgExitCamEnd As Single, slgExitHudEnd As Single, slgExitCardIn As Single, slgExitCardOut As Single
+Dim Shared slgExitCrossFrames As Integer, slgExitGrace As Single
 Dim Shared slgGauge As Single, slgOutT As Single
 
 Function SLG_Num! (slgnKey As String)
@@ -192,6 +203,24 @@ Function SLG_Load%
     slgInterceptHit = SLG_Num!("slg_intercept_hit")
     slgInterceptRFar = SLG_Num!("slg_intercept_r_far")
     slgInterceptRNear = SLG_Num!("slg_intercept_r_near")
+    slgExitFrames = SLG_Num!("slg_exit_frames")
+    slgExitKick = SLG_Num!("slg_exit_kick")
+    slgExitKickEnd = SLG_Num!("slg_exit_kick_end")
+    slgExitWhip = SLG_Num!("slg_exit_whip") * _PI / 180
+    slgExitWhipLook = SLG_Num!("slg_exit_whip_look")
+    slgExitWhipEnd = SLG_Num!("slg_exit_whip_end")
+    slgExitMoonSwing = SLG_Num!("slg_exit_moon_swing") * _PI / 180
+    slgExitMoonPush = SLG_Num!("slg_exit_moon_push")
+    slgExitMoonShrink = SLG_Num!("slg_exit_moon_shrink")
+    slgExitMoonFade = SLG_Num!("slg_exit_moon_fade")
+    slgExitMoonEnd = SLG_Num!("slg_exit_moon_end")
+    slgExitTendrilEnd = SLG_Num!("slg_exit_tendril_end")
+    slgExitCamEnd = SLG_Num!("slg_exit_cam_end")
+    slgExitHudEnd = SLG_Num!("slg_exit_hud_end")
+    slgExitCardIn = SLG_Num!("slg_exit_card_in")
+    slgExitCardOut = SLG_Num!("slg_exit_card_out")
+    slgExitCrossFrames = SLG_Num!("slg_exit_cross_frames")
+    slgExitGrace = SLG_Num!("slg_exit_grace")
     If slgLoadErr <> "" Then Exit Function
     If slgSecs <= 0 Or slgNerfSecs <= 0 Or slgSpeed <= 0 Then slgLoadErr = "config/slingshot.ini needs slg_secs, slg_nerf_secs and slg_speed above 0" : Exit Function
     If slgRoundA <= 0 Or slgRoundB <= slgRoundA Or slgRoundB >= 1 Then slgLoadErr = "config/slingshot.ini needs 0 < slg_round_start < slg_round_end < 1" : Exit Function
@@ -215,6 +244,10 @@ Function SLG_Load%
     If SLG_Switch%(slgRollScenery) = 0 Or SLG_Switch%(slgGhosts) = 0 Or SLG_Switch%(slgIntercepts) = 0 Then slgLoadErr = "config/slingshot.ini: slg_roll_scenery_only, slg_ghosts and slg_intercepts are 0 (off) or 1 (on)" : Exit Function
     If slgRollMoon < 0 Or slgRollMoon > 1 Or slgGhostCount < 1 Or slgGhostCount > 8 Or SLG_Byte%(slgGhostAlpha) = 0 Or slgGhostSize <= 0 Then slgLoadErr = "config/slingshot.ini: slg_roll_moon 0..1, slg_ghost_count 1..8, slg_ghost_alpha 0..255, slg_ghost_size above 0" : Exit Function
     If slgInterceptSecs <= 0 Or slgInterceptHit <= 0 Or slgInterceptRNear <= 0 Or slgInterceptRFar < slgInterceptRNear Then slgLoadErr = "config/slingshot.ini: slg_intercept_secs, slg_intercept_hit and slg_intercept_r_near above 0, slg_intercept_r_far at least slg_intercept_r_near" : Exit Function
+    If slgExitFrames < 2 Or slgExitCrossFrames < 1 Or slgExitGrace < 0 Or slgExitKick < 0 Or slgExitKick > 1 Then slgLoadErr = "config/slingshot.ini: slg_exit_frames at least 2, slg_exit_cross_frames at least 1, slg_exit_grace not negative, slg_exit_kick 0..1" : Exit Function
+    If SLG_Frac%(slgExitKickEnd) = 0 Or SLG_Frac%(slgExitWhipEnd) = 0 Or SLG_Frac%(slgExitMoonEnd) = 0 Or SLG_Frac%(slgExitTendrilEnd) = 0 Or SLG_Frac%(slgExitCamEnd) = 0 Or SLG_Frac%(slgExitHudEnd) = 0 Then slgLoadErr = "config/slingshot.ini: slg_exit_kick_end, _whip_end, _moon_end, _tendril_end, _cam_end and _hud_end above 0 up to 1" : Exit Function
+    If slgExitMoonFade < 0 Or slgExitMoonFade >= slgExitMoonEnd Or slgExitMoonShrink < 0 Or slgExitMoonShrink >= 1 Or slgExitMoonPush < 0 Or slgExitWhipLook < 0 Or slgExitKickEnd <= 0.04 Then slgLoadErr = "config/slingshot.ini: 0 <= slg_exit_moon_fade < slg_exit_moon_end, slg_exit_moon_shrink 0 up to below 1, slg_exit_moon_push and slg_exit_whip_look not negative, slg_exit_kick_end above 0.04" : Exit Function
+    If slgExitCardIn <= slgExitHudEnd Or slgExitCardOut <= slgExitCardIn Or slgExitCardOut >= 1 Then slgLoadErr = "config/slingshot.ini: slg_exit_hud_end < slg_exit_card_in < slg_exit_card_out < 1" : Exit Function
     If slgRollScenery Then slgRollScenery = -1
     If slgGhosts Then slgGhosts = -1
     If slgIntercepts Then slgIntercepts = -1
@@ -224,6 +257,11 @@ End Function
 ' -1 for a value 0..255 (an alpha or a colour channel)
 Function SLG_Byte% (slgyV As Single)
     SLG_Byte% = (slgyV >= 0 And slgyV <= 255)
+End Function
+
+' -1 for a share of the exit: above 0, up to 1
+Function SLG_Frac% (slgcV As Single)
+    SLG_Frac% = (slgcV > 0 And slgcV <= 1)
 End Function
 
 ' -1 for an on/off switch: 0 or 1
@@ -473,4 +511,55 @@ End Function
 ' -1 when a crossing at (ay, az) passes within r of the ship at (sy, sz).
 Function SLG_Hits% (slghAY As Single, slghAZ As Single, slghSY As Single, slghSZ As Single, slghR As Single)
     SLG_Hits% = ((slghAY - slghSY) ^ 2 + (slghAZ - slghSZ) ^ 2 <= slghR * slghR)
+End Function
+
+' The exit's progress, 0..1, at frame f of it (slg_exit_frames).
+Function SLG_ExitU! (slgeF As Long)
+    Dim slgeU As Single
+    slgeU = slgeF / slgExitFrames
+    If slgeU < 0 Then slgeU = 0
+    If slgeU > 1 Then slgeU = 1
+    SLG_ExitU! = slgeU
+End Function
+
+' 1 at the exit's start, easing to 0 by u = e (and after).
+Function SLG_ExitOut! (slgeoU As Single, slgeoE As Single)
+    SLG_ExitOut! = 1 - SLG_Smooth!(0, slgeoE, slgeoU)
+End Function
+
+' The launch out of the well: slg_exit_kick of the FOV kick and the star streaks, in over the first
+' 4% of the exit (from 0, as SLG_Sling! leaves them at the end of the stage), out by slg_exit_kick_end.
+Function SLG_ExitKick! (slgekU As Single)
+    If slgekU >= slgExitKickEnd Then SLG_ExitKick! = 0 : Exit Function
+    SLG_ExitKick! = slgExitKick * SLG_Smooth!(0, 0.04, slgekU) * (1 - SLG_Smooth!(0.04, slgExitKickEnd, slgekU))
+End Function
+
+' The camera whip: sin(2 pi w) (1 - w)^2 over w = u / slg_exit_whip_end, a snap out to about 0.61
+' at w ~ 0.18 that swings back past 0 (about -0.1) and settles at 0 by the whip's end.
+Function SLG_Whip! (slgwhU As Single)
+    Dim slgwhW As Single
+    slgwhW = slgwhU / slgExitWhipEnd
+    If slgwhW <= 0 Or slgwhW >= 1 Then SLG_Whip! = 0 : Exit Function
+    SLG_Whip! = Sin(2 * _PI * slgwhW) * (1 - slgwhW) ^ 2
+End Function
+
+' How far the moon has swung away (0..1, by slg_exit_moon_end) and how much of it still shows
+' (1 until slg_exit_moon_fade, 0 from slg_exit_moon_end).
+Function SLG_ExitMoon! (slgemU As Single)
+    SLG_ExitMoon! = SLG_Smooth!(0, slgExitMoonEnd, slgemU)
+End Function
+
+Function SLG_ExitMoonShow! (slgesU As Single)
+    SLG_ExitMoonShow! = 1 - SLG_Smooth!(slgExitMoonFade, slgExitMoonEnd, slgesU)
+End Function
+
+' The centred card: fades in from slg_exit_hud_end (the slingshot HUD gone) to slg_exit_card_in,
+' holds, fades out from slg_exit_card_out to the end of the exit.
+Function SLG_ExitCard! (slgecU As Single)
+    SLG_ExitCard! = SLG_Smooth!(slgExitHudEnd, slgExitCardIn, slgecU) * (1 - SLG_Smooth!(slgExitCardOut, 1, slgecU))
+End Function
+
+' After the hand-over: the crosshair's opacity with left frames of slg_exit_cross_frames to go.
+Function SLG_ExitCross! (slgexLeft As Long)
+    SLG_ExitCross! = SLG_Smooth!(0, slgExitCrossFrames, slgExitCrossFrames - slgexLeft)
 End Function

@@ -15,7 +15,8 @@
 ; CARD   img=<image-key>  mus=<cue>   (EMPEROR is a backward-compat alias)
 ; TITLE  mus=<cue>
 ; PLAY   type=combat|boss|asteroid|slingshot  mus=<cue>  [trigger=<n>]
-;   type=slingshot: the moon slingshot prototype (#356), tuned in assets/config/slingshot.ini; --scene slingshotN
+;   type=slingshot: the moon slingshot prototype (#356), tuned in assets/config/slingshot.ini; off in the
+;              main flow, played by the secret block slingshot: (--scene slingshot); see the note above level:2
 ;   type=boss: mus=cue1,cue2,cue3       -- comma list, one cue per boss phase (tickable)
 ;              speech=key1,key2,key3  -- comma list of gametext keys (empty entry = no speech)
 ;              seek=N -- boss bullet homing strength per frame (0=straight, 0.05=moderate curve)
@@ -50,9 +51,14 @@ level:1
     DOCK mus=dock
     NEXT level:2
 
+; The moon slingshot (#356) is off in the main flow: it plays only from the secret block
+; slingshot: at the end of this file (--scene slingshot). To turn it on, add this line between
+; level 2's CRAWL and its combat PLAY:
+;     PLAY type=slingshot mus=lvl2
+; It then counts level 2 and its combat does not; see src/sys/README-sequence.md ("The moon
+; slingshot") for the story text it would still need.
 level:2
     CRAWL txt=stage2 mus=crawl
-    PLAY type=slingshot mus=lvl2
     PLAY type=combat mus=lvl2 trigger=18 roster=solo,vcol,arrow
     ARRIVE mus=planet
     DOCK mus=dock
@@ -101,3 +107,14 @@ tutorial: secret
     PLAY type=combat script=tutorial mus=lvl1 trigger=3
     TITLE mus=title
     NEXT end
+
+; the moon slingshot (#356), off in the main flow: entered only by --scene slingshot (or its alias
+; slingshot2), never by a NEXT. It plays as level 2 (SEQ_SLINGSHOT_LEVEL): the slingshot counts the
+; level, then level 2's own combat (the same line as level:2's), its arrival and dock, and the game
+; goes on at level 3. Its combat's first-wave debut reads level 1's roster, as level:2's does.
+slingshot: secret
+    PLAY type=slingshot mus=lvl2
+    PLAY type=combat mus=lvl2 trigger=18 roster=solo,vcol,arrow
+    ARRIVE mus=planet
+    DOCK mus=dock
+    NEXT level:3

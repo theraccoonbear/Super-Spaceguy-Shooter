@@ -28,7 +28,7 @@ Const SUP_MAX_CH  = 16
 
 Dim Shared supFuelPrice As Single, supShieldPrice As Single, supStepPct As Single
 Dim Shared supMult(1 To SUP_MAX_CH) As Single, supMultCnt As Integer
-Dim Shared supBurn As Single, supMargin As Single, supBossSecs As Single, supAstSecs As Single
+Dim Shared supBurn As Single, supMargin As Single, supBossSecs As Single, supAstSecs As Single, supSlgSecs As Single
 Dim Shared supKillSecs(1 To SUP_MAX_CH) As Single, supKillSecsCnt As Integer
 Dim Shared supBossHpMult As Single : supBossHpMult = 1
 Dim Shared supLoadErr As String
@@ -44,8 +44,9 @@ Function SUP_Load%
     supMargin = Val(CFG_Get$(cfgEconomy, "fuel_margin"))
     supBossSecs = Val(CFG_Get$(cfgEconomy, "fuel_boss_secs"))
     supAstSecs = Val(CFG_Get$(cfgEconomy, "fuel_asteroid_secs"))
+    supSlgSecs = Val(CFG_Get$(cfgEconomy, "fuel_slingshot_secs"))
     If supBurn <= 0 Or supMargin < 1 Then supLoadErr = "config/economy.ini needs fuel_burn above 0 and fuel_margin 1 or more" : Exit Function
-    If supBossSecs <= 0 Or supAstSecs <= 0 Then supLoadErr = "config/economy.ini needs fuel_boss_secs and fuel_asteroid_secs above 0" : Exit Function
+    If supBossSecs <= 0 Or supAstSecs <= 0 Or supSlgSecs <= 0 Then supLoadErr = "config/economy.ini needs fuel_boss_secs, fuel_asteroid_secs and fuel_slingshot_secs above 0" : Exit Function
     supBurn = supBurn * DLV_M!("fuel_burn")
     supBossHpMult = DLV_M!("boss_hp")
     supBossSecs = supBossSecs * supBossHpMult
@@ -148,13 +149,13 @@ End Function
 ' Seconds of play the leg after this dock (chapter levelNum + 1) is expected to take, x the
 ' play burn and margin: never capped at the tank (SUP_LegReach! is what the tank can take).
 Function SUP_LegNeed!
-    Dim supnKills As Long, supnBossSecs As Single, supnBoss As Integer, supnAst As Integer
+    Dim supnKills As Long, supnBossSecs As Single, supnBoss As Integer, supnAst As Integer, supnSlg As Integer
     Dim supnSecs As Single, supnNeed As Single, supnCh As Integer
-    SEQ_NextLeg supnKills, supnBossSecs, supnBoss, supnAst
+    SEQ_NextLeg supnKills, supnBossSecs, supnBoss, supnAst, supnSlg
     supnCh = levelNum + 1
     If supnCh < 1 Then supnCh = 1
     If supnCh > supKillSecsCnt Then supnCh = supKillSecsCnt
-    supnSecs = supnKills * supKillSecs(supnCh) + supnBossSecs * supBossHpMult + supnBoss * supBossSecs + supnAst * supAstSecs
+    supnSecs = supnKills * supKillSecs(supnCh) + supnBossSecs * supBossHpMult + supnBoss * supBossSecs + supnAst * supAstSecs + supnSlg * supSlgSecs
     supnNeed = supnSecs * supBurn * supMargin
     If settingNerf Then supnNeed = supnNeed * NERF_FACTOR
     SUP_LegNeed! = supnNeed

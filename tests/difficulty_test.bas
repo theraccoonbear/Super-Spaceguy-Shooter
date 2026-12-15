@@ -25,8 +25,8 @@ Sub TELEM_UpgradeBought (dltuItem As String, dltuLevel As Integer, dltuPrice As 
 Sub TELEM_CreditBonus (dltcC As Long, dltcR As Double, dltcP As Long) : End Sub
 Sub TELEM_FuelBought (dltfA As Integer, dltfP As Long, dltfU As Single, dltfM As Single, dltfC As Integer) : End Sub
 Sub TELEM_ShieldBought (dltsA As Integer, dltsP As Long, dltsC As Integer) : End Sub
-Sub SEQ_NextLeg (dltnK As Long, dltnBS As Single, dltnB As Integer, dltnA As Integer)
-    dltnK = 10 : dltnBS = 40 : dltnB = 1 : dltnA = 1
+Sub SEQ_NextLeg (dltnK As Long, dltnBS As Single, dltnB As Integer, dltnA As Integer, dltnS As Integer)
+    dltnK = 10 : dltnBS = 40 : dltnB = 1 : dltnA = 1 : dltnS = 0
 End Sub
 
 '$INCLUDE:'../src/gameplay/difficulty.bas'

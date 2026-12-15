@@ -241,6 +241,7 @@ ELSEIF cliScene <> "" THEN
     ELSEIF cliSceneType = "playing" OR cliSceneType = "slingshot" THEN
         GAME_ResetState
         levelNum = Val(Mid$(cliScene, Len(cliSceneType) + 1)) - 1  ' SEQ_Advance PLAY +1s to N
+        IF LCASE$(cliScene) = "slingshot" THEN levelNum = SEQ_SLINGSHOT_LEVEL - 1   ' the secret block plays as that level (#356)
         IF levelNum < 0 THEN levelNum = 0
     ELSEIF cliSceneType = "boss" THEN
         GAME_ResetState

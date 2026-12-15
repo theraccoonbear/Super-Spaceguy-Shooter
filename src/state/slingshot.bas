@@ -4,7 +4,9 @@
 ' assets/config/slingshot.ini, the moon's surface in src/2d/planetgen.bas (PGN_). Called from
 ' src/state/playing.bas (update, fuel, camera, drawing) and src/gameplay/wave.bas (debris);
 ' everything is frame-stepped, debris uses RNG_GAME only, the effects fixed hashes (PGN_Hash!).
-'   SLINGSHOT_Update     after PLAYER_Update: progress, gravity, the gauge, the outcome, transitions,
+'   SLINGSHOT_Update     after PLAYER_Update: progress, gravity, the gauge, the outcome, transitions, the
+'                        exit after the success (SLGS_EXIT: the view, the ship, the HUD and the moon eased
+'                        back over slg_exit_frames, then SLINGSHOT_Handover frees the moon and starts combat),
 '                        the trajectory ahead (slgsPathX/Lat/Phi) and the debris bent along it
 '   SLINGSHOT_Fuel       in place of the open-flight fuel burn
 '   SLINGSHOT_Spawn      from WAVE_Spawn: sparse debris placed around the pocket
@@ -24,6 +26,8 @@
 Const SLGS_FLY = 0
 Const SLGS_WARP = 1
 Const SLGS_DIVE = 2
+Const SLGS_EXIT = 3
+Const SLGS_BONUS = 1000
 Const SLGS_PATH_STEP = 2
 Const SLGS_PATH_MAX = 400
 Const SLGS_MOON_TURN = 1.9
@@ -32,7 +36,10 @@ Const SLGS_WARP_ROWS = 30
 Dim Shared slgsFrame As Long, slgsTotal As Long, slgsP As Single
 Dim Shared slgsPhase As Integer, slgsT As Integer, slgsLoops As Integer, slgsShips As Integer
 Dim Shared slgsScroll As Single, slgsDebrisT As Single, slgsInside As Integer
-Dim Shared slgsRoll As Single, slgsWarnI As Single
+Dim Shared slgsRoll As Single, slgsWarnI As Single, slgsLift As Single
+' the exit (SLGS_EXIT): its frame and progress u, and what it eases back from (taken at its start)
+Dim Shared slgsExF As Long, slgsExU As Single, slgsExRoll0 As Single, slgsExLift0 As Single, slgsExSign As Single
+Dim Shared slgsExY0 As Single, slgsExZ0 As Single, slgsExLagY0 As Single, slgsExLagZ0 As Single, slgsExFwdY0 As Single, slgsExFwdZ0 As Single
 ' the frame's two views: rolled for the scenery, unrolled for the play layer (slg_roll_scenery_only)
 Dim Shared slgsVpRoll As E3D_Matrix4, slgsVpLevel As E3D_Matrix4
 ' the trajectory ahead, every SLGS_PATH_STEP units (SLINGSHOT_Path), and each debris rock's rail Y/Z
@@ -142,7 +149,7 @@ Sub SLINGSHOT_Update
 
     ' stars sweep away from the moon as the path curves toward it, and rush past at the slingshot
     ssuSw = slgStarSweep * SLG_Round!(slgsP)
-    ssuK = SLG_Sling!(slgsP)
+    ssuK = SLINGSHOT_SlingK!
     For ssuI = 1 To E3D_sfCount
         E3D_sfY(ssuI) = E3D_sfY(ssuI) - slgMoonY * ssuSw
         E3D_sfZ(ssuI) = E3D_sfZ(ssuI) - slgMoonZ * ssuSw
@@ -212,6 +219,20 @@ Sub SLINGSHOT_Update
                 End If
                 slgsPhase = SLGS_FLY
             End If
+        Case SLGS_EXIT
+            ' out of the well: no input, the ship and the camera lag ease back to the centre
+            If slgsExF = 0 Then
+                slgsExY0 = player.py : slgsExZ0 = player.pz
+                slgsExLagY0 = camF.lagY : slgsExLagZ0 = camF.lagZ : slgsExFwdY0 = camF.fwdY : slgsExFwdZ0 = camF.fwdZ
+            End If
+            slgsExF = slgsExF + 1
+            slgsExU = SLG_ExitU!(slgsExF)
+            ssuW = SLG_ExitOut!(slgsExU, slgExitCamEnd)
+            player.py = slgsExY0 * ssuW : player.pz = slgsExZ0 * ssuW
+            camF.lagY = slgsExLagY0 * ssuW : camF.lagZ = slgsExLagZ0 * ssuW
+            camF.fwdY = slgsExFwdY0 * ssuW : camF.fwdZ = slgsExFwdZ0 * ssuW
+            playerVY = 0 : playerVZ = 0
+            If slgsExF >= slgExitFrames Then SLINGSHOT_Handover : Exit Sub
     End Select
 
     SLINGSHOT_Path
@@ -221,15 +242,46 @@ Sub SLINGSHOT_Update
     Next ssuI
 End Sub
 
-' Held the pocket through the rounding: on into the rest of the level.
+' Held the pocket through the rounding: the bonus, then the exit hands the stage over to the rest
+' of the level (SLINGSHOT_Handover) over slg_exit_frames, from the roll and lift the view has now.
 Sub SLINGSHOT_Success
     Dim sssI As Integer
     For sssI = 1 To MAX_ASTEROIDS : asteroids(sssI).active = 0 : Next sssI
-    score = score + 1000
-    scorePopVal = 1000 : scorePopTimer = 45 : scorePopY = scrH * 0.4
+    score = score + SLGS_BONUS
+    slgsPhase = SLGS_EXIT
+    slgsExF = 0 : slgsExU = 0
+    slgsExRoll0 = slgsRoll : slgsExLift0 = slgsLift
+    ' the moon swings round toward the bottom of the view the shorter way
+    If slgsMoonDX >= 0 Then slgsExSign = 1 Else slgsExSign = -1
+End Sub
+
+' The end of the exit: the moon's surface and the wormhole's tables are freed, then the sequence
+' moves on (level 2's combat). A combat start after a slingshot keeps the stars (SEQ_Advance), waits
+' slg_exit_grace seconds longer for its first wave and fades the crosshair in (slgExitT, hud.bas).
+Sub SLINGSHOT_Handover
+    SLINGSHOT_Free
     slgsPhase = SLGS_FLY
     SEQ_Advance
+    If levelType = LEVEL_COMBAT And gameState = GS_PLAYING Then
+        spawnTimer = -slgExitGrace * 60 * WVT_TICK
+        slgExitT = slgExitCrossFrames
+    End If
 End Sub
+
+' Frees what the stage built for itself; SLINGSHOT_Begin builds it again on the next entry.
+Sub SLINGSHOT_Free
+    PGN_Free
+    ReDim slgsWPh(0) As Integer, slgsWW(0) As Integer
+    slgsWarpReady = 0 : slgsWarpRow = 0
+    slgsMoonFade = 0
+    SLINGSHOT_HeatOff
+End Sub
+
+' This frame's slingshot burst (FOV kick, star streaks and their speed): the release on the stage,
+' the launch out of the well in the exit.
+Function SLINGSHOT_SlingK!
+    If slgsPhase = SLGS_EXIT Then SLINGSHOT_SlingK! = SLG_ExitKick!(slgsExU) Else SLINGSHOT_SlingK! = SLG_Sling!(slgsP)
+End Function
 
 ' No heat and no sparks: off the rounding, at the release, and in the wormhole and the dive.
 Sub SLINGSHOT_HeatOff
@@ -244,9 +296,15 @@ End Sub
 Sub SLINGSHOT_Heat
     Dim sshT As Single, sshI As Integer, sshK As Integer, sshN As Integer, sshS As Long
     Dim sshA As Single, sshM As Single, sshC As Single, sshSp As Single, sshVM As Single, sshVC As Single
-    If slgsPhase <> SLGS_FLY Then SLINGSHOT_HeatOff : Exit Sub
-    sshT = SLG_Heat!(slgsP, SLG_Side!(player.py, player.pz, slgsP))
-    If sshT <= 0 Then SLINGSHOT_HeatOff : Exit Sub
+    If slgsPhase <> SLGS_FLY And slgsPhase <> SLGS_EXIT Then SLINGSHOT_HeatOff : Exit Sub
+    If slgsPhase = SLGS_EXIT Then
+        ' any heat left peels off: the glow eases out and the sparks fly on to the end of their lives
+        If slgsHeat < 0.01 Or slgsExU >= slgExitTendrilEnd Then SLINGSHOT_HeatOff : Exit Sub
+        sshT = 0
+    Else
+        sshT = SLG_Heat!(slgsP, SLG_Side!(player.py, player.pz, slgsP))
+        If sshT <= 0 Then SLINGSHOT_HeatOff : Exit Sub
+    End If
     slgsHeat = slgsHeat + (sshT - slgsHeat) * slgHeatEase
     For sshI = 1 To SLGS_SPARKS
         If slgsSkLife(sshI) > 0 Then
@@ -257,6 +315,7 @@ Sub SLINGSHOT_Heat
             If slgsSkAge(sshI) >= slgsSkLife(sshI) Then slgsSkLife(sshI) = 0
         End If
     Next sshI
+    If slgsPhase = SLGS_EXIT Then Exit Sub
     If PGN_Hash!(slgsFrame, 1, 1601) >= slgSparkRate / 60 * slgsHeat * slgsHeat Then Exit Sub
     sshN = 1 + Int(PGN_Hash!(slgsFrame, 2, 1601) * (1 + 2 * slgsHeat))
     For sshK = 1 To sshN
@@ -341,7 +400,7 @@ Sub SLINGSHOT_DrawHeat
     Dim sshX As Single, sshY As Single, sshLX As Single, sshLY As Single, sshOk As Integer
     Dim sshJ As Integer, sshI As Integer, sshTh As Single, sshR As Single, sshPh As Single, sshRr As Single
     Dim sshX1 As Single, sshY1 As Single, sshX2 As Single, sshY2 As Single, sshA As Single, sshW As Single
-    If slgsHeat < 0.01 Or gameState <> GS_PLAYING Or slgsPhase <> SLGS_FLY Then Exit Sub
+    If slgsHeat < 0.01 Or gameState <> GS_PLAYING Or (slgsPhase <> SLGS_FLY And slgsPhase <> SLGS_EXIT) Then Exit Sub
     SLINGSHOT_HeatLead sshX, sshY, sshLX, sshLY, sshOk
     If sshOk = 0 Then Exit Sub
     SLINGSHOT_HeatGlow sshX + sshLX * slgHeatGlowOfs, sshY + sshLY * slgHeatGlowOfs, slgHeatGlowR * (0.75 + 0.25 * slgsHeat), slgHeatGlow * slgsHeat * SLINGSHOT_Flicker!(3)
@@ -496,12 +555,20 @@ End Sub
 ' slgsVpRoll (the scenery); slgsVpLevel and viewMat keep cam.up (the play layer, SLINGSHOT_PlayLayer).
 Sub SLINGSHOT_Camera
     Dim sscC As E3D_Camera, sscProj As E3D_Matrix4, sscView As E3D_Matrix4
-    Dim sscR As Single, sscS As Single, sscRoll As Single, sscLift As Single
+    Dim sscR As Single, sscS As Single, sscRoll As Single, sscLift As Single, sscK As Single, sscW As Single
     sscR = SLG_Round!(slgsP)
     If slgsPhase = SLGS_DIVE Then sscR = sscR + (1 - sscR) * slgsT / slgDiveFrames
-    sscS = SLG_Sling!(slgsP)
+    If slgsPhase = SLGS_EXIT Then sscR = 0
+    sscS = SLINGSHOT_SlingK!
     sscLift = slgCamLift * SLG_Smooth!(0, slgRoundA, slgsP) * (1 - 0.6 * SLG_Smooth!(slgRoundB, 1, slgsP))
     If slgsPhase = SLGS_DIVE Then sscLift = sscLift + (slgCamLift - sscLift) * slgsT / slgDiveFrames
+    ' the exit: the lift and roll it started from ease to 0; the whip snaps the view away from the moon
+    If slgsPhase = SLGS_EXIT Then
+        sscK = SLG_ExitOut!(slgsExU, slgExitCamEnd)
+        sscW = SLG_Whip!(slgsExU)
+        sscLift = slgsExLift0 * sscK
+    End If
+    slgsLift = sscLift
     ' across the orbit plane: (mZ, -mY)
     cam.POS.y = cam.POS.y - slgMoonY * slgCamSwing * sscR + slgMoonZ * sscLift
     cam.POS.z = cam.POS.z - slgMoonZ * slgCamSwing * sscR - slgMoonY * sscLift
@@ -509,6 +576,11 @@ Sub SLINGSHOT_Camera
     cam.target.z = cam.target.z + slgMoonZ * slgCamLook * sscR
     sscRoll = sscR * (_Atan2(-slgMoonY, slgMoonZ) + slgCamRoll * _PI / 180) - slgCamBank * playerVZ / shipMaxVel * _PI / 180
     If slgsPhase = SLGS_WARP Then sscRoll = sscRoll + slgsT * slgsT * 0.0012
+    If slgsPhase = SLGS_EXIT Then
+        cam.target.y = cam.target.y - slgMoonY * slgExitWhipLook * sscW
+        cam.target.z = cam.target.z - slgMoonZ * slgExitWhipLook * sscW
+        sscRoll = slgsExRoll0 * sscK + Sgn(_Atan2(-slgMoonY, slgMoonZ) + slgCamRoll * _PI / 180) * slgExitWhip * sscW
+    End If
     slgsRoll = sscRoll
     sscC = cam
     sscC.fov = GAME_FOV + slgFovKick * sscS
@@ -569,6 +641,17 @@ Sub SLINGSHOT_MoonAt
         ssmL = ssmL - (ssmL + 150) * ssmT
     End If
     slgsMoonShow = slgsMoonFade * SLG_MoonShow!(slgsP)
+    ' the exit: swung round toward the bottom of the view, pushed out, shrunk, faded
+    If slgsPhase = SLGS_EXIT Then
+        ssmT = SLG_ExitMoon!(slgsExU)
+        ssmA = slgsExSign * slgExitMoonSwing * ssmT
+        ssmC = Cos(ssmA) : ssmS = Sin(ssmA)
+        ssmDX = slgsMoonDX * ssmC - slgsMoonDY * ssmS
+        slgsMoonDY = slgsMoonDX * ssmS + slgsMoonDY * ssmC : slgsMoonDX = ssmDX
+        ssmL = ssmL + slgExitMoonPush * ssmT
+        ssmR = ssmR * (1 - slgExitMoonShrink * ssmT)
+        slgsMoonShow = slgsMoonShow * SLG_ExitMoonShow!(slgsExU)
+    End If
     ssmR = ssmR * (slgMoonFadeSize + (1 - slgMoonFadeSize) * slgsMoonShow)
     slgsMoonR = ssmR
     slgsMoonX = ssmAX + slgsMoonDX * (ssmL + ssmR)
@@ -779,6 +862,12 @@ Sub SLINGSHOT_DrawTendrils
     sstCX = sstCX + (scrW / 2 - sstCX) * sstW : sstCY = sstCY + (scrH / 2 - sstCY) * sstW
     sstReach = slgTendrilReach + (slgTendrilReachDrift - slgTendrilReach) * sstI + 24 + 160 * sstW
     sstAl = slgTendrilAlpha + (slgTendrilAlphaDrift - slgTendrilAlpha) * sstI
+    ' the exit: they withdraw to the edge and fade out by slg_exit_tendril_end
+    If slgsPhase = SLGS_EXIT Then
+        sstE = SLG_ExitOut!(slgsExU, slgExitTendrilEnd)
+        If sstE <= 0 Then Exit Sub
+        sstAl = sstAl * sstE : sstReach = sstReach * (0.4 + 0.6 * sstE)
+    End If
     sstTh0 = _Atan2(-sstWY, -sstWX)
     For sstK = 1 To slgTendrils
         sstA = sstTh0 + (PGN_Hash!(sstK, 1, 523) - 0.5) * slgTendrilSpread + 0.25 * Sin(slgsTick * slgTendrilSway + sstK * 1.7)
@@ -809,7 +898,7 @@ Sub SLINGSHOT_DrawBack
     _DEST backBuffer
     If gameState <> GS_PLAYING Then slgsVpRoll = vpMat : slgsVpLevel = vpMat
     ' streaks: each star drawn back along its motion, longer at the slingshot and in the sweep
-    ssbL = 0.4 + slgStarStreak * SLG_Sling!(slgsP)
+    ssbL = 0.4 + slgStarStreak * SLINGSHOT_SlingK!
     ssbW = slgStarSweep * SLG_Round!(slgsP) * 6
     If ssbL > 0.5 Or ssbW > 0.2 Then
         For ssbI = 1 To E3D_sfCount
@@ -916,8 +1005,11 @@ Sub SLINGSHOT_DrawGates
             End If
         End If
     Next ssdK
-    ' brackets around the window at the ship
-    ssdClr = SLINGSHOT_Clr&(255)
+    ' brackets around the window at the ship (fading with the slingshot HUD in the exit)
+    ssdA = 255
+    If slgsPhase = SLGS_EXIT Then ssdA = Int(255 * SLG_ExitOut!(slgsExU, slgExitHudEnd))
+    If ssdA <= 0 Then Exit Sub
+    ssdClr = SLINGSHOT_Clr&(ssdA)
     For ssdQ = 0 To 3
         ssdDrawn = SLINGSHOT_Ring%(0.5, slgsP, ssdQ * _PI / 2 + 0.35, ssdQ * _PI / 2 + 1.22, ssdClr, 8)
     Next ssdQ
@@ -993,7 +1085,7 @@ Sub SLINGSHOT_DrawPocket
     _DEST backBuffer
     SLINGSHOT_DrawSparks
     SLINGSHOT_DrawIntercepts
-    If slgsInside Then Exit Sub
+    If slgsInside Or slgsPhase = SLGS_EXIT Then Exit Sub
     COMBAT_Project player.px, player.py, player.pz, ssdPX, ssdPY, ssdOk
     ssdUX = SLG_PocketY!(slgsP) - player.py : ssdUY = SLG_PocketZ!(slgsP) - player.pz
     ssdLen = Sqr(ssdUX * ssdUX + ssdUY * ssdUY) + 0.0001
@@ -1014,8 +1106,20 @@ Sub SLINGSHOT_DrawPocket
     End If
 End Sub
 
+' The exit's card, centred above the ship over a dim band: the bonus and the wormhole loops it took
+' (SLG_ExitCard!).
+Sub SLINGSHOT_DrawCard
+    Dim sscA As Single, sscAl As Integer
+    sscA = SLG_ExitCard!(slgsExU)
+    sscAl = Int(255 * sscA)
+    If sscAl <= 0 Then Exit Sub
+    Line (0, scrH \ 2 - 62)-(scrW - 1, scrH \ 2 - 22), _RGBA(0, 0, 10, Int(110 * sscA)), BF
+    FONT_PrintCenteredAlpha fontPalette(15), backBuffer, "SLINGSHOT +" + LTrim$(Str$(SLGS_BONUS)), scrH \ 2 - 54, scrW, sscAl
+    FONT_PrintCenteredAlpha fontPalette(5), backBuffer, "WORMHOLE LOOPS" + Str$(slgsLoops), scrH \ 2 - 36, scrW, sscAl
+End Sub
+
 Sub SLINGSHOT_DrawHud
-    Dim sshFill As Integer, sshClr As Long, sshA As Integer, sshTxt As String, sshPal As Integer, sshU As Single, sshI As Single
+    Dim sshFill As Integer, sshClr As Long, sshA As Integer, sshTxt As String, sshPal As Integer, sshU As Single, sshI As Single, sshK As Single
     _DEST backBuffer
     ' the wormhole: the swirl and the streaks pulled in over everything, a flash hiding the jump back
     If slgsPhase = SLGS_WARP Then
@@ -1024,29 +1128,35 @@ Sub SLINGSHOT_DrawHud
         SLINGSHOT_WarpStreaks sshI, scrW / 2, scrH / 2, 270, slgWarpStreaks, slgsT
     End If
 
-    ' phase and progress, top centre
-    If slgsP < slgRoundA Then
-        sshTxt = "APPROACH" : sshPal = 11
-    ElseIf slgsP < slgRoundB Then
-        sshTxt = "ROUNDING THE MOON" : sshPal = 14
-    Else
-        sshTxt = "SLINGSHOT!" : sshPal = 15
-    End If
-    FONT_PrintCenteredAlpha fontPalette(sshPal), backBuffer, sshTxt, 22, scrW, 220
-    Line (scrW \ 2 - 50, 35)-(scrW \ 2 + 50, 36), _RGBA(40, 60, 80, 200), BF
-    Line (scrW \ 2 - 50, 35)-(scrW \ 2 - 50 + Int(100 * slgsP), 36), _RGBA(140, 210, 255, 230), BF
-    Line (scrW \ 2 - 50 + Int(100 * slgRoundA), 33)-(scrW \ 2 - 50 + Int(100 * slgRoundA), 38), _RGBA(255, 220, 120, 200)
-    Line (scrW \ 2 - 50 + Int(100 * slgRoundB), 33)-(scrW \ 2 - 50 + Int(100 * slgRoundB), 38), _RGBA(255, 220, 120, 200)
-    If slgsLoops > 0 Then FONT_PrintCenteredAlpha fontPalette(5), backBuffer, "WORMHOLE LOOPS" + Str$(slgsLoops), 42, scrW, 200
+    ' the slingshot HUD, faded out over the start of the exit (sshK: 1 on the stage)
+    sshK = 1
+    If slgsPhase = SLGS_EXIT Then sshK = SLG_ExitOut!(slgsExU, slgExitHudEnd)
+    If sshK > 0 Then
+        ' phase and progress, top centre
+        If slgsP < slgRoundA Then
+            sshTxt = "APPROACH" : sshPal = 11
+        ElseIf slgsP < slgRoundB Then
+            sshTxt = "ROUNDING THE MOON" : sshPal = 14
+        Else
+            sshTxt = "SLINGSHOT!" : sshPal = 15
+        End If
+        FONT_PrintCenteredAlpha fontPalette(sshPal), backBuffer, sshTxt, 22, scrW, Int(220 * sshK)
+        Line (scrW \ 2 - 50, 35)-(scrW \ 2 + 50, 36), _RGBA(40, 60, 80, Int(200 * sshK)), BF
+        Line (scrW \ 2 - 50, 35)-(scrW \ 2 - 50 + Int(100 * slgsP), 36), _RGBA(140, 210, 255, Int(230 * sshK)), BF
+        Line (scrW \ 2 - 50 + Int(100 * slgRoundA), 33)-(scrW \ 2 - 50 + Int(100 * slgRoundA), 38), _RGBA(255, 220, 120, Int(200 * sshK))
+        Line (scrW \ 2 - 50 + Int(100 * slgRoundB), 33)-(scrW \ 2 - 50 + Int(100 * slgRoundB), 38), _RGBA(255, 220, 120, Int(200 * sshK))
+        If slgsLoops > 0 Then FONT_PrintCenteredAlpha fontPalette(5), backBuffer, "WORMHOLE LOOPS" + Str$(slgsLoops), 42, scrW, Int(200 * sshK)
 
-    ' the gauge, bottom centre
-    FONT_PrintAlpha fontPalette(11), backBuffer, "Q ZONE", scrW \ 2 - 54, scrH - 16, 255
-    sshFill = Int(slgGauge * 50)
-    Line (scrW \ 2 + 4, scrH - 14)-(scrW \ 2 + 56, scrH - 5), _RGB(15, 20, 30), BF
-    sshClr = SLINGSHOT_Clr&(255)
-    If slgsInside = 0 And slgOutT <= slgGrace And (Int(tt * 20) Mod 2) = 0 Then sshClr = _RGBA32(255, 255, 200, 255)
-    If sshFill > 0 Then Line (scrW \ 2 + 5, scrH - 13)-(scrW \ 2 + 5 + sshFill, scrH - 6), sshClr, BF
-    Line (scrW \ 2 + 4, scrH - 14)-(scrW \ 2 + 56, scrH - 5), _RGB(70, 90, 100), B
+        ' the gauge, bottom centre
+        FONT_PrintAlpha fontPalette(11), backBuffer, "Q ZONE", scrW \ 2 - 54, scrH - 16, Int(255 * sshK)
+        sshFill = Int(slgGauge * 50)
+        Line (scrW \ 2 + 4, scrH - 14)-(scrW \ 2 + 56, scrH - 5), _RGBA(15, 20, 30, Int(255 * sshK)), BF
+        sshClr = SLINGSHOT_Clr&(Int(255 * sshK))
+        If slgsInside = 0 And slgOutT <= slgGrace And (Int(tt * 20) Mod 2) = 0 Then sshClr = _RGBA32(255, 255, 200, Int(255 * sshK))
+        If sshFill > 0 Then Line (scrW \ 2 + 5, scrH - 13)-(scrW \ 2 + 5 + sshFill, scrH - 6), sshClr, BF
+        Line (scrW \ 2 + 4, scrH - 14)-(scrW \ 2 + 56, scrH - 5), _RGBA(70, 90, 100, Int(255 * sshK)), B
+    End If
+    If slgsPhase = SLGS_EXIT Then SLINGSHOT_DrawCard
 
     ' warnings
     If slgsPhase = SLGS_FLY And slgsInside = 0 And settingNerf = 0 Then

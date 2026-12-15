@@ -81,6 +81,8 @@ Dim Shared seqJumpCrawl$   ' set by SEQ_JumpToScene when --scene names a code-st
 ' SEQ_SceneList$ can only list these, so --help and the parser cannot drift apart.
 ' consent and username are started by sss.bas itself, not by the sequence.
 Const SEQ_TUTORIAL_LABEL = "tutorial"   ' the secret block GAME_StartTutorial enters
+Const SEQ_SLINGSHOT_LABEL = "slingshot"   ' the secret block --scene slingshot enters (#356)
+Const SEQ_SLINGSHOT_LEVEL = 2             ' the level that block plays as (its NEXT is the level after)
 Const SEQ_SCENE_TYPES =" crawl playing slingshot boss dock title emperor consent username tutorial "
 
 ' The scene type of a --scene name: trailing digits stripped, lowercased; "crawl:" for crawl:<key>.
@@ -212,11 +214,11 @@ End Function
 
 ' The leg after the current task (the dock): its PLAY tasks up to the next ARRIVE, as the
 ' combat kill triggers summed, the boss fights' secs= summed (#90), the boss fights with no
-' secs= (economy.ini fuel_boss_secs each) and asteroid fields (SUP_LegNeed!'s fuel need).
-' All zero when no leg follows.
-Sub SEQ_NextLeg(seqnKills As Long, seqnBossSecs As Single, seqnBoss As Integer, seqnAst As Integer)
+' secs= (economy.ini fuel_boss_secs each), asteroid fields and moon slingshots (#356; economy.ini
+' fuel_slingshot_secs each) (SUP_LegNeed!'s fuel need). All zero when no leg follows.
+Sub SEQ_NextLeg(seqnKills As Long, seqnBossSecs As Single, seqnBoss As Integer, seqnAst As Integer, seqnSlg As Integer)
     Dim seqnI As Integer, seqnStep As Integer, seqnType As String, seqnSecs As String
-    seqnKills = 0 : seqnBossSecs = 0 : seqnBoss = 0 : seqnAst = 0
+    seqnKills = 0 : seqnBossSecs = 0 : seqnBoss = 0 : seqnAst = 0 : seqnSlg = 0
     seqnI = seqIdx
     For seqnStep = 1 To SEQ_MAX
         seqnI = SEQ_NextIdx%(seqnI)
@@ -230,6 +232,7 @@ Sub SEQ_NextLeg(seqnKills As Long, seqnBossSecs As Single, seqnBoss As Integer, 
                     seqnSecs = SEQ_GetKV$(seqSval$(seqnI), "secs")
                     If Len(seqnSecs) > 0 Then seqnBossSecs = seqnBossSecs + Val(seqnSecs) Else seqnBoss = seqnBoss + 1
                 Case "asteroid" : seqnAst = seqnAst + 1
+                Case "slingshot" : seqnSlg = seqnSlg + 1
             End Select
         End If
     Next seqnStep
@@ -281,10 +284,17 @@ Sub SEQ_SplitCSV(sscSrc As String, sscOut() As String, sscCnt As Integer)
 End Sub
 
 ' The roster= of the closest combat PLAY before task seqprAt (not a scripted one), "" if none.
+' The secret slingshot block plays as level SEQ_SLINGSHOT_LEVEL: its tasks look back from that
+' level's block, so its combat debuts against the same roster as that level's own combat.
 Function SEQ_PrevRoster$(seqprAt As Integer)
-    Dim seqprI As Integer
+    Dim seqprI As Integer, seqprFrom As Integer, seqprB As Integer
     SEQ_PrevRoster$ = ""
-    For seqprI = seqprAt - 1 To 0 Step -1
+    seqprFrom = seqprAt - 1
+    If seqLabel$(seqprAt) = SEQ_SLINGSHOT_LABEL Then
+        seqprB = SEQ_FindBlock%("level" + LTrim$(Str$(SEQ_SLINGSHOT_LEVEL)))
+        If seqprB >= 0 Then seqprFrom = seqBlkFirst(seqprB) - 1
+    End If
+    For seqprI = seqprFrom To 0 Step -1
         If seqKind(seqprI) = SEQ_PLAY Then
             If LCase$(SEQ_GetKV$(seqSval$(seqprI), "type")) = "combat" And Len(SEQ_GetKV$(seqSval$(seqprI), "script")) = 0 Then
                 SEQ_PrevRoster$ = SEQ_GetKV$(seqSval$(seqprI), "roster")
@@ -433,6 +443,8 @@ End Function
 '   crawlN   -> CRAWL task in label "levelN"  (N >= 1)
 '   playingN -> first PLAY type=combat in label "levelN"
 '   bossN    -> first PLAY type=boss   in label "levelN"
+'   slingshot  -> the secret block "slingshot" (#356); slingshotN -> first PLAY type=slingshot
+'               in label "levelN", else that block when it plays as level N (SEQ_SLINGSHOT_LEVEL)
 '   title    -> first SEQ_TITLE entry
 '   emperor  -> first SEQ_EMPEROR entry
 ' Returns target sequence index, or -1 on error (seqLastError set).
@@ -475,6 +487,7 @@ Function SEQ_JumpToScene%(seqjSpec As String)
     End If
 
     If LCase$(seqjSpec) = "tutorial" Then SEQ_JumpToScene% = SEQ_JumpToLabel%(SEQ_TUTORIAL_LABEL) : Exit Function
+    If LCase$(seqjSpec) = "slingshot" Then SEQ_JumpToScene% = SEQ_JumpToLabel%(SEQ_SLINGSHOT_LABEL) : Exit Function
 
     ' split trailing digits from type name
     seqjLast = Len(seqjSpec)
@@ -543,6 +556,9 @@ Function SEQ_JumpToScene%(seqjSpec As String)
             End If
         End If
     Next seqjI
+
+    ' slingshotN with no slingshot in levelN: the secret block, when it plays as level N
+    If seqjPlaySub = "slingshot" And seqjNum = SEQ_SLINGSHOT_LEVEL Then SEQ_JumpToScene% = SEQ_JumpToLabel%(SEQ_SLINGSHOT_LABEL) : Exit Function
 
     ' build specific error
     If seqjTargetLabel <> "" And seqjLabelFound = 0 Then
@@ -627,7 +643,12 @@ Function SEQ_SceneList$()
             Case "playing"
                 If seqpPCnt > 0 Then seqpLine = seqpType + SEQ_FmtNums$(seqpPNums(), seqpPCnt, -1)
             Case "slingshot"
-                If seqpSCnt > 0 Then seqpLine = seqpType + SEQ_FmtNums$(seqpSNums(), seqpSCnt, 0)
+                ' the secret block (--scene slingshot), then any levelN that has one in the main flow
+                If SEQ_FindBlock%(SEQ_SLINGSHOT_LABEL) >= 0 Then seqpLine = seqpType
+                If seqpSCnt > 0 Then
+                    If seqpLine <> "" Then seqpLine = seqpLine + Chr$(10) + "  "
+                    seqpLine = seqpLine + seqpType + SEQ_FmtNums$(seqpSNums(), seqpSCnt, 0)
+                End If
             Case "boss"
                 If seqpBCnt > 0 Then seqpLine = seqpType + SEQ_FmtNums$(seqpBNums(), seqpBCnt, -1)
             Case "dock"
@@ -696,7 +717,7 @@ End Sub
 
 ' Advance to the next sequence step and execute it.
 Sub SEQ_Advance()
-    Dim seqaType As String, seqaMus As String, seqaTrig As Integer
+    Dim seqaType As String, seqaMus As String, seqaTrig As Integer, seqaSlg As Integer
     If seqJumpTo = seqIdx + 1 Then seqIdx = seqJumpTo Else seqIdx = SEQ_NextIdx%(seqIdx)
     seqJumpTo = -1
     If seqIdx < 0 Then seqIdx = seqCount
@@ -725,6 +746,7 @@ Sub SEQ_Advance()
             seqaMus  = SEQ_GetKV$(seqSval$(seqIdx), "mus")
             Select Case seqaType
                 Case "combat"
+                    seqaSlg = slgHeldLevel   ' -1: a moon slingshot just handed over to this combat (#356)
                     If slgHeldLevel = 0 Then levelNum = levelNum + 1
                     slgHeldLevel = 0
                     levelType = LEVEL_COMBAT
@@ -751,7 +773,8 @@ Sub SEQ_Advance()
                     diffScale = diffTime / DIFF_RAMP_DURATION
                     If diffScale > 1.0 Then diffScale = 1.0
                     MUS_SetCue seqaMus
-                    StarfieldReset player.px - CAM_OFFSET_X, CAM_OFFSET_Y, 0
+                    ' after a slingshot the stars have already eased back from its streaks: no reset
+                    If seqaSlg = 0 Then StarfieldReset player.px - CAM_OFFSET_X, CAM_OFFSET_Y, 0
                     gameState = GS_PLAYING
                 Case "boss"
                     ' stageKillTarget set to max so combat trigger won't re-fire during boss

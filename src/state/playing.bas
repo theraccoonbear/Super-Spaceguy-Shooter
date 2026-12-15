@@ -80,6 +80,7 @@ Sub GS_PLAYING_Update ()
     IF gspSkipPhysics = 0 THEN
         tt = tt + 0.025
         spawnTimer = spawnTimer + 0.025
+        IF slgExitT > 0 THEN slgExitT = slgExitT - 1   ' a slingshot's hand-over: the crosshair fading in (#356)
         IF fireTimer > 0 THEN fireTimer = fireTimer - FIRE_TICK
         IF invTimer > 0 THEN invTimer = invTimer - 1
         IF planetTransitionTimer > 0 THEN

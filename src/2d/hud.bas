@@ -41,10 +41,13 @@ Sub HUD_Draw
             hdCSX = scrW * 0.5 : hdCSY = scrH * 0.5
         End If
         hudRetX = hdCSX : hudRetY = hdCSY
-        LINE (hdCSX - 7, hdCSY)-(hdCSX - 3, hdCSY), _RGB(100, 255, 100)
-        LINE (hdCSX + 3, hdCSY)-(hdCSX + 7, hdCSY), _RGB(100, 255, 100)
-        LINE (hdCSX, hdCSY - 5)-(hdCSX, hdCSY - 2), _RGB(100, 255, 100)
-        LINE (hdCSX, hdCSY + 2)-(hdCSX, hdCSY + 5), _RGB(100, 255, 100)
+        Dim hdXClr As Long
+        hdXClr = _RGB(100, 255, 100)
+        If slgExitT > 0 Then hdXClr = _RGBA(100, 255, 100, Int(255 * SLG_ExitCross!(slgExitT)))   ' fading in after a slingshot (#356)
+        LINE (hdCSX - 7, hdCSY)-(hdCSX - 3, hdCSY), hdXClr
+        LINE (hdCSX + 3, hdCSY)-(hdCSX + 7, hdCSY), hdXClr
+        LINE (hdCSX, hdCSY - 5)-(hdCSX, hdCSY - 2), hdXClr
+        LINE (hdCSX, hdCSY + 2)-(hdCSX, hdCSY + 5), hdXClr
 
         hdTR = 10
         For hdI = 1 To MAX_ENEMIES

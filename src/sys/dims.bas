@@ -253,6 +253,7 @@ DIM SHARED levelNum      AS INTEGER
 DIM SHARED levelType     AS INTEGER
 DIM SHARED slgStartReq   AS INTEGER   ' -1: SEQ_Advance entered a slingshot PLAY; its first frame sets the stage up (src/state/slingshot.bas)
 DIM SHARED slgHeldLevel  AS INTEGER   ' -1: the slingshot already counted this level, so the combat PLAY after it does not add 1 to levelNum
+DIM SHARED slgExitT      AS LONG      ' frames left of the crosshair's fade-in after a slingshot hands over to combat (SLG_ExitCross!); 0 = none
 DIM SHARED astParsecs        AS INTEGER                          ' parsec display total for the asteroid stage HUD gauge
 Const ASTFIELD_DURATION      = 120.0  ' tt-ticks to survive the asteroid stage (≈80s at 60fps)
 DIM SHARED astFieldStart AS SINGLE
