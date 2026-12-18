@@ -691,6 +691,7 @@ Sub SEQ_EndRunWin()
     If seqRunActive = 0 Then Exit Sub
     seqRunActive = 0
     CR_CashOutWin   ' leftover credits -> score first, so high score and leaderboard include them
+    CR_ShipBonusWin ' and the ships left (#494)
     If score > highScore Then highScore = score : SETTINGS_Save
     telemExitReason = "win"
     TELEM_SessionEnd

@@ -205,7 +205,7 @@ credits = 300 : score = 1000
 reN = RE_AdvanceTo%(GS_TITLE, 8)
 RE_Assert reN > 0 And seqIdx = reTitle,       "3.01  the block ends on the first title"
 RE_Assert reEnds = 0 And telemExitReason = "", "3.02  no session end, no exit=win"
-RE_Assert score = 1000 And credits = 300 And crTallyTimer = 0, "3.03  no cash-out, no win tally"
+RE_Assert score = 1000 And credits = 300 And crTallyTimer = 0 And crShipPts = 0, "3.03  no cash-out, no ship bonus, no win tally"
 RE_Assert highScore = 0 And reSaves = 0,      "3.04  no high score, nothing saved"
 RE_Assert tutorialRun = 0 And seqRunActive = 0, "3.05  flag cleared"
 RE_Assert telemCsvBuf = "",                   "3.06  no telemetry"
@@ -283,7 +283,7 @@ RE_NewGame
 SEQ_Advance
 credits = 300 : score = 1000
 reN = RE_AdvanceTo%(GS_TITLE, 64)
-RE_Assert reEnds = 1 And reLastExit = "win" And score = 1300 And highScore = 1300, "7.07  a full run after a tutorial still wins and scores"
+RE_Assert reEnds = 1 And reLastExit = "win" And score = 3300 And highScore = 3300, "7.07  a full run after a tutorial still wins and scores (300 credits, 1 ship x 2000)"
 Print ""
 
 Print "--- 8. an abandoned tutorial flag ---"

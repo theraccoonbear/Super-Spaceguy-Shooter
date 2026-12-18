@@ -155,7 +155,7 @@ Sub DOCK_DrawStrandAsk
     Const DSA_Y2 = 172
     Const DSA_TWO_Y1 = 44   ' the two-answer dialog is taller: its top and bottom
     Const DSA_TWO_Y2 = 192
-    Dim dsaNeed As Single, dsaCan As Long, dsaY As Integer
+    Dim dsaNeed As Single, dsaCan As Long, dsaY As Integer, dsaX As Integer, dsaK As Integer
     dsaNeed = SUP_LegReach!
     dsaCan = Int(fuelLevel) + SUP_MaxAffordable%(SUP_FUEL, levelNum)
     If dockAskTwo Then
@@ -164,7 +164,12 @@ Sub DOCK_DrawStrandAsk
         UI_Panel DSA_X1, dsaY, DSA_X2, DSA_TWO_Y2
         UI_TextCentered 12, "NOT ENOUGH FUEL TO JUMP", dsaY + 8, 255
         UI_TextCentered 8, "NEED " + LTrim$(Str$(-Int(-dsaNeed))) + " FU, CAN GET " + LTrim$(Str$(dsaCan)), dsaY + 26, 255
-        UI_TextCentered 8, "SHIPS LEFT: " + LTrim$(Str$(shipLives)), dsaY + 42, 255
+        ' "SHIPS LEFT" and the HUD's ship icons, the row centred (#494)
+        dsaX = (scrW - 11 * FONT_CHAR_W - HUD_ShipSlots% * UI_SHIP_STEP + 1) \ 2
+        UI_Text 8, "SHIPS LEFT", dsaX, dsaY + 42, 255
+        For dsaK = 1 To HUD_ShipSlots%
+            UI_ShipIcon dsaX + 11 * FONT_CHAR_W + (dsaK - 1) * UI_SHIP_STEP, dsaY + 44, (dsaK <= shipLives), 255
+        Next dsaK
         UI_TextCentered 15, "BURN A SHIP FOR A FRESH TANK", dsaY + 62, 255
         UI_TextCentered 15, "OR EKE OUT AN EXISTENCE?", dsaY + 78, 255
         UI_MenuRow scrW \ 2 - 36, scrW \ 2 + 35, dsaY + 100 + dockAskSel * 20

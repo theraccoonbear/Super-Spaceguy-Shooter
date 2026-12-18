@@ -15,15 +15,16 @@ type Schema = Record<
 const MAX_BODY_BYTES = 256 * 1024;
 const MAX_ROWS = 1000;
 
-// A full winning run tops out near 65,000 (the best real score is 21,882, 2026-10-28):
-//   kills       ~150 x SCORE_ENEMY 100       = 15,000  (sequence.txt triggers total 70;
-//                                                       a god-mode run measured 71)
+// A full winning run tops out near 63,000 (the best real score is 21,882, 2026-10-28):
+//   kills       ~150 x SCORE_ENEMY 100       = 15,000  (sequence.txt triggers require 84)
 //   bosses         3 x 2,000                 =  6,000  (boss.bas)
-//   power-ups    ~40 x pup_points 500        = 20,000  (pup_chance 0.25 per combat wave)
+//   power-ups    ~24 x pup_points 500        = 12,000  (pup_chance 0.15 per combat wave,
+//                                                       powerups.ini; ~160 waves)
 //   near misses  <96 x INT(scl*60) <= ~180   = 17,300  (50-frame cooldown over the
 //                                                       4,800-frame asteroid field)
 //   fuel bonus   fuelMax 160 x 5             =    800
 //   credit bonus ~6,000 credits x 1          =  6,000  (economy.ini credit_bonus_rate)
+//   ship bonus    <=3 ships x 2,000          =  6,000  (economy.ini ship_bonus, a win only)
 // The ceiling leaves ~4x headroom for balance changes; raise it if the game's scoring grows.
 const MAX_SCORE = 250_000;
 // The game sends waveType, the formation index (0-5, wave.bas). 100 leaves room for more

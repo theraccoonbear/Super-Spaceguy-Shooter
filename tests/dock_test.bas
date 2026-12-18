@@ -23,6 +23,7 @@ $EMBED:'assets/config/difficulty.ini':'CFGDIFFICULTY'
 Sub DBG_Print (dktDbg As String) : End Sub
 Sub TELEM_UpgradeBought (dtuItem As String, dtuLevel As Integer, dtuPrice As Long) : End Sub
 Sub TELEM_CreditBonus (dtcC As Long, dtcR As Double, dtcP As Long) : End Sub
+Sub TELEM_ShipBonus (tsbS As Integer, tsbR As Long, tsbP As Long) : End Sub
 Sub TELEM_FuelBought (dtfA As Integer, dtfP As Long, dtfU As Single, dtfM As Single, dtfC As Integer) : End Sub
 Sub TELEM_ShieldBought (dtsbA As Integer, dtsbP As Long, dtsbC As Integer) : End Sub
 ' player.bas (PLAYER_NewShip, the burn's fresh ship, #497) and its collaborators
