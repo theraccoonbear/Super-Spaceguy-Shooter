@@ -20,6 +20,8 @@
 '   w = SLG_WorldLen!              the stage's length in world units (the same under --nerf)
 '   v = SLG_Speed!(nerf)           world units a frame (--nerf: the same world, fast-forwarded)
 '   k = SLG_Bend!(p)               the trajectory's curvature toward the moon, radians per world unit
+'   k = SLG_RingShown%(i, d)       -1 when guidance gate i (counted along the world), d units ahead, is drawn:
+'                                  every slg_ring_stride-th gate, every other one of those past slg_ring_thin
 '   SLG_PathAt p, d, x, lat, phi   the trajectory d units ahead of progress p, in the frame of the
 '                                  ship's heading at p: x ahead, lat toward the moon, phi its turn
 '                                  (SLG_PathStep p, s, h, x, lat, phi: one h-unit step of it from s)
@@ -75,6 +77,7 @@ Dim Shared slgLimb0 As Single, slgLimb1 As Single, slgLimb2 As Single, slgLimb3 
 Dim Shared slgMoonSweep As Single, slgMoonSeed As Long, slgMoonCraters As Long
 Dim Shared slgRingCount As Integer, slgRingGap As Single, slgRingNear As Single, slgRingThin As Single
 Dim Shared slgRingFade As Single, slgRingDots As Integer, slgBendR As Single, slgBendBase As Single
+Dim Shared slgRingStride As Integer, slgRingSat As Single, slgRingBright As Single
 Dim Shared slgWarpTint As Single, slgWarpTwist As Single, slgWarpArms As Integer, slgWarpStreaks As Integer
 Dim Shared slgWarnBand As Single, slgWarnTint As Single
 Dim Shared slgHeatShimmer As Single, slgHeatLimbFar As Single, slgHeatLimbNear As Single, slgHeatCurve As Single, slgHeatSide As Single
@@ -166,6 +169,9 @@ Function SLG_Load%
     slgRingThin = SLG_Num!("slg_ring_thin")
     slgRingFade = SLG_Num!("slg_ring_fade")
     slgRingDots = SLG_Num!("slg_ring_dots")
+    slgRingStride = SLG_Num!("slg_ring_stride")
+    slgRingSat = SLG_Num!("slg_ring_sat")
+    slgRingBright = SLG_Num!("slg_ring_bright")
     slgBendR = SLG_Num!("slg_bend_r")
     slgBendBase = SLG_Num!("slg_bend_base")
     slgWarpTint = SLG_Num!("slg_warp_tint")
@@ -292,6 +298,7 @@ Function SLG_Load%
     If slgWarpFrames < 2 Or slgDiveFrames < 1 Then slgLoadErr = "config/slingshot.ini: slg_warp_frames at least 2, slg_dive_frames at least 1" : Exit Function
     If slgRingCount < 1 Or slgRingCount > 64 Or slgRingGap <= 0 Or slgRingNear < 0 Or slgRingFade <= 0 Or slgRingDots < 0 Then slgLoadErr = "config/slingshot.ini: slg_ring_count 1..64, slg_ring_gap and slg_ring_fade above 0, slg_ring_near and slg_ring_dots not negative" : Exit Function
     If slgBendR <= 0 Or slgBendBase < 0 Then slgLoadErr = "config/slingshot.ini: slg_bend_r above 0, slg_bend_base not negative" : Exit Function
+    If slgRingStride < 1 Or slgRingStride > slgRingCount Or slgRingSat < 0 Or slgRingSat > 1 Or slgRingBright <= 0 Or slgRingBright > 1 Then slgLoadErr = "config/slingshot.ini: slg_ring_stride 1..slg_ring_count, slg_ring_sat 0..1, slg_ring_bright above 0 up to 1" : Exit Function
     If slgMoonR0 <= 0 Or slgMoonR1 <= 0 Or slgMoonR2 <= 0 Or slgMoonR3 <= 0 Or slgMoonCraters < 0 Then slgLoadErr = "config/slingshot.ini: moon radii above 0, slg_moon_craters not negative" : Exit Function
     If slgWarpArms < 1 Or slgWarpStreaks < 0 Or slgWarpTint < 0 Or slgWarnBand <= 0 Or slgWarnTint < 0 Then slgLoadErr = "config/slingshot.ini: slg_warp_arms at least 1, slg_warn_band above 0, tints and streaks not negative" : Exit Function
     If slgHeatShimmer < 0 Or slgHeatShimmer > 1 Or slgHeatLimbFar <= slgHeatLimbNear Or slgHeatCurve <= 0 Or slgHeatSide < 0 Then slgLoadErr = "config/slingshot.ini: slg_heat_shimmer 0..1, slg_heat_limb_far above slg_heat_limb_near, slg_heat_curve above 0, slg_heat_side not negative" : Exit Function
@@ -464,6 +471,18 @@ End Function
 
 Function SLG_Speed! (slgvNerf As Integer)
     SLG_Speed! = SLG_WorldLen! / (SLG_Secs!(slgvNerf) * 60)
+End Function
+
+' Which guidance gates are drawn: gate i (world-anchored, so a gate never pops as the view scrolls)
+' shows when it is every slg_ring_stride-th one, and past slg_ring_thin only every other of those.
+Function SLG_RingShown% (slgiI As Long, slgiD As Single)
+    Dim slgiM As Long
+    SLG_RingShown% = 0
+    slgiM = slgiI Mod slgRingStride
+    If slgiM < 0 Then slgiM = slgiM + slgRingStride
+    If slgiM <> 0 Then Exit Function
+    If slgiD > slgRingThin And ((slgiI - slgiM) \ slgRingStride) Mod 2 <> 0 Then Exit Function
+    SLG_RingShown% = -1
 End Function
 
 ' The moon's pull bends the trajectory toward it: a little over the approach, hardest through the

@@ -6,8 +6,8 @@
 # faint glow building (215, 230), the plasma glow, bow shock and sparks at the closest pass (250, 252),
 # cut at the SLINGSHOT! release (265). The wormhole's tendrils curl in from the far edge throughout
 # (30, 60, 130). With slg_roll_scenery_only the stars and their streaks roll while the play layer and
-# the moon stay level (160, 190, 230); ghosts mark where the ship will be at the next gates with no
-# input (red: outside them, 105, 130).
+# the moon stay level (160, 190, 230). One gate slot in three (slg_ring_stride) carries a muted gate, the
+# guide dots running on through the empty slots (105, 130, 190); no ghosts (slg_ghosts=0).
 # The launch, one envelope from slg_boost_start (frame 216): the FOV kick, streaks and redshift
 # building through the end of the rounding and the release (230, 250, 265, 285), at their peak on the
 # success frame as the ship comes out (299: the longest streaks, the reddest stars and wash); the

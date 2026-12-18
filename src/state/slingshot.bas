@@ -1042,6 +1042,20 @@ Function SLINGSHOT_Clr& (sskA As Integer)
     End If
 End Function
 
+' The guidance gates' colour: the pocket's colour (SLINGSHOT_Clr&) eased toward its own grey by
+' slg_ring_sat (1: the full colour) and dimmed to slg_ring_bright, so the states stay apart but the
+' gates sit back behind the play.
+Function SLINGSHOT_RingClr& (ssrA As Integer)
+    Dim ssrC As _Unsigned Long, ssrR As Single, ssrG As Single, ssrB As Single, ssrL As Single
+    ssrC = SLINGSHOT_Clr&(ssrA)
+    ssrR = _Red32(ssrC) : ssrG = _Green32(ssrC) : ssrB = _Blue32(ssrC)
+    ssrL = 0.3 * ssrR + 0.59 * ssrG + 0.11 * ssrB
+    ssrR = (ssrL + (ssrR - ssrL) * slgRingSat) * slgRingBright
+    ssrG = (ssrL + (ssrG - ssrL) * slgRingSat) * slgRingBright
+    ssrB = (ssrL + (ssrB - ssrL) * slgRingSat) * slgRingBright
+    SLINGSHOT_RingClr& = _RGBA32(ssrR, ssrG, ssrB, _Alpha32(ssrC))
+End Function
+
 ' One ring of the pocket ssgD world units ahead along the bent trajectory (progress ssgP), facing
 ' along the path there, segments from angle a0 to a1. -1 when drawn, 0 when behind the moon's limb.
 Function SLINGSHOT_Ring% (ssgD As Single, ssgP As Single, ssgA0 As Single, ssgA1 As Single, ssgClr As Long, ssgSegs As Integer)
@@ -1072,7 +1086,7 @@ End Function
 ' the 3D scene, so the ship and the debris cover them.
 Sub SLINGSHOT_DrawGates
     Dim ssdK As Integer, ssdJ As Integer, ssdD As Single, ssdDD As Single, ssdP As Single, ssdQ As Integer, ssdClr As Long
-    Dim ssdOfs As Single, ssdBase As Long, ssdLook As Single, ssdF As Single, ssdA As Integer, ssdOk As Integer, ssdDrawn As Integer
+    Dim ssdOfs As Single, ssdBase As Long, ssdLook As Single, ssdF As Single, ssdA As Integer, ssdOk As Integer, ssdDrawn As Integer, ssdShown As Integer
     Dim ssdPY As Single, ssdPZ As Single, ssdX As Single, ssdY As Single, ssdZ As Single, ssdPhi As Single, ssdSX As Single, ssdSY As Single
     If gameState <> GS_PLAYING Or slgsPhase = SLGS_WARP Then Exit Sub
     ssdOfs = slgsScroll - Int(slgsScroll / slgRingGap) * slgRingGap
@@ -1085,10 +1099,10 @@ Sub SLINGSHOT_DrawGates
             ssdF = 1 - (ssdD - slgRingNear) / (ssdLook - slgRingNear)
             If ssdF < 0 Then ssdF = 0
             ssdA = Int(18 + 215 * ssdF ^ slgRingFade)
-            ssdClr = SLINGSHOT_Clr&(ssdA)
-            ssdDrawn = -1
-            If ssdD <= slgRingThin Or ((ssdBase + ssdK) Mod 2) = 0 Then ssdDrawn = SLINGSHOT_Ring%(ssdD, ssdP, 0, _PI(2), ssdClr, 12 + Int(12 * ssdF))
-            ' guide dots back toward the next gate in
+            ssdClr = SLINGSHOT_RingClr&(ssdA)
+            ssdDrawn = -1 : ssdShown = SLG_RingShown%(ssdBase + ssdK, ssdD)
+            If ssdShown Then ssdDrawn = SLINGSHOT_Ring%(ssdD, ssdP, 0, _PI(2), ssdClr, 12 + Int(12 * ssdF))
+            ' guide dots back toward the gate before (drawn or not, so the dots run on between the gates shown)
             If ssdDrawn Then
                 For ssdJ = 0 To slgRingDots
                     ssdDD = ssdD - slgRingGap * ssdJ / (slgRingDots + 1)
@@ -1099,7 +1113,7 @@ Sub SLINGSHOT_DrawGates
                         COMBAT_Project ssdX, ssdY, ssdZ, ssdSX, ssdSY, ssdOk
                         If ssdOk Then
                             If (ssdSX - slgsMoonX) ^ 2 + (ssdSY - slgsMoonY) ^ 2 >= (slgsMoonR - 2) ^ 2 Then
-                                If ssdJ = 0 Then Circle (ssdSX, ssdSY), 1, ssdClr Else PSet (ssdSX, ssdSY), ssdClr
+                                If ssdJ = 0 And ssdShown Then Circle (ssdSX, ssdSY), 1, ssdClr Else PSet (ssdSX, ssdSY), ssdClr
                             End If
                         End If
                     End If
@@ -1111,28 +1125,29 @@ Sub SLINGSHOT_DrawGates
     ssdA = 255
     If slgsPhase = SLGS_EXIT Then ssdA = Int(255 * SLG_ExitOut!(slgsExU, slgExitHudEnd))
     If ssdA <= 0 Then Exit Sub
-    ssdClr = SLINGSHOT_Clr&(ssdA)
+    ssdClr = SLINGSHOT_RingClr&(ssdA)
     For ssdQ = 0 To 3
         ssdDrawn = SLINGSHOT_Ring%(0.5, slgsP, ssdQ * _PI / 2 + 0.35, ssdQ * _PI / 2 + 1.22, ssdClr, 8)
     Next ssdQ
 End Sub
 
-' Ghosts: where the ship will be at each of the next slg_ghost_count gates' depth with no further
+' Ghosts: where the ship will be at each of the next slg_ghost_count gates' (those drawn) depth with no further
 ' input (SLG_Predict), a faint ship outline on the bent trajectory, green inside that gate and red
 ' outside, fading with distance. Play layer, before the 3D scene (the ship covers them).
 Sub SLINGSHOT_DrawGhosts
     Dim ssgK As Integer, ssgN As Integer, ssgD As Single, ssgP As Single, ssgY As Single, ssgZ As Single, ssgOfs As Single
     Dim ssgWX As Single, ssgWY As Single, ssgWZ As Single, ssgPhi As Single, ssgSX As Single, ssgSY As Single, ssgEX As Single, ssgEY As Single
-    Dim ssgOk As Integer, ssgOk2 As Integer, ssgS As Single, ssgA As Single, ssgClr As Long
+    Dim ssgOk As Integer, ssgOk2 As Integer, ssgS As Single, ssgA As Single, ssgClr As Long, ssgBase As Long
     If slgGhosts = 0 Or gameState <> GS_PLAYING Or slgsPhase <> SLGS_FLY Then Exit Sub
     ssgOfs = slgsScroll - Int(slgsScroll / slgRingGap) * slgRingGap
+    ssgBase = Int(slgsScroll / slgRingGap)
     ssgK = 0 : ssgN = 0
     Do While ssgN < slgGhostCount And ssgK < slgRingCount
         ssgK = ssgK + 1
         ssgD = ssgK * slgRingGap - ssgOfs
         ssgP = slgsP + ssgD / SLG_WorldLen!
         If ssgP > 1 Then Exit Do
-        If ssgD >= slgRingNear Then
+        If ssgD >= slgRingNear And SLG_RingShown%(ssgBase + ssgK, ssgD) Then
             ssgN = ssgN + 1
             SLG_Predict slgsP, CLng(ssgD / SLG_Speed!(settingNerf)), settingNerf, PLAYER_ACCEL, player.py, player.pz, playerVY, playerVZ, ssgY, ssgZ
             SLINGSHOT_PathPoint ssgD, ssgY * slgMoonZ - ssgZ * slgMoonY, ssgY * slgMoonY + ssgZ * slgMoonZ, ssgWX, ssgWY, ssgWZ, ssgPhi

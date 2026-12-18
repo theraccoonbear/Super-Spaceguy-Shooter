@@ -118,6 +118,8 @@ ST_Assert ST_LoadWith%("slg_grav_base", "-1") = 0, "rejects negative gravity"
 ST_Assert ST_LoadWith%("slg_crash_depth", "0") = 0, "rejects slg_crash_depth=0"
 ST_Assert ST_LoadWith%("slg_ring_count", "0") = 0, "rejects slg_ring_count=0"
 ST_Assert ST_LoadWith%("slg_bend_r", "0") = 0, "rejects slg_bend_r=0"
+ST_Assert ST_LoadWith%("slg_ring_stride", "0") = 0 And ST_LoadWith%("slg_ring_stride", "21") = 0, "rejects slg_ring_stride outside 1..slg_ring_count"
+ST_Assert ST_LoadWith%("slg_ring_sat", "1.5") = 0 And ST_LoadWith%("slg_ring_bright", "0") = 0, "rejects slg_ring_sat past 1 and slg_ring_bright=0"
 ST_Assert ST_LoadWith%("slg_moon_r_peak", "0") = 0, "rejects a moon radius of 0"
 ST_Assert ST_LoadWith%("slg_warp_arms", "0") = 0, "rejects slg_warp_arms=0"
 cfgSlingshot = CFG_Parse$(Left$(_EMBEDDED$("CFGSLINGSHOT"), InStr(_EMBEDDED$("CFGSLINGSHOT"), "slg_warp_frames") - 1))
@@ -198,13 +200,27 @@ ST_Assert ST_Near%(SLG_WorldLen!, 0.6 * 36 * 60, 0.01), "the stage is 1296 world
 ST_Assert ST_Near%(SLG_Speed!(0), 0.6, 0.0001), "0.6 a frame"
 ST_Assert ST_Near%(SLG_Speed!(-1) * 300, SLG_WorldLen!, 0.05), "--nerf: the same world in 300 frames"
 
+
+Print ""
+Print "--- the guidance gates: one slot in slg_ring_stride ---"
+ST_Assert slgRingStride = 3, "slingshot.ini shows one gate slot in 3"
+Dim stRN As Integer
+stRN = 0
+For stI = 1 To 12
+    If SLG_RingShown%(stI, 20) Then stRN = stRN + 1
+Next stI
+ST_Assert stRN = 4, "near: 4 gates in 12 slots"
+ST_Assert SLG_RingShown%(3, 20) And SLG_RingShown%(6, 20) And SLG_RingShown%(4, 20) = 0 And SLG_RingShown%(5, 20) = 0, "  slots 3 and 6, not 4 or 5 (anchored to the world, not the view)"
+ST_Assert SLG_RingShown%(0, 20) And SLG_RingShown%(-3, 20) And SLG_RingShown%(-1, 20) = 0, "  slot 0 and negative slots on the same grid"
+ST_Assert SLG_RingShown%(6, slgRingThin + 1) And SLG_RingShown%(9, slgRingThin + 1) = 0, "past slg_ring_thin: every other gate shown"
+ST_Assert SLG_RingShown%(9, slgRingThin), "  up to slg_ring_thin: all of them"
 Print ""
 Print "--- the trajectory bends toward the moon ---"
 Dim stX As Single, stL As Single, stF As Single, stX2 As Single, stL2 As Single, stF2 As Single, stK As Single, stMid As Single
 stMid = (slgRoundA + slgRoundB) / 2
 ST_Assert SLG_Bend!(0) = 0 And SLG_Bend!(1) = 0, "straight at the start and the end"
 stK = SLG_Bend!(stMid)
-ST_Assert ST_Near%(stK, (0.25 + 1) / 140, 0.00001), "hardest mid-rounding: (0.25 + 1) / slg_bend_r"
+ST_Assert ST_Near%(stK, (slgBendBase + 1) / slgBendR, 0.00001), "hardest mid-rounding: (slg_bend_base + 1) / slg_bend_r"
 ST_Assert SLG_Bend!(0.2) > 0 And SLG_Bend!(0.2) < stK * 0.25, "a little on the approach"
 SLG_PathAt stMid, 0, stX, stL, stF
 ST_Assert stX = 0 And stL = 0 And stF = 0, "0 ahead is the ship"
@@ -340,7 +356,8 @@ _FreeImage stImg
 Print ""
 Print "--- the play layer: ghosts and debris intercepts ---"
 Dim stGY As Single, stGZ As Single, stGY2 As Single, stGZ2 As Single, stLY As Single, stLZ As Single, stA As Single, stN As Long
-ST_Assert slgRollScenery = -1 And slgGhosts = -1 And slgIntercepts = -1, "the three play-layer switches are on in the shipped ini"
+ST_Assert slgRollScenery = -1 And slgIntercepts = -1, "the unrolled play layer and the intercept rings are on in the shipped ini"
+ST_Assert slgGhosts = 0, "  the ghosts are off (a wing bar under a fin read as an artificial horizon)"
 SLG_Predict 0.3, 0, 0, 0.14, 1.5, -2, 0.1, 0.05, stGY, stGZ
 ST_Assert stGY = 1.5 And stGZ = -2, "ghost 0 frames on: where the ship is"
 ' with the velocity alone: the difference from a ship at rest is the eased-off glide v (1-a) (1 - (1-a)^n) / a
