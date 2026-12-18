@@ -100,10 +100,10 @@ Dim Shared sndTinkOld As Integer, sndTinkOldPos As Long : sndTinkOldPos = -1
 Dim Shared sndTinkOldGain As Single
 Dim Shared sndTinkCount As Long
 
-' power-up pickup chime (#510): a rising bell arpeggio, one per kind (points, shield, fuel), played
+' power-up pickup chime (#510): a rising bell arpeggio, one per kind (points, shield, fuel, 1UP), played
 ' on the UI voice as SND_UI_CHIME + kind - 1. Brighter and longer than the UI confirm sound it replaces
 ' in play, and nothing like the hit and explosion noise.
-Const SND_CHIME_N = 3
+Const SND_CHIME_N = 4
 Const SND_CHIME_NOTES = 4
 ReDim Shared sndChime(0 To 0, 0 To 0) As Single
 
@@ -546,15 +546,26 @@ Sub SND_Shoot() : sndShootPos  = 0 : End Sub
 Sub SND_Boom()  : sndBoomPos   = 0 : End Sub
 Sub SND_Hit()   : sndHitPos    = 0 : End Sub
 Sub SND_Pup()   : SND_UiPlay SND_UI_PUP : End Sub
-' The pickup chime for a power-up of kind pcKind (1 points, 2 shield, 3 fuel; any other plays points).
+' The pickup chime for a power-up of kind pcKind (1 points, 2 shield, 3 fuel, 4 the 1UP's extra-ship
+' chime; any other plays points).
 Sub SND_PupChime (pcKind As Integer)
     If pcKind < 1 Or pcKind > SND_CHIME_N Then SND_UiPlay SND_UI_CHIME Else SND_UiPlay SND_UI_CHIME + pcKind - 1
 End Sub
 
 ' Pitch (Hz at the 44100 tuning) of note cnN (0-based) of kind cnKind's chime: a major arpeggio,
-' root, third, fifth, octave, on C6 for points, D6 for shield and A5 for fuel.
+' root, third, fifth, octave, on C6 for points, D6 for shield and A5 for fuel; the 1UP (kind 4)
+' leaps wider, the extra-ship fanfare: G5, its fifth, octave and the tenth above.
 Function SND_ChimeNote! (cnKind As Integer, cnN As Integer)
     Dim cnRoot As Single
+    If cnKind = 4 Then
+        Select Case cnN
+            Case 0 : SND_ChimeNote! = 783.99
+            Case 1 : SND_ChimeNote! = 783.99 * 1.5
+            Case 2 : SND_ChimeNote! = 783.99 * 2
+            Case Else : SND_ChimeNote! = 783.99 * 2.5198
+        End Select
+        Exit Function
+    End If
     Select Case cnKind
         Case 2 : cnRoot = 1174.66
         Case 3 : cnRoot = 880.0

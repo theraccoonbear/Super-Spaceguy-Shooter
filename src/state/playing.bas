@@ -99,7 +99,7 @@ Sub GS_PLAYING_Update ()
             deathTimer = deathTimer - 1
             IF deathTimer = 0 THEN
                 IF gameOver THEN
-                    IF score > highScore AND tutorialRun = 0 THEN highScore = score : SETTINGS_Save
+                    SEQ_SaveHighScore
                     crawlNextState = GS_GAMEOVER
                     CRAWL_Prep SEQ_CRAWL_DEATH, scrH
                     gameState = GS_CRAWL
@@ -223,7 +223,7 @@ Sub GS_PLAYING_Update ()
 
             ' gameOver with deathTimer>0 is handled at deathTimer expiry above
             IF gameOver AND deathTimer = 0 THEN
-                IF score > highScore AND tutorialRun = 0 THEN highScore = score : SETTINGS_Save
+                SEQ_SaveHighScore
                 gameOverDelay = 90
                 gameState = GS_GAMEOVER
                 StarfieldReset -CAM_OFFSET_X, CAM_OFFSET_Y, 0
@@ -312,7 +312,7 @@ Sub GS_PLAYING_Update ()
 
     FOR j = 1 TO MAX_POWERUPS
         IF powerups(j).active THEN
-            IF powerups(j).px > cam.POS.x THEN
+            IF powerups(j).px > cam.POS.x AND powerups(j).meshIdx >= 1 THEN   ' the 1UP (MESH_PUP_ONEUP) has no model: GS_PLAYING_PupGlyphs
                 pPos.x = powerups(j).px : pPos.y = powerups(j).py + PUP_Bob!(tt, j) : pPos.z = powerups(j).pz
                 pRot.x = powerups(j).rx : pRot.y = powerups(j).ry : pRot.z = powerups(j).rz
                 E3D_BuildObjectMat pPos, pRot, powerups(j).scl, objMat
@@ -331,6 +331,7 @@ Sub GS_PLAYING_Update ()
     COMBAT_OverlayDraw
     IF levelType = LEVEL_SLINGSHOT THEN SLINGSHOT_DrawPocket
     GS_PLAYING_PupFrames
+    GS_PLAYING_PupGlyphs
     GS_PLAYING_PupMarks
     ABL_Draw
 
@@ -384,11 +385,17 @@ Sub GS_PLAYING_PupGrab (gpgI As Integer)
         SELECT CASE gpgKind
             CASE PUP_SHIELD : pupPopTxt = "+" + gpgN + " SH" : pupPopPal = 10 : hudFlashKind = 1 : hudFlashTimer = 48
             CASE PUP_FUEL   : pupPopTxt = "+" + gpgN + " FU" : pupPopPal = 6  : hudFlashKind = 3 : hudFlashTimer = 48
+            CASE PUP_ONEUP  : pupPopTxt = "1UP" : pupPopPal = 15
             CASE ELSE       : pupPopTxt = "+" + gpgN : pupPopPal = 14
         END SELECT
     END IF
     IF pupSfxOld THEN SND_Pup ELSE SND_PupChime gpgKind
     TELEM_PowerupCollected PUP_KindName$(gpgKind), gpgAmt
+    ' the 1UP (#378): an easter-egg run from here on; the slingshot counts the new ship as its own
+    IF gpgKind = PUP_ONEUP THEN
+        CR_EggRun "wormhole_1up", slgsLoops
+        IF levelType = LEVEL_SLINGSHOT THEN slgsShips = shipLives
+    END IF
 End Sub
 
 ' The kind's colour (gold points, green shield, orange fuel) at alpha gpcA.
@@ -400,6 +407,7 @@ Function GS_PLAYING_PupClr& (gpcKind As Integer, gpcA As Integer)
     SELECT CASE gpcKind
         CASE PUP_SHIELD : GS_PLAYING_PupClr& = _RGBA32(80, 255, 140, gpcAl)
         CASE PUP_FUEL   : GS_PLAYING_PupClr& = _RGBA32(255, 140, 30, gpcAl)
+        CASE PUP_ONEUP  : GS_PLAYING_PupClr& = _RGBA32(140, 210, 255, gpcAl)
         CASE ELSE       : GS_PLAYING_PupClr& = _RGBA32(255, 215, 40, gpcAl)
     END SELECT
 End Function
@@ -478,6 +486,27 @@ Sub GS_PLAYING_PupFrames
     NEXT gpfI
 End Sub
 
+' The 1UP's glyph (#378): it has no model, so the HUD's ship icon (UI_ShipIcon) sits where a model
+' would, inside the kind's usual halo and frame (GS_PLAYING_PupHalos, GS_PLAYING_PupFrames), once it
+' is near enough for the icon to fit.
+Sub GS_PLAYING_PupGlyphs
+    Dim gpgyI As Integer, gpgyOk As Integer, gpgyOk2 As Integer, gpgyY As Single
+    Dim gpgySX As Single, gpgySY As Single, gpgyEX As Single, gpgyEY As Single
+    _DEST backBuffer
+    FOR gpgyI = 1 TO MAX_POWERUPS
+        IF powerups(gpgyI).active AND powerups(gpgyI).meshIdx = MESH_PUP_ONEUP THEN
+            IF powerups(gpgyI).px > cam.POS.x + 1 THEN
+                gpgyY = powerups(gpgyI).py + PUP_Bob!(tt, gpgyI)
+                COMBAT_Project powerups(gpgyI).px, gpgyY, powerups(gpgyI).pz, gpgySX, gpgySY, gpgyOk
+                COMBAT_Project powerups(gpgyI).px, gpgyY + 1.1, powerups(gpgyI).pz, gpgyEX, gpgyEY, gpgyOk2
+                IF gpgyOk AND gpgyOk2 THEN
+                    IF ABS(gpgySY - gpgyEY) >= UI_SHIP_H * 0.6 THEN UI_ShipIcon INT(gpgySX) - UI_SHIP_W \ 2, INT(gpgySY) - UI_SHIP_H \ 2, -1, 255
+                END IF
+            END IF
+        END IF
+    NEXT gpgyI
+End Sub
+
 ' --pup-dev (#510): K switches the pickup sound between the new chime and the old UI chime and
 ' plays it; Y moves to the next kind and plays it; P puts one of that kind in the ship's path, as
 ' far ahead as a wave's power-ups start (no RNG draw). P does nothing in play otherwise.
@@ -494,7 +523,7 @@ Sub GS_PLAYING_PupDev
     gpdHeldK = gpdDown
     gpdDown = KEY_Down%(121) OR KEY_Down%(89)
     IF gpdDown AND gpdHeldY = 0 THEN
-        gpdKind = gpdKind MOD PUP_KINDS + 1
+        gpdKind = gpdKind MOD PUP_ALL_KINDS + 1
         IF pupSfxOld THEN SND_Pup ELSE SND_PupChime gpdKind
     END IF
     gpdHeldY = gpdDown

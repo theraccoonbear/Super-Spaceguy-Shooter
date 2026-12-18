@@ -214,6 +214,26 @@ ST_Assert SLG_RingShown%(3, 20) And SLG_RingShown%(6, 20) And SLG_RingShown%(4, 
 ST_Assert SLG_RingShown%(0, 20) And SLG_RingShown%(-3, 20) And SLG_RingShown%(-1, 20) = 0, "  slot 0 and negative slots on the same grid"
 ST_Assert SLG_RingShown%(6, slgRingThin + 1) And SLG_RingShown%(9, slgRingThin + 1) = 0, "past slg_ring_thin: every other gate shown"
 ST_Assert SLG_RingShown%(9, slgRingThin), "  up to slg_ring_thin: all of them"
+
+Print ""
+Print "--- the 1UP easter egg (#378): every slg_1up_every-th wormhole loop ---"
+Dim stUpN As Integer, stUpOk As Integer
+ST_Assert slgOneUpEvery = 5 And slgOneUpX > 0, "slingshot.ini: a 1UP every 5 loops, slg_1up_x ahead"
+ST_Assert SLG_OneUpDue%(5, -1) And SLG_OneUpDue%(10, -1) And SLG_OneUpDue%(15, -1), "wormhole loops 5, 10 and 15 put one out"
+stUpN = 0
+For stI = 0 To 16
+    If SLG_OneUpDue%(stI, -1) Then stUpN = stUpN + 1
+Next stI
+ST_Assert stUpN = 3, "  and no other loop from 0 to 16 (" + LTrim$(Str$(stUpN)) + " of them)"
+stUpOk = -1
+For stI = 0 To 16
+    If SLG_OneUpDue%(stI, 0) Then stUpOk = 0
+Next stI
+ST_Assert stUpOk, "a moon-dive restart never does, whatever the loop count"
+ST_Assert ST_LoadWith%("slg_1up_every", "0") = 0, "rejects slg_1up_every=0"
+ST_Assert ST_LoadWith%("slg_1up_x", "0") = 0, "rejects slg_1up_x=0"
+cfgSlingshot = CFG_Parse$(_EMBEDDED$("CFGSLINGSHOT"))
+stOk = SLG_Load%
 Print ""
 Print "--- the trajectory bends toward the moon ---"
 Dim stX As Single, stL As Single, stF As Single, stX2 As Single, stL2 As Single, stF2 As Single, stK As Single, stMid As Single

@@ -48,6 +48,8 @@ Dim Shared slgsExY0 As Single, slgsExZ0 As Single, slgsExLagY0 As Single, slgsEx
 ' the sound (SLINGSHOT_Sound): last frame's launch axis (SLG_LaunchC!: the crack at its peak), the roar held from before the
 ' release, and the --slingshot-dev A/B (-1: the old sound, the one-shot whooshes alone)
 Dim Shared slgsSndC As Single, slgsSndRoar As Single, slgsSndOld As Integer, slgsSndKWas As Integer
+' the 1UP (#378): one is due once the wormhole's swirl has cleared; --slingshot-dev L (last frame held)
+Dim Shared slgsOneUpReq As Integer, slgsLoopKWas As Integer
 ' the frame's two views: rolled for the scenery, unrolled for the play layer (slg_roll_scenery_only)
 Dim Shared slgsVpRoll As E3D_Matrix4, slgsVpLevel As E3D_Matrix4
 ' the trajectory ahead, every SLGS_PATH_STEP units (SLINGSHOT_Path), and each debris rock's rail Y/Z
@@ -92,6 +94,8 @@ Sub SLINGSHOT_Restart
     SLINGSHOT_HeatOff
     For ssrI = 1 To MAX_ASTEROIDS : asteroids(ssrI).active = 0 : Next ssrI
     For ssrI = 1 To MAX_BULLETS : bullets(ssrI).active = 0 : Next ssrI
+    For ssrI = 1 To MAX_POWERUPS : powerups(ssrI).active = 0 : Next ssrI
+    slgsOneUpReq = 0
     SLINGSHOT_Path
 End Sub
 
@@ -207,9 +211,13 @@ Sub SLINGSHOT_Update
             If slgsT = slgWarpFrames \ 2 Then
                 slgsLoops = slgsLoops + 1
                 SLINGSHOT_Restart
+                slgsOneUpReq = SLG_OneUpDue%(slgsLoops, -1)
                 fxFlashTimer = 6
             End If
-            If slgsT >= slgWarpFrames Then slgsPhase = SLGS_FLY
+            If slgsT >= slgWarpFrames Then
+                slgsPhase = SLGS_FLY
+                If slgsOneUpReq Then slgsOneUpReq = 0 : SLINGSHOT_OneUp
+            End If
         Case SLGS_DIVE
             ' an uncontrolled dive: the ship falls toward the moon, then it is lost
             slgsT = slgsT + 1
@@ -301,6 +309,10 @@ Sub SLINGSHOT_Sound
         sssK = KEY_Down%(75) Or KEY_Down%(107)
         If sssK <> 0 And slgsSndKWas = 0 Then slgsSndOld = Not slgsSndOld
         slgsSndKWas = sssK
+        ' L: the loop count to one short of the next 1UP, so the next wormhole puts one out
+        sssK = KEY_Down%(76) Or KEY_Down%(108)
+        If sssK <> 0 And slgsLoopKWas = 0 Then slgsLoops = (slgsLoops \ slgOneUpEvery + 1) * slgOneUpEvery - 1
+        slgsLoopKWas = sssK
     End If
     If slgsSndOld Then SND_SlgStop : slgsSndC = sssC : Exit Sub
     Select Case slgsPhase
@@ -553,6 +565,17 @@ Sub SLINGSHOT_Fuel
     ssfB = SLG_FuelBurn!(isManeuver) * dlvFFuelBurn
     fuelLevel = fuelLevel - ssfB
     telemLegFuel = telemLegFuel + ssfB : telemLegFrames = telemLegFrames + 1
+End Sub
+
+' The 1UP (#378) on the approach line: slg_1up_x ahead at the Q Zone's centre where the ship meets
+' it, coming at the world's speed. No RNG draw.
+Sub SLINGSHOT_OneUp
+    Dim ssoI As Integer, ssoP As Single
+    ssoI = WAVE_PupFree%
+    If ssoI = 0 Then Exit Sub
+    ssoP = slgsP + slgOneUpX / SLG_WorldLen!
+    WAVE_PupPlace ssoI, PUP_ONEUP, player.px + slgOneUpX, SLG_PocketY!(ssoP), SLG_PocketZ!(ssoP)
+    powerups(ssoI).vx = -SLG_Speed!(settingNerf)
 End Sub
 
 ' Debris placed around where the pocket will be when it reaches the ship.
@@ -1238,10 +1261,11 @@ End Sub
 Sub SLINGSHOT_DrawHud
     Dim sshFill As Integer, sshClr As Long, sshA As Integer, sshTxt As String, sshPal As Integer, sshU As Single, sshI As Single, sshK As Single
     _DEST backBuffer
-    ' --slingshot-dev: which sound is playing (K switches)
+    ' --slingshot-dev: which sound is playing (K switches), and L (the loops to one short of a 1UP)
     If cliSlingshotDev Then
         If slgsSndOld Then sshTxt = "SOUND: OLD  K: A/B" : sshPal = 5 Else sshTxt = "SOUND: NEW  K: A/B" : sshPal = 11
         FONT_PrintAlpha fontPalette(sshPal), backBuffer, sshTxt, 4, scrH - 30, 230
+        FONT_PrintAlpha fontPalette(11), backBuffer, "LOOPS" + Str$(slgsLoops) + "  L: 1UP ON NEXT LOOP", 4, scrH - 44, 230
         sshTxt = ""
     End If
     ' the wormhole: the swirl and the streaks pulled in over everything, a flash hiding the jump back

@@ -32,6 +32,7 @@ Sub TELEM_CreditBonus (tcbC As Long, tcbR As Double, tcbP As Long)
     utBonusLogs = utBonusLogs + 1
 End Sub
 Sub TELEM_ShipBonus (tsbS As Integer, tsbR As Long, tsbP As Long) : End Sub
+Sub TELEM_RunFlag (trfR As String, trfL As Integer) : End Sub
 Dim Shared utFuelBuys As Integer, utFuelAmt As Integer, utFuelPrice As Long, utFuelUnit As Single, utFuelMult As Single, utFuelCh As Integer
 Sub TELEM_FuelBought (tfbA As Integer, tfbP As Long, tfbU As Single, tfbM As Single, tfbC As Integer)
     utFuelBuys = utFuelBuys + 1 : utFuelAmt = tfbA : utFuelPrice = tfbP : utFuelUnit = tfbU : utFuelMult = tfbM : utFuelCh = tfbC

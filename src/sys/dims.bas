@@ -29,7 +29,7 @@ CONST SND_UI_DEL    = 5
 CONST SND_UI_COLOR  = 6
 CONST SND_UI_SPIN   = 7    ' + i: the callsign spinner's tick for UN_SPIN_SET character i (0-based)
 CONST SND_UI_SPIN_N = 39   ' = Len(UN_SPIN_SET); callsign_pad_test checks
-CONST SND_UI_CHIME  = SND_UI_SPIN + SND_UI_SPIN_N   ' + kind - 1: the power-up pickup chime for PUP_POINTS, PUP_SHIELD, PUP_FUEL (#510)
+CONST SND_UI_CHIME  = SND_UI_SPIN + SND_UI_SPIN_N   ' + kind - 1: the power-up pickup chime for PUP_POINTS, PUP_SHIELD, PUP_FUEL (#510), PUP_ONEUP (#378)
 CONST SND_UI_OK     = SND_UI_PUP
 CONST SND_UI_BACK   = SND_UI_DEL
 DIM SHARED uiSfx AS INTEGER
@@ -67,6 +67,7 @@ CONST MESH_AST_SHARD   = 19
 CONST MESH_AST_CRATER  = 20
 CONST MESH_AST_SPLIT   = 21
 CONST MESH_COUNT        = 21
+CONST MESH_PUP_ONEUP    = 0    ' the 1UP power-up (#378) has no model: playing.bas draws a ship icon (UI_ShipIcon) in its frame
 CONST AST_SHAPES        = 4    ' shapes; MESH_ASTEROID (the old one) stays loaded, unspawned, and its box is still the hit box (#433)
 
 ' --- boss / stage globals ---
@@ -198,6 +199,7 @@ DIM SHARED laserEnergy AS SINGLE : laserEnergy = 100.0
 DIM SHARED fuelLevel AS SINGLE : fuelLevel = 100.0
 DIM SHARED fuelStranded AS INTEGER
 DIM SHARED runStranded AS INTEGER   ' -1 = the run ended stranded at a dock (game over says STRANDED, #277)
+DIM SHARED runEgg AS INTEGER        ' -1 = an easter-egg run: a 1UP was collected (#378); no local high score, kept off the leaderboard (CR_EggRun, cleared by CR_ResetRun)
 DIM SHARED scorePopTimer AS INTEGER, scorePopY AS SINGLE, scorePopVal AS LONG
 DIM SHARED pupPopTimer AS INTEGER, pupPopY AS SINGLE, pupPopTxt AS STRING, pupPopPal AS INTEGER   ' power-up pop, apart from the kill pops (#183)
 DIM SHARED hudFlashKind AS INTEGER, hudFlashTimer AS INTEGER   ' gauge (1 SH, 3 FU) a pickup just filled

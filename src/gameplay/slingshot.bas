@@ -22,6 +22,8 @@
 '   k = SLG_Bend!(p)               the trajectory's curvature toward the moon, radians per world unit
 '   k = SLG_RingShown%(i, d)       -1 when guidance gate i (counted along the world), d units ahead, is drawn:
 '                                  every slg_ring_stride-th gate, every other one of those past slg_ring_thin
+'   k = SLG_OneUpDue%(loops, wormhole)  -1 when a stage restart puts out a 1UP (#378): a wormhole
+'                                  restart on every slg_1up_every-th loop; never a moon-dive restart
 '   SLG_PathAt p, d, x, lat, phi   the trajectory d units ahead of progress p, in the frame of the
 '                                  ship's heading at p: x ahead, lat toward the moon, phi its turn
 '                                  (SLG_PathStep p, s, h, x, lat, phi: one h-unit step of it from s)
@@ -78,6 +80,7 @@ Dim Shared slgMoonSweep As Single, slgMoonSeed As Long, slgMoonCraters As Long
 Dim Shared slgRingCount As Integer, slgRingGap As Single, slgRingNear As Single, slgRingThin As Single
 Dim Shared slgRingFade As Single, slgRingDots As Integer, slgBendR As Single, slgBendBase As Single
 Dim Shared slgRingStride As Integer, slgRingSat As Single, slgRingBright As Single
+Dim Shared slgOneUpEvery As Integer, slgOneUpX As Single
 Dim Shared slgWarpTint As Single, slgWarpTwist As Single, slgWarpArms As Integer, slgWarpStreaks As Integer
 Dim Shared slgWarnBand As Single, slgWarnTint As Single
 Dim Shared slgHeatShimmer As Single, slgHeatLimbFar As Single, slgHeatLimbNear As Single, slgHeatCurve As Single, slgHeatSide As Single
@@ -172,6 +175,8 @@ Function SLG_Load%
     slgRingStride = SLG_Num!("slg_ring_stride")
     slgRingSat = SLG_Num!("slg_ring_sat")
     slgRingBright = SLG_Num!("slg_ring_bright")
+    slgOneUpEvery = SLG_Num!("slg_1up_every")
+    slgOneUpX = SLG_Num!("slg_1up_x")
     slgBendR = SLG_Num!("slg_bend_r")
     slgBendBase = SLG_Num!("slg_bend_base")
     slgWarpTint = SLG_Num!("slg_warp_tint")
@@ -299,6 +304,7 @@ Function SLG_Load%
     If slgRingCount < 1 Or slgRingCount > 64 Or slgRingGap <= 0 Or slgRingNear < 0 Or slgRingFade <= 0 Or slgRingDots < 0 Then slgLoadErr = "config/slingshot.ini: slg_ring_count 1..64, slg_ring_gap and slg_ring_fade above 0, slg_ring_near and slg_ring_dots not negative" : Exit Function
     If slgBendR <= 0 Or slgBendBase < 0 Then slgLoadErr = "config/slingshot.ini: slg_bend_r above 0, slg_bend_base not negative" : Exit Function
     If slgRingStride < 1 Or slgRingStride > slgRingCount Or slgRingSat < 0 Or slgRingSat > 1 Or slgRingBright <= 0 Or slgRingBright > 1 Then slgLoadErr = "config/slingshot.ini: slg_ring_stride 1..slg_ring_count, slg_ring_sat 0..1, slg_ring_bright above 0 up to 1" : Exit Function
+    If slgOneUpEvery < 1 Or slgOneUpX <= 0 Then slgLoadErr = "config/slingshot.ini: slg_1up_every at least 1, slg_1up_x above 0" : Exit Function
     If slgMoonR0 <= 0 Or slgMoonR1 <= 0 Or slgMoonR2 <= 0 Or slgMoonR3 <= 0 Or slgMoonCraters < 0 Then slgLoadErr = "config/slingshot.ini: moon radii above 0, slg_moon_craters not negative" : Exit Function
     If slgWarpArms < 1 Or slgWarpStreaks < 0 Or slgWarpTint < 0 Or slgWarnBand <= 0 Or slgWarnTint < 0 Then slgLoadErr = "config/slingshot.ini: slg_warp_arms at least 1, slg_warn_band above 0, tints and streaks not negative" : Exit Function
     If slgHeatShimmer < 0 Or slgHeatShimmer > 1 Or slgHeatLimbFar <= slgHeatLimbNear Or slgHeatCurve <= 0 Or slgHeatSide < 0 Then slgLoadErr = "config/slingshot.ini: slg_heat_shimmer 0..1, slg_heat_limb_far above slg_heat_limb_near, slg_heat_curve above 0, slg_heat_side not negative" : Exit Function
@@ -471,6 +477,15 @@ End Function
 
 Function SLG_Speed! (slgvNerf As Integer)
     SLG_Speed! = SLG_WorldLen! / (SLG_Secs!(slgvNerf) * 60)
+End Function
+
+' The 1UP easter egg (#378): a restart puts one out on the approach line when the wormhole threw the
+' ship back and that made a multiple of slg_1up_every loops (5, 10, 15, ...). A moon dive's restart
+' (wormhole 0) never does.
+Function SLG_OneUpDue% (slgoLoops As Integer, slgoWorm As Integer)
+    SLG_OneUpDue% = 0
+    If slgoWorm = 0 Or slgoLoops < 1 Then Exit Function
+    If slgoLoops Mod slgOneUpEvery = 0 Then SLG_OneUpDue% = -1
 End Function
 
 ' Which guidance gates are drawn: gate i (world-anchored, so a gate never pops as the view scrolls)

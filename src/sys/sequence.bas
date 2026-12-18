@@ -692,7 +692,7 @@ Sub SEQ_EndRunWin()
     seqRunActive = 0
     CR_CashOutWin   ' leftover credits -> score first, so high score and leaderboard include them
     CR_ShipBonusWin ' and the ships left (#494)
-    If score > highScore Then highScore = score : SETTINGS_Save
+    SEQ_SaveHighScore
     telemExitReason = "win"
     TELEM_SessionEnd
 End Sub
@@ -853,4 +853,11 @@ Sub SEQ_Advance()
             seqaMus = SEQ_GetKV$(seqSval$(seqIdx), "mus")
             If Len(seqaMus) > 0 Then MUS_SetCue seqaMus
     End Select
+End Sub
+
+' The end of a run (a win, a death, stranded): a new local high score is saved, except in the
+' tutorial and in an easter-egg run (runEgg, #378: a 1UP was collected).
+Sub SEQ_SaveHighScore
+    If tutorialRun Or runEgg Then Exit Sub
+    If score > highScore Then highScore = score : SETTINGS_Save
 End Sub

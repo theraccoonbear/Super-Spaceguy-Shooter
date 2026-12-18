@@ -23,6 +23,7 @@ Sub DBG_Print (pttDbg As String) : End Sub
 Sub TELEM_UpgradeBought (ptuItem As String, ptuLevel As Integer, ptuPrice As Long) : End Sub
 Sub TELEM_CreditBonus (ptcC As Long, ptcR As Double, ptcP As Long) : End Sub
 Sub TELEM_ShipBonus (tsbS As Integer, tsbR As Long, tsbP As Long) : End Sub
+Sub TELEM_RunFlag (trfR As String, trfL As Integer) : End Sub
 
 '$INCLUDE:'../src/gameplay/difficulty.bas'
 '$INCLUDE:'../src/sys/rng.bas'
@@ -117,7 +118,7 @@ Function PT_LoadWith% (ptlKey As String, ptlVal As String)
     PT_LoadWith% = PUP_Load%
 End Function
 
-Dim ptOk As Integer, ptAmt As Single, ptScore As Long, ptW1 As Single, ptW2 As Single
+Dim ptOk As Integer, ptAmt As Single, ptScore As Long, ptW1 As Single, ptW2 As Single, ptI As Integer
 
 Print "=== powerup_test ==="
 Print ""
@@ -158,6 +159,12 @@ PT_Assert PUP_PickKind%(ptW2 - 0.001) = PUP_SHIELD, "just under 0.85: shield"
 PT_Assert PUP_PickKind%(ptW2 + 0.001) = PUP_FUEL, "just over 0.85: fuel"
 PT_Assert PUP_PickKind%(0.9999) = PUP_FUEL, "roll near 1: fuel"
 PT_Assert PUP_KindName$(PUP_POINTS) = "points" And PUP_KindName$(PUP_SHIELD) = "shield" And PUP_KindName$(PUP_FUEL) = "fuel", "telemetry kind names"
+PT_Assert PUP_KindName$(PUP_ONEUP) = "oneup" And PUP_KindOf%("oneup") = PUP_ONEUP And PUP_KindOf%("ONEUP") = PUP_ONEUP, "the 1UP (#378): its name, and --pup oneup"
+ptOk = -1
+For ptI = 0 To 1000
+    If PUP_PickKind%(ptI / 1001) = PUP_ONEUP Then ptOk = 0
+Next ptI
+PT_Assert ptOk, "  no wave ever rolls a 1UP"
 
 Print ""
 Print "--- grab zone: |dx| <= 1.2 and sqrt(dy^2 + dz^2) <= 1.6 ---"
@@ -225,6 +232,11 @@ PT_Assert PT_Near%(ptAmt, 15) And PT_Near%(fuelLevel, 115) And score = 0, "a big
 shieldMax = 150 : lives = 100
 ptAmt = PUP_Apply!(PUP_SHIELD, 1)
 PT_Assert PT_Near%(ptAmt, 45) And lives = 145, "a bigger shield (150) has room: +45"
+shipLives = 3 : score = 700 : lives = 60 : fuelLevel = 40
+ptAmt = PUP_Apply!(PUP_ONEUP, 2)
+PT_Assert ptAmt = 1 And shipLives = 4 And score = 700 And lives = 60 And PT_Near%(fuelLevel, 40) And pupOverflowPts = 0, "1UP: one more ship, nothing else (#378)"
+ptAmt = PUP_Apply!(PUP_ONEUP, 2)
+PT_Assert shipLives = 5, "  no cap: a second makes 5"
 
 Print ""
 Print "--- difficulty levels (#102): chance and amounts ---"
