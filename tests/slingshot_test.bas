@@ -235,6 +235,30 @@ ST_Assert ST_LoadWith%("slg_1up_x", "0") = 0, "rejects slg_1up_x=0"
 cfgSlingshot = CFG_Parse$(_EMBEDDED$("CFGSLINGSHOT"))
 stOk = SLG_Load%
 Print ""
+Print "--- the approach beat (#356): the combat before the slingshot leads in to it ---"
+Dim stLdOk As Integer, stLdPrev As Single
+ST_Assert slgLeadFrames = 240 And slgEnterFrames = 60, "slingshot.ini: a 240-frame (4 s) lead-in, the stage's HUD fading in over 60 frames"
+ST_Assert SLG_LeadU!(0) = 0 And ST_Near%(SLG_LeadU!(120), 0.5, 0.0001) And SLG_LeadU!(240) = 1 And SLG_LeadU!(999) = 1, "u runs 0..1 over slg_lead_frames and holds at 1"
+ST_Assert SLG_LeadCard!(0) = 0 And SLG_LeadCard!(slgLeadCardIn) = 1 And SLG_LeadCard!((slgLeadCardIn + slgLeadCardOut) / 2) = 1 And SLG_LeadCard!(1) = 0, "the card: in by slg_lead_card_in, held, gone by the slingshot"
+ST_Assert SLG_LeadMoon!(0) = 0 And SLG_LeadMoon!(slgLeadMoonStart) = 0 And ST_Near%(SLG_LeadMoon!(1), slgLeadMoonShow, 0.0001), "the moon: nothing until slg_lead_moon_start, slg_lead_moon_show at the hand-over"
+stLdOk = -1 : stLdPrev = -1
+For stI = 0 To 240
+    If SLG_LeadMoon!(SLG_LeadU!(stI)) < stLdPrev Then stLdOk = 0
+    stLdPrev = SLG_LeadMoon!(SLG_LeadU!(stI))
+Next stI
+ST_Assert stLdOk, "  and it only ever grows"
+ST_Assert SLG_MoonShow!(0) < SLG_LeadMoon!(1) And SLG_MoonShow!(slgMoonFadeEnd) > SLG_LeadMoon!(1), "the stage's own emergence starts below it and passes it, so the carried show hands over without a drop"
+ST_Assert SLG_LeadPull!(0) = 0 And SLG_LeadPull!(slgLeadPullStart) = 0 And SLG_LeadPull!(slgLeadPullEnd) = 1 And SLG_LeadPull!(1) = 1, "the pull onto the approach line: none until slg_lead_pull_start, all of it from slg_lead_pull_end"
+ST_Assert slgLeadPullEnd < 1 And slgLeadCardOut < 1, "  the ship is on the line, still, before the hand-over"
+ST_Assert SLG_EnterK!(0) = 0 And ST_Near%(SLG_EnterK!(30), 0.5, 0.0001) And SLG_EnterK!(60) = 1 And SLG_EnterK!(600) = 1, "the stage's gates and HUD fade in over slg_enter_frames"
+ST_Assert ST_LoadWith%("slg_lead_frames", "1") = 0, "rejects slg_lead_frames=1"
+ST_Assert ST_LoadWith%("slg_lead_card_out", "0.1") = 0, "rejects slg_lead_card_out before slg_lead_card_in"
+ST_Assert ST_LoadWith%("slg_lead_moon_show", "0") = 0, "rejects slg_lead_moon_show=0"
+ST_Assert ST_LoadWith%("slg_lead_pull_end", "0.2") = 0, "rejects slg_lead_pull_end before slg_lead_pull_start"
+ST_Assert ST_LoadWith%("slg_enter_frames", "0") = 0, "rejects slg_enter_frames=0"
+cfgSlingshot = CFG_Parse$(_EMBEDDED$("CFGSLINGSHOT"))
+stOk = SLG_Load%
+Print ""
 Print "--- the trajectory bends toward the moon ---"
 Dim stX As Single, stL As Single, stF As Single, stX2 As Single, stL2 As Single, stF2 As Single, stK As Single, stMid As Single
 stMid = (slgRoundA + slgRoundB) / 2

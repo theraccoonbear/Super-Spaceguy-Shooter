@@ -35,20 +35,22 @@ End Sub
 
 ' Simulate the exact sss.bas --scene playingN CLI flow, advancing until ARRIVE.
 ' Returns -1 on success (ARRIVE reached), 0 if jump failed or ARRIVE not found.
-Function SimPlayingN%(spN As Integer)
+Function SimPlayingN%(spN As Integer, spType As String)
     ' Mirror GAME_ResetState
     gameState    = GS_TITLE
     score        = 0 : highScore = 0 : stageKillTarget = 0
-    levelNum     = 0 : levelType = 0 : bltActive = 0 : slgHeldLevel = 0
+    levelNum     = 0 : levelType = 0 : bltActive = 0 : slgLeadF = 0 : slgFromLead = 0
     settingNerf  = 0 : diffTime = 0 : diffScale = 0
     planetCurrent = PLANET_COUNT : planetNameIdx = PLANET_COUNT
     planetTimer  = 0 : boss.warnTimer = 0 : tt = 0
     SEQ_Load _EMBEDDED$("SEQTXT")
 
-    ' Mirror sss.bas CLI for --scene playingN
-    levelNum = spN - 1
+    ' Mirror sss.bas CLI for --scene playingN / slingshotN: the level the PLAY plays in, less 1 when
+    ' SEQ_Advance counts it (its block's first PLAY)
+    If SEQ_JumpToScene(spType + LTrim$(Str$(spN))) < 0 Then SimPlayingN% = 0 : Exit Function
+    levelNum = SEQ_LevelOf%(seqJumpTo)
+    If SEQ_CountsLevel%(seqJumpTo) Then levelNum = levelNum - 1
     If levelNum < 0 Then levelNum = 0
-    If SEQ_JumpToScene("playing" + LTrim$(Str$(spN))) < 0 Then SimPlayingN% = 0 : Exit Function
 
     ' Advance through PLAY entries until ARRIVE fires (sets GS_PLANET).
     ' 5 steps covers the longest path: combat -> boss -> ARRIVE.
@@ -67,12 +69,15 @@ Print ""
 Dim scN As Integer
 For scN = 1 To PLANET_COUNT
     Dim scLabel As String : scLabel = "--scene playing" + LTrim$(Str$(scN))
-    Dim scOk As Integer : scOk = SimPlayingN%(scN)
+    Dim scOk As Integer : scOk = SimPlayingN%(scN, "playing")
     ST_Assert scOk <> 0, scLabel + " reached ARRIVE"
     ST_Assert planetCurrent = scN, scLabel + " planetCurrent=" + LTrim$(Str$(scN))
     ST_Assert planetNameIdx = scN, scLabel + " planetNameIdx=" + LTrim$(Str$(scN))
     Print ""
 Next scN
+scOk = SimPlayingN%(2, "slingshot")
+ST_Assert scOk <> 0 And planetCurrent = 2 And planetNameIdx = 2 And levelNum = 2, "--scene slingshot2 (#356, mid-level 2) reached ARRIVE at planet 2 as level 2"
+Print ""
 
 ' ── --scene crawl:<key> and the named-crawl list ─────────────────────────────
 Print "--- named crawls ---"
@@ -106,7 +111,7 @@ Print ""
 Print "--- --scene dockN ---"
 Dim sdN As Integer, sdAt As Integer
 For sdN = 1 To 5
-    gameState = GS_TITLE : levelNum = sdN : planetCurrent = sdN : planetNameIdx = sdN : slgHeldLevel = 0   ' GAME_ResetState clears the hold
+    gameState = GS_TITLE : levelNum = sdN : planetCurrent = sdN : planetNameIdx = sdN : slgLeadF = 0 : slgFromLead = 0   ' as GAME_ResetState
     SEQ_Load _EMBEDDED$("SEQTXT")
     sdAt = SEQ_JumpToScene("dock" + LTrim$(Str$(sdN)))
     ST_Assert sdAt >= 0 And seqKind(sdAt) = SEQ_DOCK And seqLabel$(sdAt) = "level" + LTrim$(Str$(sdN)), "dock" + LTrim$(Str$(sdN)) + " lands on the level" + LTrim$(Str$(sdN)) + " DOCK task"

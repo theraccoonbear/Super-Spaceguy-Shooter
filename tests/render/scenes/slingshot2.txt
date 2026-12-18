@@ -1,4 +1,4 @@
-# The moon slingshot (#356, --scene slingshot: the secret block, level 2), under --nerf so it flies
+# The moon slingshot (#356, --scene slingshot: level 2's, mid-level), under --nerf so it flies
 # itself in 300 frames (the same world, fast-forwarded): the approach with the gates bending gently
 # toward the small moon (130), the rounding with the camera lifted and rolled, the gates curving
 # around the moon's limb and disappearing over it, the limb a horizon to the side (160, 190), the limb

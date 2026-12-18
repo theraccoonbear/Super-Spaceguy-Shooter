@@ -62,26 +62,24 @@ sgP = SEQ_Validate$
 If sgP <> "" Then Print sgP
 ST_Assert sgP = "",                                       "1.04  no dangling next, dead end or unreachable block"
 ST_Assert seqBlkNext$(SEQ_FindBlock%("outro")) = "end",   "1.05  the outro is the deliberate terminal"
-ST_Assert seqCount = 38,                                  "1.06  NEXT adds no task (38 tasks: the 33 before the credits crawl, that one, and the secret slingshot block's 4)"
+ST_Assert seqCount = 36,                                  "1.06  NEXT adds no task (36 tasks: the 33 before the credits crawl, level 2's slingshot and second combat among them, that one, and the tutorial's 2)"
 ST_Assert SEQ_CrawlVoiced%("credits") = 0,                "1.07  the credits crawl is unvoiced (voice=0)"
 ST_Assert SEQ_CrawlVoiced%("outro") = 1 And SEQ_CrawlVoiced%("stage1") = 1 And SEQ_CrawlVoiced%("death_final") = 1, "1.08  other crawls, and code-started ones, stay voiced"
 ST_Assert SEQ_GetKV$(seqSval$(seqBlkFirst(SEQ_FindBlock%("outro")) + 1), "txt") = "credits" And seqKind(seqBlkFirst(SEQ_FindBlock%("outro")) + 2) = SEQ_TITLE, "1.09  the credits crawl follows the outro crawl, then the title"
 ST_Assert SEQ_CrawlVoiced%("x") = 1, "1.10  an unknown key is voiced"
-' the moon slingshot (#356): off in the main flow, a secret block --scene slingshot enters
-Dim sgSB As Integer, sgWalk As Integer, sgSeen As Integer, sgSlgPlays As Integer
-sgSB = SEQ_FindBlock%(SEQ_SLINGSHOT_LABEL)
-ST_Assert sgSB >= 0 And seqBlkSecret(sgSB) <> 0,           "1.11  the slingshot block exists and is secret (so 1.04 passes without a NEXT into it)"
-ST_Assert seqBlkNext$(sgSB) = "level" + LTrim$(Str$(SEQ_SLINGSHOT_LEVEL + 1)), "1.12  its NEXT is the level after the one it plays as (level" + LTrim$(Str$(SEQ_SLINGSHOT_LEVEL + 1)) + ")"
-ST_Assert seqBlkLen(sgSB) = 4 And SEQ_GetKV$(seqSval$(seqBlkFirst(sgSB)), "type") = "slingshot" And SEQ_GetKV$(seqSval$(seqBlkFirst(sgSB) + 1), "type") = "combat" And seqKind(seqBlkFirst(sgSB) + 2) = SEQ_ARRIVE And seqKind(seqBlkFirst(sgSB) + 3) = SEQ_DOCK, "1.13  it holds the slingshot, then combat, ARRIVE and DOCK"
-ST_Assert seqSval$(seqBlkFirst(sgSB) + 1) = seqSval$(seqBlkFirst(SEQ_FindBlock%("level" + LTrim$(Str$(SEQ_SLINGSHOT_LEVEL)))) + 1), "1.14  its combat is the same line as level" + LTrim$(Str$(SEQ_SLINGSHOT_LEVEL)) + "'s"
+' the moon slingshot (#356): in the main flow, mid-level 2 between its two combats
+Dim sgLv2 As Integer, sgWalk As Integer, sgSlgPlays As Integer
+sgLv2 = SEQ_FindBlock%("level2")
+ST_Assert SEQ_FindBlock%("slingshot") < 0,                "1.11  no secret slingshot block any more"
+ST_Assert sgLv2 >= 0 And SEQ_GetKV$(seqSval$(seqBlkFirst(sgLv2) + 1), "type") = "combat" And SEQ_GetKV$(seqSval$(seqBlkFirst(sgLv2) + 2), "type") = "slingshot" And SEQ_GetKV$(seqSval$(seqBlkFirst(sgLv2) + 3), "type") = "combat" And seqKind(seqBlkFirst(sgLv2) + 4) = SEQ_ARRIVE, "1.12  level 2: CRAWL, combat, the slingshot, combat, ARRIVE"
+ST_Assert Val(SEQ_GetKV$(seqSval$(seqBlkFirst(sgLv2) + 1), "trigger")) + Val(SEQ_GetKV$(seqSval$(seqBlkFirst(sgLv2) + 3), "trigger")) = 18, "1.13  its two combats split the level's 18 kills"
 sgWalk = SEQ_NextIdx%(-1)
 For sgI = 1 To SEQ_MAX
     If sgWalk < 0 Then Exit For
-    If seqLabel$(sgWalk) = SEQ_SLINGSHOT_LABEL Then sgSeen = -1
     If seqKind(sgWalk) = SEQ_PLAY And SEQ_GetKV$(seqSval$(sgWalk), "type") = "slingshot" Then sgSlgPlays = sgSlgPlays + 1
     sgWalk = SEQ_NextIdx%(sgWalk)
 Next sgI
-ST_Assert sgWalk < 0 And sgSeen = 0 And sgSlgPlays = 0,   "1.15  the main flow, start to end, never reaches it and plays no slingshot"
+ST_Assert sgWalk < 0 And sgSlgPlays = 1,                  "1.14  the main flow, start to end, plays the slingshot once"
 
 Print "--- 2. failures are detected ---"
 SEQ_Load "a:" + sgNL + "    TITLE" + sgNL + "    NEXT b" + sgNL + "b:" + sgNL + "    CRAWL txt=x" + sgNL + "    NEXT end" + sgNL

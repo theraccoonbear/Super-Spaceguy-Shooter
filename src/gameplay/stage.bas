@@ -201,6 +201,7 @@ Sub STAGE_DrawPlanetBackground
     Dim stTargetR As Single, stTargetAlpha As Single
     stTargetR     = 3.0 + stProg * 37.0
     stTargetAlpha = 128.0 + (1.0 - stProg) * 117.0
+    If slgLeadF > 0 Then stTargetAlpha = 255.0   ' the approach beat (#356): the planet fades behind the moon coming up
     planetBgR     = planetBgR     + (stTargetR     - planetBgR)     * 0.03
     planetBgAlpha = planetBgAlpha + (stTargetAlpha - planetBgAlpha) * 0.03
 
@@ -216,6 +217,7 @@ Sub STAGE_DrawPlanetBackground
     stCx = (stVpX / stVpW + 1.0) * (scrW * 0.5)
     stCy = (1.0 - stVpY / stVpW) * (scrH * 0.5)
 
+    If planetBgAlpha >= 250 Then Exit Sub
     Dim stR As Integer, stSeqX As Integer, stSeqY As Integer
     stR    = CInt(planetBgR)
     stSeqX = (planetSeq Mod 6) * 161

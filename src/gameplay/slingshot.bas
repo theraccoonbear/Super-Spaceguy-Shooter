@@ -47,6 +47,12 @@
 '   e = SLG_ExitMoon!(u)  s = SLG_ExitMoonShow!(u)   the moon swung away (0..1) and how much of it shows
 '   a = SLG_ExitCard!(u)           0..1: the SLINGSHOT +1000 card, in after the HUD is out, out by u=1
 '   a = SLG_ExitCross!(left)       0..1: the crosshair fading in, left frames of slg_exit_cross_frames to go
+' The approach beat (#356): a combat PLAY followed by a slingshot ends in slg_lead_frames of lead-in
+' instead of a cut (SLINGSHOT_Lead in the state file); u = SLG_LeadU!(frame) runs 0..1:
+'   a = SLG_LeadCard!(u)           0..1: the SLINGSHOT AHEAD card, in by slg_lead_card_in, out from slg_lead_card_out
+'   s = SLG_LeadMoon!(u)           0..slg_lead_moon_show: the moon emerging ahead from slg_lead_moon_start
+'   w = SLG_LeadPull!(u)           0..1: the ship eased onto the approach line (slg_lead_pull_start.._end)
+'   k = SLG_EnterK!(f)             0..1: the slingshot's gates and HUD fading in f frames after a lead-in
 ' The stage's sound (slg_snd_* in slingshot.ini; the voice itself is SND_SlgFrame / SND_SlgNext! in snd.bas):
 '   w = SLG_SndWind!(p)            0..1: the approach wind, from progress and the limb's closeness, held from
 '                                  slg_round_end (k = SLG_SndNear!(p): the closeness alone, 0..1)
@@ -81,6 +87,8 @@ Dim Shared slgRingCount As Integer, slgRingGap As Single, slgRingNear As Single,
 Dim Shared slgRingFade As Single, slgRingDots As Integer, slgBendR As Single, slgBendBase As Single
 Dim Shared slgRingStride As Integer, slgRingSat As Single, slgRingBright As Single
 Dim Shared slgOneUpEvery As Integer, slgOneUpX As Single
+Dim Shared slgLeadFrames As Integer, slgLeadCardIn As Single, slgLeadCardOut As Single, slgLeadMoonStart As Single, slgLeadMoonShow As Single
+Dim Shared slgLeadPullStart As Single, slgLeadPullEnd As Single, slgEnterFrames As Integer
 Dim Shared slgWarpTint As Single, slgWarpTwist As Single, slgWarpArms As Integer, slgWarpStreaks As Integer
 Dim Shared slgWarnBand As Single, slgWarnTint As Single
 Dim Shared slgHeatShimmer As Single, slgHeatLimbFar As Single, slgHeatLimbNear As Single, slgHeatCurve As Single, slgHeatSide As Single
@@ -176,6 +184,14 @@ Function SLG_Load%
     slgRingSat = SLG_Num!("slg_ring_sat")
     slgRingBright = SLG_Num!("slg_ring_bright")
     slgOneUpEvery = SLG_Num!("slg_1up_every")
+    slgLeadFrames = SLG_Num!("slg_lead_frames")
+    slgLeadCardIn = SLG_Num!("slg_lead_card_in")
+    slgLeadCardOut = SLG_Num!("slg_lead_card_out")
+    slgLeadMoonStart = SLG_Num!("slg_lead_moon_start")
+    slgLeadMoonShow = SLG_Num!("slg_lead_moon_show")
+    slgLeadPullStart = SLG_Num!("slg_lead_pull_start")
+    slgLeadPullEnd = SLG_Num!("slg_lead_pull_end")
+    slgEnterFrames = SLG_Num!("slg_enter_frames")
     slgOneUpX = SLG_Num!("slg_1up_x")
     slgBendR = SLG_Num!("slg_bend_r")
     slgBendBase = SLG_Num!("slg_bend_base")
@@ -305,6 +321,10 @@ Function SLG_Load%
     If slgBendR <= 0 Or slgBendBase < 0 Then slgLoadErr = "config/slingshot.ini: slg_bend_r above 0, slg_bend_base not negative" : Exit Function
     If slgRingStride < 1 Or slgRingStride > slgRingCount Or slgRingSat < 0 Or slgRingSat > 1 Or slgRingBright <= 0 Or slgRingBright > 1 Then slgLoadErr = "config/slingshot.ini: slg_ring_stride 1..slg_ring_count, slg_ring_sat 0..1, slg_ring_bright above 0 up to 1" : Exit Function
     If slgOneUpEvery < 1 Or slgOneUpX <= 0 Then slgLoadErr = "config/slingshot.ini: slg_1up_every at least 1, slg_1up_x above 0" : Exit Function
+    If slgLeadFrames < 2 Or slgEnterFrames < 1 Then slgLoadErr = "config/slingshot.ini: slg_lead_frames at least 2, slg_enter_frames at least 1" : Exit Function
+    If slgLeadCardIn <= 0 Or slgLeadCardOut <= slgLeadCardIn Or slgLeadCardOut >= 1 Then slgLoadErr = "config/slingshot.ini: 0 < slg_lead_card_in < slg_lead_card_out < 1" : Exit Function
+    If slgLeadMoonStart < 0 Or slgLeadMoonStart >= 1 Or SLG_Frac%(slgLeadMoonShow) = 0 Then slgLoadErr = "config/slingshot.ini: slg_lead_moon_start 0 up to below 1, slg_lead_moon_show above 0 up to 1" : Exit Function
+    If slgLeadPullStart < 0 Or slgLeadPullEnd <= slgLeadPullStart Or slgLeadPullEnd > 1 Then slgLoadErr = "config/slingshot.ini: 0 <= slg_lead_pull_start < slg_lead_pull_end <= 1" : Exit Function
     If slgMoonR0 <= 0 Or slgMoonR1 <= 0 Or slgMoonR2 <= 0 Or slgMoonR3 <= 0 Or slgMoonCraters < 0 Then slgLoadErr = "config/slingshot.ini: moon radii above 0, slg_moon_craters not negative" : Exit Function
     If slgWarpArms < 1 Or slgWarpStreaks < 0 Or slgWarpTint < 0 Or slgWarnBand <= 0 Or slgWarnTint < 0 Then slgLoadErr = "config/slingshot.ini: slg_warp_arms at least 1, slg_warn_band above 0, tints and streaks not negative" : Exit Function
     If slgHeatShimmer < 0 Or slgHeatShimmer > 1 Or slgHeatLimbFar <= slgHeatLimbNear Or slgHeatCurve <= 0 Or slgHeatSide < 0 Then slgLoadErr = "config/slingshot.ini: slg_heat_shimmer 0..1, slg_heat_limb_far above slg_heat_limb_near, slg_heat_curve above 0, slg_heat_side not negative" : Exit Function
@@ -710,6 +730,39 @@ End Function
 ' After the hand-over: the crosshair's opacity with left frames of slg_exit_cross_frames to go.
 Function SLG_ExitCross! (slgexLeft As Long)
     SLG_ExitCross! = SLG_Smooth!(0, slgExitCrossFrames, slgExitCrossFrames - slgexLeft)
+End Function
+
+' --- the approach beat ---
+
+' 0..1 over slg_lead_frames from frame 1.
+Function SLG_LeadU! (slgluF As Long)
+    Dim slgluU As Single
+    slgluU = slgluF / slgLeadFrames
+    If slgluU < 0 Then slgluU = 0
+    If slgluU > 1 Then slgluU = 1
+    SLG_LeadU! = slgluU
+End Function
+
+' The card's opacity: in by slg_lead_card_in, held, out from slg_lead_card_out, gone at the slingshot.
+Function SLG_LeadCard! (slglcU As Single)
+    SLG_LeadCard! = SLG_Smooth!(0, slgLeadCardIn, slglcU) * (1 - SLG_Smooth!(slgLeadCardOut, 1, slglcU))
+End Function
+
+' How much of the moon shows ahead: nothing until slg_lead_moon_start, slg_lead_moon_show at the
+' slingshot's first frame, which holds it until its own approach (SLG_MoonShow!) passes it.
+Function SLG_LeadMoon! (slglmU As Single)
+    SLG_LeadMoon! = slgLeadMoonShow * SLG_Smooth!(slgLeadMoonStart, 1, slglmU)
+End Function
+
+' The pull onto the approach line's start: 0 until slg_lead_pull_start, 1 (on the line, still) from
+' slg_lead_pull_end, so the camera has settled before the slingshot begins.
+Function SLG_LeadPull! (slglpU As Single)
+    SLG_LeadPull! = SLG_Smooth!(slgLeadPullStart, slgLeadPullEnd, slglpU)
+End Function
+
+' The slingshot's gates and HUD fading in, f frames into a stage entered from the lead-in.
+Function SLG_EnterK! (slgekF As Long)
+    SLG_EnterK! = SLG_Smooth!(0, slgEnterFrames, slgekF)
 End Function
 
 ' --- the stage's sound ---

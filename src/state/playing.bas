@@ -169,6 +169,7 @@ Sub GS_PLAYING_Update ()
                 END IF
             END IF
             IF levelType = LEVEL_SLINGSHOT AND gameState = GS_PLAYING THEN SLINGSHOT_Update
+            IF slgLeadF > 0 AND levelType = LEVEL_COMBAT AND gameState = GS_PLAYING THEN SLINGSHOT_Lead
             IF tutorialRun = 0 THEN WAVE_Spawn
             IF cliPup <> "" THEN GAME_DevPups
 
@@ -286,6 +287,7 @@ Sub GS_PLAYING_Update ()
         BELT_Draw scrW, scrH
     END IF
     STAGE_DrawPlanetBackground
+    IF slgLeadF > 0 AND levelType = LEVEL_COMBAT THEN SLINGSHOT_DrawLeadMoon
     STAGE_DrawPlanet
     BENCH_Lap BENCH_BACKDROP
 
@@ -340,6 +342,7 @@ Sub GS_PLAYING_Update ()
     BENCH_Lap BENCH_FX
     HUD_Draw
     IF levelType = LEVEL_SLINGSHOT AND gameState = GS_PLAYING THEN SLINGSHOT_DrawHud
+    IF slgLeadF > 0 AND levelType = LEVEL_COMBAT AND gameState = GS_PLAYING THEN SLINGSHOT_DrawLeadCard
     BENCH_Lap BENCH_HUD
     TUT_Draw
     XPD_DevDraw

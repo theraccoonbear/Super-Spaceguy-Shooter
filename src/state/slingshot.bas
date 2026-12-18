@@ -50,6 +50,8 @@ Dim Shared slgsExY0 As Single, slgsExZ0 As Single, slgsExLagY0 As Single, slgsEx
 Dim Shared slgsSndC As Single, slgsSndRoar As Single, slgsSndOld As Integer, slgsSndKWas As Integer
 ' the 1UP (#378): one is due once the wormhole's swirl has cleared; --slingshot-dev L (last frame held)
 Dim Shared slgsOneUpReq As Integer, slgsLoopKWas As Integer
+' the approach beat (#356): the moon's show carried into the stage, and frames since a lead-in's stage began
+Dim Shared slgsCarry As Single, slgsEnterF As Long
 ' the frame's two views: rolled for the scenery, unrolled for the play layer (slg_roll_scenery_only)
 Dim Shared slgsVpRoll As E3D_Matrix4, slgsVpLevel As E3D_Matrix4
 ' the trajectory ahead, every SLGS_PATH_STEP units (SLINGSHOT_Path), and each debris rock's rail Y/Z
@@ -74,6 +76,9 @@ Sub SLINGSHOT_Begin
     slgsLoops = 0
     slgsShips = shipLives
     SLINGSHOT_Restart
+    ' from the approach beat: the moon shows as the lead-in left it, the gates and HUD fade in
+    slgsEnterF = slgEnterFrames
+    If slgFromLead Then slgsCarry = slgLeadMoonShow : slgsEnterF = 0
     slgsPhase = SLGS_FLY
     If pgnStage = 0 Then PGN_Begin slgMoonSeed, slgMoonCraters, SLGS_MOON_TURN
     SND_SlgStop : slgsSndC = 0 : slgsSndRoar = 0
@@ -95,6 +100,7 @@ Sub SLINGSHOT_Restart
     For ssrI = 1 To MAX_ASTEROIDS : asteroids(ssrI).active = 0 : Next ssrI
     For ssrI = 1 To MAX_BULLETS : bullets(ssrI).active = 0 : Next ssrI
     For ssrI = 1 To MAX_POWERUPS : powerups(ssrI).active = 0 : Next ssrI
+    slgsCarry = 0
     slgsOneUpReq = 0
     SLINGSHOT_Path
 End Sub
@@ -147,6 +153,7 @@ Sub SLINGSHOT_Update
 
     If slgStartReq Then slgStartReq = 0 : SLINGSHOT_Begin
     slgsTick = slgsTick + 1
+    If slgsEnterF < slgEnterFrames Then slgsEnterF = slgsEnterF + 1
     ' the moon's surface, a slice a frame until it is ready; then it may show (slg_moon_ready_frames)
     If pgnStage > 0 And pgnReady = 0 Then ssuO = PGN_Step%
     SLINGSHOT_WarpTables
@@ -286,6 +293,49 @@ Sub SLINGSHOT_Handover
         spawnTimer = -slgExitGrace * 60 * WVT_TICK
         slgExitT = slgExitCrossFrames
     End If
+End Sub
+
+' One frame of the approach beat (slgLeadF, from frame 1 at the end of the clear-out of the combat
+' before a slingshot; SEQ_Advance enters the slingshot after slg_lead_frames): the moon's surface
+' built a slice a frame and faded in as the stage does, the ship eased onto the approach line's
+' start and held still there, so the stage begins on the same view.
+Sub SLINGSHOT_Lead
+    Dim sslU As Single, sslW As Single, sslO As Integer
+    If slgLeadF = 1 Then
+        If pgnStage = 0 Then PGN_Begin slgMoonSeed, slgMoonCraters, SLGS_MOON_TURN
+        slgsPhase = SLGS_FLY : slgsP = 0
+    End If
+    If slgLeadF < slgLeadFrames Then slgLeadF = slgLeadF + 1
+    If pgnStage > 0 And pgnReady = 0 Then sslO = PGN_Step%
+    If pgnReady And slgsMoonFade < 1 Then slgsMoonFade = slgsMoonFade + 1 / slgMoonReadyFrames
+    If slgsMoonFade > 1 Then slgsMoonFade = 1
+    sslU = SLG_LeadU!(slgLeadF)
+    sslW = SLG_LeadPull!(sslU)
+    player.py = player.py + (SLG_PocketY!(0) - player.py) * sslW
+    player.pz = player.pz + (SLG_PocketZ!(0) - player.pz) * sslW
+    playerVY = playerVY * (1 - sslW) : playerVZ = playerVZ * (1 - sslW)
+    slgsCarry = SLG_LeadMoon!(sslU)
+End Sub
+
+' The moon emerging ahead in the beat: placed as the stage's approach places it (SLINGSHOT_MoonAt
+' at progress 0, through combat's own view) and shown SLG_LeadMoon! strong.
+Sub SLINGSHOT_DrawLeadMoon
+    If slgsCarry <= 0 Then Exit Sub
+    slgsVpLevel = vpMat : slgsVpRoll = vpMat
+    SLINGSHOT_MoonAt
+    SLINGSHOT_DrawMoon
+End Sub
+
+' The beat's card, as the exit's: SLINGSHOT AHEAD and FIND THE Q ZONE over a dim band (SLG_LeadCard!).
+Sub SLINGSHOT_DrawLeadCard
+    Dim sslA As Single, sslAl As Integer
+    sslA = SLG_LeadCard!(SLG_LeadU!(slgLeadF))
+    sslAl = Int(255 * sslA)
+    If sslAl <= 0 Then Exit Sub
+    _DEST backBuffer
+    Line (0, scrH \ 2 - 62)-(scrW - 1, scrH \ 2 - 22), _RGBA(0, 0, 10, Int(110 * sslA)), BF
+    FONT_PrintCenteredAlpha fontPalette(15), backBuffer, "SLINGSHOT AHEAD", scrH \ 2 - 54, scrW, sslAl
+    FONT_PrintCenteredAlpha fontPalette(11), backBuffer, "FIND THE Q ZONE", scrH \ 2 - 36, scrW, sslAl
 End Sub
 
 ' Frees what the stage built for itself; SLINGSHOT_Begin builds it again on the next entry.
@@ -708,7 +758,9 @@ Sub SLINGSHOT_MoonAt
         ssmR = ssmR * (1 + 1.5 * ssmT)
         ssmL = ssmL - (ssmL + 150) * ssmT
     End If
-    slgsMoonShow = slgsMoonFade * SLG_MoonShow!(slgsP)
+    ssmT = SLG_MoonShow!(slgsP)
+    If ssmT < slgsCarry Then ssmT = slgsCarry   ' held where the approach beat left it until the approach passes it
+    slgsMoonShow = slgsMoonFade * ssmT
     ' the exit: swung round toward the bottom of the view, pushed out, shrunk, faded
     If slgsPhase = SLGS_EXIT Then
         ssmT = SLG_ExitMoon!(slgsExU)
@@ -1121,7 +1173,7 @@ Sub SLINGSHOT_DrawGates
         If ssdD >= slgRingNear And ssdP <= 1 Then
             ssdF = 1 - (ssdD - slgRingNear) / (ssdLook - slgRingNear)
             If ssdF < 0 Then ssdF = 0
-            ssdA = Int(18 + 215 * ssdF ^ slgRingFade)
+            ssdA = Int((18 + 215 * ssdF ^ slgRingFade) * SLG_EnterK!(slgsEnterF))
             ssdClr = SLINGSHOT_RingClr&(ssdA)
             ssdDrawn = -1 : ssdShown = SLG_RingShown%(ssdBase + ssdK, ssdD)
             If ssdShown Then ssdDrawn = SLINGSHOT_Ring%(ssdD, ssdP, 0, _PI(2), ssdClr, 12 + Int(12 * ssdF))
@@ -1147,6 +1199,7 @@ Sub SLINGSHOT_DrawGates
     ' brackets around the window at the ship (fading with the slingshot HUD in the exit)
     ssdA = 255
     If slgsPhase = SLGS_EXIT Then ssdA = Int(255 * SLG_ExitOut!(slgsExU, slgExitHudEnd))
+    ssdA = Int(ssdA * SLG_EnterK!(slgsEnterF))
     If ssdA <= 0 Then Exit Sub
     ssdClr = SLINGSHOT_RingClr&(ssdA)
     For ssdQ = 0 To 3
@@ -1278,6 +1331,7 @@ Sub SLINGSHOT_DrawHud
     ' the slingshot HUD, faded out over the start of the exit (sshK: 1 on the stage)
     sshK = 1
     If slgsPhase = SLGS_EXIT Then sshK = SLG_ExitOut!(slgsExU, slgExitHudEnd)
+    sshK = sshK * SLG_EnterK!(slgsEnterF)
     If sshK > 0 Then
         ' phase and progress, top centre
         If slgsP < slgRoundA Then
