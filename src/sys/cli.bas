@@ -58,6 +58,7 @@ Sub CLI_Parse()
     cliBackdropDev = (InStr(cliLine, "--backdrop-dev") > 0)
     cliExplosionDev = (InStr(cliLine, "--explosion-dev") > 0)
     cliThrusterDev = (InStr(cliLine, "--thruster-dev") > 0)
+    cliPupDev = (InStr(cliLine, "--pup-dev") > 0)
     cliEnemyDev = (InStr(cliLine, "--enemy-dev") > 0)
     cliSpeechDev = (InStr(cliLine, "--speech-dev") > 0)
     cliNarDialogue = (InStr(cliLine, "--narrator-dev") > 0)
@@ -130,10 +131,11 @@ Sub CLI_Parse()
     If cliVal <> "" Then
         cliPup = cliVal
         cliI = 0
+        If cliVal = "gallery" Then cliVal = ""
         Do While cliVal <> ""
             cliPos = InStr(cliVal, ",")
             If cliPos = 0 Then cliPos = Len(cliVal) + 1
-            If PUP_KindOf%(Left$(cliVal, cliPos - 1)) = 0 Then GAME_Usage("--pup takes shield, fuel or points, got '" + Left$(cliVal, cliPos - 1) + "'")
+            If PUP_KindOf%(Left$(cliVal, cliPos - 1)) = 0 Then GAME_Usage("--pup takes shield, fuel or points (or gallery alone), got '" + Left$(cliVal, cliPos - 1) + "'")
             cliI = cliI + 1
             cliVal = Mid$(cliVal, cliPos + 1)
         Loop

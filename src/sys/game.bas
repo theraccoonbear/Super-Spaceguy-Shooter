@@ -186,6 +186,7 @@ Sub GAME_Usage(guErr As String)
     CLI_Emit guFH, "  --backdrop-dev         Matte paintings: show the painting coordinates under the mouse, and R re-reads assets/backdrops.txt from disk (see docs/backdrops.md)"
     CLI_Emit guFH, "  --explosion-dev        Explosions in play: Z picks a definition, X detonates it ahead of the ship, C re-reads assets/explosions.txt from disk, V stress test (see docs/explosions.md)"
     CLI_Emit guFH, "  --thruster-dev         Engine sound in play: [ ] pick a row, , . nudge it (readout on screen), V A/B candidate and saved, F1 key to the knobs, \ re-reads and / saves assets/config/thruster.ini (see docs/cli.md)"
+    CLI_Emit guFH, "  --pup-dev              Power-ups in play: P puts one of the selected kind in the ship's path, Y picks the next kind (and plays its sound), K A/B the pickup sound, new chime or old UI chime (see docs/cli.md)"
     CLI_Emit guFH, "  --enemy-dev            Enemy attacks in play: T picks an enemy type, F a value, - and = nudge it, L re-reads assets/config/enemies.ini from disk (see docs/cli.md)"
     CLI_Emit guFH, "  --speech-dev           Voice A/B: I G B H M O toggle each clarity feature, [ all of them, U says the test line, J cycles the narration preset, ; ' pick an intonation knob, , . nudge it, / re-reads assets/config/speech.ini (see docs/cli.md)"
     CLI_Emit guFH, "  --narrator-dev         Crawls alternate the speaking narrator face paragraph by paragraph (narrator, pilot, ...), to see a speaker switch (see docs/narrator.md)"
@@ -195,7 +196,7 @@ Sub GAME_Usage(guErr As String)
     CLI_Emit guFH, "  --ships N              Start every run with N ships (testing)"
     CLI_Emit guFH, "  --shields N            Start every run with N shield points (testing)"
     CLI_Emit guFH, "  --fuel N               Start every run with N fuel (testing: a stranded dock)"
-    CLI_Emit guFH, "  --pup K,K,K            Place power-ups (shield, fuel, points) when play starts: in your path, beside it, off-screen"
+    CLI_Emit guFH, "  --pup K,K,K            Place power-ups (shield, fuel, points) when play starts: in your path, beside it, off-screen; --pup gallery puts one of every kind in a row ahead"
     CLI_Emit guFH, "  --screenshot-at N,N    Save frames N,... as shot-N.png in the launch folder"
     CLI_Emit guFH, ""
     CLI_Emit guFH, "Scene names:"
@@ -219,6 +220,7 @@ End Sub
 
 ' --pup (dev): on the first frame of play, place the listed kinds -- the first in the ship's
 ' path, the second just beside it, the third far off to the left (off-screen) -- then forget them.
+' --pup gallery puts one of every kind in a row instead (#510).
 Sub GAME_DevPups
     $IF RELEASEBUILD = 1 THEN
     $ELSE
@@ -229,6 +231,15 @@ Sub GAME_DevPups
     gdpX(2) = 8 : gdpY(2) = 2.5 : gdpZ(2) = -2.5
     gdpX(3) = 20 : gdpY(3) = 2  : gdpZ(3) = 30
     gdpV = cliPup : cliPup = ""
+    If gdpV = "gallery" Then
+        ' one of every kind in a row across the path, 14 ahead, 6 apart and a little above the ship
+        ' (points on the right): on screen and at full strength for the first ~100 frames, before any
+        ' reticle shows
+        For gdpK = 1 To PUP_KINDS
+            If gdpK <= MAX_POWERUPS Then WAVE_PupPlace gdpK, gdpK, player.px + 14, player.py + 1.5, player.pz + ((PUP_KINDS + 1) / 2 - gdpK) * 6
+        Next gdpK
+        Exit Sub
+    End If
     Do While gdpV <> "" And gdpN < 3
         gdpPos = InStr(gdpV, ",")
         If gdpPos = 0 Then gdpPos = Len(gdpV) + 1

@@ -1,0 +1,6 @@
+# Power-up look (#510): one of every kind in a row 14 ahead (--pup gallery: fuel, shield, points
+# from left to right), each in its pink glow and bold turning frame at full strength; shots a
+# third of a pulse apart show the frame's turn and swell. ui group: the look gates.
+#! seed: 1
+#! args: --god --no-telem --scene playing2 --pup gallery
+#! shots: 20,40,60

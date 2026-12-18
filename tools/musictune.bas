@@ -22,6 +22,7 @@ Const SND_UI_DEL    = 5
 Const SND_UI_COLOR  = 6
 Const SND_UI_SPIN   = 7
 Const SND_UI_SPIN_N = 39
+Const SND_UI_CHIME  = SND_UI_SPIN + SND_UI_SPIN_N
 
 Dim Shared volMusic As Single, volSfx As Single, volSpeech As Single, spkSampleOut As Single
 Dim Shared musHold As Integer, musHoldVol As Single

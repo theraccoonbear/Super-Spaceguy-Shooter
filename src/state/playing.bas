@@ -74,6 +74,7 @@ Sub GS_PLAYING_Update ()
 
     IF gameState = GS_PLAYING THEN XPD_Frame
     IF gameState = GS_PLAYING THEN THR_DevFrame
+    IF gameState = GS_PLAYING THEN GS_PLAYING_PupDev
     IF gameState = GS_PLAYING THEN EDV_Frame
 
     ' --- physics (skipped when camera orbit is active) ---
@@ -301,7 +302,7 @@ Sub GS_PLAYING_Update ()
     FOR j = 1 TO MAX_POWERUPS
         IF powerups(j).active THEN
             IF powerups(j).px > cam.POS.x THEN
-                pPos.x = powerups(j).px : pPos.y = powerups(j).py : pPos.z = powerups(j).pz
+                pPos.x = powerups(j).px : pPos.y = powerups(j).py + PUP_Bob!(tt, j) : pPos.z = powerups(j).pz
                 pRot.x = powerups(j).rx : pRot.y = powerups(j).ry : pRot.z = powerups(j).rz
                 E3D_BuildObjectMat pPos, pRot, powerups(j).scl, objMat
                 E3D_SceneAddMeshLit meshLib(powerups(j).meshIdx), objMat, cam.POS, tt, pupLight
@@ -317,6 +318,7 @@ Sub GS_PLAYING_Update ()
     BENCH_Lap BENCH_PARTICLES
 
     COMBAT_OverlayDraw
+    GS_PLAYING_PupFrames
     GS_PLAYING_PupMarks
     ABL_Draw
 
@@ -328,6 +330,7 @@ Sub GS_PLAYING_Update ()
     TUT_Draw
     XPD_DevDraw
     THR_DevDraw
+    GS_PLAYING_PupDevDraw
     EDV_Draw
 
     IF camF.orbitMode THEN
@@ -371,7 +374,7 @@ Sub GS_PLAYING_PupGrab (gpgI As Integer)
             CASE ELSE       : pupPopTxt = "+" + gpgN : pupPopPal = 14
         END SELECT
     END IF
-    SND_Pup
+    IF pupSfxOld THEN SND_Pup ELSE SND_PupChime gpgKind
     TELEM_PowerupCollected PUP_KindName$(gpgKind), gpgAmt
 End Sub
 
@@ -388,27 +391,36 @@ Function GS_PLAYING_PupClr& (gpcKind As Integer, gpcA As Integer)
     END SELECT
 End Function
 
-' A pulsing glow behind each power-up, drawn before the scene so the model sits on top of it.
+' A faint pulsing pink halo behind each power-up (#510), drawn before the scene so the model sits on top
+' of it: pup_look_glow_layers nested see-through discs, densest at the middle and fading to almost
+' nothing at the rim. Radius pup_look_glow_scale times the frame's; pup_look_glow_alpha at the middle.
 Sub GS_PLAYING_PupHalos
-    Dim gphI As Integer, gphK As Integer, gphKind As Integer, gphOk As Integer, gphOk2 As Integer
-    Dim gphSX As Single, gphSY As Single, gphEX As Single, gphEY As Single, gphR As Single, gphP As Single, gphFade As Single
+    Dim gphI As Integer, gphL As Integer, gphRow As Integer, gphOk As Integer, gphOk2 As Integer
+    Dim gphSX As Single, gphSY As Single, gphEX As Single, gphEY As Single, gphR As Single, gphP As Single
+    Dim gphFade As Single, gphY As Single, gphRL As Single, gphW As Single, gphA As Single, gphLA As Integer
     _DEST backBuffer
     FOR gphI = 1 TO MAX_POWERUPS
         IF powerups(gphI).active THEN
             IF powerups(gphI).px > cam.POS.x + 1 THEN
-                COMBAT_Project powerups(gphI).px, powerups(gphI).py, powerups(gphI).pz, gphSX, gphSY, gphOk
-                COMBAT_Project powerups(gphI).px, powerups(gphI).py + 1.1, powerups(gphI).pz, gphEX, gphEY, gphOk2
+                gphY = powerups(gphI).py + PUP_Bob!(tt, gphI)
+                COMBAT_Project powerups(gphI).px, gphY, powerups(gphI).pz, gphSX, gphSY, gphOk
+                COMBAT_Project powerups(gphI).px, gphY + 1.1, powerups(gphI).pz, gphEX, gphEY, gphOk2
                 IF gphOk AND gphOk2 THEN
-                    gphKind = WAVE_PupKind%(powerups(gphI).meshIdx)
-                    gphP = 0.5 + 0.5 * SIN(tt * 7 + gphI)
-                    gphR = ABS(gphSY - gphEY) * (0.9 + 0.2 * gphP)
-                    gphFade = (powerups(gphI).px - player.px) / 10
-                    IF gphFade > 1 THEN gphFade = 1
-                    IF gphR < 3 THEN gphR = 3
-                    IF gphR < 150 THEN
-                        FOR gphK = 0 TO 2
-                            CIRCLE (gphSX, gphSY), gphR - gphK * gphR * 0.18, GS_PLAYING_PupClr&(gphKind, INT((30 + gphK * 20 + gphP * 30) * gphFade))
-                        NEXT gphK
+                    gphP = PUP_Pulse!(tt, gphI)
+                    gphR = PUP_FrameR!(ABS(gphSY - gphEY), gphP) * pupGlowScale
+                    gphFade = PUP_Fade!(powerups(gphI).px - player.px)
+                    IF gphR >= 1 AND gphR < 150 AND gphFade > 0 THEN
+                        gphA = (pupGlowAlpha / 255) * (0.75 + 0.25 * gphP) * gphFade
+                        gphLA = PUP_GlowLayerA%(gphA)
+                        FOR gphL = 0 TO pupGlowLayers - 1
+                            gphRL = gphR * (1 - gphL / pupGlowLayers)
+                            FOR gphRow = -INT(gphRL) TO INT(gphRL)
+                                IF gphSY + gphRow >= 0 AND gphSY + gphRow < scrH THEN
+                                    gphW = SQR(gphRL * gphRL - gphRow * gphRow)
+                                    LINE (gphSX - gphW, gphSY + gphRow)-(gphSX + gphW, gphSY + gphRow), PUP_AuraClr~&(gphLA)
+                                END IF
+                            NEXT gphRow
+                        NEXT gphL
                     END IF
                 END IF
             END IF
@@ -416,18 +428,113 @@ Sub GS_PLAYING_PupHalos
     NEXT gphI
 End Sub
 
+' Over the scene (#510): a see-through pink square round each power-up, pup_look_frame_px pixels
+' thick at alpha pup_look_frame_alpha_lo..hi, turning once every pup_look_spin_frames and swelling
+' and shrinking with its pulse, never smaller than about pup_look_frame_min pixels so a far one
+' still reads as a pickup, with a white glint twinkling at one corner. Full strength until it is pup_look_fade_near from the ship. Both run off
+' tt, which counts frames, and each slot is out of step. No enemy is drawn with either.
+Sub GS_PLAYING_PupFrames
+    Dim gpfI As Integer, gpfOk As Integer, gpfOk2 As Integer, gpfA As Integer, gpfW As Integer, gpfK As Integer
+    Dim gpfL As Integer, gpfN As Integer, gpfG As Integer
+    Dim gpfSX As Single, gpfSY As Single, gpfEX As Single, gpfEY As Single, gpfR As Single, gpfP As Single, gpfFade As Single, gpfY As Single
+    Dim gpfAng As Single, gpfRL As Single, gpfCX(0 To 4) As Single, gpfCY(0 To 4) As Single
+    _DEST backBuffer
+    gpfN = INT(pupFramePx * 2 + 0.5)
+    FOR gpfI = 1 TO MAX_POWERUPS
+        IF powerups(gpfI).active THEN
+            IF powerups(gpfI).px > cam.POS.x + 1 THEN
+                gpfY = powerups(gpfI).py + PUP_Bob!(tt, gpfI)
+                COMBAT_Project powerups(gpfI).px, gpfY, powerups(gpfI).pz, gpfSX, gpfSY, gpfOk
+                COMBAT_Project powerups(gpfI).px, gpfY + 1.1, powerups(gpfI).pz, gpfEX, gpfEY, gpfOk2
+                IF gpfOk AND gpfOk2 THEN
+                    gpfP = PUP_Pulse!(tt, gpfI)
+                    gpfR = PUP_FrameR!(ABS(gpfSY - gpfEY), gpfP)
+                    gpfFade = PUP_Fade!(powerups(gpfI).px - player.px)
+                    IF gpfR < 120 AND gpfFade > 0 THEN
+                        gpfA = PUP_FrameAlpha%(gpfP, gpfFade)
+                        gpfAng = PUP_FrameAng!(tt, gpfI)
+                        ' corner radius steps of 0.7 px move each edge ~0.5 px, so the lines overlap into a solid band
+                        FOR gpfL = 0 TO gpfN
+                            gpfRL = gpfR + gpfL * 0.7
+                            FOR gpfK = 0 TO 4
+                                gpfCX(gpfK) = gpfSX + gpfRL * COS(gpfAng + gpfK * 1.5707963)
+                                gpfCY(gpfK) = gpfSY + gpfRL * SIN(gpfAng + gpfK * 1.5707963)
+                            NEXT gpfK
+                            IF gpfL = gpfN THEN gpfW = gpfA \ 3 ELSE gpfW = gpfA
+                            FOR gpfK = 0 TO 3
+                                LINE (gpfCX(gpfK), gpfCY(gpfK))-(gpfCX(gpfK + 1), gpfCY(gpfK + 1)), PUP_AuraClr~&(gpfW)
+                            NEXT gpfK
+                        NEXT gpfL
+                        gpfRL = gpfR + (gpfN - 1) * 0.35
+                        gpfCX(0) = gpfSX + gpfRL * COS(gpfAng) : gpfCY(0) = gpfSY + gpfRL * SIN(gpfAng)
+                        gpfW = INT(255 * gpfP * gpfP * gpfFade)
+                        gpfG = 2 + INT(pupFramePx / 2)
+                        LINE (gpfCX(0) - gpfG, gpfCY(0))-(gpfCX(0) + gpfG, gpfCY(0)), _RGBA32(255, 255, 255, gpfW)
+                        LINE (gpfCX(0), gpfCY(0) - gpfG)-(gpfCX(0), gpfCY(0) + gpfG), _RGBA32(255, 255, 255, gpfW)
+                    END IF
+                END IF
+            END IF
+        END IF
+    NEXT gpfI
+End Sub
+
+' --pup-dev (#510): K switches the pickup sound between the new chime and the old UI chime and
+' plays it; Y moves to the next kind and plays it; P puts one of that kind in the ship's path, as
+' far ahead as a wave's power-ups start (no RNG draw). P does nothing in play otherwise.
+Sub GS_PLAYING_PupDev
+    STATIC gpdHeldK AS INTEGER, gpdHeldY AS INTEGER, gpdHeldP AS INTEGER, gpdKind AS INTEGER
+    Dim gpdDown As Integer, gpdSlot As Integer, gpdX As Single, gpdY As Single, gpdZ As Single
+    IF cliPupDev = 0 THEN EXIT SUB
+    IF gpdKind < 1 THEN gpdKind = PUP_SHIELD
+    gpdDown = KEY_Down%(107) OR KEY_Down%(75)
+    IF gpdDown AND gpdHeldK = 0 THEN
+        pupSfxOld = NOT pupSfxOld
+        IF pupSfxOld THEN SND_Pup ELSE SND_PupChime gpdKind
+    END IF
+    gpdHeldK = gpdDown
+    gpdDown = KEY_Down%(121) OR KEY_Down%(89)
+    IF gpdDown AND gpdHeldY = 0 THEN
+        gpdKind = gpdKind MOD PUP_KINDS + 1
+        IF pupSfxOld THEN SND_Pup ELSE SND_PupChime gpdKind
+    END IF
+    gpdHeldY = gpdDown
+    gpdDown = KEY_Down%(112) OR KEY_Down%(80)
+    IF gpdDown AND gpdHeldP = 0 THEN
+        gpdSlot = WAVE_PupFree%
+        IF gpdSlot > 0 THEN
+            gpdX = player.px + pupSpawnX : gpdY = player.py : gpdZ = player.pz
+            WAVE_PupPlace gpdSlot, gpdKind, gpdX, gpdY, gpdZ
+        END IF
+    END IF
+    gpdHeldP = gpdDown
+    pupDevKind = gpdKind
+End Sub
+
+Sub GS_PLAYING_PupDevDraw
+    Dim gpdTxt As String
+    IF cliPupDev = 0 THEN EXIT SUB
+    IF pupSfxOld THEN gpdTxt = "SFX OLD" ELSE gpdTxt = "SFX NEW"
+    gpdTxt = gpdTxt + " " + UCASE$(PUP_KindName$(pupDevKind)) + " K:A/B Y:KIND P:SPAWN"
+    _DEST backBuffer
+    FONT_PrintAlpha fontPalette(11), backBuffer, gpdTxt, 4, scrH - 28, 220
+End Sub
+
 ' Over the scene: a crossing reticle where each power-up will pass the ship (the last
-' pup_marker_frames frames, closing in to the grab radius), and an edge arrow for one off-screen.
+' pup_marker_frames frames, closing in to the grab radius; in the kind's colour tinted toward the
+' pink and dimmed by pup_look_reticle_*, so it backs up the power-up's own frame rather than
+' outshining it), and an edge arrow in the kind's colour for one off-screen.
 Sub GS_PLAYING_PupMarks
     Dim gpmI As Integer, gpmKind As Integer, gpmOk As Integer, gpmOk2 As Integer, gpmA As Integer
     Dim gpmDX As Single, gpmFr As Single, gpmF As Single, gpmR As Single
     Dim gpmSX As Single, gpmSY As Single, gpmEX As Single, gpmEY As Single, gpmPx As Single
     Dim gpmUX As Single, gpmUY As Single, gpmLen As Single, gpmT As Single, gpmT2 As Single
+    Dim gpmKC As _Unsigned Long
     IF gameState <> GS_PLAYING THEN EXIT SUB
     _DEST backBuffer
     FOR gpmI = 1 TO MAX_POWERUPS
         IF powerups(gpmI).active THEN
             gpmKind = WAVE_PupKind%(powerups(gpmI).meshIdx)
+            gpmKC = GS_PLAYING_PupClr&(gpmKind, 255)
             gpmDX = powerups(gpmI).px - player.px
             gpmFr = gpmDX / pupSpeed
             IF gpmDX > -pupGrabDX AND gpmFr <= pupMarkerFrames AND pupMarkerFrames > 0 THEN
@@ -440,12 +547,12 @@ Sub GS_PLAYING_PupMarks
                     gpmPx = ABS(gpmSY - gpmEY)
                     IF gpmPx >= 2 AND gpmPx < 300 THEN
                         gpmA = 60 + INT(160 * (1 - gpmF))
-                        CIRCLE (gpmSX, gpmSY), gpmPx, GS_PLAYING_PupClr&(gpmKind, gpmA)
-                        CIRCLE (gpmSX, gpmSY), gpmPx + 1, GS_PLAYING_PupClr&(gpmKind, gpmA \ 3)
-                        LINE (gpmSX - gpmPx - 3, gpmSY)-(gpmSX - gpmPx + 2, gpmSY), GS_PLAYING_PupClr&(gpmKind, gpmA)
-                        LINE (gpmSX + gpmPx - 2, gpmSY)-(gpmSX + gpmPx + 3, gpmSY), GS_PLAYING_PupClr&(gpmKind, gpmA)
-                        LINE (gpmSX, gpmSY - gpmPx - 3)-(gpmSX, gpmSY - gpmPx + 2), GS_PLAYING_PupClr&(gpmKind, gpmA)
-                        LINE (gpmSX, gpmSY + gpmPx - 2)-(gpmSX, gpmSY + gpmPx + 3), GS_PLAYING_PupClr&(gpmKind, gpmA)
+                        CIRCLE (gpmSX, gpmSY), gpmPx, PUP_RetClr~&(gpmKC, gpmA)
+                        CIRCLE (gpmSX, gpmSY), gpmPx + 1, PUP_RetClr~&(gpmKC, gpmA \ 3)
+                        LINE (gpmSX - gpmPx - 3, gpmSY)-(gpmSX - gpmPx + 2, gpmSY), PUP_RetClr~&(gpmKC, gpmA)
+                        LINE (gpmSX + gpmPx - 2, gpmSY)-(gpmSX + gpmPx + 3, gpmSY), PUP_RetClr~&(gpmKC, gpmA)
+                        LINE (gpmSX, gpmSY - gpmPx - 3)-(gpmSX, gpmSY - gpmPx + 2), PUP_RetClr~&(gpmKC, gpmA)
+                        LINE (gpmSX, gpmSY + gpmPx - 2)-(gpmSX, gpmSY + gpmPx + 3), PUP_RetClr~&(gpmKC, gpmA)
                     END IF
                 END IF
             END IF

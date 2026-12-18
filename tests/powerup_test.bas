@@ -3,7 +3,8 @@
 ' Drives the real module against the real assets/config/powerups.ini: loading it (and
 ' rejecting broken values), the kind roll's band edges, the grab zone's boundaries, the
 ' tractor beam's reach, per-chapter fuel amounts (past the end of the list too), shield and
-' fuel capped at the gauge, and the score a full gauge pays instead.
+' fuel capped at the gauge, and the score a full gauge pays instead; and how one is drawn (#510):
+' its bob, pulse and frame, and a colour no other model uses.
 '
 ' Build: ./tools/buildqb tests/powerup_test.bas
 ' Run:   builds/powerup_test    (exit 0 = pass, exit 1 = any failure)
@@ -13,6 +14,10 @@ $CONSOLE:ONLY
 '$INCLUDE:'../src/sys/failfast.bi'
 $EMBED:'assets/config/powerups.ini':'CFGPOWERUPS'
 $EMBED:'assets/config/difficulty.ini':'CFGDIFFICULTY'
+$EMBED:'assets/models_enemies_v2.e3d':'PTENEMIES'
+$EMBED:'assets/models_ships_v2.e3d':'PTSHIPS'
+$EMBED:'assets/models.e3d':'PTMODELS'
+$EMBED:'assets/models_asteroids_v2.e3d':'PTASTEROIDS'
 
 Sub DBG_Print (pttDbg As String) : End Sub
 Sub TELEM_UpgradeBought (ptuItem As String, ptuLevel As Integer, ptuPrice As Long) : End Sub
@@ -42,6 +47,60 @@ End Sub
 
 Function PT_Near% (ptnA As Single, ptnB As Single)
     PT_Near% = (Abs(ptnA - ptnB) < 0.0001)
+End Function
+
+' Hue in degrees (0..360) and saturation (0..1) of an RGB colour.
+Sub PT_Hue (pthR As Single, pthG As Single, pthB As Single, pthHue As Single, pthSat As Single)
+    Dim pthMx As Single, pthMn As Single, pthD As Single
+    pthMx = pthR : If pthG > pthMx Then pthMx = pthG
+    If pthB > pthMx Then pthMx = pthB
+    pthMn = pthR : If pthG < pthMn Then pthMn = pthG
+    If pthB < pthMn Then pthMn = pthB
+    pthD = pthMx - pthMn
+    pthHue = 0 : pthSat = 0
+    If pthMx <= 0 Or pthD <= 0 Then Exit Sub
+    pthSat = pthD / pthMx
+    If pthMx = pthR Then
+        pthHue = 60 * ((pthG - pthB) / pthD)
+    ElseIf pthMx = pthG Then
+        pthHue = 60 * ((pthB - pthR) / pthD) + 120
+    Else
+        pthHue = 60 * ((pthR - pthG) / pthD) + 240
+    End If
+    If pthHue < 0 Then pthHue = pthHue + 360
+End Sub
+
+' The face colour nearest in hue to the power-up colour among the saturated faces of every mesh in
+' the model file ptcSrc (power-up meshes skipped). Returns the hue gap in degrees; ptcWho says which.
+Function PT_NearestHue! (ptcSrc As String, ptcHue As Single, ptcWho As String)
+    Dim ptcRest As String, ptcLn As String, ptcP As Long, ptcObj As String, ptcBest As Single
+    Dim ptcW(1 To 8) As String, ptcN As Integer, ptcI As Integer, ptcH As Single, ptcS As Single, ptcGap As Single
+    ptcBest = 360 : ptcRest = ptcSrc
+    Do While Len(ptcRest) > 0
+        ptcP = InStr(ptcRest, Chr$(10))
+        If ptcP > 0 Then ptcLn = Left$(ptcRest, ptcP - 1) : ptcRest = Mid$(ptcRest, ptcP + 1) Else ptcLn = ptcRest : ptcRest = ""
+        ptcLn = LTrim$(RTrim$(ptcLn))
+        If Len(ptcLn) > 0 And Right$(ptcLn, 1) = Chr$(13) Then ptcLn = RTrim$(Left$(ptcLn, Len(ptcLn) - 1))
+        If Left$(ptcLn, 2) = "o " Then ptcObj = Mid$(ptcLn, 3)
+        If (Left$(ptcLn, 2) = "f " Or Left$(ptcLn, 2) = "q ") And Left$(ptcObj, 4) <> "PUP_" Then
+            ptcN = 0
+            ptcLn = ptcLn + " "
+            Do While Len(ptcLn) > 0 And ptcN < 8
+                ptcP = InStr(ptcLn, " ")
+                If ptcP > 1 Then ptcN = ptcN + 1 : ptcW(ptcN) = Left$(ptcLn, ptcP - 1)
+                ptcLn = Mid$(ptcLn, ptcP + 1)
+            Loop
+            If ptcN >= 7 Then
+                PT_Hue Val(ptcW(ptcN - 2)), Val(ptcW(ptcN - 1)), Val(ptcW(ptcN)), ptcH, ptcS
+                If ptcS >= 0.35 Then
+                    ptcGap = Abs(ptcH - ptcHue)
+                    If ptcGap > 180 Then ptcGap = 360 - ptcGap
+                    If ptcGap < ptcBest Then ptcBest = ptcGap : ptcWho = ptcObj + " " + ptcW(ptcN - 2) + "," + ptcW(ptcN - 1) + "," + ptcW(ptcN)
+                End If
+            End If
+        End If
+    Loop
+    PT_NearestHue! = ptcBest
 End Function
 
 ' Loads a variant of the real file with one key's value replaced; returns PUP_Load%.
@@ -86,6 +145,15 @@ PT_Assert PT_LoadWith%("pup_fuel", "10,0,6") = 0, "a fuel amount of 0: rejected"
 PT_Assert PT_LoadWith%("pup_grab_r", "0") = 0, "grab radius 0: rejected"
 PT_Assert PT_LoadWith%("pup_spawn_x", "45") = 0, "spawn x without a variance: rejected"
 PT_Assert PT_LoadWith%("pup_spawn_x", "1,10") = 0, "spawning inside the grab zone: rejected"
+PT_Assert PT_LoadWith%("pup_look_color", "255,80") = 0, "a look colour without three values: rejected"
+PT_Assert PT_LoadWith%("pup_look_color", "255,80,300") = 0, "a look colour value above 255: rejected"
+PT_Assert PT_LoadWith%("pup_look_pulse_frames", "0") = 0, "a pulse of 0 frames: rejected"
+PT_Assert PT_LoadWith%("pup_look_frame_px", "0") = 0, "a frame 0 pixels thick: rejected"
+PT_Assert PT_LoadWith%("pup_look_glow_alpha", "300") = 0, "a glow alpha above 255: rejected"
+PT_Assert PT_LoadWith%("pup_look_glow_layers", "0") = 0, "a glow of 0 layers: rejected"
+PT_Assert PT_LoadWith%("pup_look_frame_alpha_hi", "300") = 0, "a frame alpha above 255: rejected"
+PT_Assert PT_LoadWith%("pup_look_frame_alpha_lo", "200") = 0, "a frame alpha low end above its high end: rejected"
+PT_Assert PT_LoadWith%("pup_look_reticle_tint", "1.5") = 0, "a reticle tint above 1: rejected"
 cfgPowerups = CFG_Parse$(_EMBEDDED$("CFGPOWERUPS"))
 PT_Assert PUP_Load% <> 0, "the real file loads again"
 
@@ -191,6 +259,64 @@ ptdOk = PUP_Load% : PT_Assert ptdOk <> 0 And PT_Near%(pupChance, 0.1275) And pup
 DLV_Use "normal"
 PT_Assert PUP_Load% <> 0, "back to normal"
 
+
+' ── how a power-up is drawn (#510): a drawn-only bob, a pulse, a frame that never vanishes, and a
+' colour no enemy, enemy shot, boss or asteroid uses ──
+Print "--- power-up look (#510) ---"
+Dim ptlkI As Integer, ptlkT As Single, ptlkB As Single, ptlkMin As Single, ptlkMax As Single, ptlkP As Single
+Dim ptlkPMin As Single, ptlkPMax As Single, ptlkOk As Integer
+ptlkMin = 1E9 : ptlkMax = -1E9 : ptlkPMin = 1E9 : ptlkPMax = -1E9 : ptlkOk = -1
+For ptlkI = 0 To 400
+    ptlkT = ptlkI * 0.025
+    ptlkB = PUP_Bob!(ptlkT, 1)
+    If ptlkB < ptlkMin Then ptlkMin = ptlkB
+    If ptlkB > ptlkMax Then ptlkMax = ptlkB
+    ptlkP = PUP_Pulse!(ptlkT, 2)
+    If ptlkP < ptlkPMin Then ptlkPMin = ptlkP
+    If ptlkP > ptlkPMax Then ptlkPMax = ptlkP
+    If PUP_Bob!(ptlkT, 3) <> PUP_Bob!(ptlkT, 3) Or PUP_Pulse!(ptlkT, 4) <> PUP_Pulse!(ptlkT, 4) Then ptlkOk = 0
+Next ptlkI
+PT_Assert ptlkMax <= pupBobAmp + 0.0001 And ptlkMin >= -pupBobAmp - 0.0001 And ptlkMax - ptlkMin > pupBobAmp * 1.8, "the bob swings +/-" + Str$(pupBobAmp) + " units and no further (" + Str$(ptlkMin) + " .." + Str$(ptlkMax) + ")"
+PT_Assert pupBobAmp < pupGrabR / 4, "the bob is under a quarter of the grab radius, so the drawn power-up stays inside its catch zone"
+PT_Assert ptlkPMin >= 0 And ptlkPMax <= 1 And ptlkPMax - ptlkPMin > 0.95, "the pulse runs the whole 0..1 range (" + Str$(ptlkPMin) + " .." + Str$(ptlkPMax) + ")"
+PT_Assert ptlkOk, "bob and pulse are a fixed function of time and slot (no RNG, no clock)"
+PT_Assert PUP_Bob!(1, 1) <> PUP_Bob!(1, 2), "power-ups in different slots bob out of step"
+PT_Assert PT_Near%(PUP_FrameR!(0, 0.5), pupFrameMin) And PT_Near%(PUP_FrameR!(1, 0.5), pupFrameMin), "a far power-up's frame rests at" + Str$(pupFrameMin) + " pixels, however small the model"
+PT_Assert PUP_FrameR!(20, 0) > 20 And PUP_FrameR!(20, 1) > PUP_FrameR!(20, 0.5), "a near power-up's frame is wider than its model and grows with the pulse"
+PT_Assert PT_Near%(PUP_FrameR!(20, 1) / PUP_FrameR!(20, 0.5), 1 + pupFrameSwell) And PT_Near%(PUP_FrameR!(20, 0) / PUP_FrameR!(20, 0.5), 1 - pupFrameSwell) And pupFrameSwell >= 0.1 And pupFrameSwell <= 0.15, "the frame swells and shrinks" + Str$(pupFrameSwell * 100) + "% of its size"
+PT_Assert pupPulseFrames = 60 And PT_Near%(PUP_Pulse!(1, 1), PUP_Pulse!(1 + pupPulseFrames * PUP_TT_FRAME, 1)) And Abs(PUP_Pulse!(1, 1) - PUP_Pulse!(1 + pupPulseFrames * PUP_TT_FRAME / 2, 1)) > 0.01, "the pulse repeats every 60 frames, 1 s"
+PT_Assert pupSpinFrames >= 120 And pupSpinFrames <= 180 And PT_Near%(PUP_FrameAng!(1 + pupSpinFrames * PUP_TT_FRAME, 1) - PUP_FrameAng!(1, 1), 6.2831853), "the frame turns once every 2 to 3 s (" + Str$(pupSpinFrames) + " frames)"
+PT_Assert pupBobFrames > 0 And PT_Near%(PUP_Bob!(1, 1), PUP_Bob!(1 + pupBobFrames * PUP_TT_FRAME, 1)), "the bob repeats every pup_look_bob_frames"
+PT_Assert pupFramePx >= 2 And pupFramePx <= 3, "the frame is 2 to 3 pixels thick (" + Str$(pupFramePx) + ")"
+PT_Assert PUP_Fade!(40) = 1 And PUP_Fade!(pupFadeNear) = 1 And PUP_Fade!(pupFadeNear / 2) > 0.4 And PUP_Fade!(pupFadeNear / 2) < 0.6 And PUP_Fade!(0) = 0 And PUP_Fade!(-1) = 0, "frame and glow at full strength until pup_look_fade_near, then fading to nothing at the ship"
+PT_Assert pupFadeNear > 0 And pupFadeNear <= 3, "the fade starts only when the power-up is nearly on the ship (" + Str$(pupFadeNear) + " units)"
+PT_Assert pupGlowAlpha >= 30 And pupGlowAlpha <= 60 And pupGlowScale >= 0.8, "the glow is a faint see-through halo (alpha" + Str$(pupGlowAlpha) + " at the middle) at least as big as most of the frame"
+Dim ptlkLA As Integer
+ptlkLA = PUP_GlowLayerA%(pupGlowAlpha / 255)
+PT_Assert Abs(255 * (1 - (1 - ptlkLA / 255) ^ pupGlowLayers) - pupGlowAlpha) <= pupGlowLayers, "the glow's layers stack to pup_look_glow_alpha at the middle"
+PT_Assert pupGlowLayers >= 6 And ptlkLA <= 10, "the glow fades to almost nothing at its rim: one layer of alpha" + Str$(ptlkLA)
+PT_Assert PUP_GlowLayerA%(0) = 0 And PUP_GlowLayerA%(2) = PUP_GlowLayerA%(0.99), "the glow layer alpha clamps its input to 0..0.99"
+PT_Assert pupFrameALo >= 140 And pupFrameAHi <= 190 And pupFrameALo < pupFrameAHi, "the frame is see-through, alpha" + Str$(pupFrameALo) + " to" + Str$(pupFrameAHi) + " with the pulse"
+PT_Assert PUP_FrameAlpha%(0, 1) = pupFrameALo And PUP_FrameAlpha%(1, 1) = pupFrameAHi And PUP_FrameAlpha%(1, 0) = 0 And PUP_FrameAlpha%(1, 0.5) = Int(pupFrameAHi / 2), "the frame alpha follows the pulse and the fade"
+PT_Assert pupFrameALo > Int(255 * pupRetAlpha), "the frame at its faintest still beats the brightest dimmed reticle"
+Dim ptlkRC As _Unsigned Long
+ptlkRC = PUP_RetClr~&(_RGBA32(80, 255, 140, 255), 200)
+PT_Assert _Alpha32(ptlkRC) = Int(200 * pupRetAlpha) And _Alpha32(ptlkRC) < 200, "the crossing reticle is dimmed by pup_look_reticle_alpha"
+PT_Assert Abs(_Green32(ptlkRC) - (255 + (pupAuraG - 255) * pupRetTint)) <= 1 And Abs(_Red32(ptlkRC) - (80 + (pupAuraR - 80) * pupRetTint)) <= 1 And pupRetTint > 0 And pupRetTint < 1, "the reticle keeps a hint of the kind's colour, tinted toward the pink"
+PT_Assert PUP_FrameAng!(4, 1) <> PUP_FrameAng!(4, 2) And PT_Near%(PUP_FrameAng!(4, 3), PUP_FrameAng!(4, 3)) And PUP_FrameAng!(4.025, 1) > PUP_FrameAng!(4, 1), "the frame turns with tt, each slot out of step"
+PT_Assert PUP_AuraClr~&(300) = _RGBA32(pupAuraR, pupAuraG, pupAuraB, 255) And PUP_AuraClr~&(-5) = _RGBA32(pupAuraR, pupAuraG, pupAuraB, 0), "the aura colour clamps its alpha to 0..255"
+
+Dim ptlkHue As Single, ptlkSat As Single, ptlkGap As Single, ptlkWho As String
+PT_Hue pupAuraR, pupAuraG, pupAuraB, ptlkHue, ptlkSat
+PT_Assert ptlkSat > 0.6, "the power-up colour is saturated (" + Str$(ptlkSat) + ")"
+ptlkGap = PT_NearestHue!(_EMBEDDED$("PTENEMIES"), ptlkHue, ptlkWho)
+PT_Assert ptlkGap >= 30, "no enemy colour is within 30 degrees of the power-up hue (nearest:" + Str$(ptlkGap) + " deg, " + ptlkWho + ")"
+ptlkGap = PT_NearestHue!(_EMBEDDED$("PTSHIPS"), ptlkHue, ptlkWho)
+PT_Assert ptlkGap >= 30, "no player or boss colour is within 30 degrees of it (nearest:" + Str$(ptlkGap) + " deg, " + ptlkWho + ")"
+ptlkGap = PT_NearestHue!(_EMBEDDED$("PTMODELS"), ptlkHue, ptlkWho)
+PT_Assert ptlkGap >= 30, "no shot, thruster or asteroid colour in models.e3d is within 30 degrees of it (nearest:" + Str$(ptlkGap) + " deg, " + ptlkWho + ")"
+ptlkGap = PT_NearestHue!(_EMBEDDED$("PTASTEROIDS"), ptlkHue, ptlkWho)
+PT_Assert ptlkGap >= 30, "no asteroid colour is within 30 degrees of it (nearest:" + Str$(ptlkGap) + " deg, " + ptlkWho + ")"
 Print ""
 Print "passed:" + Str$(ptPassed) + "  failed:" + Str$(ptFailed)
 If ptFailed > 0 Then System 1
