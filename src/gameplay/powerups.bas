@@ -19,6 +19,8 @@
 '   r = PUP_FrameR!(px, p)            half-width in pixels of the square frame round a model px pixels high
 '   a = PUP_FrameAng!(t, slot)        the frame's turn, radians
 '   c = PUP_AuraClr~&(alpha)          the colour reserved for power-ups (no enemy, shot or boss uses it)
+'   f = PUP_Fade!(dx)                 0..1, the strength of the frame and glow of one dx units ahead
+'   c = PUP_RetClr~&(kindClr, alpha)  the crossing reticle's colour, tinted toward the pink
 ' Local variable prefix: pup*
 
 Const PUP_POINTS = 1
@@ -31,17 +33,15 @@ Const PUP_TRACTOR_DX_MAX = 45   ' ...to this far ahead
 Const PUP_CLEAR_SPEED = 0.5     ' a stage's clear-out (waves.ini) pulls power-ups in: units per frame...
 Const PUP_CLEAR_PULL  = 0.1     ' ...and this share of the sideways gap per frame, so each is caught
 
-' How a power-up looks apart from its model (#510). Drawing only: the grab, the tractor beam and the
-' crossing reticle all use the true position, and nothing here draws from an RNG.
-Const PUP_BOB_AMP   = 0.22   ' world units up and down
-Const PUP_BOB_RATE  = 2.1    ' radians per unit of tt (tt gains 1.5 a second): one bob every 2 s
-Const PUP_PULSE_RATE = 4.2   ' radians per unit of tt (tt gains 0.025 a frame): a pulse every 60 frames, 1 s
-Const PUP_FRAME_MIN = 5      ' pixels: the frame's smallest half-width at rest, so a far power-up still reads as one
-Const PUP_FRAME_SWELL = 0.12  ' the frame grows and shrinks this share of its size with the pulse
-Const PUP_SPIN_RATE = 1.68    ' radians per unit of tt: the frame turns once every 150 frames, 2.5 s
-Const PUP_AURA_R = 255       ' hot pink, hue ~320: between the enemies' purples (~280) and their reds (~0)
-Const PUP_AURA_G = 80
-Const PUP_AURA_B = 200
+' How a power-up looks apart from its model (#510): every amount is in powerups.ini (pup_look_*).
+' Drawing only: the grab, the tractor beam and the crossing reticle all use the true position, and
+' nothing here draws from an RNG.
+Const PUP_TT_FRAME = 0.025   ' tt gains this a frame in play (playing.bas)
+Dim Shared pupAuraR As Integer, pupAuraG As Integer, pupAuraB As Integer
+Dim Shared pupBobAmp As Single, pupBobFrames As Single, pupPulseFrames As Single, pupSpinFrames As Single
+Dim Shared pupFrameScale As Single, pupFrameMin As Single, pupFrameSwell As Single, pupFramePx As Single
+Dim Shared pupFadeNear As Single, pupGlowScale As Single, pupGlowAlpha As Integer
+Dim Shared pupRetAlpha As Single, pupRetTint As Single
 
 Dim Shared pupChance As Single, pupW(1 To PUP_KINDS) As Single, pupWTotal As Single
 Dim Shared pupPoints As Long, pupShield As Integer, pupOverflow As Long
@@ -94,6 +94,28 @@ Function PUP_Load%
     If puplN <> 2 Then pupLoadErr = "config/powerups.ini pup_spawn_x needs min,variance" : Exit Function
     pupSpawnX = Val(puplV(1)) : pupSpawnXVar = Val(puplV(2))
     If pupSpawnX <= pupGrabDX Or pupSpawnXVar < 0 Then pupLoadErr = "config/powerups.ini pup_spawn_x must start ahead of the grab zone" : Exit Function
+
+    UPG_Split CFG_Get$(cfgPowerups, "pup_look_color"), ",", puplV(), puplN
+    If puplN <> 3 Then pupLoadErr = "config/powerups.ini pup_look_color needs r,g,b" : Exit Function
+    pupAuraR = Val(puplV(1)) : pupAuraG = Val(puplV(2)) : pupAuraB = Val(puplV(3))
+    If pupAuraR < 0 Or pupAuraR > 255 Or pupAuraG < 0 Or pupAuraG > 255 Or pupAuraB < 0 Or pupAuraB > 255 Then pupLoadErr = "config/powerups.ini pup_look_color: each 0..255" : Exit Function
+    pupBobAmp = Val(CFG_Get$(cfgPowerups, "pup_look_bob_amp"))
+    pupBobFrames = Val(CFG_Get$(cfgPowerups, "pup_look_bob_frames"))
+    pupPulseFrames = Val(CFG_Get$(cfgPowerups, "pup_look_pulse_frames"))
+    pupSpinFrames = Val(CFG_Get$(cfgPowerups, "pup_look_spin_frames"))
+    pupFrameScale = Val(CFG_Get$(cfgPowerups, "pup_look_frame_scale"))
+    pupFrameMin = Val(CFG_Get$(cfgPowerups, "pup_look_frame_min"))
+    pupFrameSwell = Val(CFG_Get$(cfgPowerups, "pup_look_frame_swell"))
+    pupFramePx = Val(CFG_Get$(cfgPowerups, "pup_look_frame_px"))
+    pupFadeNear = Val(CFG_Get$(cfgPowerups, "pup_look_fade_near"))
+    pupGlowScale = Val(CFG_Get$(cfgPowerups, "pup_look_glow_scale"))
+    pupGlowAlpha = Val(CFG_Get$(cfgPowerups, "pup_look_glow_alpha"))
+    pupRetAlpha = Val(CFG_Get$(cfgPowerups, "pup_look_reticle_alpha"))
+    pupRetTint = Val(CFG_Get$(cfgPowerups, "pup_look_reticle_tint"))
+    If pupBobAmp < 0 Or pupBobFrames <= 0 Or pupPulseFrames <= 0 Or pupSpinFrames <= 0 Then pupLoadErr = "config/powerups.ini needs pup_look_bob_amp 0 or more and the bob, pulse and spin frames above 0" : Exit Function
+    If pupFrameScale <= 0 Or pupFrameMin < 1 Or pupFrameSwell < 0 Or pupFrameSwell >= 1 Or pupFramePx < 1 Or pupFramePx > 8 Then pupLoadErr = "config/powerups.ini pup_look_frame_*: scale above 0, min 1 or more, swell 0..1, px 1..8" : Exit Function
+    If pupFadeNear < 0 Or pupGlowScale < 0 Or pupGlowAlpha < 0 Or pupGlowAlpha > 255 Then pupLoadErr = "config/powerups.ini pup_look_fade_near and pup_look_glow_scale 0 or more, pup_look_glow_alpha 0..255" : Exit Function
+    If pupRetAlpha < 0 Or pupRetAlpha > 1 Or pupRetTint < 0 Or pupRetTint > 1 Then pupLoadErr = "config/powerups.ini pup_look_reticle_alpha and pup_look_reticle_tint: each 0..1" : Exit Function
     PUP_Load% = -1
 End Function
 
@@ -187,20 +209,32 @@ Function PUP_KindName$ (pupnKind As Integer)
 End Function
 
 Function PUP_Bob! (pubT As Single, pubSlot As Integer)
-    PUP_Bob! = PUP_BOB_AMP * Sin(pubT * PUP_BOB_RATE + pubSlot * 2.1)
+    PUP_Bob! = pupBobAmp * Sin(pubT * 6.2831853 / (pupBobFrames * PUP_TT_FRAME) + pubSlot * 2.1)
 End Function
 
 Function PUP_Pulse! (puuT As Single, puuSlot As Integer)
-    PUP_Pulse! = 0.5 + 0.5 * Sin(puuT * PUP_PULSE_RATE + puuSlot * 1.3)
+    PUP_Pulse! = 0.5 + 0.5 * Sin(puuT * 6.2831853 / (pupPulseFrames * PUP_TT_FRAME) + puuSlot * 1.3)
 End Function
 
-' A little wider than the model (never under PUP_FRAME_MIN pixels at rest), swelling and shrinking
-' PUP_FRAME_SWELL with the pulse.
+' pup_look_frame_scale times the model's height (never under pup_look_frame_min pixels at rest),
+' swelling and shrinking pup_look_frame_swell with the pulse.
 Function PUP_FrameR! (pufPx As Single, pufP As Single)
     Dim pufR As Single
-    pufR = pufPx * 1.55
-    If pufR < PUP_FRAME_MIN Then pufR = PUP_FRAME_MIN
-    PUP_FrameR! = pufR * (1 + PUP_FRAME_SWELL * (2 * pufP - 1))
+    pufR = pufPx * pupFrameScale
+    If pufR < pupFrameMin Then pufR = pupFrameMin
+    PUP_FrameR! = pufR * (1 + pupFrameSwell * (2 * pufP - 1))
+End Function
+
+' 0..1, how strongly the frame and glow of a power-up pufdDX units ahead of the ship are drawn:
+' full until pup_look_fade_near, then down to nothing as it reaches the ship.
+Function PUP_Fade! (pufdDX As Single)
+    If pufdDX >= pupFadeNear Then
+        PUP_Fade! = 1
+    ElseIf pufdDX <= 0 Then
+        PUP_Fade! = 0
+    Else
+        PUP_Fade! = pufdDX / pupFadeNear
+    End If
 End Function
 
 Function PUP_AuraClr~& (puaA As Integer)
@@ -208,11 +242,25 @@ Function PUP_AuraClr~& (puaA As Integer)
     puaAl = puaA
     If puaAl < 0 Then puaAl = 0
     If puaAl > 255 Then puaAl = 255
-    PUP_AuraClr~& = _RGBA32(PUP_AURA_R, PUP_AURA_G, PUP_AURA_B, puaAl)
+    PUP_AuraClr~& = _RGBA32(pupAuraR, pupAuraG, pupAuraB, puaAl)
+End Function
+
+' The crossing reticle's colour: the kind's colour purcK mixed pup_look_reticle_tint of the way to
+' the power-up pink, at alpha purcA times pup_look_reticle_alpha, so it hints at the kind without
+' outshining the power-up itself.
+Function PUP_RetClr~& (purcK As _Unsigned Long, purcA As Integer)
+    Dim purcAl As Integer, purcR As Integer, purcG As Integer, purcB As Integer
+    purcAl = Int(purcA * pupRetAlpha)
+    If purcAl < 0 Then purcAl = 0
+    If purcAl > 255 Then purcAl = 255
+    purcR = _Red32(purcK) + (pupAuraR - _Red32(purcK)) * pupRetTint
+    purcG = _Green32(purcK) + (pupAuraG - _Green32(purcK)) * pupRetTint
+    purcB = _Blue32(purcK) + (pupAuraB - _Blue32(purcK)) * pupRetTint
+    PUP_RetClr~& = _RGBA32(purcR, purcG, purcB, purcAl)
 End Function
 
 ' The frame's turn, radians: a fixed function of tt (which counts frames) and the slot, so each
 ' power-up turns out of step with the others.
 Function PUP_FrameAng! (pufaT As Single, pufaSlot As Integer)
-    PUP_FrameAng! = pufaT * PUP_SPIN_RATE + pufaSlot * 1.7
+    PUP_FrameAng! = pufaT * 6.2831853 / (pupSpinFrames * PUP_TT_FRAME) + pufaSlot * 1.7
 End Function

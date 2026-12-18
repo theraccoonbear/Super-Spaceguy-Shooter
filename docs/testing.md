@@ -54,6 +54,7 @@ Golden-screenshot tests catch rendering regressions (blend state, font alpha, ov
 | `title` | title screen (the version string is masked: it changes every commit), then the ESC command console (ABOUT, CONTROLS, SETTINGS, LEADERBOARD, TUTORIAL, QUIT GAME) |
 | `about` | About screen scrolled to the credits: panel UI, bitmap font, rich colour codes |
 | `playing2` | level 2 combat: enemies, lock-on bracket, enemy bolts and impact rings, HUD |
+| `pup_gallery` | one of every power-up kind in a row ahead (`--pup gallery`), each in its pink glow and bold turning frame at full strength, at three points of the pulse (ui group: the power-up look gates, #510) |
 | `boss3` | lead-aimed bolts with closing impact rings, then spore clouds |
 | `boss5` | a cut's warning lines, then its beam |
 | `boss6` | devour's pull streaks and chevrons |
