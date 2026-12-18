@@ -14,10 +14,11 @@
 ' peak at the closest pass, the moon-side boost, the cut at the release, and bad values rejected;
 ' the moon's fade from the dark (SLG_MoonShow!) and the wormhole tendrils' ini checks; the play
 ' layer's ghost prediction (SLG_Predict), debris crossings (SLG_CrossFrames!, SLG_Hits%) and switches.
-' The exit after the slingshot: its progress, the launch kick, the whip, the eases (all done by the
+' The launch: one envelope (SLG_Boost!) from the build through the exit with a single peak, its redshift,
+' the plaid's window and switch. The exit after the slingshot: its progress, the whip, the eases (all done by the
 ' hand-over), the moon swinging off, the card after the HUD, the crosshair fade, bad values; PGN_Free.
 ' The sound's curves: the wind's floor and build (progress and the moon's closeness), the roar from the
-' heat (with the moon-side boost), the release's swell, cut and tail into the exit, the crack's frame.
+' heat (with the moon-side boost), the swell to the launch's peak, the cut and tail, the crack on the peak.
 '
 ' Build: ./tools/buildqb tests/slingshot_test.bas
 ' Run:   builds/slingshot_test    (exit 0 = pass, exit 1 = any failure)
@@ -143,7 +144,6 @@ ST_Assert ST_Near%(SLG_Side!(SLG_PocketY!(0.3) - slgMoonY * 3, SLG_PocketZ!(0.3)
 ST_Assert ST_Near%(SLG_Side!(SLG_PocketY!(0.3) + slgMoonZ * 3, SLG_PocketZ!(0.3) - slgMoonY * 3, 0.3), 0, 0.001), "side: across the moon direction is 0"
 ST_Assert SLG_Gravity!(0) = 0 And SLG_Gravity!(0.6) > SLG_Gravity!(0.2) And SLG_Gravity!(0.6) < 0.12, "gravity: none at the start, strongest rounding, under the ship's speed"
 ST_Assert SLG_Round!(0.2) = 0 And SLG_Round!((slgRoundA + slgRoundB) / 2) > 0.99, "rounding 0 on the approach, 1 at its middle"
-ST_Assert SLG_Sling!(0.5) = 0 And SLG_Sling!((slgRoundB - 0.04 + 1) / 2) > 0.99 And SLG_Sling!(1) < 0.001, "slingshot burst after the rounding, gone by the end"
 
 Print ""
 Print "--- the gauge: grace, drain, refill ---"
@@ -385,18 +385,87 @@ Print "--- the exit: from the slingshot back to normal play ---"
 Dim stxU As Single, stxK As Single, stxKMax As Single, stxW As Single, stxWMax As Single, stxWMin As Single, stxMono As Integer, stxPrev As Single
 ST_Assert slgExitFrames = 210 And ST_Near%(slgExitGrace, 2.5, 0.0001) And slgExitCrossFrames = 45, "the shipped exit: 210 frames (3.5 s), a 2.5 s grace before the first wave, the crosshair in over 45 frames"
 ST_Assert SLG_ExitU!(0) = 0 And ST_Near%(SLG_ExitU!(105), 0.5, 0.0001) And SLG_ExitU!(210) = 1 And SLG_ExitU!(400) = 1, "u runs 0..1 over slg_exit_frames, held at 1 after"
-' the launch: from 0, as the stage leaves it, in and back out by slg_exit_kick_end
-ST_Assert SLG_Sling!(1) = 0 And SLG_ExitKick!(0) = 0, "the launch starts from no kick, where the stage's release ends (no snap)"
-stxKMax = 0 : stxMono = -1 : stxPrev = 2
-For stI = 0 To 200
-    stxU = stI / 200
-    stxK = SLG_ExitKick!(stxU)
-    If stxK > stxKMax Then stxKMax = stxK
-    If stxU > 0.04 And stxK > stxPrev + 0.000001 Then stxMono = 0
-    If stxU > 0.04 Then stxPrev = stxK
+' the launch: one envelope from the build on the stage through the exit, peaking as the ship comes out
+Dim stlC As Single, stlB As Single, stlPrev As Single, stlTurns As Integer, stlRising As Integer, stlPeakC As Single, stlMax As Single
+Dim stlF As Long, stlN As Long, stlNerf As Integer, stlLast As Single, stlJump As Single, stlTxt As String
+ST_Assert ST_Near%(slgBoostStart, 0.72, 0.0001) And slgBoostPeak = 0 And ST_Near%(slgBoostEnd, 0.55, 0.0001) And ST_Near%(slgBoostHeight, 1, 0.0001), "the shipped launch: builds from 0.72, peaks as the ship comes out (u=0), gone by u=0.55, at full height"
+ST_Assert SLG_LaunchC!(0.5, 0, 0.3) = 0.5 And ST_Near%(SLG_LaunchC!(0.5, -1, 0.3), 1.3, 0.00001) And SLG_LaunchC!(1, 0, 0) = SLG_LaunchC!(0.2, -1, 0), "the launch's axis: progress on the stage, 1 + u in the exit, the same at the hand-off"
+' frame by frame as the game plays it (the stage's frames, then the exit's from frame 1), normal and --nerf
+For stlNerf = 0 To 1
+    stlN = CLng(SLG_Secs!(stlNerf) * 60)
+    stlTurns = 0 : stlRising = -1 : stlPrev = 0 : stlMax = 0 : stlPeakC = -1 : stlJump = 0
+    For stlF = 0 To stlN + slgExitFrames
+        If stlF <= stlN Then stlC = SLG_LaunchC!(stlF / stlN, 0, 0) Else stlC = SLG_LaunchC!(1, -1, SLG_ExitU!(stlF - stlN))
+        stlB = SLG_Boost!(stlC)
+        If stlRising And stlB < stlPrev - 0.000001 Then
+            stlRising = 0 : stlTurns = stlTurns + 1
+        ElseIf stlRising = 0 And stlB > stlPrev + 0.000001 Then
+            stlRising = -1 : stlTurns = stlTurns + 1
+        End If
+        If stlB > stlMax Then stlMax = stlB : stlPeakC = stlC
+        If Abs(stlB - stlPrev) > stlJump Then stlJump = Abs(stlB - stlPrev)
+        stlPrev = stlB
+    Next stlF
+    If stlNerf Then stlTxt = " (--nerf)" Else stlTxt = ""
+    ST_Assert stlTurns = 1, "launch" + stlTxt + ": one rise and one fall, no second pulse (" + LTrim$(Str$(stlTurns)) + " turns)"
+    ST_Assert ST_Near%(stlMax, slgBoostHeight, 0.0001) And ST_Near%(stlPeakC, 1 + slgBoostPeak, 0.00001), "  peaks at slg_boost_height (" + LTrim$(Str$(stlMax)) + ") on the frame the ship comes out (c=" + LTrim$(Str$(stlPeakC)) + ")"
+    ST_Assert stlPrev = 0 And stlJump < 0.06, "  back to nothing by the hand-over, never a jump (largest step" + Str$(stlJump) + ")"
+Next stlNerf
+ST_Assert SLG_Boost!(slgBoostStart) = 0 And SLG_Boost!(0.5) = 0 And SLG_Boost!(slgRoundB) > 0 And SLG_Boost!(slgRoundB) < SLG_Boost!(0.95), "  nothing before slg_boost_start, still building through the end of the rounding"
+ST_Assert SLG_Boost!(1 + slgBoostEnd) = 0 And SLG_Boost!(2) = 0, "  gone by slg_boost_end: the normal starfield"
+stOk = ST_LoadWith%("slg_boost_height", "0")
+ST_Assert stOk <> 0 And SLG_Boost!(1) = 0 And SLG_BoostShape!(1) = 1, "slg_boost_height=0: no kick or streaks (the redshift and sound still follow the shape)"
+ST_Assert ST_LoadWith%("slg_boost_end", "0") = 0, "rejects a launch that ends at its peak"
+ST_Assert ST_LoadWith%("slg_boost_start", "1") = 0, "rejects a build starting at the stage's end"
+ST_Assert ST_LoadWith%("slg_boost_height", "3") = 0, "rejects slg_boost_height above 2"
+ST_Assert ST_LoadWith%("slg_boost_peak", "-0.1") = 0, "rejects a peak before the ship comes out"
+' the redshift: with the launch, strongest at its peak
+stlMax = 0 : stlRising = -1 : stlTurns = 0 : stlPrev = 0
+cfgSlingshot = CFG_Parse$(_EMBEDDED$("CFGSLINGSHOT"))
+stOk = SLG_Load%
+For stI = 0 To 400
+    stlC = 0.6 + stI / 400
+    stlB = SLG_Redshift!(stlC)
+    If stlRising And stlB < stlPrev - 0.000001 Then
+        stlRising = 0 : stlTurns = stlTurns + 1
+    ElseIf stlRising = 0 And stlB > stlPrev + 0.000001 Then
+        stlRising = -1 : stlTurns = stlTurns + 1
+    End If
+    If stlB > stlMax Then stlMax = stlB
+    stlPrev = stlB
 Next stI
-ST_Assert ST_Near%(stxKMax, slgExitKick, 0.01) And stxMono, "  peaks at slg_exit_kick (" + LTrim$(Str$(stxKMax)) + ") once in, then only eases out"
-ST_Assert SLG_ExitKick!(slgExitKickEnd) = 0 And SLG_ExitKick!(1) = 0, "  gone by slg_exit_kick_end: the stars are the normal starfield again"
+ST_Assert ST_Near%(slgRedshift, 0.7, 0.0001) And slgRedshiftR = 255 And slgRedshiftG = 70 And slgRedshiftB = 40 And slgRedshiftWash = 40, "the shipped redshift: 0.7 toward (255, 70, 40), a 40 wash"
+ST_Assert SLG_Redshift!(0.5) = 0 And SLG_Redshift!(slgBoostStart) = 0 And ST_Near%(SLG_Redshift!(1 + slgBoostPeak), slgRedshift, 0.00001) And SLG_Redshift!(1 + slgBoostEnd) = 0, "redshift: none before the build, slg_redshift at the peak, none once receded"
+ST_Assert stlTurns = 1 And ST_Near%(stlMax, slgRedshift, 0.0001), "  builds with the launch and relaxes with it, one peak"
+ST_Assert SLG_Redshift!(0.8) > 0 And SLG_Redshift!(0.8) < SLG_Redshift!(0.95) And SLG_Redshift!(1.3) < SLG_Redshift!(1.1), "  rising through the build, falling through the recede"
+ST_Assert SLG_RedshiftClr~&(_RGBA32(80, 120, 255, 200), 0) = _RGBA32(80, 120, 255, 200), "redshifted colour: k=0 leaves it alone"
+ST_Assert SLG_RedshiftClr~&(_RGB32(255, 255, 255), 1) = _RGB32(255, 70, 40), "  k=1: a white star becomes the redshift colour"
+ST_Assert SLG_RedshiftClr~&(_RGB32(128, 128, 128), 1) = _RGB32(128, 35, 20), "  at its own brightness"
+stPix = SLG_RedshiftClr~&(_RGBA32(80, 120, 255, 200), 0.5)
+ST_Assert _Red32(stPix) > 80 And _Blue32(stPix) < 255 And _Alpha32(stPix) = 200, "  k=0.5: a blue star half way to red, its alpha kept (" + Str$(_Red32(stPix)) + Str$(_Green32(stPix)) + Str$(_Blue32(stPix)) + ")"
+ST_Assert ST_LoadWith%("slg_redshift", "2") = 0, "rejects slg_redshift above 1"
+ST_Assert ST_LoadWith%("slg_redshift_wash", "300") = 0, "rejects a wash alpha above 255"
+' going plaid: a short window from the peak
+cfgSlingshot = CFG_Parse$(_EMBEDDED$("CFGSLINGSHOT"))
+stOk = SLG_Load%
+stN = CLng(slgPlaidSecs * 60)
+ST_Assert slgPlaid = -1 And slgPlaidSecs >= 0.3 And slgPlaidSecs <= 0.8 And slgPlaidBands = 7, "the shipped plaid: on, for" + Str$(slgPlaidSecs) + " s (" + LTrim$(Str$(stN)) + " frames), 7 bands"
+ST_Assert slgPlaidClr(4) = 13673018 And ((slgPlaidClr(1) \ 65536) And 255) = 176 And ((slgPlaidClr(1) \ 256) And 255) = 30 And (slgPlaidClr(1) And 255) = 42, "  colours read as &HRRGGBB"
+ST_Assert SLG_PlaidA!(0) = 0 And SLG_PlaidA!(-10) = 0 And SLG_PlaidA!(stN) = 0 And SLG_PlaidA!(stN + 20) = 0, "plaid: nothing before the peak or after its window"
+ST_Assert SLG_PlaidA!(1) > 0.2 And SLG_PlaidA!(slgPlaidIn) = 1 And SLG_PlaidA!(stN / 2) = 1, "  snaps in from the peak's first frame, full through its middle"
+ST_Assert SLG_PlaidA!(stN - slgPlaidOut / 2) > 0 And SLG_PlaidA!(stN - slgPlaidOut / 2) < 1, "  dissolves over its last slg_plaid_out frames"
+ST_Assert SLG_Boost!(1 + slgBoostPeak + stN / slgExitFrames) > 0.5 * slgBoostHeight, "  over by the time the launch has receded halfway (it sits at the peak)"
+stOk = ST_LoadWith%("slg_plaid", "0")
+ST_Assert stOk <> 0 And slgPlaid = 0 And SLG_PlaidA!(stN / 2) = 0, "slg_plaid=0: no plaid"
+ST_Assert ST_LoadWith%("slg_plaid", "2") = 0, "rejects slg_plaid=2"
+ST_Assert ST_LoadWith%("slg_plaid_secs", "0") = 0, "rejects slg_plaid_secs=0"
+ST_Assert ST_LoadWith%("slg_plaid_in", "25") = 0, "rejects an in and out longer than the plaid"
+ST_Assert ST_LoadWith%("slg_plaid_bands", "1") = 0, "rejects a single band"
+ST_Assert ST_LoadWith%("slg_plaid_alpha", "300") = 0, "rejects a plaid alpha above 255"
+ST_Assert ST_LoadWith%("slg_plaid_clr2", "&H1000000") = 0, "rejects a colour past &HFFFFFF"
+cfgSlingshot = CFG_Parse$(_EMBEDDED$("CFGSLINGSHOT"))
+stOk = SLG_Load%
+ST_Assert stOk <> 0, "  and the real ini loads again"
 ' the whip: a snap, one small swing back, settled
 stxWMax = -1 : stxWMin = 1
 For stI = 0 To 400
@@ -424,12 +493,8 @@ ST_Assert ST_LoadWith%("slg_exit_frames", "1") = 0, "rejects slg_exit_frames=1"
 ST_Assert ST_LoadWith%("slg_exit_card_in", "0.1") = 0, "rejects a card that comes in before the slingshot HUD is out"
 ST_Assert ST_LoadWith%("slg_exit_card_out", "1") = 0, "rejects a card still full at the hand-over"
 ST_Assert ST_LoadWith%("slg_exit_moon_fade", "0.8") = 0, "rejects a moon fade starting after the moon's end"
-ST_Assert ST_LoadWith%("slg_exit_kick_end", "0.03") = 0, "rejects a launch that ends before it is in"
-ST_Assert ST_LoadWith%("slg_exit_kick", "1.5") = 0, "rejects slg_exit_kick above 1"
 ST_Assert ST_LoadWith%("slg_exit_cam_end", "0") = 0, "rejects slg_exit_cam_end=0"
 ST_Assert ST_LoadWith%("slg_exit_cross_frames", "0") = 0, "rejects slg_exit_cross_frames=0"
-stOk = ST_LoadWith%("slg_exit_kick", "0")
-ST_Assert stOk <> 0 And SLG_ExitKick!(0.1) = 0, "slg_exit_kick=0: no launch kick"
 cfgSlingshot = CFG_Parse$(_EMBEDDED$("CFGSLINGSHOT"))
 stOk = SLG_Load%
 ST_Assert stOk <> 0, "  and the real ini loads again"
@@ -443,7 +508,7 @@ ST_Assert PGN_Albedo!(1.0, 0.2) = stA1 And PGN_Albedo!(2.5, -0.4) = stA2 And PGN
 Print ""
 Print "--- the sound: wind, roar, the release ---"
 Dim stsW As Single, stsPrev As Single, stsMono As Integer, stsH0 As Single, stsH1 As Single
-ST_Assert ST_Near%(slgSndWind, 0.4, 0.0001) And ST_Near%(slgSndRoar, 0.55, 0.0001) And ST_Near%(slgSndSwellEnd, 0.12, 0.0001) And ST_Near%(slgSndTail, 0.25, 0.0001), "the shipped sound: wind 0.4, roar 0.55, a swell over 0.12 of the release, a 0.25 tail"
+ST_Assert ST_Near%(slgSndWind, 0.4, 0.0001) And ST_Near%(slgSndRoar, 0.55, 0.0001) And ST_Near%(slgSndSwell, 0.4, 0.0001) And ST_Near%(slgSndTail, 0.25, 0.0001), "the shipped sound: wind 0.4, roar 0.55, a 0.4 swell to the launch's peak, a 0.25 tail"
 ST_Assert SLG_SndNear!(0) = 0 And ST_Near%(SLG_SndNear!(slgRoundB), 1, 0.0001), "closeness: none at the start, full at the closest pass"
 ST_Assert ST_Near%(SLG_SndWind!(0), slgSndWindFloor, 0.0001), "wind: a faint floor at the start (" + Str$(SLG_SndWind!(0)) + ")"
 ST_Assert SLG_SndWind!(0.2) < 0.3, "  still faint a fifth of the way in (" + Str$(SLG_SndWind!(0.2)) + ")"
@@ -458,15 +523,30 @@ ST_Assert ST_Near%(SLG_SndWind!(slgRoundB), 1, 0.0001) And ST_Near%(SLG_SndWind!
 ST_Assert SLG_SndRoar!(0) = 0 And SLG_SndRoar!(1) = 1 And SLG_SndRoar!(0.25) < SLG_SndRoar!(0.5) And SLG_SndRoar!(0.5) < 0.5, "roar: silent with no heat, full at full heat, rising with it"
 stsH0 = SLG_Heat!(0.65, 0) : stsH1 = SLG_Heat!(0.65, SLG_PocketR!(0.65))
 ST_Assert stsH1 > stsH0 And SLG_SndRoar!(stsH1) > SLG_SndRoar!(stsH0), "  drifting moon-side raises it, as it raises the glow"
-ST_Assert SLG_SndRel!(0.5) = 1 And SLG_SndRel!(slgRoundB - 0.001) = 1 And ST_Near%(SLG_SndRel!(slgRoundB), 1, 0.0001), "release: no change before SLINGSHOT!, no jump at it"
-ST_Assert SLG_SndRel!(slgRoundB + (1 - slgRoundB) * slgSndSwellEnd * 0.999) > 1 + slgSndSwell * 0.99, "  swells to 1 + slg_snd_swell"
-ST_Assert ST_Near%(SLG_SndRel!(slgRoundB + (1 - slgRoundB) * slgSndSwellEnd * 1.01), slgSndTail, 0.0001) And ST_Near%(SLG_SndRel!(1), slgSndTail, 0.0001), "  then cuts to slg_snd_tail and holds to the end of the stage"
-ST_Assert ST_Near%(SLG_SndExit!(0), SLG_SndRel!(1), 0.0001) And SLG_SndExit!(slgSndTailEnd) = 0 And SLG_SndExit!(1) = 0, "  the tail carries into the exit with no jump, gone by slg_snd_tail_end"
-ST_Assert SLG_SndRelease%(slgRoundB - 0.01, slgRoundB + 0.01) And SLG_SndRelease%(slgRoundB + 0.01, slgRoundB + 0.02) = 0 And SLG_SndRelease%(0.5, 0.6) = 0 And SLG_SndRelease%(0.9, 0) = 0, "  the crack: once, on the frame progress crosses slg_round_end (not on a restart)"
+ST_Assert SLG_SndRel!(0.5) = 1 And SLG_SndRel!(slgBoostStart) = 1, "release: no change before the launch builds"
+stsMono = -1 : stsPrev = 1
+For stI = 0 To 200
+    stsW = SLG_SndRel!(slgBoostStart + (1 + slgBoostPeak - slgBoostStart) * stI / 201)
+    If stsW < stsPrev - 0.000001 Then stsMono = 0
+    stsPrev = stsW
+Next stI
+ST_Assert stsMono And stsPrev > 1 + slgSndSwell * 0.99, "  swells with the launch up to 1 + slg_snd_swell just before its peak (" + LTrim$(Str$(stsPrev)) + ")"
+ST_Assert ST_Near%(SLG_SndRel!(1 + slgBoostPeak), slgSndTail, 0.0001), "  cut to slg_snd_tail on the peak"
+ST_Assert SLG_SndRel!(1 + slgSndTailEnd) = 0 And SLG_SndRel!(2) = 0 And SLG_SndRel!(1 + slgSndTailEnd / 2) > 0 And SLG_SndRel!(1 + slgSndTailEnd / 2) < slgSndTail, "  the tail eased out through the exit, gone by slg_snd_tail_end"
+' the crack and the swell's top on the launch's peak, frame by frame as the game plays it (the
+' success frame plays the sound with the exit at u = 0, SLINGSHOT_Success)
+stlN = CLng(SLG_Secs!(0) * 60) : stsW = 0 : stlMax = 0 : stlPrev = 0 : stlPeakC = -1 : stlC = 0
+For stlF = 0 To stlN + slgExitFrames
+    If stlF <= stlN Then stlB = SLG_LaunchC!(stlF / stlN, 0, 0) Else stlB = SLG_LaunchC!(1, -1, SLG_ExitU!(stlF - stlN))
+    If SLG_SndCrack%(stlPrev, stlB) Then stsW = stsW + 1 : stlC = stlB
+    If SLG_Boost!(stlB) > stlMax Then stlMax = SLG_Boost!(stlB) : stlPeakC = stlB
+    stlPrev = stlB
+Next stlF
+ST_Assert stsW = 1 And stlC = stlPeakC, "the crack: once, on the frame the launch peaks (c=" + LTrim$(Str$(stlC)) + ")"
+ST_Assert SLG_SndCrack%(0.9, 0) = 0 And SLG_SndCrack%(0.5, 0.6) = 0 And SLG_SndCrack%(1.1, 1.2) = 0, "  not on a restart, before or after it"
 ST_Assert ST_LoadWith%("slg_snd_wind_floor", "1.5") = 0, "rejects slg_snd_wind_floor above 1"
 ST_Assert ST_LoadWith%("slg_snd_limb_far", "40") = 0, "rejects slg_snd_limb_far below slg_snd_limb_near"
 ST_Assert ST_LoadWith%("slg_snd_wind_hi", "100") = 0, "rejects a wind band whose top is below its bottom"
-ST_Assert ST_LoadWith%("slg_snd_swell_end", "0") = 0, "rejects slg_snd_swell_end=0"
 ST_Assert ST_LoadWith%("slg_snd_smooth_ms", "0") = 0, "rejects slg_snd_smooth_ms=0"
 ST_Assert ST_LoadWith%("slg_snd_thr_duck", "2") = 0, "rejects slg_snd_thr_duck above 1"
 ST_Assert ST_LoadWith%("slg_snd_roar", "-1") = 0, "rejects a negative roar"

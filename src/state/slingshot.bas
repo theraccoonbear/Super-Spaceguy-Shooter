@@ -8,15 +8,17 @@
 '                        exit after the success (SLGS_EXIT: the view, the ship, the HUD and the moon eased
 '                        back over slg_exit_frames, then SLINGSHOT_Handover frees the moon and starts combat),
 '                        the trajectory ahead (slgsPathX/Lat/Phi) and the debris bent along it; then
-'                        SLINGSHOT_Sound: the wind, roar and release crack (SND_SlgFrame, snd.bas), and the
+'                        SLINGSHOT_Sound: the wind, roar and the crack at the launch's peak (SND_SlgFrame, snd.bas), and the
 '                        --slingshot-dev A/B (K: the new sound or the old)
 '   SLINGSHOT_Fuel       in place of the open-flight fuel burn
 '   SLINGSHOT_Spawn      from WAVE_Spawn: sparse debris placed around the pocket
 '   SLINGSHOT_Camera     in place of the look-at: offsets, roll, FOV (cam.up and projMat stay untouched)
 '                        (two views: rolled for the scenery, unrolled for the play layer)
-'   SLINGSHOT_DrawBack   after the starfield, before the 3D scene: star sweep/streaks, the stars
-'                        pulled into the wormhole, the moon, the wormhole's tendrils and edge pull, the gates
-'                        ahead and the ship-plane brackets (so the ship and debris draw over them);
+'   SLINGSHOT_DrawBack   after the starfield, before the 3D scene: star sweep/streaks (redshifted with the launch),
+'                        the plaid at the launch's peak (SLINGSHOT_DrawPlaid), the stars
+'                        pulled into the wormhole, the moon, the wormhole's tendrils and edge pull, the launch's
+'                        red wash over that scenery, the gates ahead and the ship-plane brackets (so the ship
+'                        and debris draw over them);
 '                        while skimming the limb, the atmospheric heating's glow along the limb, and
 '                        the plasma glow and bow shock around the ship, under the gates; then the
 '                        ghosts. From the limb glow on it projects through the play layer's view
@@ -43,9 +45,9 @@ Dim Shared slgsRoll As Single, slgsWarnI As Single, slgsLift As Single
 ' the exit (SLGS_EXIT): its frame and progress u, and what it eases back from (taken at its start)
 Dim Shared slgsExF As Long, slgsExU As Single, slgsExRoll0 As Single, slgsExLift0 As Single, slgsExSign As Single
 Dim Shared slgsExY0 As Single, slgsExZ0 As Single, slgsExLagY0 As Single, slgsExLagZ0 As Single, slgsExFwdY0 As Single, slgsExFwdZ0 As Single
-' the sound (SLINGSHOT_Sound): last frame's progress (the release crack), the roar held from before the
+' the sound (SLINGSHOT_Sound): last frame's launch axis (SLG_LaunchC!: the crack at its peak), the roar held from before the
 ' release, and the --slingshot-dev A/B (-1: the old sound, the one-shot whooshes alone)
-Dim Shared slgsSndP As Single, slgsSndRoar As Single, slgsSndOld As Integer, slgsSndKWas As Integer
+Dim Shared slgsSndC As Single, slgsSndRoar As Single, slgsSndOld As Integer, slgsSndKWas As Integer
 ' the frame's two views: rolled for the scenery, unrolled for the play layer (slg_roll_scenery_only)
 Dim Shared slgsVpRoll As E3D_Matrix4, slgsVpLevel As E3D_Matrix4
 ' the trajectory ahead, every SLGS_PATH_STEP units (SLINGSHOT_Path), and each debris rock's rail Y/Z
@@ -72,7 +74,7 @@ Sub SLINGSHOT_Begin
     SLINGSHOT_Restart
     slgsPhase = SLGS_FLY
     If pgnStage = 0 Then PGN_Begin slgMoonSeed, slgMoonCraters, SLGS_MOON_TURN
-    SND_SlgStop : slgsSndP = 0 : slgsSndRoar = 0
+    SND_SlgStop : slgsSndC = 0 : slgsSndRoar = 0
     SLINGSHOT_WarpTables
 End Sub
 
@@ -261,6 +263,8 @@ Sub SLINGSHOT_Success
     slgsExRoll0 = slgsRoll : slgsExLift0 = slgsLift
     ' the moon swings round toward the bottom of the view the shorter way
     If slgsMoonDX >= 0 Then slgsExSign = 1 Else slgsExSign = -1
+    ' the launch peaks on this frame (u = 0): its crack and the swell's top land here
+    SLINGSHOT_Sound
 End Sub
 
 ' The end of the exit: the moon's surface and the wormhole's tables are freed, then the sequence
@@ -287,36 +291,41 @@ Sub SLINGSHOT_Free
 End Sub
 
 ' One frame of the stage's sound (slg_snd_* in slingshot.ini): the wind from progress and the limb,
-' the roar from the eased heat, both swelled then cut at the release (the crack on that frame) and
+' the roar from the eased heat, both swelling with the launch to its peak, cut there (the crack on that frame) and
 ' fading out through the exit; the wormhole and the moon dive silence it under their whoosh.
 ' --slingshot-dev: K switches between this and the old sound (the whooshes alone).
 Sub SLINGSHOT_Sound
-    Dim sssW As Single, sssE As Single, sssK As Integer
+    Dim sssW As Single, sssE As Single, sssK As Integer, sssC As Single
+    sssC = SLINGSHOT_LaunchC!
     If cliSlingshotDev Then
         sssK = KEY_Down%(75) Or KEY_Down%(107)
         If sssK <> 0 And slgsSndKWas = 0 Then slgsSndOld = Not slgsSndOld
         slgsSndKWas = sssK
     End If
-    If slgsSndOld Then SND_SlgStop : slgsSndP = slgsP : Exit Sub
+    If slgsSndOld Then SND_SlgStop : slgsSndC = sssC : Exit Sub
     Select Case slgsPhase
-        Case SLGS_FLY
-            If SLG_SndRelease%(slgsSndP, slgsP) Then SND_SlgCrack slgSndCrack
-            If slgsP < slgRoundB Then slgsSndRoar = SLG_SndRoar!(slgsHeat)
-            sssE = SLG_SndRel!(slgsP)
-        Case SLGS_EXIT
-            sssE = SLG_SndExit!(slgsExU)
+        Case SLGS_FLY, SLGS_EXIT
+            If SLG_SndCrack%(slgsSndC, sssC) Then SND_SlgCrack slgSndCrack
+            If slgsPhase = SLGS_FLY And slgsP < slgRoundB Then slgsSndRoar = SLG_SndRoar!(slgsHeat)
+            sssE = SLG_SndRel!(sssC)
         Case Else
             sssE = 0
     End Select
     sssW = SLG_SndWind!(slgsP)
     SND_SlgFrame slgSndWind * sssW * sssE, slgSndWindLo + (slgSndWindHi - slgSndWindLo) * sssW, slgSndRoar * slgsSndRoar * sssE, slgSndHiss, slgSndCrackle, slgSndSmoothMs, slgSndThrDuck * sssW * sssE
-    slgsSndP = slgsP
+    slgsSndC = sssC
 End Sub
 
-' This frame's slingshot burst (FOV kick, star streaks and their speed): the release on the stage,
-' the launch out of the well in the exit.
+
+' This frame's place on the launch's one axis (SLG_LaunchC!): progress on the stage, 1 + u in the exit.
+Function SLINGSHOT_LaunchC!
+    SLINGSHOT_LaunchC! = SLG_LaunchC!(slgsP, slgsPhase = SLGS_EXIT, slgsExU)
+End Function
+
+' This frame's launch (FOV kick, star streaks and their speed): one envelope through the stage's end
+' and the exit, peaking as the ship comes out of the slingshot (SLG_Boost!).
 Function SLINGSHOT_SlingK!
-    If slgsPhase = SLGS_EXIT Then SLINGSHOT_SlingK! = SLG_ExitKick!(slgsExU) Else SLINGSHOT_SlingK! = SLG_Sling!(slgsP)
+    SLINGSHOT_SlingK! = SLG_Boost!(SLINGSHOT_LaunchC!)
 End Function
 
 ' No heat and no sparks: off the rounding, at the release, and in the wormhole and the dive.
@@ -928,22 +937,78 @@ Sub SLINGSHOT_DrawTendrils
     Next sstK
 End Sub
 
+' The starfield gone plaid at the launch's peak (slg_plaid; a opacity 0..1, t 0..1 through its window):
+' the streaks stretched so far they weave. A tartan centred on the view, its sett of slg_plaid_bands
+' bands (widths from fixed hashes) slg_plaid_sett pixels wide and stretching out by slg_plaid_stretch,
+' repeated outward both ways in slg_plaid_clr1..4: vertical bands, horizontal ones over them a little
+' fainter so the crossings mix, and a light thread along each band's edge. Under the moon and the play layer.
+Sub SLINGSHOT_DrawPlaid (ssqA As Single, ssqT As Single)
+    Dim ssqI As Integer, ssqK As Integer, ssqPass As Integer, ssqAl As Integer, ssqThA As Integer
+    Dim ssqW(1 To 16) As Single, ssqSum As Single, ssqS As Single, ssqD As Single, ssqD1 As Single, ssqC As Single, ssqHalf As Single
+    Dim ssqV As _Unsigned Long, ssqClr As _Unsigned Long, ssqTh As _Unsigned Long
+    If ssqA < 0.004 Then Exit Sub
+    ssqS = slgPlaidSett * (1 + slgPlaidStretch * ssqT)
+    ssqSum = 0
+    For ssqI = 1 To slgPlaidBands
+        ssqW(ssqI) = 0.35 + PGN_Hash!(ssqI, slgPlaidBands, 4242)
+        ssqSum = ssqSum + ssqW(ssqI)
+    Next ssqI
+    For ssqI = 1 To slgPlaidBands : ssqW(ssqI) = ssqW(ssqI) * ssqS / ssqSum : Next ssqI
+    ssqThA = Int(slgPlaidAlpha * ssqA * 0.5)
+    ssqTh = _RGBA32(255, 240, 220, ssqThA)
+    For ssqPass = 0 To 1
+        ssqAl = Int(slgPlaidAlpha * ssqA * (1 - 0.25 * ssqPass))
+        If ssqPass = 0 Then ssqC = scrW / 2 : ssqHalf = scrW / 2 Else ssqC = scrH / 2 : ssqHalf = scrH / 2
+        ssqD = 0 : ssqK = 0
+        Do While ssqD < ssqHalf
+            ssqI = (ssqK Mod slgPlaidBands) + 1
+            ssqV = slgPlaidClr(((ssqK + 2 * ssqPass) Mod 4) + 1)
+            ssqClr = _RGBA32((ssqV \ 65536) And 255, (ssqV \ 256) And 255, ssqV And 255, ssqAl)
+            ssqD1 = ssqD + ssqW(ssqI)
+            If ssqPass = 0 Then
+                Line (Int(ssqC + ssqD), 0)-(Int(ssqC + ssqD1) - 1, scrH - 1), ssqClr, BF
+                Line (Int(ssqC - ssqD1), 0)-(Int(ssqC - ssqD) - 1, scrH - 1), ssqClr, BF
+                Line (Int(ssqC + ssqD1), 0)-(Int(ssqC + ssqD1), scrH - 1), ssqTh
+                Line (Int(ssqC - ssqD1), 0)-(Int(ssqC - ssqD1), scrH - 1), ssqTh
+            Else
+                Line (0, Int(ssqC + ssqD))-(scrW - 1, Int(ssqC + ssqD1) - 1), ssqClr, BF
+                Line (0, Int(ssqC - ssqD1))-(scrW - 1, Int(ssqC - ssqD) - 1), ssqClr, BF
+                Line (0, Int(ssqC + ssqD1))-(scrW - 1, Int(ssqC + ssqD1)), ssqTh
+                Line (0, Int(ssqC - ssqD1))-(scrW - 1, Int(ssqC - ssqD1)), ssqTh
+            End If
+            ssqD = ssqD1 : ssqK = ssqK + 1
+        Loop
+    Next ssqPass
+End Sub
+
 Sub SLINGSHOT_DrawBack
     Dim ssbI As Integer, ssbX As Single, ssbY As Single, ssbX2 As Single, ssbY2 As Single, ssbOk As Integer, ssbOk2 As Integer
-    Dim ssbL As Single, ssbW As Single
+    Dim ssbL As Single, ssbW As Single, ssbS As Single, ssbK As Single, ssbF As Single, ssbC As _Unsigned Long
     _DEST backBuffer
     If gameState <> GS_PLAYING Then slgsVpRoll = vpMat : slgsVpLevel = vpMat
+    ' the launch's redshift (SLG_Redshift!): the stars and their streaks shifted toward red, a wash over the scenery
+    ssbS = SLG_BoostShape!(SLINGSHOT_LaunchC!)
+    ssbK = slgRedshift * ssbS
     ' streaks: each star drawn back along its motion, longer at the slingshot and in the sweep
     ssbL = 0.4 + slgStarStreak * SLINGSHOT_SlingK!
     ssbW = slgStarSweep * SLG_Round!(slgsP) * 6
-    If ssbL > 0.5 Or ssbW > 0.2 Then
+    If ssbL > 0.5 Or ssbW > 0.2 Or ssbK > 0.01 Then
         For ssbI = 1 To E3D_sfCount
             COMBAT_Project E3D_sfX(ssbI), E3D_sfY(ssbI), E3D_sfZ(ssbI), ssbX, ssbY, ssbOk
             COMBAT_Project E3D_sfX(ssbI) + ssbL, E3D_sfY(ssbI) + slgMoonY * ssbW, E3D_sfZ(ssbI) + slgMoonZ * ssbW, ssbX2, ssbY2, ssbOk2
             If ssbOk And ssbOk2 Then
-                If ssbX >= 0 And ssbX < scrW And ssbY >= 0 And ssbY < scrH Then Line (ssbX, ssbY)-(ssbX2, ssbY2), E3D_sfClr(ssbI)
+                If ssbX >= 0 And ssbX < scrW And ssbY >= 0 And ssbY < scrH Then
+                    ssbC = E3D_sfClr(ssbI)
+                    If ssbK > 0.01 Then ssbC = SLG_RedshiftClr~&(ssbC, ssbK)
+                    Line (ssbX, ssbY)-(ssbX2, ssbY2), ssbC
+                End If
             End If
         Next ssbI
+    End If
+    ' the plaid, from the launch's peak (in the exit) for slg_plaid_secs
+    If slgsPhase = SLGS_EXIT Then
+        ssbF = slgsExF - slgBoostPeak * slgExitFrames
+        SLINGSHOT_DrawPlaid SLG_PlaidA!(ssbF), ssbF / (slgPlaidSecs * 60)
     End If
 
     SLINGSHOT_MoonAt
@@ -951,6 +1016,7 @@ Sub SLINGSHOT_DrawBack
     If slgsPhase = SLGS_WARP Then SLINGSHOT_WarpStars SLINGSHOT_WarpI!
     SLINGSHOT_DrawTendrils
     SLINGSHOT_WarnPull
+    If ssbS > 0.004 And slgRedshiftWash > 0 Then Line (0, 0)-(scrW - 1, scrH - 1), _RGBA32(slgRedshiftR, slgRedshiftG, slgRedshiftB, Int(slgRedshiftWash * ssbS)), BF
     SLINGSHOT_PlayLayer
     SLINGSHOT_DrawLimbHeat
     SLINGSHOT_DrawHeat
