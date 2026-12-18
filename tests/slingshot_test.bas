@@ -245,7 +245,7 @@ ST_Assert ST_Near%(SLG_MoonR!(stMid), 620, 0.01) And ST_Near%(SLG_MoonR!(slgRoun
 ST_Assert ST_Near%(SLG_MoonR!(1), 420, 0.01), "  420 as it falls behind"
 ST_Assert SLG_MoonR!(slgRoundA * 0.5) < 22 + (150 - 22) * 0.5, "  growing late in the approach (eased in)"
 ST_Assert ST_Near%(SLG_MoonLimb!(stMid), 86, 0.01) And ST_Near%(SLG_MoonLimb!(slgRoundB), 52, 0.01), "the limb 86 px off mid-rounding, 52 at its closest"
-ST_Assert SLG_MoonLimb!(1) > 250, "  and far off at the end"
+ST_Assert ST_Near%(SLG_MoonLimb!(1), 40, 0.01), "  and still close at the end, so the exit swings it away on screen"
 
 Print ""
 Print "--- atmospheric heating while skimming the limb ---"

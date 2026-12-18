@@ -17,8 +17,8 @@
 # The exit (SLGS_EXIT for 210 frames from the success): the card held over the normal starfield with
 # the ship back at the centre (400), the card fading out (480), the first combat frame, the same view
 # with no crosshair yet (509), the crosshair fading in (530) and full, the first wave still held off by
-# the grace (560). The moon has fallen behind (slg_limb_exit) before the success, so its swing away
-# runs off screen here.
+# the grace (560). The moon's limb stays close through the release (slg_limb_exit), and in the exit
+# it swings down and away, shrinking and fading (328, 340, 350), gone by 400.
 #! group: gameplay
 #! seed: 1
 #! args: --god --nerf --no-telem --scene slingshot
