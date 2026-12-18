@@ -189,6 +189,7 @@ Sub GAME_Usage(guErr As String)
     CLI_Emit guFH, "  --explosion-dev        Explosions in play: Z picks a definition, X detonates it ahead of the ship, C re-reads assets/explosions.txt from disk, V stress test (see docs/explosions.md)"
     CLI_Emit guFH, "  --thruster-dev         Engine sound in play: [ ] pick a row, , . nudge it (readout on screen), V A/B candidate and saved, F1 key to the knobs, \ re-reads and / saves assets/config/thruster.ini (see docs/cli.md)"
     CLI_Emit guFH, "  --slingshot-dev        Moon slingshot sound A/B (with --scene slingshot): K switches between the new sound (wind, roar, release crack) and the old (the whooshes alone), a label shows which (see docs/cli.md)"
+    CLI_Emit guFH, "  --pup-dev              Power-ups in play: P puts one of the selected kind in the ship's path, Y picks the next kind (and plays its sound), K A/B the pickup sound, new chime or old UI chime (see docs/cli.md)"
     CLI_Emit guFH, "  --enemy-dev            Enemy attacks in play: T picks an enemy type, F a value, - and = nudge it, L re-reads assets/config/enemies.ini from disk (see docs/cli.md)"
     CLI_Emit guFH, "  --speech-dev           Voice A/B: I G B H M O toggle each clarity feature, [ all of them, U says the test line, J cycles the narration preset, ; ' pick an intonation knob, , . nudge it, / re-reads assets/config/speech.ini (see docs/cli.md)"
     CLI_Emit guFH, "  --narrator-dev         Crawls alternate the speaking narrator face paragraph by paragraph (narrator, pilot, ...), to see a speaker switch (see docs/narrator.md)"

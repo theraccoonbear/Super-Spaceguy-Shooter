@@ -13,6 +13,12 @@
 '                                     gauge paid in score instead (0 when it wasn't full)
 '   n$ = PUP_KindName$(kind)          "points" / "shield" / "fuel" (telemetry)
 '   k = PUP_KindOf%(name$)            the kind for one of those names, 0 for any other
+' and the pure parts of how one is drawn (#510; playing.bas draws):
+'   y = PUP_Bob!(t, slot)             the drawn-only bob (world units) of the power-up in that slot
+'   p = PUP_Pulse!(t, slot)           0..1, the pulse of its glow and frame
+'   r = PUP_FrameR!(px, p)            half-width in pixels of the square frame round a model px pixels high
+'   a = PUP_FrameAng!(t, slot)        the frame's turn, radians
+'   c = PUP_AuraClr~&(alpha)          the colour reserved for power-ups (no enemy, shot or boss uses it)
 ' Local variable prefix: pup*
 
 Const PUP_POINTS = 1
@@ -24,6 +30,18 @@ Const PUP_TRACTOR_DX_MIN = -2   ' the tractor beam reaches from just behind the 
 Const PUP_TRACTOR_DX_MAX = 45   ' ...to this far ahead
 Const PUP_CLEAR_SPEED = 0.5     ' a stage's clear-out (waves.ini) pulls power-ups in: units per frame...
 Const PUP_CLEAR_PULL  = 0.1     ' ...and this share of the sideways gap per frame, so each is caught
+
+' How a power-up looks apart from its model (#510). Drawing only: the grab, the tractor beam and the
+' crossing reticle all use the true position, and nothing here draws from an RNG.
+Const PUP_BOB_AMP   = 0.22   ' world units up and down
+Const PUP_BOB_RATE  = 2.1    ' radians per unit of tt (tt gains 1.5 a second): one bob every 2 s
+Const PUP_PULSE_RATE = 4.2   ' radians per unit of tt (tt gains 0.025 a frame): a pulse every 60 frames, 1 s
+Const PUP_FRAME_MIN = 5      ' pixels: the frame's smallest half-width at rest, so a far power-up still reads as one
+Const PUP_FRAME_SWELL = 0.12  ' the frame grows and shrinks this share of its size with the pulse
+Const PUP_SPIN_RATE = 1.68    ' radians per unit of tt: the frame turns once every 150 frames, 2.5 s
+Const PUP_AURA_R = 255       ' hot pink, hue ~320: between the enemies' purples (~280) and their reds (~0)
+Const PUP_AURA_G = 80
+Const PUP_AURA_B = 200
 
 Dim Shared pupChance As Single, pupW(1 To PUP_KINDS) As Single, pupWTotal As Single
 Dim Shared pupPoints As Long, pupShield As Integer, pupOverflow As Long
@@ -166,4 +184,35 @@ Function PUP_KindName$ (pupnKind As Integer)
         Case PUP_FUEL : PUP_KindName$ = "fuel"
         Case Else : PUP_KindName$ = "unknown"
     End Select
+End Function
+
+Function PUP_Bob! (pubT As Single, pubSlot As Integer)
+    PUP_Bob! = PUP_BOB_AMP * Sin(pubT * PUP_BOB_RATE + pubSlot * 2.1)
+End Function
+
+Function PUP_Pulse! (puuT As Single, puuSlot As Integer)
+    PUP_Pulse! = 0.5 + 0.5 * Sin(puuT * PUP_PULSE_RATE + puuSlot * 1.3)
+End Function
+
+' A little wider than the model (never under PUP_FRAME_MIN pixels at rest), swelling and shrinking
+' PUP_FRAME_SWELL with the pulse.
+Function PUP_FrameR! (pufPx As Single, pufP As Single)
+    Dim pufR As Single
+    pufR = pufPx * 1.55
+    If pufR < PUP_FRAME_MIN Then pufR = PUP_FRAME_MIN
+    PUP_FrameR! = pufR * (1 + PUP_FRAME_SWELL * (2 * pufP - 1))
+End Function
+
+Function PUP_AuraClr~& (puaA As Integer)
+    Dim puaAl As Integer
+    puaAl = puaA
+    If puaAl < 0 Then puaAl = 0
+    If puaAl > 255 Then puaAl = 255
+    PUP_AuraClr~& = _RGBA32(PUP_AURA_R, PUP_AURA_G, PUP_AURA_B, puaAl)
+End Function
+
+' The frame's turn, radians: a fixed function of tt (which counts frames) and the slot, so each
+' power-up turns out of step with the others.
+Function PUP_FrameAng! (pufaT As Single, pufaSlot As Integer)
+    PUP_FrameAng! = pufaT * PUP_SPIN_RATE + pufaSlot * 1.7
 End Function
