@@ -132,10 +132,11 @@ Sub CLI_Parse()
     If cliVal <> "" Then
         cliPup = cliVal
         cliI = 0
+        If cliVal = "gallery" Then cliVal = ""
         Do While cliVal <> ""
             cliPos = InStr(cliVal, ",")
             If cliPos = 0 Then cliPos = Len(cliVal) + 1
-            If PUP_KindOf%(Left$(cliVal, cliPos - 1)) = 0 Then GAME_Usage("--pup takes shield, fuel or points, got '" + Left$(cliVal, cliPos - 1) + "'")
+            If PUP_KindOf%(Left$(cliVal, cliPos - 1)) = 0 Then GAME_Usage("--pup takes shield, fuel or points (or gallery alone), got '" + Left$(cliVal, cliPos - 1) + "'")
             cliI = cliI + 1
             cliVal = Mid$(cliVal, cliPos + 1)
         Loop
