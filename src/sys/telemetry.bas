@@ -346,6 +346,12 @@ Sub TELEM_CreditBonus(tlcbCredits As Long, tlcbRate As Double, tlcbPts As Long)
             + "|points=" + LTrim$(Str$(tlcbPts)) + "|score=" + LTrim$(Str$(score))
 End Sub
 
+' A won run (#494): the ships left turned into score, logged once per win.
+Sub TELEM_ShipBonus(tlsbShips As Integer, tlsbRate As Long, tlsbPts As Long)
+    TELEM_Row "ship_bonus", "ships=" + LTrim$(Str$(tlsbShips)) + "|rate=" + LTrim$(Str$(tlsbRate)) _
+            + "|points=" + LTrim$(Str$(tlsbPts)) + "|score=" + LTrim$(Str$(score))
+End Sub
+
 Sub TELEM_SessionEnd()
     If tutorialRun Then Exit Sub
     If Len(telemSession) = 0 Then Exit Sub  ' idempotent: already ended or never started

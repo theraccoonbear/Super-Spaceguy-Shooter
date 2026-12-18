@@ -1,0 +1,14 @@
+# Win tally (#494): the last boss beaten with --credits 300 (more earned on the way) and 2 ships, the outro and
+# credits skipped, then the title's MISSION COMPLETE panel: CREDITS BONUS, then a ship icon per
+# ship left with x 2000 counting up, then FINAL SCORE.
+#! group: gameplay
+#! seed: 1
+#! args: --god --nerf --no-telem --scene boss6 --credits 300 --ships 2
+#! shots: 2035,2100
+@GS_PLAYING +0 * FIRE
+@GS_PLAYING +0 60 every 240 LEFT
+@GS_PLAYING +60 60 every 240 UP
+@GS_PLAYING +120 60 every 240 RIGHT
+@GS_PLAYING +180 60 every 240 DOWN
+@GS_CRAWL#1 +60 FIRE ENTER
+@GS_CRAWL#1 +130 FIRE ENTER

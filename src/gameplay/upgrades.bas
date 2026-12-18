@@ -127,6 +127,7 @@ Function UPG_Load%
     crAstKill = DLV_Round&(Val(CFG_Get$(cfgEconomy, "cr_ast_kill")), DLV_M!("credits"))
     crAstSurvive = DLV_Round&(Val(CFG_Get$(cfgEconomy, "cr_ast_survive")), DLV_M!("credits"))
     If Len(CFG_Get$(cfgEconomy, "credit_bonus_rate")) > 0 Then crBonusRate = Val(CFG_Get$(cfgEconomy, "credit_bonus_rate")) Else crBonusRate = 1
+    If Len(CFG_Get$(cfgEconomy, "ship_bonus")) > 0 Then crShipRate = Val(CFG_Get$(cfgEconomy, "ship_bonus")) Else crShipRate = 2000
     novaRadius = Val(CFG_Get$(cfgAbilities, "nova_radius"))
     novaBossDmg = Val(CFG_Get$(cfgAbilities, "nova_boss_dmg"))
     rollFrames = Val(CFG_Get$(cfgAbilities, "roll_frames"))

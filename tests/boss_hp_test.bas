@@ -19,6 +19,7 @@ $EMBED:'assets/config/difficulty.ini':'CFGDIFFICULTY'
 Sub DBG_Print (bttDbg As String) : End Sub
 Sub TELEM_UpgradeBought (btuItem As String, btuLevel As Integer, btuPrice As Long) : End Sub
 Sub TELEM_CreditBonus (btcC As Long, btcR As Double, btcP As Long) : End Sub
+Sub TELEM_ShipBonus (tsbS As Integer, tsbR As Long, tsbP As Long) : End Sub
 
 '$INCLUDE:'../src/gameplay/difficulty.bas'
 '$INCLUDE:'../src/sys/rng.bas'

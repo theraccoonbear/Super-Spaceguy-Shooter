@@ -37,6 +37,7 @@ Sub CRAWL_Prep(k As String, h As Single) : End Sub
 Sub SETTINGS_Save()                 : End Sub
 Sub CR_StageClear()                 : End Sub
 Sub CR_CashOutWin()                 : End Sub
+Sub CR_ShipBonusWin()               : End Sub
 Sub DOCK_Enter()                    : gameState = GS_DOCK : End Sub
 Sub TELEM_SessionEnd()              : End Sub
 

@@ -13,6 +13,8 @@
 '
 '   UI_MenuHighlight x1, y1, x2, y2      the selected menu row's box, the same in every menu
 '
+'   UI_ShipIcon x, y, live, a            one ship (HUD, dock, win tally): live -1 in colour, 0 lost
+'
 ' Input prompts name only the device last used (INP_LastDevice%): a key's name, or a pad
 ' button's badge (A green, B red, X blue, Y yellow circles; START, BACK, bumpers and the like
 ' as pills; anything else, e.g. an unknown pad's numbered button, in grey).
@@ -62,6 +64,50 @@ Function UI_LoadArt& (ulaData As String)
     If ulaImg < -1 Then _Blend ulaImg
     UI_LoadArt& = ulaImg
 End Function
+
+' A ship (#494): the player ship seen from above, nose up, 9x10 px with its top-left at (x, y).
+' 10 px tall to match the font's capitals (rows 2-11 of the 16 px cell: draw it at a text row's
+' y + 2 to sit in line with the text); 9 wide so the nose is one centred column. Row pitch
+' UI_SHIP_STEP leaves a 1 px gap. usiLive -1 = a ship in hand, in the model's colours
+' (gen_ship_models.bas BuildPlayer: white hull, cyan canopy, blue wings, metal engines,
+' orange exhaust); 0 = a lost ship, the same shape in one dim slate. usiA: opacity 0-255.
+' UI_SHIP_W, UI_SHIP_H and UI_SHIP_STEP are in hud.bas, which game.bi includes first.
+
+Function UI_ShipArt$ (usaRow As Integer)
+    Select Case usaRow
+        Case 0: UI_ShipArt$ = "....H...."
+        Case 1: UI_ShipArt$ = "....H...."
+        Case 2: UI_ShipArt$ = "...HGH..."
+        Case 3: UI_ShipArt$ = "...HGH..."
+        Case 4: UI_ShipArt$ = "..BHHHB.."
+        Case 5: UI_ShipArt$ = ".BBHHHBB."
+        Case 6: UI_ShipArt$ = "BBBHHHBBB"
+        Case 7: UI_ShipArt$ = "BBBHHHBBB"
+        Case 8: UI_ShipArt$ = "B.MHHHM.B"
+        Case 9: UI_ShipArt$ = "..O.M.O.."
+    End Select
+End Function
+
+Sub UI_ShipIcon (usiX As Integer, usiY As Integer, usiLive As Integer, usiA As Integer)
+    Dim usiRow As Integer, usiCol As Integer, usiArt As String, usiClr As Long
+    For usiRow = 0 To UI_SHIP_H - 1
+        usiArt = UI_ShipArt$(usiRow)
+        For usiCol = 0 To UI_SHIP_W - 1
+            Select Case Mid$(usiArt, usiCol + 1, 1)
+                Case "H": usiClr = _RGBA(196, 204, 224, usiA)
+                Case "G": usiClr = _RGBA(100, 235, 255, usiA)
+                Case "B": usiClr = _RGBA(50, 120, 235, usiA)
+                Case "M": usiClr = _RGBA(110, 116, 134, usiA)
+                Case "O": usiClr = _RGBA(255, 205, 120, usiA)
+                Case Else: usiClr = 0
+            End Select
+            If usiClr <> 0 Then
+                If usiLive = 0 Then usiClr = _RGBA(38, 52, 70, usiA)
+                PSet (usiX + usiCol, usiY + usiRow), usiClr
+            End If
+        Next usiCol
+    Next usiRow
+End Sub
 
 Sub UI_Text (utPal As Integer, utTxt As String, utX As Integer, utY As Integer, utA As Integer)
     If uiShadowSheet = 0 Then

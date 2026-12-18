@@ -7,10 +7,12 @@
 '   1. boot, SPACE on the emperor card: no session end, no cash-out
 '   2. the same with a session open and the cash-out armed: still nothing
 '   3. SPACE on the emperor card lands where ESC does
-'   4. a full run to the outro: one session end, exit=win, one cash-out
+'   4. a full run to the outro: one session end, exit=win, one cash-out and ship bonus
 '   5. death: one session end, exit=death; reaching a TITLE after it adds none
 '   6. quit from the pause menu: one session end, exit=quit, no cash-out
 '   7. --scene title / crawl:death_final reach a TITLE without a run: nothing
+'   8. closing the window or QUIT on the title: one session end at most
+'   9. a win with ships left and no credits: the ship bonus alone, the tally shown (#494)
 '
 ' Session ends are counted through the real code's DBG_Print call, so telemOn
 ' stays 0 and no sss_telemetry.csv is written.
@@ -93,7 +95,7 @@ End Function
 ' A fresh process: the sequence loaded and nothing played yet (crBonusDone starts at -1).
 Sub RE_Boot
     SEQ_Load _EMBEDDED$("SEQTXT")
-    seqRunActive = 0 : crBonusDone = -1 : crTallyTimer = 0
+    seqRunActive = 0 : crBonusDone = -1 : crTallyTimer = 0 : crShipDone = -1 : crShipPts = 0
     telemSession = "" : telemExitReason = ""
     score = 0 : highScore = 0 : credits = 0
     reEnds = 0 : reLastExit = "" : reLastCue = "" : reSaves = 0
@@ -102,7 +104,7 @@ End Sub
 
 ' GAME_NewGame's run start, from the title (game.bas)
 Sub RE_NewGame
-    CR_ResetRun : credits = 0 : score = 0
+    CR_ResetRun : credits = 0 : score = 0 : levelNum = 0
     lives = 100 : shipLives = 1 : deathTimer = 0 : gameOver = 0
     reEnds = 0 : reLastExit = ""
     TELEM_SessionStart
@@ -177,16 +179,17 @@ RE_Assert gameState = GS_CRAWL And seqIdx = reTitle + 1, "4.01  New Game -> chap
 RE_Assert seqRunActive = 0,                   "4.02  run not in progress until the first PLAY"
 SEQ_Advance
 RE_Assert gameState = GS_PLAYING And seqRunActive <> 0, "4.03  first PLAY: run in progress"
-credits = 300 : score = 1000
+credits = 300 : score = 1000 : shipLives = 2
 reN = RE_AdvanceTo%(GS_TITLE, 64)
 RE_Assert reN > 0 And seqIdx = reTitle,       "4.04  the outro ends on the first title"
 RE_Assert reEnds = 1 And reLastExit = "win",  "4.05  exactly one session end, exit=win"
-RE_Assert score = 1300 And credits = 0 And crBonusPts = 300, "4.06  one cash-out: 300 credits -> +300"
-RE_Assert crTallyTimer = 300,                 "4.07  the win tally is shown"
-RE_Assert highScore = 1300 And reSaves = 1,   "4.08  high score saved once"
+RE_Assert score = 5300 And credits = 0 And crBonusPts = 300, "4.06  one cash-out: 300 credits -> +300, 2 ships x 2000 -> +4000"
+RE_Assert crShipCount = 2 And crShipPts = 4000, "4.06b the ship bonus is ships left x ship_bonus (#494)"
+RE_Assert crTallyTimer = 360 And crTallyLen = 360, "4.07  the win tally is shown, a line longer for the ships"
+RE_Assert highScore = 5300 And reSaves = 1,   "4.08  high score saved once, both bonuses in it"
 RE_Assert seqRunActive = 0,                   "4.09  run over"
 seqIdx = reTitle - 1 : SEQ_Advance            ' a later landing on a TITLE (e.g. --scene title)
-RE_Assert reEnds = 1 And score = 1300 And reSaves = 1, "4.10  reaching a TITLE again adds nothing"
+RE_Assert reEnds = 1 And score = 5300 And reSaves = 1, "4.10  reaching a TITLE again adds nothing"
 Print ""
 
 Print "--- 5. death ---"
@@ -205,6 +208,7 @@ SEQ_RewindToTitle : gameState = GS_TITLE      ' game-over SPACE (gameover.bas)
 seqIdx = reTitle - 1 : SEQ_Advance            ' the sequence then reaching a TITLE task
 RE_Assert reEnds = 1 And reLastExit = "death", "5.05  no second session end, no exit=win"
 RE_Assert score = 700 And crTallyTimer = 0,   "5.06  no second cash-out"
+RE_Assert crShipPts = 0 And crShipDone = 0,   "5.07  no ship bonus on a death (#494)"
 Print ""
 
 Print "--- 6. quit from the pause menu ---"
@@ -215,7 +219,7 @@ SEQ_Advance                                   ' chapter-1 PLAY
 credits = 200 : score = 500
 SEQ_QuitRun
 RE_Assert reEnds = 1 And reLastExit = "quit", "6.01  exactly one session end, exit=quit"
-RE_Assert credits = 200 And score = 500,      "6.02  no cash-out on quit"
+RE_Assert credits = 200 And score = 500 And crShipPts = 0, "6.02  no cash-out, no ship bonus on quit"
 RE_Assert gameState = GS_TITLE And seqIdx = reTitle And reLastCue = "title", "6.03  parked on the first title"
 RE_Assert seqRunActive = 0,                   "6.04  run over"
 RE_NewGame
@@ -269,6 +273,22 @@ PLAYER_TakeDamage DMG_COLLISION * 6, SHAKE_COLLISION, FLASH_COLLISION
 PLAYER_TakeDamage DMG_LASER, SHAKE_LASER, FLASH_LASER
 SEQ_QuitProcess
 RE_Assert reEnds = 1 And reLastExit = "death", "8.07  a run that already died: close adds nothing"
+Print ""
+
+Print "--- 9. ships left on a win, no credits (#494) ---"
+RE_Boot
+SEQ_Advance : SEQ_Advance : SEQ_Advance
+RE_NewGame
+SEQ_Advance                                   ' chapter-1 PLAY
+credits = 0 : score = 1000 : shipLives = 3
+reN = RE_AdvanceTo%(GS_TITLE, 64)
+RE_Assert reN > 0 And reEnds = 1 And reLastExit = "win", "9.01  the run wins"
+RE_Assert crShipCount = 3 And crShipPts = 6000 And score = 7000, "9.02  3 ships x 2000 -> +6000"
+RE_Assert crBonusCredits = 0 And crBonusPts = 0, "9.03  no credits, no credit bonus"
+RE_Assert crTallyTimer = 300 And crTallyLen = 300, "9.04  the tally shows for the ships alone"
+RE_Assert highScore = 7000,                   "9.05  the high score includes the ship bonus"
+CR_ShipBonusWin
+RE_Assert score = 7000 And crShipPts = 6000,  "9.06  a second call adds nothing"
 Print ""
 
 Print "=== " + LTrim$(Str$(rePass + reFail)) + " tests: " _

@@ -6,6 +6,10 @@
 ' Local variable prefix: hd*  (QB64-PE hoists Sub locals to module scope;
 ' all names must be unique across the compilation unit.)
 
+Const UI_SHIP_W = 9      ' a ship icon (UI_ShipIcon in ui.bas, #494): 9x10 px
+Const UI_SHIP_H = 10
+Const UI_SHIP_STEP = 10  ' icon to icon in a row: a 1 px gap
+
 Sub HUD_Draw
     Dim hdI As Integer, hdJ As Integer
     Dim hdTR As Integer
@@ -103,15 +107,9 @@ Sub HUD_Draw
     FONT_PrintAlpha fontPalette(9), backBuffer, hdHiStr, 4, 4, 255
     ' credits (#268): the dock's currency, separate from score
     FONT_PrintAlpha fontPalette(14), backBuffer, "$" + LTRIM$(STR$(credits)), 4 + (LEN(hdHiStr) + 1) * FONT_CHAR_W, 4, 255
-    ' ship life icons — bottom-left corner
-    For hdJ = 1 To 3
-        If hdJ <= shipLives Then
-            LINE (3 + (hdJ-1)*10, scrH - 12)-(9 + (hdJ-1)*10, scrH - 4), _RGB(60, 155, 230), BF
-            LINE (3 + (hdJ-1)*10, scrH - 12)-(9 + (hdJ-1)*10, scrH - 4), _RGB(140, 210, 255), B
-        Else
-            LINE (3 + (hdJ-1)*10, scrH - 12)-(9 + (hdJ-1)*10, scrH - 4), _RGB(18, 26, 40), BF
-            LINE (3 + (hdJ-1)*10, scrH - 12)-(9 + (hdJ-1)*10, scrH - 4), _RGB(38, 52, 70), B
-        End If
+    ' ship icons, bottom-left corner: one per ship, lost ones dim (#494)
+    For hdJ = 1 To HUD_ShipSlots%
+        UI_ShipIcon 3 + (hdJ - 1) * UI_SHIP_STEP, scrH - 13, (hdJ <= shipLives), 255
     Next hdJ
 
     ' dock abilities (#268): nova charges and roll readiness, above the ship icons
@@ -242,23 +240,62 @@ Sub HUD_Draw
 
 End Sub
 
-' Win tally on the title after the outro (#268): leftover credits counted up into the final
-' score, then fading out. crTallyTimer is set by CR_CashOutWin.
+' Ship slots in a row of ship icons: the 3 a run starts with, more if --ships gave more.
+Function HUD_ShipSlots%
+    HUD_ShipSlots% = 3
+    If shipLives > 3 Then HUD_ShipSlots% = shipLives
+End Function
+
+' Win tally on the title after the outro (#268, #494): the leftover credits, then the ships left
+' (an icon per ship, lit as its points count up), counted up into the final score, then fading
+' out. CR_CashOutWin and CR_ShipBonusWin set crTallyTimer; a line shows only for a bonus it has.
 Sub HUD_RunTally
-    Dim hdtFrac As Single, hdtBonus As Long, hdtA As Integer
+    Dim hdtE As Integer, hdtCr As Long, hdtSh As Long, hdtA As Integer
+    Dim hdtRows As Integer, hdtY As Integer, hdtShStart As Integer, hdtK As Integer
+    Dim hdtTxt As String, hdtX As Integer
     If crTallyTimer <= 0 Then Exit Sub
     crTallyTimer = crTallyTimer - 1
-    hdtFrac = (300 - crTallyTimer) / 60
-    If hdtFrac > 1 Then hdtFrac = 1
-    hdtBonus = Int(crBonusPts * hdtFrac)
+    hdtE = crTallyLen - crTallyTimer
+    hdtRows = 2
+    If crBonusCredits > 0 Then
+        hdtRows = hdtRows + 1 : hdtShStart = CR_TALLY_STEP
+        hdtCr = Int(crBonusPts * HUD_TallyFrac!(hdtE))
+    End If
+    If crShipPts > 0 Then
+        hdtRows = hdtRows + 1
+        hdtSh = Int(crShipPts * HUD_TallyFrac!(hdtE - hdtShStart))
+    End If
     hdtA = 255
     If crTallyTimer < 40 Then hdtA = Int(255 * crTallyTimer / 40)
     _Dest backBuffer
-    UI_PanelFade scrW \ 2 - 90, 132, scrW \ 2 + 90, 190, hdtA
-    UI_TextCentered 11, "MISSION COMPLETE", 136, hdtA
-    UI_TextCentered 14, "CREDITS BONUS +" + LTrim$(Str$(hdtBonus)), 153, hdtA
-    UI_TextCentered 9, "FINAL SCORE " + LTrim$(Str$(score - crBonusPts + hdtBonus)), 170, hdtA
+    hdtY = 190 - 7 - 17 * hdtRows   ' the bottom stays at 190, above the title's prompt band (y 196)
+    UI_PanelFade scrW \ 2 - 90, hdtY, scrW \ 2 + 90, 190, hdtA
+    hdtY = hdtY + 4
+    UI_TextCentered 11, "MISSION COMPLETE", hdtY, hdtA
+    If crBonusCredits > 0 Then
+        hdtY = hdtY + 17
+        UI_TextCentered 14, "CREDITS BONUS +" + LTrim$(Str$(hdtCr)), hdtY, hdtA
+    End If
+    If crShipPts > 0 Then
+        hdtY = hdtY + 17
+        ' centred on its final width, so the line holds still while the total counts up
+        hdtTxt = " x " + LTrim$(Str$(crShipRate)) + " +"
+        hdtX = (scrW - (crShipCount * UI_SHIP_STEP - 1) - (Len(hdtTxt) + Len(LTrim$(Str$(crShipPts)))) * FONT_CHAR_W) \ 2
+        For hdtK = 1 To crShipCount
+            UI_ShipIcon hdtX + (hdtK - 1) * UI_SHIP_STEP, hdtY + 2, (hdtSh >= hdtK * crShipRate), hdtA
+        Next hdtK
+        UI_Text 14, hdtTxt + LTrim$(Str$(hdtSh)), hdtX + crShipCount * UI_SHIP_STEP - 1, hdtY, hdtA
+    End If
+    UI_TextCentered 9, "FINAL SCORE " + LTrim$(Str$(score - crBonusPts - crShipPts + hdtCr + hdtSh)), hdtY + 17, hdtA
 End Sub
+
+' How far a tally line has counted up, hdtfE frames after it started: 0 to 1 over CR_TALLY_STEP.
+Function HUD_TallyFrac! (hdtfE As Integer)
+    HUD_TallyFrac! = 0
+    If hdtfE <= 0 Then Exit Function
+    HUD_TallyFrac! = 1
+    If hdtfE < CR_TALLY_STEP Then HUD_TallyFrac! = hdtfE / CR_TALLY_STEP
+End Function
 
 ' Gauge colour by kind (1 shield, 2 laser, 3 fuel) and how full it is; hgcHi = the 1px top highlight.
 Function HUD_GaugeClr& (hgcKind As Integer, hgcVal As Single, hgcCap As Single, hgcHi As Integer)
