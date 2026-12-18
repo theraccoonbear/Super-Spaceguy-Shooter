@@ -223,7 +223,7 @@ End Sub
 
 ' --pup (dev): on the first frame of play, place the listed kinds -- the first in the ship's
 ' path, the second just beside it, the third far off to the left (off-screen) -- then forget them.
-' --pup gallery puts one of every kind in a row instead (#510).
+' --pup gallery puts one of every kind (PUP_ALL_KINDS, the 1UP included) in a row instead (#510).
 Sub GAME_DevPups
     $IF RELEASEBUILD = 1 THEN
     $ELSE
@@ -238,8 +238,8 @@ Sub GAME_DevPups
         ' one of every kind in a row across the path, 14 ahead, 6 apart and a little above the ship
         ' (points on the right): on screen and at full strength for the first ~100 frames, before any
         ' reticle shows
-        For gdpK = 1 To PUP_KINDS
-            If gdpK <= MAX_POWERUPS Then WAVE_PupPlace gdpK, gdpK, player.px + 14, player.py + 1.5, player.pz + ((PUP_KINDS + 1) / 2 - gdpK) * 6
+        For gdpK = 1 To PUP_ALL_KINDS
+            If gdpK <= MAX_POWERUPS Then WAVE_PupPlace gdpK, gdpK, player.px + 14, player.py + 1.5, player.pz + ((PUP_ALL_KINDS + 1) / 2 - gdpK) * 6
         Next gdpK
         Exit Sub
     End If
