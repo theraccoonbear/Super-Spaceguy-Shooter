@@ -391,9 +391,9 @@ Function GS_PLAYING_PupClr& (gpcKind As Integer, gpcA As Integer)
     END SELECT
 End Function
 
-' A pulsing pink disc behind each power-up (#510), drawn before the scene so the model sits on top
-' of it: nested filled discs, so it is densest at the middle and soft at the rim, a shape no enemy
-' has. Radius pup_look_glow_scale times the frame's; pup_look_glow_alpha at the middle.
+' A faint pulsing pink halo behind each power-up (#510), drawn before the scene so the model sits on top
+' of it: pup_look_glow_layers nested see-through discs, densest at the middle and fading to almost
+' nothing at the rim. Radius pup_look_glow_scale times the frame's; pup_look_glow_alpha at the middle.
 Sub GS_PLAYING_PupHalos
     Dim gphI As Integer, gphL As Integer, gphRow As Integer, gphOk As Integer, gphOk2 As Integer
     Dim gphSX As Single, gphSY As Single, gphEX As Single, gphEY As Single, gphR As Single, gphP As Single
@@ -411,10 +411,9 @@ Sub GS_PLAYING_PupHalos
                     gphFade = PUP_Fade!(powerups(gphI).px - player.px)
                     IF gphR >= 1 AND gphR < 150 AND gphFade > 0 THEN
                         gphA = (pupGlowAlpha / 255) * (0.75 + 0.25 * gphP) * gphFade
-                        IF gphA > 0.99 THEN gphA = 0.99
-                        gphLA = INT(255 * (1 - (1 - gphA) ^ (1 / 4)))
-                        FOR gphL = 0 TO 3
-                            gphRL = gphR * (1 - gphL * 0.22)
+                        gphLA = PUP_GlowLayerA%(gphA)
+                        FOR gphL = 0 TO pupGlowLayers - 1
+                            gphRL = gphR * (1 - gphL / pupGlowLayers)
                             FOR gphRow = -INT(gphRL) TO INT(gphRL)
                                 IF gphSY + gphRow >= 0 AND gphSY + gphRow < scrH THEN
                                     gphW = SQR(gphRL * gphRL - gphRow * gphRow)
@@ -429,10 +428,10 @@ Sub GS_PLAYING_PupHalos
     NEXT gphI
 End Sub
 
-' Over the scene (#510): a bold pink square round each power-up, pup_look_frame_px pixels thick,
-' turning once every pup_look_spin_frames and swelling and shrinking with its pulse, never smaller
-' than about pup_look_frame_min pixels so a far one still reads as a pickup, with a white glint
-' twinkling at one corner. Full strength until it is pup_look_fade_near from the ship. Both run off
+' Over the scene (#510): a see-through pink square round each power-up, pup_look_frame_px pixels
+' thick at alpha pup_look_frame_alpha_lo..hi, turning once every pup_look_spin_frames and swelling
+' and shrinking with its pulse, never smaller than about pup_look_frame_min pixels so a far one
+' still reads as a pickup, with a white glint twinkling at one corner. Full strength until it is pup_look_fade_near from the ship. Both run off
 ' tt, which counts frames, and each slot is out of step. No enemy is drawn with either.
 Sub GS_PLAYING_PupFrames
     Dim gpfI As Integer, gpfOk As Integer, gpfOk2 As Integer, gpfA As Integer, gpfW As Integer, gpfK As Integer
@@ -452,7 +451,7 @@ Sub GS_PLAYING_PupFrames
                     gpfR = PUP_FrameR!(ABS(gpfSY - gpfEY), gpfP)
                     gpfFade = PUP_Fade!(powerups(gpfI).px - player.px)
                     IF gpfR < 120 AND gpfFade > 0 THEN
-                        gpfA = INT((200 + 55 * gpfP) * gpfFade)
+                        gpfA = PUP_FrameAlpha%(gpfP, gpfFade)
                         gpfAng = PUP_FrameAng!(tt, gpfI)
                         ' corner radius steps of 0.7 px move each edge ~0.5 px, so the lines overlap into a solid band
                         FOR gpfL = 0 TO gpfN

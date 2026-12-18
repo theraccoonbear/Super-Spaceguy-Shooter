@@ -150,6 +150,9 @@ PT_Assert PT_LoadWith%("pup_look_color", "255,80,300") = 0, "a look colour value
 PT_Assert PT_LoadWith%("pup_look_pulse_frames", "0") = 0, "a pulse of 0 frames: rejected"
 PT_Assert PT_LoadWith%("pup_look_frame_px", "0") = 0, "a frame 0 pixels thick: rejected"
 PT_Assert PT_LoadWith%("pup_look_glow_alpha", "300") = 0, "a glow alpha above 255: rejected"
+PT_Assert PT_LoadWith%("pup_look_glow_layers", "0") = 0, "a glow of 0 layers: rejected"
+PT_Assert PT_LoadWith%("pup_look_frame_alpha_hi", "300") = 0, "a frame alpha above 255: rejected"
+PT_Assert PT_LoadWith%("pup_look_frame_alpha_lo", "200") = 0, "a frame alpha low end above its high end: rejected"
 PT_Assert PT_LoadWith%("pup_look_reticle_tint", "1.5") = 0, "a reticle tint above 1: rejected"
 cfgPowerups = CFG_Parse$(_EMBEDDED$("CFGPOWERUPS"))
 PT_Assert PUP_Load% <> 0, "the real file loads again"
@@ -287,7 +290,15 @@ PT_Assert pupBobFrames > 0 And PT_Near%(PUP_Bob!(1, 1), PUP_Bob!(1 + pupBobFrame
 PT_Assert pupFramePx >= 2 And pupFramePx <= 3, "the frame is 2 to 3 pixels thick (" + Str$(pupFramePx) + ")"
 PT_Assert PUP_Fade!(40) = 1 And PUP_Fade!(pupFadeNear) = 1 And PUP_Fade!(pupFadeNear / 2) > 0.4 And PUP_Fade!(pupFadeNear / 2) < 0.6 And PUP_Fade!(0) = 0 And PUP_Fade!(-1) = 0, "frame and glow at full strength until pup_look_fade_near, then fading to nothing at the ship"
 PT_Assert pupFadeNear > 0 And pupFadeNear <= 3, "the fade starts only when the power-up is nearly on the ship (" + Str$(pupFadeNear) + " units)"
-PT_Assert pupGlowAlpha >= 100 And pupGlowScale >= 0.8, "the glow is a strong pink disc at least as big as most of the frame"
+PT_Assert pupGlowAlpha >= 30 And pupGlowAlpha <= 60 And pupGlowScale >= 0.8, "the glow is a faint see-through halo (alpha" + Str$(pupGlowAlpha) + " at the middle) at least as big as most of the frame"
+Dim ptlkLA As Integer
+ptlkLA = PUP_GlowLayerA%(pupGlowAlpha / 255)
+PT_Assert Abs(255 * (1 - (1 - ptlkLA / 255) ^ pupGlowLayers) - pupGlowAlpha) <= pupGlowLayers, "the glow's layers stack to pup_look_glow_alpha at the middle"
+PT_Assert pupGlowLayers >= 6 And ptlkLA <= 10, "the glow fades to almost nothing at its rim: one layer of alpha" + Str$(ptlkLA)
+PT_Assert PUP_GlowLayerA%(0) = 0 And PUP_GlowLayerA%(2) = PUP_GlowLayerA%(0.99), "the glow layer alpha clamps its input to 0..0.99"
+PT_Assert pupFrameALo >= 140 And pupFrameAHi <= 190 And pupFrameALo < pupFrameAHi, "the frame is see-through, alpha" + Str$(pupFrameALo) + " to" + Str$(pupFrameAHi) + " with the pulse"
+PT_Assert PUP_FrameAlpha%(0, 1) = pupFrameALo And PUP_FrameAlpha%(1, 1) = pupFrameAHi And PUP_FrameAlpha%(1, 0) = 0 And PUP_FrameAlpha%(1, 0.5) = Int(pupFrameAHi / 2), "the frame alpha follows the pulse and the fade"
+PT_Assert pupFrameALo > Int(255 * pupRetAlpha), "the frame at its faintest still beats the brightest dimmed reticle"
 Dim ptlkRC As _Unsigned Long
 ptlkRC = PUP_RetClr~&(_RGBA32(80, 255, 140, 255), 200)
 PT_Assert _Alpha32(ptlkRC) = Int(200 * pupRetAlpha) And _Alpha32(ptlkRC) < 200, "the crossing reticle is dimmed by pup_look_reticle_alpha"

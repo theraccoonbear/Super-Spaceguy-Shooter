@@ -18,6 +18,8 @@
 '   p = PUP_Pulse!(t, slot)           0..1, the pulse of its glow and frame
 '   r = PUP_FrameR!(px, p)            half-width in pixels of the square frame round a model px pixels high
 '   a = PUP_FrameAng!(t, slot)        the frame's turn, radians
+'   a = PUP_FrameAlpha%(p, fade)      the frame's alpha, pup_look_frame_alpha_lo..hi with the pulse
+'   a = PUP_GlowLayerA%(a)            alpha of each of the glow's pup_look_glow_layers discs, so they stack to a (0..1) at the middle
 '   c = PUP_AuraClr~&(alpha)          the colour reserved for power-ups (no enemy, shot or boss uses it)
 '   f = PUP_Fade!(dx)                 0..1, the strength of the frame and glow of one dx units ahead
 '   c = PUP_RetClr~&(kindClr, alpha)  the crossing reticle's colour, tinted toward the pink
@@ -40,7 +42,8 @@ Const PUP_TT_FRAME = 0.025   ' tt gains this a frame in play (playing.bas)
 Dim Shared pupAuraR As Integer, pupAuraG As Integer, pupAuraB As Integer
 Dim Shared pupBobAmp As Single, pupBobFrames As Single, pupPulseFrames As Single, pupSpinFrames As Single
 Dim Shared pupFrameScale As Single, pupFrameMin As Single, pupFrameSwell As Single, pupFramePx As Single
-Dim Shared pupFadeNear As Single, pupGlowScale As Single, pupGlowAlpha As Integer
+Dim Shared pupFadeNear As Single, pupGlowScale As Single, pupGlowAlpha As Integer, pupGlowLayers As Integer
+Dim Shared pupFrameALo As Integer, pupFrameAHi As Integer
 Dim Shared pupRetAlpha As Single, pupRetTint As Single
 
 Dim Shared pupChance As Single, pupW(1 To PUP_KINDS) As Single, pupWTotal As Single
@@ -110,12 +113,17 @@ Function PUP_Load%
     pupFadeNear = Val(CFG_Get$(cfgPowerups, "pup_look_fade_near"))
     pupGlowScale = Val(CFG_Get$(cfgPowerups, "pup_look_glow_scale"))
     pupGlowAlpha = Val(CFG_Get$(cfgPowerups, "pup_look_glow_alpha"))
+    pupGlowLayers = Val(CFG_Get$(cfgPowerups, "pup_look_glow_layers"))
+    pupFrameALo = Val(CFG_Get$(cfgPowerups, "pup_look_frame_alpha_lo"))
+    pupFrameAHi = Val(CFG_Get$(cfgPowerups, "pup_look_frame_alpha_hi"))
     pupRetAlpha = Val(CFG_Get$(cfgPowerups, "pup_look_reticle_alpha"))
     pupRetTint = Val(CFG_Get$(cfgPowerups, "pup_look_reticle_tint"))
     If pupBobAmp < 0 Or pupBobFrames <= 0 Or pupPulseFrames <= 0 Or pupSpinFrames <= 0 Then pupLoadErr = "config/powerups.ini needs pup_look_bob_amp 0 or more and the bob, pulse and spin frames above 0" : Exit Function
     If pupFrameScale <= 0 Or pupFrameMin < 1 Or pupFrameSwell < 0 Or pupFrameSwell >= 1 Or pupFramePx < 1 Or pupFramePx > 8 Then pupLoadErr = "config/powerups.ini pup_look_frame_*: scale above 0, min 1 or more, swell 0..1, px 1..8" : Exit Function
     If pupFadeNear < 0 Or pupGlowScale < 0 Or pupGlowAlpha < 0 Or pupGlowAlpha > 255 Then pupLoadErr = "config/powerups.ini pup_look_fade_near and pup_look_glow_scale 0 or more, pup_look_glow_alpha 0..255" : Exit Function
     If pupRetAlpha < 0 Or pupRetAlpha > 1 Or pupRetTint < 0 Or pupRetTint > 1 Then pupLoadErr = "config/powerups.ini pup_look_reticle_alpha and pup_look_reticle_tint: each 0..1" : Exit Function
+    If pupGlowLayers < 1 Or pupGlowLayers > 16 Then pupLoadErr = "config/powerups.ini pup_look_glow_layers: 1..16" : Exit Function
+    If pupFrameALo < 0 Or pupFrameAHi > 255 Or pupFrameALo > pupFrameAHi Then pupLoadErr = "config/powerups.ini pup_look_frame_alpha_lo and _hi: 0..255, lo not above hi" : Exit Function
     PUP_Load% = -1
 End Function
 
@@ -263,4 +271,19 @@ End Function
 ' power-up turns out of step with the others.
 Function PUP_FrameAng! (pufaT As Single, pufaSlot As Integer)
     PUP_FrameAng! = pufaT * 6.2831853 / (pupSpinFrames * PUP_TT_FRAME) + pufaSlot * 1.7
+End Function
+
+' The frame's alpha: pup_look_frame_alpha_lo at the pulse's trough, _hi at its peak, times the fade.
+Function PUP_FrameAlpha% (pufaP As Single, pufaFade As Single)
+    PUP_FrameAlpha% = Int((pupFrameALo + (pupFrameAHi - pupFrameALo) * pufaP) * pufaFade)
+End Function
+
+' The glow is pup_look_glow_layers nested discs, each smaller than the last, so it is pugA (0..1)
+' at the middle and one faint layer at the rim. This is each disc's alpha (0..255).
+Function PUP_GlowLayerA% (pugA As Single)
+    Dim pugAl As Single
+    pugAl = pugA
+    If pugAl < 0 Then pugAl = 0
+    If pugAl > 0.99 Then pugAl = 0.99
+    PUP_GlowLayerA% = Int(255 * (1 - (1 - pugAl) ^ (1 / pupGlowLayers)) + 0.5)
 End Function
