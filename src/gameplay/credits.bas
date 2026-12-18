@@ -8,6 +8,8 @@
 '   CR_CashOut                     end of a run (win or death): add the bonus to score once,
 '                                  zero the credits, log credit_bonus; later calls do nothing
 '   CR_CashOutWin                  the same, then show the tally on the title (HUD_RunTally)
+'   CR_ShipBonusWin                a win only (#494): each ship left (shipLives) adds crShipRate to
+'                                  score once, logs ship_bonus and extends the tally; later calls do nothing
 '   CR_ResetRun                    new run (GAME_ResetState): the cash-out may happen again
 '   ok = CR_ParseArg%(s$, n)       --credits <n> validation
 ' No rendering here (HUD_RunTally and the game-over screen show crBonusPts).
@@ -19,6 +21,12 @@ Dim Shared crBonusRate As Double : crBonusRate = 1   ' score points per leftover
 Dim Shared crBonusDone As Integer : crBonusDone = -1   ' -1 = cashed out, or no run started yet (boot reaches the title too)
 Dim Shared crBonusCredits As Long, crBonusPts As Long
 Dim Shared crTallyTimer As Integer                  ' frames the win tally stays on the title
+Dim Shared crTallyLen As Integer                    ' crTallyTimer when the tally started (HUD_RunTally counts up from it)
+Dim Shared crShipRate As Long : crShipRate = 2000   ' score points per ship left on a win (ship_bonus)
+Dim Shared crShipDone As Integer : crShipDone = -1
+Dim Shared crShipCount As Integer, crShipPts As Long
+Const CR_TALLY_FRAMES = 300   ' the tally with one bonus line counting up
+Const CR_TALLY_STEP = 60      ' frames each bonus line counts up for
 
 Sub CR_Add (crN As Long)
     credits = credits + crN
@@ -48,11 +56,28 @@ End Sub
 Sub CR_CashOutWin
     If crBonusDone Then Exit Sub
     CR_CashOut
-    If crBonusCredits > 0 Then crTallyTimer = 300
+    If crBonusCredits > 0 Then crTallyTimer = CR_TALLY_FRAMES : crTallyLen = crTallyTimer
+End Sub
+
+' Win path only, after CR_CashOutWin (#494): every ship left, the one flying included, is worth
+' crShipRate points. Its tally line counts up after the credits line, or alone if no credits.
+Sub CR_ShipBonusWin
+    If crShipDone Then Exit Sub
+    crShipDone = -1
+    crShipCount = shipLives
+    If crShipCount < 0 Then crShipCount = 0
+    crShipPts = crShipCount * crShipRate
+    score = score + crShipPts
+    TELEM_ShipBonus crShipCount, crShipRate, crShipPts
+    If crShipPts > 0 Then
+        If crTallyTimer > 0 Then crTallyTimer = crTallyTimer + CR_TALLY_STEP Else crTallyTimer = CR_TALLY_FRAMES
+        crTallyLen = crTallyTimer
+    End If
 End Sub
 
 Sub CR_ResetRun
-    crBonusDone = 0 : crBonusCredits = 0 : crBonusPts = 0 : crTallyTimer = 0
+    crBonusDone = 0 : crBonusCredits = 0 : crBonusPts = 0 : crTallyTimer = 0 : crTallyLen = 0
+    crShipDone = 0 : crShipCount = 0 : crShipPts = 0
 End Sub
 
 ' --credits <n>: a whole number 0..999999999. 0 (and crpN untouched) if it isn't one.
