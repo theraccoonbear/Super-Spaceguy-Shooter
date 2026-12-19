@@ -9,7 +9,8 @@
 Sub GAME_ResetState
     Dim grI As Integer
 
-    tutorialRun = 0
+    tutorialRun = 0 : slgLeadF = 0 : slgFromLead = 0 : slgStartReq = 0 : slgExitT = 0
+    SND_SlgStop
     DLV_Begin
     GAME_LoadTuning
     UPG_Reset
@@ -33,7 +34,7 @@ Sub GAME_ResetState
     camF.orbitMode = 0
     playerVY = 0 : playerVZ = 0
     boss.active = 0 : boss.hp = 0 : boss.warnTimer = 0 : boss.moveTimer = 0 : boss.state = 0
-    planetTimer = 0 : planetSeq = 0 : planetTick = 0 : planetR = 3.0 : planetDefDone = 0 : planetCurrent = PLANET_COUNT : planetNameIdx = PLANET_COUNT
+    planetTimer = 0 : planetSeq = 0 : planetTick = 0 : planetR = 3.0 : planetDefDone = 0 : planetCurrent = PLANET_COUNT : planetNameIdx = PLANET_COUNT : stageBgBody = SEQ_BG_PLANET
     cinematicCamX = 0 : shipCinVX = 0 : cinematicFade = 0
     player.px = 0 : player.py = 0 : player.pz = 0
     player.rx = 0 : player.ry = 0 : player.rz = 0
@@ -61,6 +62,8 @@ Sub GAME_LoadTuning
     If PUP_Load% = 0 Then GAME_Usage pupLoadErr
     If WVT_Load% = 0 Then GAME_Usage wvtLoadErr
     If BHP_Load% = 0 Then GAME_Usage bhpLoadErr
+    If SLG_Load% = 0 Then GAME_Usage slgLoadErr
+    PGN_GiantSetup slgGiantSeed, slgGiantBands, slgGiantC1, slgGiantC2, slgGiantC3
 End Sub
 
 Sub GAME_NewGame
@@ -186,7 +189,8 @@ Sub GAME_Usage(guErr As String)
     CLI_Emit guFH, "  --backdrop-dev         Matte paintings: show the painting coordinates under the mouse, and R re-reads assets/backdrops.txt from disk (see docs/backdrops.md)"
     CLI_Emit guFH, "  --explosion-dev        Explosions in play: Z picks a definition, X detonates it ahead of the ship, C re-reads assets/explosions.txt from disk, V stress test (see docs/explosions.md)"
     CLI_Emit guFH, "  --thruster-dev         Engine sound in play: [ ] pick a row, , . nudge it (readout on screen), V A/B candidate and saved, F1 key to the knobs, \ re-reads and / saves assets/config/thruster.ini (see docs/cli.md)"
-    CLI_Emit guFH, "  --pup-dev              Power-ups in play: P puts one of the selected kind in the ship's path, Y picks the next kind (and plays its sound), K A/B the pickup sound, new chime or old UI chime (see docs/cli.md)"
+    CLI_Emit guFH, "  --slingshot-dev        Moon slingshot sound A/B (with --scene slingshot): K switches between the new sound (wind, roar, release crack) and the old (the whooshes alone), a label shows which; L sets the loops to one short of the next 1UP; D hides and shows the waypoint giant behind the moon (see docs/cli.md)"
+    CLI_Emit guFH, "  --pup-dev              Power-ups in play: P puts one of the selected kind in the ship's path, Y picks the next kind, the 1UP included (and plays its sound), K A/B the pickup sound, new chime or old UI chime (see docs/cli.md)"
     CLI_Emit guFH, "  --enemy-dev            Enemy attacks in play: T picks an enemy type, F a value, - and = nudge it, L re-reads assets/config/enemies.ini from disk (see docs/cli.md)"
     CLI_Emit guFH, "  --speech-dev           Voice A/B: I G B H M O toggle each clarity feature, [ all of them, U says the test line, J cycles the narration preset, ; ' pick an intonation knob, , . nudge it, / re-reads assets/config/speech.ini (see docs/cli.md)"
     CLI_Emit guFH, "  --narrator-dev         Crawls alternate the speaking narrator face paragraph by paragraph (narrator, pilot, ...), to see a speaker switch (see docs/narrator.md)"
@@ -196,7 +200,7 @@ Sub GAME_Usage(guErr As String)
     CLI_Emit guFH, "  --ships N              Start every run with N ships (testing)"
     CLI_Emit guFH, "  --shields N            Start every run with N shield points (testing)"
     CLI_Emit guFH, "  --fuel N               Start every run with N fuel (testing: a stranded dock)"
-    CLI_Emit guFH, "  --pup K,K,K            Place power-ups (shield, fuel, points) when play starts: in your path, beside it, off-screen; --pup gallery puts one of every kind in a row ahead"
+    CLI_Emit guFH, "  --pup K,K,K            Place power-ups (shield, fuel, points, oneup) when play starts: in your path, beside it, off-screen; --pup gallery puts one of every kind in a row ahead"
     CLI_Emit guFH, "  --screenshot-at N,N    Save frames N,... as shot-N.png in the launch folder"
     CLI_Emit guFH, ""
     CLI_Emit guFH, "Scene names:"
@@ -220,7 +224,7 @@ End Sub
 
 ' --pup (dev): on the first frame of play, place the listed kinds -- the first in the ship's
 ' path, the second just beside it, the third far off to the left (off-screen) -- then forget them.
-' --pup gallery puts one of every kind in a row instead (#510).
+' --pup gallery puts one of every kind (PUP_ALL_KINDS, the 1UP included) in a row instead (#510).
 Sub GAME_DevPups
     $IF RELEASEBUILD = 1 THEN
     $ELSE
@@ -235,8 +239,8 @@ Sub GAME_DevPups
         ' one of every kind in a row across the path, 14 ahead, 6 apart and a little above the ship
         ' (points on the right): on screen and at full strength for the first ~100 frames, before any
         ' reticle shows
-        For gdpK = 1 To PUP_KINDS
-            If gdpK <= MAX_POWERUPS Then WAVE_PupPlace gdpK, gdpK, player.px + 14, player.py + 1.5, player.pz + ((PUP_KINDS + 1) / 2 - gdpK) * 6
+        For gdpK = 1 To PUP_ALL_KINDS
+            If gdpK <= MAX_POWERUPS Then WAVE_PupPlace gdpK, gdpK, player.px + 14, player.py + 1.5, player.pz + ((PUP_ALL_KINDS + 1) / 2 - gdpK) * 6
         Next gdpK
         Exit Sub
     End If

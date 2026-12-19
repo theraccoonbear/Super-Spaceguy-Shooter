@@ -45,6 +45,8 @@ This is the story of one pilot who refused to stay quiet too.
 
 ~6A resistance cell on ~2{{planet2}}~6 offers clean paperwork and easy terms. Too easy. The buyers are ~4{{enforcers}}~6, and they are waiting.
 
+~6Their drones watch every direct lane in, and the tanks hold too little fuel to burn straight there anyway. So the route bends wide, past the ice giant ~2{{waypoint2}}~6, and cuts a corner no sane pilot would: a dive around its moon ~2{{moon2}}~6, skimming the surface, flung on toward ~2{{planet2}}~6 by its gravity, to arrive early and unannounced.
+
 ~6There is no slipping away quietly this time.
 
 [BLOCK:stage3]
@@ -135,7 +137,7 @@ The world behind every ~4{{the_empire}}~6 banner, every imperial seal, every oat
 ~9PODMAN, GITHUB ACTIONS
 
 ~ETHANKS
-~9[NAME]
+~9$teve: THE MOON SLINGSHOT IDEA
 ~9[NAME]
 
 ~6THANKS FOR PLAYING

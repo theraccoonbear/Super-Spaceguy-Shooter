@@ -199,6 +199,11 @@ DT_NewGame 1
 runDifficulty = ""
 TELEM_SessionEnd
 TC_Assert dtScorePosts = 1 And InStr(dtPostBody, "difficulty") = 0 And Right$(dtPostBody, 1) = "}", "8.02  no level: no difficulty field (the server stores the default)"
+DT_NewGame 1
+runDifficulty = "hard" : runEgg = -1
+TELEM_SessionEnd
+TC_Assert dtScorePosts = 1 And Right$(dtPostBody, 23) = ",difficulty:hard,egg:1}", "8.03  an easter-egg run is posted with egg:1 (#378; the server keeps it off the leaderboard)"
+runEgg = 0
 Print ""
 
 Function DT_Count& (dtcHay As String, dtcNeedle As String)
@@ -383,16 +388,23 @@ DT_Shape "stage_clear", "stage_clear"
 TELEM_ShipBurned 2, 10.6, 62.2, 147, 2
 DT_Shape "ship_burned", "ship_burned"
 TC_Assert InStr(DT_Data$("ship_burned"), "chapter=2|fuel=10|need=") = 1 And InStr(DT_Data$("ship_burned"), "|credits=147|ships_left=2") > 0, "14.09  ship_burned carries the burned ship's fuel and the ships left (" + DT_Data$("ship_burned") + ")"
+TELEM_RunFlag "wormhole_1up", 5
+DT_Shape "run_flag", "run_flag"
+TC_Assert InStr(DT_Data$("run_flag"), "reason=wormhole_1up|loops=5|score=") = 1, "14.10  run_flag says why and on which wormhole loop (#378: " + DT_Data$("run_flag") + ")"
 TELEM_PlayerDeath
 DT_Shape "player_death", "player_death"
 telemExitReason = "death"
 TELEM_SessionEnd
 DT_Shape "session_start", "session_start"
 DT_Shape "session_end/death", "session_end"
+TC_Assert Right$(DT_Data$("session_end"), 6) = "|egg=0", "14.11  session_end of an ordinary run ends egg=0"
 DT_Telem
+runEgg = -1
 telemExitReason = "quit"
 TELEM_SessionEnd
 DT_Shape "session_end/quit", "session_end"
+TC_Assert Right$(DT_Data$("session_end"), 6) = "|egg=1", "14.12  session_end of an easter-egg run ends egg=1 (#378)"
+runEgg = 0
 TC_Assert InStr(DT_AllRows$, "|flags=|tv=2") > 0, "14.08  session_start carries the schema version tv=2"
 Print ""
 

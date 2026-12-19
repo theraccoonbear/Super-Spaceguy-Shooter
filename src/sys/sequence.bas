@@ -11,7 +11,7 @@
 '     voice=0: scrolls at the normal crawl speed and is never narrated, whatever the narration setting
 '   EMPEROR mus=<cue>
 '   TITLE  mus=<cue>
-'   PLAY   type=combat|boss|asteroid  mus=<cue>  [trigger=<n>]
+'   PLAY   type=combat|boss|asteroid|slingshot  mus=<cue>  [trigger=<n>]
 '     trigger: enemy kills that end the combat phase (nerf: * NERF_FACTOR, at least 1)
 '   ARRIVE mus=<cue>
 '   DOCK   [mus=<cue>]   upgrade dock (src/state/dock.bas); none after the last stage
@@ -81,7 +81,7 @@ Dim Shared seqJumpCrawl$   ' set by SEQ_JumpToScene when --scene names a code-st
 ' SEQ_SceneList$ can only list these, so --help and the parser cannot drift apart.
 ' consent and username are started by sss.bas itself, not by the sequence.
 Const SEQ_TUTORIAL_LABEL = "tutorial"   ' the secret block GAME_StartTutorial enters
-Const SEQ_SCENE_TYPES =" crawl playing boss dock title emperor consent username tutorial "
+Const SEQ_SCENE_TYPES =" crawl playing slingshot boss dock title emperor consent username tutorial "
 
 ' The scene type of a --scene name: trailing digits stripped, lowercased; "crawl:" for crawl:<key>.
 Function SEQ_SceneType$(sstSpec As String)
@@ -212,11 +212,11 @@ End Function
 
 ' The leg after the current task (the dock): its PLAY tasks up to the next ARRIVE, as the
 ' combat kill triggers summed, the boss fights' secs= summed (#90), the boss fights with no
-' secs= (economy.ini fuel_boss_secs each) and asteroid fields (SUP_LegNeed!'s fuel need).
-' All zero when no leg follows.
-Sub SEQ_NextLeg(seqnKills As Long, seqnBossSecs As Single, seqnBoss As Integer, seqnAst As Integer)
+' secs= (economy.ini fuel_boss_secs each), asteroid fields and moon slingshots (#356; economy.ini
+' fuel_slingshot_secs each) (SUP_LegNeed!'s fuel need). All zero when no leg follows.
+Sub SEQ_NextLeg(seqnKills As Long, seqnBossSecs As Single, seqnBoss As Integer, seqnAst As Integer, seqnSlg As Integer)
     Dim seqnI As Integer, seqnStep As Integer, seqnType As String, seqnSecs As String
-    seqnKills = 0 : seqnBossSecs = 0 : seqnBoss = 0 : seqnAst = 0
+    seqnKills = 0 : seqnBossSecs = 0 : seqnBoss = 0 : seqnAst = 0 : seqnSlg = 0
     seqnI = seqIdx
     For seqnStep = 1 To SEQ_MAX
         seqnI = SEQ_NextIdx%(seqnI)
@@ -230,10 +230,53 @@ Sub SEQ_NextLeg(seqnKills As Long, seqnBossSecs As Single, seqnBoss As Integer, 
                     seqnSecs = SEQ_GetKV$(seqSval$(seqnI), "secs")
                     If Len(seqnSecs) > 0 Then seqnBossSecs = seqnBossSecs + Val(seqnSecs) Else seqnBoss = seqnBoss + 1
                 Case "asteroid" : seqnAst = seqnAst + 1
+                Case "slingshot" : seqnSlg = seqnSlg + 1
             End Select
         End If
     Next seqnStep
 End Sub
+
+' The type= of the PLAY before (seqbpDir = -1) or after (+1) task seqbpAt in its own block, "" if none.
+Function SEQ_BlockPlay$ (seqbpAt As Integer, seqbpDir As Integer)
+    Dim seqbpI As Integer
+    SEQ_BlockPlay$ = ""
+    If seqbpAt < 0 Or seqbpAt >= seqCount Then Exit Function
+    seqbpI = seqbpAt + seqbpDir
+    Do While seqbpI >= 0 And seqbpI < seqCount
+        If seqLabel$(seqbpI) <> seqLabel$(seqbpAt) Then Exit Function
+        If seqKind(seqbpI) = SEQ_PLAY Then SEQ_BlockPlay$ = LCase$(SEQ_GetKV$(seqSval$(seqbpI), "type")) : Exit Function
+        seqbpI = seqbpI + seqbpDir
+    Loop
+End Function
+
+' -1 when PLAY task seqclAt counts the level (levelNum + 1): only its block's first PLAY does, so a
+' level of several PLAYs (level 2: combat, the moon slingshot, combat) counts once. A boss never counts.
+Function SEQ_CountsLevel% (seqclAt As Integer)
+    SEQ_CountsLevel% = 0
+    If seqclAt < 0 Or seqclAt >= seqCount Then Exit Function
+    If seqKind(seqclAt) <> SEQ_PLAY Then Exit Function
+    If LCase$(SEQ_GetKV$(seqSval$(seqclAt), "type")) = "boss" Then Exit Function
+    SEQ_CountsLevel% = (SEQ_BlockPlay$(seqclAt, -1) = "")
+End Function
+
+' N for a task in block "levelN", else 0.
+Function SEQ_LevelOf% (seqloAt As Integer)
+    SEQ_LevelOf% = 0
+    If seqloAt < 0 Or seqloAt >= seqCount Then Exit Function
+    If Left$(seqLabel$(seqloAt), 5) = "level" Then SEQ_LevelOf% = Val(Mid$(seqLabel$(seqloAt), 6))
+End Function
+
+' A combat PLAY's kill target: trigger= (10 when missing), x NERF_FACTOR under --nerf (at least 1).
+Function SEQ_KillTarget& (seqktAt As Integer)
+    Dim seqktT As Long
+    seqktT = Val(SEQ_GetKV$(seqSval$(seqktAt), "trigger"))
+    If seqktT = 0 Then seqktT = 10
+    If settingNerf Then
+        seqktT = CLng(seqktT * NERF_FACTOR)
+        If seqktT < 1 Then seqktT = 1
+    End If
+    SEQ_KillTarget& = seqktT
+End Function
 
 ' A combat stage ends on enemy kills, not score (#312): power-ups and bonuses only add points.
 ' stageKills counts ships shot down or caught in a Nova; asteroids and the boss's spores don't count.
@@ -241,7 +284,8 @@ Function SEQ_StageCleared%
     SEQ_StageCleared% = (stageKills >= stageKillTarget)
 End Function
 
-' 0..1 share of the combat stage's kill target reached (the approaching planet's size).
+' 0..1 share of this combat stage's kill target reached: the size of the body ahead, which grows over
+' each combat on its own (#356: level 2's waypoint giant over its first combat, Velunis over its second).
 Function SEQ_StageProgress!
     Dim seqpP As Single
     If stageKillTarget <= 0 Then SEQ_StageProgress! = 1.0 : Exit Function
@@ -249,6 +293,16 @@ Function SEQ_StageProgress!
     If seqpP < 0.0 Then seqpP = 0.0
     If seqpP > 1.0 Then seqpP = 1.0
     SEQ_StageProgress! = seqpP
+End Function
+
+' The body a combat PLAY's bg= names: SEQ_BG_PLANET when empty or "planet", SEQ_BG_WAYPOINT for
+' "waypoint", -1 for anything else (the loader rejects it).
+Function SEQ_BgBodyOf% (seqbbV As String)
+    Select Case LCase$(seqbbV)
+        Case "", "planet" : SEQ_BgBodyOf% = SEQ_BG_PLANET
+        Case "waypoint" : SEQ_BgBodyOf% = SEQ_BG_WAYPOINT
+        Case Else : SEQ_BgBodyOf% = -1
+    End Select
 End Function
 
 Sub SEQ_LoadFail(seqlfMsg As String)
@@ -282,9 +336,10 @@ End Sub
 
 ' The roster= of the closest combat PLAY before task seqprAt (not a scripted one), "" if none.
 Function SEQ_PrevRoster$(seqprAt As Integer)
-    Dim seqprI As Integer
+    Dim seqprI As Integer, seqprFrom As Integer
     SEQ_PrevRoster$ = ""
-    For seqprI = seqprAt - 1 To 0 Step -1
+    seqprFrom = seqprAt - 1
+    For seqprI = seqprFrom To 0 Step -1
         If seqKind(seqprI) = SEQ_PLAY Then
             If LCase$(SEQ_GetKV$(seqSval$(seqprI), "type")) = "combat" And Len(SEQ_GetKV$(seqSval$(seqprI), "script")) = 0 Then
                 SEQ_PrevRoster$ = SEQ_GetKV$(seqSval$(seqprI), "roster")
@@ -395,7 +450,9 @@ Sub SEQ_Load(seqlData As String)
                 Case "CRAWL"            : SEQ_Add SEQ_CRAWL,   seqlSval
                 Case "CARD", "EMPEROR"  : SEQ_Add SEQ_EMPEROR,  seqlSval
                 Case "TITLE"            : SEQ_Add SEQ_TITLE,    seqlSval
-                Case "PLAY"             : SEQ_Add SEQ_PLAY,     seqlSval
+                Case "PLAY"
+                    SEQ_Add SEQ_PLAY, seqlSval
+                    If SEQ_BgBodyOf%(SEQ_GetKV$(seqlSval, "bg")) < 0 Then SEQ_LoadFail "PLAY: unknown bg='" + SEQ_GetKV$(seqlSval, "bg") + "' (planet or waypoint)"
                 Case "ARRIVE"           : SEQ_Add SEQ_ARRIVE,   seqlSval
                 Case "DOCK"             : SEQ_Add SEQ_DOCK,     seqlSval
                 Case "NEXT"             : SEQ_SetNext seqlSval
@@ -433,6 +490,8 @@ End Function
 '   crawlN   -> CRAWL task in label "levelN"  (N >= 1)
 '   playingN -> first PLAY type=combat in label "levelN"
 '   bossN    -> first PLAY type=boss   in label "levelN"
+'   slingshot  -> the first PLAY type=slingshot in any "levelN" block (#356); slingshotN -> the
+'               first PLAY type=slingshot in label "levelN"
 '   title    -> first SEQ_TITLE entry
 '   emperor  -> first SEQ_EMPEROR entry
 ' Returns target sequence index, or -1 on error (seqLastError set).
@@ -503,6 +562,11 @@ Function SEQ_JumpToScene%(seqjSpec As String)
             seqjTaskKind    = SEQ_PLAY
             seqjPlaySub     = "playing"   ' matches combat or asteroid (not boss)
             seqjTargetLabel = "level" + LTrim$(Str$(seqjNum))
+        Case "slingshot"
+            seqjTaskKind    = SEQ_PLAY
+            seqjPlaySub     = "slingshot"
+            seqjTargetLabel = "level" + LTrim$(Str$(seqjNum))
+            If seqjHasNum = 0 Then seqjTargetLabel = ""   ' bare: the first one, in whichever level
         Case "boss"
             seqjTaskKind    = SEQ_PLAY
             seqjPlaySub     = "boss"
@@ -577,6 +641,7 @@ Function SEQ_SceneList$()
     Dim seqpCNums(0 To SEQ_MAX - 1) As Integer, seqpCCnt As Integer
     Dim seqpPNums(0 To SEQ_MAX - 1) As Integer, seqpPCnt As Integer
     Dim seqpBNums(0 To SEQ_MAX - 1) As Integer, seqpBCnt As Integer
+    Dim seqpSNums(0 To SEQ_MAX - 1) As Integer, seqpSCnt As Integer
     Dim seqpDNums(0 To SEQ_MAX - 1) As Integer, seqpDCnt As Integer
     Dim seqpHasTitle As Integer, seqpHasEmp As Integer
     Dim seqpJ As Integer, seqpTypes As String, seqpType As String
@@ -603,6 +668,8 @@ Function SEQ_SceneList$()
                             seqpPNums(seqpPCnt) = seqpN : seqpPCnt = seqpPCnt + 1
                         Case "boss"
                             seqpBNums(seqpBCnt) = seqpN : seqpBCnt = seqpBCnt + 1
+                        Case "slingshot"
+                            seqpSNums(seqpSCnt) = seqpN : seqpSCnt = seqpSCnt + 1
                     End Select
             End Select
         End If
@@ -619,6 +686,9 @@ Function SEQ_SceneList$()
                 If seqpCCnt > 0 Then seqpLine = seqpType + SEQ_FmtNums$(seqpCNums(), seqpCCnt, -1)
             Case "playing"
                 If seqpPCnt > 0 Then seqpLine = seqpType + SEQ_FmtNums$(seqpPNums(), seqpPCnt, -1)
+            Case "slingshot"
+                ' bare slingshot (the first in the flow), then each levelN that has one
+                If seqpSCnt > 0 Then seqpLine = seqpType + Chr$(10) + "  " + seqpType + SEQ_FmtNums$(seqpSNums(), seqpSCnt, 0)
             Case "boss"
                 If seqpBCnt > 0 Then seqpLine = seqpType + SEQ_FmtNums$(seqpBNums(), seqpBCnt, -1)
             Case "dock"
@@ -662,7 +732,7 @@ Sub SEQ_EndRunWin()
     seqRunActive = 0
     CR_CashOutWin   ' leftover credits -> score first, so high score and leaderboard include them
     CR_ShipBonusWin ' and the ships left (#494)
-    If score > highScore Then highScore = score : SETTINGS_Save
+    SEQ_SaveHighScore
     telemExitReason = "win"
     TELEM_SessionEnd
 End Sub
@@ -688,7 +758,7 @@ End Sub
 
 ' Advance to the next sequence step and execute it.
 Sub SEQ_Advance()
-    Dim seqaType As String, seqaMus As String, seqaTrig As Integer
+    Dim seqaType As String, seqaMus As String, seqaSlg As Integer
     If seqJumpTo = seqIdx + 1 Then seqIdx = seqJumpTo Else seqIdx = SEQ_NextIdx%(seqIdx)
     seqJumpTo = -1
     If seqIdx < 0 Then seqIdx = seqCount
@@ -717,32 +787,29 @@ Sub SEQ_Advance()
             seqaMus  = SEQ_GetKV$(seqSval$(seqIdx), "mus")
             Select Case seqaType
                 Case "combat"
-                    levelNum  = levelNum + 1
+                    seqaSlg = (SEQ_BlockPlay$(seqIdx, -1) = "slingshot")   ' a moon slingshot just handed over to this combat (#356)
+                    If SEQ_CountsLevel%(seqIdx) Then levelNum = levelNum + 1
+                    slgLeadF = 0 : slgFromLead = 0
                     levelType = LEVEL_COMBAT
                     bltActive = 0
-                    seqaTrig  = Val(SEQ_GetKV$(seqSval$(seqIdx), "trigger"))
-                    If seqaTrig = 0 Then seqaTrig = 10
                     stageKills      = 0
                     spawnTimer      = 0
                     waveStageN      = 0
                     seqRoster       = SEQ_GetKV$(seqSval$(seqIdx), "roster")
                     seqPrevRoster   = SEQ_PrevRoster$(seqIdx)
                     planetTimer     = 0   ' an unfinished arrival must not draw last chapter's planet here (#168)
+                    stageKillTarget = SEQ_KillTarget&(seqIdx)
+                    stageBgBody     = SEQ_BgBodyOf%(SEQ_GetKV$(seqSval$(seqIdx), "bg"))
                     planetBgR       = 3.0
                     planetBgAlpha   = 245.0
-                    If settingNerf Then
-                        stageKillTarget = CLng(seqaTrig * NERF_FACTOR)
-                        If stageKillTarget < 1 Then stageKillTarget = 1
-                    Else
-                        stageKillTarget = seqaTrig
-                    End If
                     If diffTime < (levelNum - 1) * (DIFF_RAMP_DURATION / DIFF_STAGE_COUNT) Then
                         diffTime = (levelNum - 1) * (DIFF_RAMP_DURATION / DIFF_STAGE_COUNT)
                     End If
                     diffScale = diffTime / DIFF_RAMP_DURATION
                     If diffScale > 1.0 Then diffScale = 1.0
                     MUS_SetCue seqaMus
-                    StarfieldReset player.px - CAM_OFFSET_X, CAM_OFFSET_Y, 0
+                    ' after a slingshot the stars have already eased back from its streaks: no reset
+                    If seqaSlg = 0 Then StarfieldReset player.px - CAM_OFFSET_X, CAM_OFFSET_Y, 0
                     gameState = GS_PLAYING
                 Case "boss"
                     ' stageKillTarget set to max so combat trigger won't re-fire during boss
@@ -758,8 +825,27 @@ Sub SEQ_Advance()
                     bossCfgHp   = Val(SEQ_GetKV$(seqSval$(seqIdx), "hp"))     ' 0 = bosses.ini boss_hp_default
                     bossModel   = SEQ_GetKV$(seqSval$(seqIdx), "model")      ' bastion (none), hydra or orbiter
                     SEQ_SplitCSV UCase$(SEQ_GetKV$(seqSval$(seqIdx), "attack")), bossAttackList$(), bossAttackCnt
+                Case "slingshot"
+                    ' the moon slingshot (#356): mid-level in level 2, so it counts the level only as a block's first PLAY
+                    If SEQ_CountsLevel%(seqIdx) Then levelNum = levelNum + 1
+                    slgFromLead    = (slgLeadF > 0)   ' entered from the approach beat: the stars carry on
+                    slgLeadF       = 0
+                    levelType      = LEVEL_SLINGSHOT
+                    stageKillTarget = 2147483647
+                    planetTimer    = 0
+                    ' from the beat, the body ahead is left as it was: the slingshot draws the waypoint giant from there
+                    If slgFromLead = 0 Then planetBgR = 3.0 : planetBgAlpha = 245.0
+                    slgStartReq    = -1
+                    If diffTime < (levelNum - 1) * (DIFF_RAMP_DURATION / DIFF_STAGE_COUNT) Then
+                        diffTime = (levelNum - 1) * (DIFF_RAMP_DURATION / DIFF_STAGE_COUNT)
+                    End If
+                    diffScale = diffTime / DIFF_RAMP_DURATION
+                    If diffScale > 1.0 Then diffScale = 1.0
+                    MUS_SetCue seqaMus
+                    If slgFromLead = 0 Then StarfieldReset player.px - CAM_OFFSET_X, CAM_OFFSET_Y, 0
+                    gameState = GS_PLAYING
                 Case "asteroid"
-                    levelNum       = levelNum + 1
+                    If SEQ_CountsLevel%(seqIdx) Then levelNum = levelNum + 1
                     DBG_Print "[SEQ] PLAY asteroid fired: levelNum=" + Str$(levelNum) + " seqIdx=" + Str$(seqIdx)
                     levelType      = LEVEL_ASTEROID
                     stageKillTarget = 2147483647
@@ -802,4 +888,11 @@ Sub SEQ_Advance()
             seqaMus = SEQ_GetKV$(seqSval$(seqIdx), "mus")
             If Len(seqaMus) > 0 Then MUS_SetCue seqaMus
     End Select
+End Sub
+
+' The end of a run (a win, a death, stranded): a new local high score is saved, except in the
+' tutorial and in an easter-egg run (runEgg, #378: a 1UP was collected).
+Sub SEQ_SaveHighScore
+    If tutorialRun Or runEgg Then Exit Sub
+    If score > highScore Then highScore = score : SETTINGS_Save
 End Sub

@@ -1,0 +1,26 @@
+# The moon slingshot (#356, --scene slingshot: level 2's, mid-level), under --nerf so it flies
+# itself in 300 frames (the same world, fast-forwarded): the approach with the gates bending gently
+# toward the small moon (130), the rounding with the camera lifted and rolled, the gates curving
+# around the moon's limb and disappearing over it, the limb a horizon to the side (160, 190), the limb
+# pressing close at the end of the rounding (230, 250). Atmospheric heating while skimming the limb: a
+# faint glow building (215, 230), the plasma glow, bow shock and sparks at the closest pass (250, 252),
+# cut at the SLINGSHOT! release (265). The wormhole's tendrils curl in from the far edge throughout
+# (30, 60, 130). With slg_roll_scenery_only the stars and their streaks roll while the play layer and
+# the moon stay level (160, 190, 230). One gate slot in three (slg_ring_stride) carries a muted gate, the
+# guide dots running on through the empty slots (105, 130, 190); no ghosts (slg_ghosts=0).
+# The launch, one envelope from slg_boost_start (frame 216): the FOV kick, streaks and redshift
+# building through the end of the rounding and the release (230, 250, 265, 285), at their peak on the
+# success frame as the ship comes out (299: the longest streaks, the reddest stars and wash); the
+# starfield gone plaid from there (300: snapping in, 308 and 315: full, the ship over it), dissolved
+# back into the streaks (328), then the streaks and the red receding with the HUD gone (340), the card
+# coming in over them (350), nearly the normal starfield (400).
+# The exit (SLGS_EXIT for 210 frames from the success): the card held over the normal starfield with
+# the ship back at the centre (400), the card fading out (480), level 2's second combat's first frame, the same view
+# with no crosshair yet and the planet ahead fading in where the first combat left it (509), the crosshair fading in (530) and full, the first wave still held off by
+# the grace (560). The moon's limb stays close through the release (slg_limb_exit), and in the exit
+# it swings down and away, shrinking and fading (328, 340, 350), gone by 400.
+#! group: gameplay
+#! seed: 1
+#! args: --god --nerf --no-telem --scene slingshot
+#! shots: 30,60,105,130,160,190,215,230,250,252,265,285,299,300,308,315,328,340,350,400,480,509,530,560
+0 300 FIRE

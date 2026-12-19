@@ -24,6 +24,7 @@ Sub DBG_Print (dktDbg As String) : End Sub
 Sub TELEM_UpgradeBought (dtuItem As String, dtuLevel As Integer, dtuPrice As Long) : End Sub
 Sub TELEM_CreditBonus (dtcC As Long, dtcR As Double, dtcP As Long) : End Sub
 Sub TELEM_ShipBonus (tsbS As Integer, tsbR As Long, tsbP As Long) : End Sub
+Sub TELEM_RunFlag (trfR As String, trfL As Integer) : End Sub
 Sub TELEM_FuelBought (dtfA As Integer, dtfP As Long, dtfU As Single, dtfM As Single, dtfC As Integer) : End Sub
 Sub TELEM_ShieldBought (dtsbA As Integer, dtsbP As Long, dtsbC As Integer) : End Sub
 ' player.bas (PLAYER_NewShip, the burn's fresh ship, #497) and its collaborators
@@ -42,8 +43,8 @@ Sub XP_Spawn (dtxI As Integer, dtxX As Single, dtxY As Single, dtxZ As Single, d
 ' dtLegBoss is 1). At the dock after chapter 2: 10 kills x 4.1 s x 1.32 x 1.15 = 62.2 fuel; with
 ' the boss (+25 s) 100.2, just over the base tank
 Dim Shared dtLegKills As Long, dtLegBoss As Integer, dtLegBossSecs As Single
-Sub SEQ_NextLeg (dtnK As Long, dtnBS As Single, dtnB As Integer, dtnA As Integer)
-    dtnK = dtLegKills : dtnBS = dtLegBossSecs : dtnB = dtLegBoss : dtnA = 0
+Sub SEQ_NextLeg (dtnK As Long, dtnBS As Single, dtnB As Integer, dtnA As Integer, dtnS As Integer)
+    dtnK = dtLegKills : dtnBS = dtLegBossSecs : dtnB = dtLegBoss : dtnA = 0 : dtnS = 0
 End Sub
 
 '$INCLUDE:'../src/gameplay/difficulty.bas'

@@ -32,6 +32,7 @@ Sub TELEM_CreditBonus (tcbC As Long, tcbR As Double, tcbP As Long)
     utBonusLogs = utBonusLogs + 1
 End Sub
 Sub TELEM_ShipBonus (tsbS As Integer, tsbR As Long, tsbP As Long) : End Sub
+Sub TELEM_RunFlag (trfR As String, trfL As Integer) : End Sub
 Dim Shared utFuelBuys As Integer, utFuelAmt As Integer, utFuelPrice As Long, utFuelUnit As Single, utFuelMult As Single, utFuelCh As Integer
 Sub TELEM_FuelBought (tfbA As Integer, tfbP As Long, tfbU As Single, tfbM As Single, tfbC As Integer)
     utFuelBuys = utFuelBuys + 1 : utFuelAmt = tfbA : utFuelPrice = tfbP : utFuelUnit = tfbU : utFuelMult = tfbM : utFuelCh = tfbC
@@ -41,9 +42,9 @@ Sub TELEM_ShieldBought (tsbA As Integer, tsbP As Long, tsbC As Integer)
     utShieldBuys = utShieldBuys + 1 : utShieldAmt = tsbA : utShieldPrice = tsbP : utShieldCh = tsbC
 End Sub
 ' SEQ_NextLeg (sequence.bas) reports this stub leg
-Dim Shared utLegKills As Long, utLegBossSecs As Single, utLegBoss As Integer, utLegAst As Integer
-Sub SEQ_NextLeg (snlK As Long, snlBS As Single, snlB As Integer, snlA As Integer)
-    snlK = utLegKills : snlBS = utLegBossSecs : snlB = utLegBoss : snlA = utLegAst
+Dim Shared utLegKills As Long, utLegBossSecs As Single, utLegBoss As Integer, utLegAst As Integer, utLegSlg As Integer
+Sub SEQ_NextLeg (snlK As Long, snlBS As Single, snlB As Integer, snlA As Integer, snlS As Integer)
+    snlK = utLegKills : snlBS = utLegBossSecs : snlB = utLegBoss : snlA = utLegAst : snlS = utLegSlg
 End Sub
 
 '$INCLUDE:'../src/gameplay/difficulty.bas'
@@ -337,8 +338,9 @@ UT_Assert supKillSecsCnt = 6 And UT_Near%(supKillSecs(1), 4.4) And UT_Near%(supK
 UT_Assert UT_Near%(supBossSecs, 25) And UT_Near%(supAstSecs, 80), "a boss with no secs= 25 s, the asteroid field 80 s"
 levelNum = 0 : utLegKills = 12 : utLegBoss = 0 : utLegBossSecs = 0 : utLegAst = 0
 UT_Assert UT_Close%(SUP_LegNeed!, 80.15), "chapter 1: 12 kills x 4.4 s = 52.8 s x 1.32 x 1.15 = 80.2"
-levelNum = 1 : utLegKills = 18
-UT_Assert UT_Close%(SUP_LegNeed!, 106.56), "chapter 2: 18 x 3.9 s = 70.2 s -> 106.6, more than the base tank"
+levelNum = 1 : utLegKills = 18 : utLegSlg = 1
+UT_Assert UT_Close%(SUP_LegNeed!, 129.33), "chapter 2: 18 x 3.9 s + the moon slingshot's 15 s = 85.2 s -> 129.3, more than the base tank, within the first upgrade (130)"
+utLegSlg = 0
 levelNum = 2 : utLegKills = 12 : utLegBossSecs = 22
 UT_Assert UT_Close%(SUP_LegNeed!, 108.08), "chapter 3: 12 x 4.1 s + boss 1's secs=22 = 71.2 s -> 108.1"
 levelNum = 3 : utLegKills = 0 : utLegBossSecs = 0 : utLegAst = 1
@@ -347,6 +349,7 @@ levelNum = 4 : utLegKills = 18 : utLegBossSecs = 25 : utLegAst = 0
 UT_Assert UT_Close%(SUP_LegNeed!, 89.87), "chapter 5: 18 x 1.9 s + boss 2's secs=25 = 59.2 s -> 89.9"
 levelNum = 5 : utLegKills = 24 : utLegBossSecs = 32
 UT_Assert UT_Close%(SUP_LegNeed!, 106.87), "chapter 6: 24 x 1.6 s + boss 3's secs=32 = 70.4 s -> 106.9"
+UT_Assert UT_Near%(supSlgSecs, 15), "a moon slingshot (#356) 15 s (fuel_slingshot_secs)"
 levelNum = 2 : utLegKills = 12 : utLegBossSecs = 0 : utLegBoss = 1
 UT_Assert UT_Close%(SUP_LegNeed!, 112.64), "a boss with no secs= uses fuel_boss_secs: 49.2 + 25 s -> 112.6"
 UT_Assert SUP_OverTank% And UT_Near%(SUP_LegReach!, 100), "longer than the base tank: over the tank, the tank can take 100 of it"

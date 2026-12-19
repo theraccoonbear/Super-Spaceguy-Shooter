@@ -345,7 +345,7 @@ stChEdge = -1 : stChRise = -1 : stChKinds = -1
 For sndTK = 0 To SND_BOOM_LEN - 1
     If Abs(sndBoom(sndTK)) > stChBoomPk Then stChBoomPk = Abs(sndBoom(sndTK))
 Next sndTK
-For stChK = 1 To 3
+For stChK = 1 To SND_CHIME_N
     sndTId = SND_UI_CHIME + stChK - 1
     sndTLen = SND_UiLen&(sndTId)
     If sndTLen <> SND_CHIME_LEN Or SND_UiSample!(sndTId, 0) <> 0 Or SND_UiSample!(sndTId, sndTLen - 1) <> 0 Then stChEdge = 0
@@ -364,8 +364,8 @@ For stChK = 1 To 3
     End If
 Next stChK
 ST_Assert stChEdge, "every chime is SND_CHIME_LEN long, its first and last samples exactly 0"
-ST_Assert stChRise, "each kind's notes rise (root, third, fifth, octave)"
-ST_Assert stChKinds, "the three kinds start on different notes"
+ST_Assert stChRise, "each kind's notes rise"
+ST_Assert stChKinds, "the four kinds (points, shield, fuel, 1UP) start on different notes"
 ST_Assert SND_ChimeNote!(0, 0) = SND_ChimeNote!(1, 0) And SND_ChimeNote!(9, 3) = SND_ChimeNote!(1, 3), "an unknown kind plays the points chime"
 ' the zero-crossing rate of the newest note's window climbs as each note enters (kind 1)
 stChSeg = AUD_N&(2400)
@@ -380,10 +380,13 @@ ST_Assert stChZc(3) > stChZc(0), "the chime ends higher than it starts (zero cro
 sndUiCurPos = -1 : sndUiOldPos = -1
 SND_PupChime 3
 ST_Assert sndUiCur = SND_UI_CHIME + 2 And sndUiCurPos = 0, "SND_PupChime 3 plays the fuel chime"
+SND_PupChime 4
+ST_Assert sndUiCur = SND_UI_CHIME + 3 And sndUiCurPos = 0, "SND_PupChime 4 plays the 1UP's extra-ship chime (#378)"
+ST_Assert SND_ChimeNote!(4, 3) / SND_ChimeNote!(4, 0) > SND_ChimeNote!(1, 3) / SND_ChimeNote!(1, 0), "  a wider leap than the other kinds' octave"
 SND_PupChime 7
 ST_Assert sndUiCur = SND_UI_CHIME, "SND_PupChime with an unknown kind plays the points chime"
 ' a retrigger mid-chime at any phase adds no step beyond the chime's own steepest
-For stChK = 1 To 3
+For stChK = 1 To SND_CHIME_N
     sndTId = SND_UI_CHIME + stChK - 1
     sndUiCurPos = -1 : sndUiOldPos = -1 : sndTPrev = 0 : sndTBase = 0
     SND_UiPlay sndTId

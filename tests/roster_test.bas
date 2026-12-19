@@ -1,12 +1,14 @@
 ' roster_test.bas -- per-level enemy introduction (#136)
 '
 ' Drives src/gameplay/roster.bas with the real assets/sequence.txt and assets/config/enemies.ini:
-'   1. the shipped combat levels: every roster parses, each level adds one type, the first level
-'      has no debut and the later ones debut arrow, hline, pincer and vwedge in that order
+'   1. the shipped combat levels (the main flow; secret blocks are not levels): every roster parses,
+'      each level adds one type, the first level has no debut and the later ones debut arrow,
+'      hline, pincer and vwedge in that order
 '   2. ROS_Parse: names, case, an unknown name, an empty list
 '   3. ROS_Enter: a missing or bad roster is every type with no debut; a debut needs both rosters
 '   4. ROS_Pick: only roster types, never the previous one while another is left, debut weighting
-'   5. SEQ_PrevRoster$ skips boss, asteroid and scripted PLAY lines
+'   5. SEQ_PrevRoster$ skips boss, asteroid and scripted PLAY lines; level 2's first combat debuts
+'      arrow, its second (after the moon slingshot, #356) reads the first's roster: no second debut
 '   6. debut_weight: shipped value, bad values refused, dev nudges clamp
 '
 ' Build: tools/dev test (builds and runs every test)
@@ -68,11 +70,12 @@ RO_Assert seqLoadErr = "", "shipped sequence.txt loads"
 roOK = -1 : roPrevMask = 0 : roDebuts = ""
 For roI = 0 To seqCount - 1
     If seqKind(roI) = SEQ_PLAY Then
-        If LCase$(SEQ_GetKV$(seqSval$(roI), "type")) = "combat" And Len(SEQ_GetKV$(seqSval$(roI), "script")) = 0 Then
+        If LCase$(SEQ_GetKV$(seqSval$(roI), "type")) = "combat" And Len(SEQ_GetKV$(seqSval$(roI), "script")) = 0 And seqBlkSecret(seqTaskBlk(roI)) = 0 Then
             roN = roN + 1
             If ROS_Parse%(SEQ_GetKV$(seqSval$(roI), "roster")) <= 0 Then roOK = 0
             ROS_Enter SEQ_GetKV$(seqSval$(roI), "roster"), SEQ_PrevRoster$(roI)
-            If roPrevMask = 0 Then
+            If roPrevMask = 0 Or SEQ_CountsLevel%(roI) = 0 Then
+                ' the first level, or a level's second combat (level 2, after the moon slingshot #356): no debut
                 If rosDebut <> 0 Then roOK = 0
             Else
                 If (rosMask And roPrevMask) <> roPrevMask Or RO_Bits%(rosDebut) <> 1 Then roOK = 0
@@ -82,14 +85,14 @@ For roI = 0 To seqCount - 1
         End If
     End If
 Next roI
-RO_Assert roN = 5, "five combat levels carry a roster"
-RO_Assert roOK, "every roster parses, keeps the earlier types, and adds exactly one (none on the first level)"
+RO_Assert roN = 6, "six combat PLAYs carry a roster (five levels, level 2 split around the moon slingshot)"
+RO_Assert roOK, "every roster parses, keeps the earlier types, and adds exactly one (none on the first level or a level's second combat)"
 RO_Assert roDebuts = "arrow hline pincer vwedge ", "debuts in threat order: " + roDebuts
 RO_Assert rosMask = ROS_ALL, "the last combat level sends every type"
 SEQ_Load _EMBEDDED$("SEQTXT")
 For roI = 0 To seqCount - 1
     If seqKind(roI) = SEQ_PLAY Then
-        If LCase$(SEQ_GetKV$(seqSval$(roI), "type")) = "combat" And Len(SEQ_GetKV$(seqSval$(roI), "script")) = 0 Then
+        If LCase$(SEQ_GetKV$(seqSval$(roI), "type")) = "combat" And Len(SEQ_GetKV$(seqSval$(roI), "script")) = 0 And seqBlkSecret(seqTaskBlk(roI)) = 0 Then
             If roSeen = 0 Then ROS_Enter SEQ_GetKV$(seqSval$(roI), "roster"), "" : roSeen = 1
         End If
     End If
@@ -143,6 +146,13 @@ RO_Assert Abs(RO_Share!(1, 4, 2) - 0.8) < 0.005, "the debut hline carries the we
 SEQ_Load "a:" + Chr$(10) + "    PLAY type=combat roster=solo,vcol" + Chr$(10) + "    PLAY type=boss mus=b" + Chr$(10) + "    PLAY type=asteroid" + Chr$(10) + "    PLAY type=combat script=tutorial" + Chr$(10) + "    PLAY type=combat roster=solo,arrow" + Chr$(10) + "    NEXT end" + Chr$(10)
 RO_Assert SEQ_PrevRoster$(4) = "solo,vcol", "the previous roster skips boss, asteroid and scripted PLAY lines"
 RO_Assert SEQ_PrevRoster$(0) = "", "the first combat PLAY has no previous roster"
+SEQ_Load _EMBEDDED$("SEQTXT")
+roI = seqBlkFirst(SEQ_FindBlock%("level2")) + 1
+ROS_Enter SEQ_GetKV$(seqSval$(roI), "roster"), SEQ_PrevRoster$(roI)
+RO_Assert SEQ_PrevRoster$(roI) = "solo,vcol" And EAT_TypeName$(ROS_FirstDebut%) = "arrow", "level 2's first combat debuts arrow over level 1"
+roI = seqBlkFirst(SEQ_FindBlock%("level2")) + 3
+ROS_Enter SEQ_GetKV$(seqSval$(roI), "roster"), SEQ_PrevRoster$(roI)
+RO_Assert SEQ_PrevRoster$(roI) = "solo,vcol,arrow" And ROS_FirstDebut% = -1, "its second combat, after the slingshot (#356), reads the first's roster past the slingshot: no second debut"
 
 ' 6
 RO_Assert EAT_Load%(_EMBEDDED$("CFGENEMIES")), "shipped enemies.ini loads" + eatLoadErr

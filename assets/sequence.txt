@@ -14,7 +14,10 @@
 ;            tools/bake_speech_dict skips its text. Without it the crawl is narrated when narration is on.
 ; CARD   img=<image-key>  mus=<cue>   (EMPEROR is a backward-compat alias)
 ; TITLE  mus=<cue>
-; PLAY   type=combat|boss|asteroid  mus=<cue>  [trigger=<n>]
+; PLAY   type=combat|boss|asteroid|slingshot  mus=<cue>  [trigger=<n>]
+;   type=slingshot: the moon slingshot (#356), tuned in assets/config/slingshot.ini: a mid-level event between two
+;              combat PLAYs (level:2). The combat before it ends in the approach beat (slg_lead_*) instead of a cut, and
+;              the combat after it starts from the slingshot's exit. Only a block's first PLAY counts the level.
 ;   type=boss: mus=cue1,cue2,cue3       -- comma list, one cue per boss phase (tickable)
 ;              speech=key1,key2,key3  -- comma list of gametext keys (empty entry = no speech)
 ;              seek=N -- boss bullet homing strength per frame (0=straight, 0.05=moderate curve)
@@ -27,6 +30,9 @@
 ;              wave is that type and it is picked debut_weight times as often (enemies.ini; src/gameplay/roster.bas).
 ;              none or a bad name = every type, no debut. The first combat PLAY has no previous roster, so no debut.
 ;   trigger=n: combat: enemy kills that end the stage (nerf: * NERF_FACTOR, at least 1); asteroid: parsecs
+;   bg=planet|waypoint: combat: the body ahead, growing over this combat's kills (each combat starts it small):
+;              planet (the default) = the level's planetN; waypoint = the giant the leg passes, waypointN (an ice giant
+;              drawn by planetgen, tuned by slg_giant_* in assets/config/slingshot.ini; #356)
 ; ARRIVE mus=<cue>
 ; DOCK   [mus=<cue>]   upgrade dock: spend credits between stages (none after the last stage)
 
@@ -49,9 +55,14 @@ level:1
     DOCK mus=dock
     NEXT level:2
 
+; Level 2 (#356): a few waves, the approach beat, the moon slingshot, a few more waves, the arrival.
+; The first combat passes the ice giant (waypoint2 in gamevalues.ini, bg=waypoint), the slingshot rounds its moon, and the second
+; combat closes on the level's planet, each body growing over its own combat's kills.
 level:2
     CRAWL txt=stage2 mus=crawl
-    PLAY type=combat mus=lvl2 trigger=18 roster=solo,vcol,arrow
+    PLAY type=combat mus=lvl2 trigger=8 roster=solo,vcol,arrow bg=waypoint
+    PLAY type=slingshot mus=lvl2
+    PLAY type=combat mus=lvl2 trigger=10 roster=solo,vcol,arrow
     ARRIVE mus=planet
     DOCK mus=dock
     NEXT level:3

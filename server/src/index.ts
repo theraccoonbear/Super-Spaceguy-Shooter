@@ -9,7 +9,7 @@ type Row = Record<string, string | number>;
 type FieldKind = "text" | "count";
 type Schema = Record<
   string,
-  { kind: FieldKind; max?: number; pattern?: RegExp; patternName?: string; default?: string }
+  { kind: FieldKind; max?: number; pattern?: RegExp; patternName?: string; default?: string | number }
 >;
 
 const MAX_BODY_BYTES = 256 * 1024;
@@ -57,6 +57,9 @@ const SCORES: Schema = {
   session: { kind: "text", max: 64 },
   // Optional: game builds from before #102 don't send it.
   difficulty: { kind: "text", max: 16, pattern: DIFFICULTY, patternName: "difficulty", default: DEFAULT_DIFFICULTY },
+  // Optional: 1 for an easter-egg run (#378), stored but kept off the leaderboard. Builds before it
+  // don't send it, and the game sends it only when it is 1.
+  egg: { kind: "count", max: 1, default: 0 },
 };
 
 class HttpError extends Error {
@@ -226,7 +229,8 @@ async function topScores(env: Env, params: URLSearchParams): Promise<Response> {
     }
   }
 
-  const where = difficulty === undefined ? "" : "WHERE difficulty = ? ";
+  // easter-egg runs (#378) are stored, never listed
+  const where = difficulty === undefined ? "WHERE egg = 0 " : "WHERE egg = 0 AND difficulty = ? ";
   const binds = difficulty === undefined ? [limit] : [difficulty, limit];
   const { results } = await env.DB.prepare(
     `SELECT ${columns.join(", ")} FROM scores ${where}ORDER BY score DESC, id ASC LIMIT ?`,

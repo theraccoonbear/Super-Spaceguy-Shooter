@@ -1,0 +1,15 @@
+# Win tally of an easter-egg run (#378): win_tally with --pup oneup, the 1UP placed in the ship's path as play
+# starts and caught (3 ships), so the run is flagged: the MISSION COMPLETE panel, wider, ends with
+# EGG RUN - NO HIGH SCORE under FINAL SCORE. The weave starts 80 frames late, so the ship is still in
+# the 1UP's path when it arrives.
+#! group: gameplay
+#! seed: 1
+#! args: --god --nerf --no-telem --scene boss6 --credits 300 --ships 2 --pup oneup
+#! shots: 60,2035,2100
+@GS_PLAYING +0 * FIRE
+@GS_PLAYING +80 60 every 240 LEFT
+@GS_PLAYING +140 60 every 240 UP
+@GS_PLAYING +200 60 every 240 RIGHT
+@GS_PLAYING +260 60 every 240 DOWN
+@GS_CRAWL#1 +60 FIRE ENTER
+@GS_CRAWL#1 +130 FIRE ENTER

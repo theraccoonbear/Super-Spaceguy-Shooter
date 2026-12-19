@@ -116,6 +116,24 @@ describe("GET /top_scores", () => {
     expect(await names("limit=10")).toEqual(["EASY1", "NORM1", "HARD2", "HARD1"]);
   });
 
+  it("stores easter-egg runs (#378) but never lists them, with or without a difficulty filter", async () => {
+    for (const [name, score, egg] of [
+      ["EGG", 9000, 1],
+      ["ACE", 1200, 0],
+      ["BOB", 800, undefined],
+    ] as const) {
+      const body = { player_id: "p", player_name: name, score, wave: 1, session: "s", difficulty: "hard", egg };
+      expect((await post("/scores", JSON.stringify(body))).status).toBe(201);
+    }
+    const names = async (q: string) =>
+      ((await (await get("/top_scores?select=player_name&" + q)).json()) as { player_name: string }[]).map(
+        (r) => r.player_name,
+      );
+    expect(await names("limit=10")).toEqual(["ACE", "BOB"]);
+    expect(await names("difficulty=eq.hard")).toEqual(["ACE", "BOB"]);
+    expect(await (await get(GAME_QUERY)).text()).not.toContain("EGG");
+  });
+
   it("reads back a score posted the way the game posts it", async () => {
     await post(
       "/scores",

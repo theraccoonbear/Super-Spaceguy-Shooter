@@ -66,3 +66,4 @@ spk_kburst_test
 narrator_test
 spk_tasp_test
 spk_gburst_test
+slingshot_test

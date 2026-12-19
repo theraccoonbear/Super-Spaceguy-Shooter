@@ -29,7 +29,7 @@ CONST SND_UI_DEL    = 5
 CONST SND_UI_COLOR  = 6
 CONST SND_UI_SPIN   = 7    ' + i: the callsign spinner's tick for UN_SPIN_SET character i (0-based)
 CONST SND_UI_SPIN_N = 39   ' = Len(UN_SPIN_SET); callsign_pad_test checks
-CONST SND_UI_CHIME  = SND_UI_SPIN + SND_UI_SPIN_N   ' + kind - 1: the power-up pickup chime for PUP_POINTS, PUP_SHIELD, PUP_FUEL (#510)
+CONST SND_UI_CHIME  = SND_UI_SPIN + SND_UI_SPIN_N   ' + kind - 1: the power-up pickup chime for PUP_POINTS, PUP_SHIELD, PUP_FUEL (#510), PUP_ONEUP (#378)
 CONST SND_UI_OK     = SND_UI_PUP
 CONST SND_UI_BACK   = SND_UI_DEL
 DIM SHARED uiSfx AS INTEGER
@@ -67,6 +67,7 @@ CONST MESH_AST_SHARD   = 19
 CONST MESH_AST_CRATER  = 20
 CONST MESH_AST_SPLIT   = 21
 CONST MESH_COUNT        = 21
+CONST MESH_PUP_ONEUP    = 0    ' the 1UP power-up (#378) has no model: playing.bas draws a ship icon (UI_ShipIcon) in its frame
 CONST AST_SHAPES        = 4    ' shapes; MESH_ASTEROID (the old one) stays loaded, unspawned, and its box is still the hit box (#433)
 
 ' --- boss / stage globals ---
@@ -81,6 +82,7 @@ CONST HIT_SCALE        = 1.5    ' enemy AABB scale factor for hit detection (vis
 CONST LEVEL_COMBAT   = 0
 CONST LEVEL_ASTEROID = 1
 CONST LEVEL_BOSS     = 2
+CONST LEVEL_SLINGSHOT = 3   ' the moon slingshot prototype (#356): src/gameplay/slingshot.bas, src/state/slingshot.bas
 
 ' --- camera ---
 CONST CAM_OFFSET_X  = 6.5
@@ -173,6 +175,9 @@ DIM SHARED planetImages(1 TO PLANET_COUNT) AS LONG
 DIM SHARED planetNames(1 TO PLANET_COUNT) AS STRING
 DIM SHARED planetCurrent AS INTEGER : planetCurrent = PLANET_COUNT
 DIM SHARED planetNameIdx AS INTEGER : planetNameIdx = PLANET_COUNT
+CONST SEQ_BG_PLANET = 0     ' a combat PLAY's bg=planet (the default): the level's planet ahead (planetN)
+CONST SEQ_BG_WAYPOINT = 1   ' bg=waypoint: the giant the leg passes on the way (waypointN; #356, level 2's first combat)
+DIM SHARED stageBgBody AS INTEGER   ' the body ahead in this combat (SEQ_BG_*, SEQ_BgBodyOf%)
 
 ' --- game object pools ---
 DIM SHARED bullets(1 TO MAX_BULLETS)     AS GameObj
@@ -197,6 +202,7 @@ DIM SHARED laserEnergy AS SINGLE : laserEnergy = 100.0
 DIM SHARED fuelLevel AS SINGLE : fuelLevel = 100.0
 DIM SHARED fuelStranded AS INTEGER
 DIM SHARED runStranded AS INTEGER   ' -1 = the run ended stranded at a dock (game over says STRANDED, #277)
+DIM SHARED runEgg AS INTEGER        ' -1 = an easter-egg run: a 1UP was collected (#378); no local high score, kept off the leaderboard (CR_EggRun, cleared by CR_ResetRun)
 DIM SHARED scorePopTimer AS INTEGER, scorePopY AS SINGLE, scorePopVal AS LONG
 DIM SHARED pupPopTimer AS INTEGER, pupPopY AS SINGLE, pupPopTxt AS STRING, pupPopPal AS INTEGER   ' power-up pop, apart from the kill pops (#183)
 DIM SHARED hudFlashKind AS INTEGER, hudFlashTimer AS INTEGER   ' gauge (1 SH, 3 FU) a pickup just filled
@@ -209,6 +215,8 @@ DIM SHARED planetR AS SINGLE
 DIM SHARED planetDefDone AS INTEGER
 DIM SHARED planetBgR AS SINGLE     : planetBgR = 3.0
 DIM SHARED planetBgAlpha AS SINGLE : planetBgAlpha = 245.0
+DIM SHARED planetBgX AS SINGLE, planetBgY AS SINGLE   ' where the body ahead was last drawn (the slingshot's giant starts there; #356)
+DIM SHARED giantHidden AS INTEGER   ' --slingshot-dev, G: the waypoint giant not drawn (A/B)
 DIM SHARED cinematicCamX AS SINGLE
 DIM SHARED shipCinVX AS SINGLE
 DIM SHARED cinematicFade AS INTEGER
@@ -251,6 +259,10 @@ DIM SHARED thrusterScale AS SINGLE
 ' --- gameplay timers / misc ---
 DIM SHARED levelNum      AS INTEGER
 DIM SHARED levelType     AS INTEGER
+DIM SHARED slgStartReq   AS INTEGER   ' -1: SEQ_Advance entered a slingshot PLAY; its first frame sets the stage up (src/state/slingshot.bas)
+DIM SHARED slgLeadF      AS INTEGER   ' frames into the approach beat: a combat PLAY followed by a slingshot cleared, the moon ahead (SLINGSHOT_Lead); 0 = none
+DIM SHARED slgFromLead   AS INTEGER   ' -1: the slingshot PLAY was entered from that beat (no starfield reset; it carries the moon and fades its HUD in)
+DIM SHARED slgExitT      AS LONG      ' frames left of the crosshair's fade-in after a slingshot hands over to combat (SLG_ExitCross!); 0 = none
 DIM SHARED astParsecs        AS INTEGER                          ' parsec display total for the asteroid stage HUD gauge
 Const ASTFIELD_DURATION      = 120.0  ' tt-ticks to survive the asteroid stage (≈80s at 60fps)
 DIM SHARED astFieldStart AS SINGLE
@@ -376,6 +388,7 @@ DIM SHARED cliGateTutorial AS INTEGER  ' --gate-tutorial (dev): the first-play t
 DIM SHARED cliBackdropDev  AS INTEGER  ' --backdrop-dev (dev): painting coordinates under the mouse, R reloads assets/backdrops.txt
 DIM SHARED cliExplosionDev AS INTEGER  ' --explosion-dev (dev): Z cycles, X detonates, C reloads assets/explosions.txt, V stress test, in play
 DIM SHARED cliThrusterDev AS INTEGER  ' --thruster-dev (dev): [ ] pick a row, , . nudge it, V A/B, F1 knob key, \ reloads and / saves assets/config/thruster.ini, in play
+DIM SHARED cliSlingshotDev AS INTEGER  ' --slingshot-dev (dev): in the moon slingshot, K switches its sound between the new and the old (#356); L sets the loops one short of a 1UP; D hides and shows the waypoint giant
 DIM SHARED cliPupDev      AS INTEGER  ' --pup-dev (dev): P spawns the selected kind ahead of the ship, Y picks the next kind, K A/B the pickup sound, in play (#510)
 DIM SHARED pupSfxOld      AS INTEGER  ' -1 while --pup-dev has pickups play the old UI chime
 DIM SHARED pupDevKind     AS INTEGER  ' the kind --pup-dev previews
