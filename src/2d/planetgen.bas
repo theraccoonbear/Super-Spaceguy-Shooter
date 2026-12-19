@@ -373,3 +373,140 @@ Function PGN_BakeDisc& (pbR As Long, pbTR As Single, pbTG As Single, pbTB As Sin
     PGN_Render pbImg, pbR + 1, pbR + 1, pbR, pbTR, pbTG, pbTB, 1, 0
     PGN_BakeDisc& = pbImg
 End Function
+
+' A banded giant (#356: level 2's ice giant), the gas-giant counterpart of the cratered bodies above:
+' no surface, no craters, only smooth horizontal cloud bands with a little turbulence, a soft
+' terminator, limb darkening, a thin haze past the limb, and an optional faint ring.
+'   PGN_GiantSetup seed, bands, c1, c2, c3   the band table: c1..c3 (_RGB32) blended by a sum of
+'                                   seeded waves down the latitudes, bands of them pole to pole
+'   PGN_RenderGiant dst, cx, cy, r, alpha, ringIn, ringOut, ringOpen, ringTilt, ringA
+'                                   draw it per pixel over dst at radius r (opacity alpha 0..1);
+'                                   the ring spans ringIn..ringOut radii, open by ringOpen (minor/major),
+'                                   tilted ringTilt degrees, at opacity ringA (0: none); its far half
+'                                   is hidden by the disc
+Const PGN_GBANDS = 512
+Dim Shared pgnGR(0 To PGN_GBANDS - 1) As Single, pgnGG(0 To PGN_GBANDS - 1) As Single, pgnGB(0 To PGN_GBANDS - 1) As Single
+Dim Shared pgnGiantOk As Integer
+
+Sub PGN_GiantSetup (pggSeed As Long, pggBands As Single, pggC1 As _Unsigned Long, pggC2 As _Unsigned Long, pggC3 As _Unsigned Long)
+    Dim pggI As Long, pggT As Single, pggV As Single, pggK As Single
+    Dim pggP1 As Single, pggP2 As Single, pggP3 As Single
+    pggP1 = PGN_Hash!(pggSeed, 1, 71) * 2 * _Pi
+    pggP2 = PGN_Hash!(pggSeed, 2, 71) * 2 * _Pi
+    pggP3 = PGN_Hash!(pggSeed, 3, 71) * 2 * _Pi
+    For pggI = 0 To PGN_GBANDS - 1
+        pggT = pggI / (PGN_GBANDS - 1)
+        pggV = 0.5 + 0.3 * Sin(pggT * pggBands * _Pi + pggP1) + 0.15 * Sin(pggT * pggBands * 2.37 * _Pi + pggP2) + 0.08 * Sin(pggT * pggBands * 5.1 * _Pi + pggP3)
+        ' the poles paler and calmer
+        pggK = Abs(pggT - 0.5) * 2 : pggK = pggK * pggK * pggK
+        pggV = pggV + (0.85 - pggV) * pggK
+        If pggV < 0 Then pggV = 0
+        If pggV > 1 Then pggV = 1
+        If pggV < 0.5 Then
+            pggK = pggV * 2
+            pgnGR(pggI) = _Red32(pggC1) + (_Red32(pggC2) - _Red32(pggC1)) * pggK
+            pgnGG(pggI) = _Green32(pggC1) + (_Green32(pggC2) - _Green32(pggC1)) * pggK
+            pgnGB(pggI) = _Blue32(pggC1) + (_Blue32(pggC2) - _Blue32(pggC1)) * pggK
+        Else
+            pggK = pggV * 2 - 1
+            pgnGR(pggI) = _Red32(pggC2) + (_Red32(pggC3) - _Red32(pggC2)) * pggK
+            pgnGG(pggI) = _Green32(pggC2) + (_Green32(pggC3) - _Green32(pggC2)) * pggK
+            pgnGB(pggI) = _Blue32(pggC2) + (_Blue32(pggC3) - _Blue32(pggC2)) * pggK
+        End If
+    Next pggI
+    pgnGiantOk = -1
+End Sub
+
+$Checking:Off
+Sub PGN_RenderGiant (pgrDst As Long, pgrCX As Single, pgrCY As Single, pgrR As Single, pgrAlpha As Single, pgrRIn As Single, pgrROut As Single, pgrOpen As Single, pgrTilt As Single, pgrRingA As Single)
+    Dim pgrM As _MEM, pgrW As Long, pgrH As Long, pgrX As Long, pgrY As Long, pgrX0 As Long, pgrX1 As Long, pgrY0 As Long, pgrY1 As Long
+    Dim pgrU As Single, pgrV As Single, pgrD2 As Single, pgrD As Single, pgrNZ As Single, pgrInv As Single, pgrExt As Single
+    Dim pgrCs As Single, pgrSn As Single, pgrRu As Single, pgrRv As Single, pgrRho As Single, pgrRa As Single
+    Dim pgrLat As Single, pgrI As Long, pgrDot As Single, pgrSh As Single, pgrA As Single, pgrHz As Single
+    Dim pgrCr As Single, pgrCg As Single, pgrCb As Single, pgrOr As Single, pgrOg As Single, pgrOb As Single
+    Dim pgrOld As _Unsigned Long, pgrOff As _Offset, pgrRowOff As _Offset, pgrFront As Integer, pgrDisc As Single
+    If pgnGiantOk = 0 Or pgrR < 1 Or pgrAlpha <= 0 Then Exit Sub
+    If pgrOpen < 0.02 Then pgrOpen = 0.02
+    pgrW = _Width(pgrDst) : pgrH = _Height(pgrDst)
+    pgrInv = 1 / pgrR
+    pgrExt = 1.08
+    If pgrRingA > 0 And pgrROut > pgrExt Then pgrExt = pgrROut
+    pgrX0 = Int(pgrCX - pgrExt * pgrR - 1) : pgrX1 = Int(pgrCX + pgrExt * pgrR + 1)
+    pgrY0 = Int(pgrCY - pgrExt * pgrR - 1) : pgrY1 = Int(pgrCY + pgrExt * pgrR + 1)
+    If pgrX0 < 0 Then pgrX0 = 0
+    If pgrY0 < 0 Then pgrY0 = 0
+    If pgrX1 > pgrW - 1 Then pgrX1 = pgrW - 1
+    If pgrY1 > pgrH - 1 Then pgrY1 = pgrH - 1
+    If pgrX0 > pgrX1 Or pgrY0 > pgrY1 Then Exit Sub
+    pgrCs = Cos(pgrTilt * _Pi / 180) : pgrSn = Sin(pgrTilt * _Pi / 180)
+    pgrM = _MemImage(pgrDst)
+    For pgrY = pgrY0 To pgrY1
+        pgrV = (pgrY + 0.5 - pgrCY) * pgrInv
+        pgrRowOff = pgrM.OFFSET + pgrY * pgrW * 4
+        For pgrX = pgrX0 To pgrX1
+            pgrU = (pgrX + 0.5 - pgrCX) * pgrInv
+            pgrD2 = pgrU * pgrU + pgrV * pgrV
+            ' the ring: its radius in its own plane, and which half (the near half is below the tilted axis)
+            pgrRa = 0
+            If pgrRingA > 0 Then
+                pgrRu = pgrU * pgrCs + pgrV * pgrSn
+                pgrRv = -pgrU * pgrSn + pgrV * pgrCs
+                pgrRho = Sqr(pgrRu * pgrRu + (pgrRv / pgrOpen) * (pgrRv / pgrOpen))
+                If pgrRho > pgrRIn And pgrRho < pgrROut Then
+                    pgrRa = (pgrRho - pgrRIn) / (pgrROut - pgrRIn)
+                    pgrRa = pgrRingA * (0.55 + 0.45 * Sin(pgrRa * 23.0)) * Sin(pgrRa * _Pi)
+                    pgrFront = (pgrRv > 0)
+                End If
+            End If
+            If pgrD2 < 1.1664 Or pgrRa > 0 Then
+                pgrOff = pgrRowOff + pgrX * 4
+                _MemGet pgrM, pgrOff, pgrOld
+                pgrOr = _Red32(pgrOld) : pgrOg = _Green32(pgrOld) : pgrOb = _Blue32(pgrOld)
+                pgrDisc = 0
+                If pgrD2 < 1.1664 Then
+                    pgrD = Sqr(pgrD2)
+                    pgrDisc = (1 - pgrD) * pgrR + 0.5
+                    If pgrDisc > 1 Then pgrDisc = 1
+                    If pgrDisc < 0 Then pgrDisc = 0
+                End If
+                ' the far half of the ring, behind the disc
+                If pgrRa > 0 And pgrFront = 0 Then
+                    pgrA = pgrRa * pgrAlpha
+                    pgrOr = pgrOr + (215 - pgrOr) * pgrA : pgrOg = pgrOg + (235 - pgrOg) * pgrA : pgrOb = pgrOb + (240 - pgrOb) * pgrA
+                End If
+                If pgrDisc > 0 Then
+                    pgrNZ = 1 - pgrD2 : If pgrNZ < 0 Then pgrNZ = 0
+                    pgrNZ = Sqr(pgrNZ)
+                    ' latitude from the height, the bands bent a little by a slow swirl
+                    pgrLat = -pgrV + 0.025 * Sin(pgrU * 9.0 + pgrV * 23.0) * pgrNZ
+                    pgrI = Int((pgrLat * 0.5 + 0.5) * (PGN_GBANDS - 1))
+                    If pgrI < 0 Then pgrI = 0
+                    If pgrI > PGN_GBANDS - 1 Then pgrI = PGN_GBANDS - 1
+                    pgrDot = pgrU * PGN_LX - pgrV * PGN_LY + pgrNZ * PGN_LZ
+                    pgrSh = (pgrDot + 0.2) / 0.7 : If pgrSh < 0 Then pgrSh = 0
+                    If pgrSh > 1 Then pgrSh = 1
+                    pgrSh = pgrSh * pgrSh * (3 - 2 * pgrSh)
+                    pgrSh = (0.04 + 0.96 * pgrSh) * (0.6 + 0.4 * pgrNZ)
+                    pgrCr = pgnGR(pgrI) * pgrSh : pgrCg = pgnGG(pgrI) * pgrSh : pgrCb = pgnGB(pgrI) * pgrSh
+                    pgrA = pgrDisc * pgrAlpha
+                    pgrOr = pgrOr + (pgrCr - pgrOr) * pgrA : pgrOg = pgrOg + (pgrCg - pgrOg) * pgrA : pgrOb = pgrOb + (pgrCb - pgrOb) * pgrA
+                End If
+                ' the haze: a thin lit glow past the limb
+                If pgrD2 > 0.96 And pgrD2 < 1.1664 Then
+                    pgrHz = 1 - Abs(Sqr(pgrD2) - 1) / 0.08 : If pgrHz < 0 Then pgrHz = 0
+                    pgrDot = (pgrU * PGN_LX - pgrV * PGN_LY) * 1.4 + 0.3 : If pgrDot < 0 Then pgrDot = 0
+                    If pgrDot > 1 Then pgrDot = 1
+                    pgrA = 0.35 * pgrHz * pgrDot * pgrAlpha
+                    pgrOr = pgrOr + (170 - pgrOr) * pgrA : pgrOg = pgrOg + (230 - pgrOg) * pgrA : pgrOb = pgrOb + (245 - pgrOb) * pgrA
+                End If
+                If pgrRa > 0 And pgrFront <> 0 Then
+                    pgrA = pgrRa * pgrAlpha
+                    pgrOr = pgrOr + (215 - pgrOr) * pgrA : pgrOg = pgrOg + (235 - pgrOg) * pgrA : pgrOb = pgrOb + (240 - pgrOb) * pgrA
+                End If
+                _MemPut pgrM, pgrOff, _RGB32(pgrOr, pgrOg, pgrOb) As _UNSIGNED LONG
+            End If
+        Next pgrX
+    Next pgrY
+    _MemFree pgrM
+End Sub
+$Checking:On

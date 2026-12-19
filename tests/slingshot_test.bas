@@ -19,6 +19,8 @@
 ' hand-over), the moon swinging off, the card after the HUD, the crosshair fade, bad values; PGN_Free.
 ' The sound's curves: the wind's floor and build (progress and the moon's closeness), the roar from the
 ' heat (with the moon-side boost), the swell to the launch's peak, the cut and tail, the crack on the peak.
+' The waypoint giant behind the moon (#356): its slide (slow, then faster, gone by slg_giant_slide_end and
+' in the exit), its loom, off screen from any start, bad values, and its look (lit, banded, the ring).
 '
 ' Build: ./tools/buildqb tests/slingshot_test.bas
 ' Run:   builds/slingshot_test    (exit 0 = pass, exit 1 = any failure)
@@ -258,6 +260,69 @@ ST_Assert ST_LoadWith%("slg_lead_pull_end", "0.2") = 0, "rejects slg_lead_pull_e
 ST_Assert ST_LoadWith%("slg_enter_frames", "0") = 0, "rejects slg_enter_frames=0"
 cfgSlingshot = CFG_Parse$(_EMBEDDED$("CFGSLINGSHOT"))
 stOk = SLG_Load%
+Print ""
+Print "--- the waypoint giant behind the moon (#356): a 2D body slid off by parallax ---"
+Dim stGtOk As Integer, stGtPrev As Single, stGtS As Single, stGtX As Single, stGtY As Single, stGtR As Single, stGtE As Single
+Dim stGtImg As Long, stGtC As _Unsigned Long, stGtRow As Single, stGtCol As Single, stGtJ As Integer, stGtP As _Unsigned Long
+ST_Assert slgGiantSlideA = 0.4 And slgGiantSlideB = 0.92 And slgGiantCurve = 2.4 And slgGiantLoom = 1.5, "slingshot.ini: the slide from 0.4 to 0.92 of the stage, u ^ 2.4, looming to 1.5x"
+ST_Assert slgGiantC1 = _RGB32(&H2C, &H7C, &H8C) And slgGiantC3 = _RGB32(&HEE, &HF8, &HFA), "  its band colours read as &HRRGGBB (teal to near-white)"
+ST_Assert SLG_GiantSlide!(0, 0) = 0 And SLG_GiantSlide!(slgGiantSlideA, 0) = 0 And SLG_GiantSlide!(slgGiantSlideB, 0) = 1 And SLG_GiantSlide!(1, 0) = 1, "the slide: none until slg_giant_slide_start, all of it by slg_giant_slide_end"
+ST_Assert SLG_GiantSlide!(0.1, -1) = 1, "  and all of it in the exit (the limb wipe never shows it)"
+stGtS = SLG_GiantSlide!((slgGiantSlideA + slgGiantSlideB) / 2, 0)
+ST_Assert stGtS > 0 And stGtS < 0.25, "  slow at first: under a quarter of the way at the window's middle (0.5 ^ 2.4)"
+stGtOk = -1 : stGtPrev = 0
+For stI = 1 To 100
+    stGtS = SLG_GiantSlide!(stI / 100, 0) - SLG_GiantSlide!((stI - 1) / 100, 0)
+    If stGtS < stGtPrev - 0.000001 And stI / 100 <= slgGiantSlideB Then stGtOk = 0
+    If stI / 100 <= slgGiantSlideB Then stGtPrev = stGtS
+Next stI
+ST_Assert stGtOk, "  then faster and faster: each step at least as long as the one before, to the end"
+SLG_GiantAt 0, 0, 160, 120, 40, 320, 240, stGtX, stGtY, stGtR
+ST_Assert stGtX = 160 And stGtY = 120 And stGtR = 40, "at the stage's start it is where the beat left it, as large"
+SLG_GiantAt slgGiantSlideA, 0, 160, 120, 40, 320, 240, stGtX, stGtY, stGtR
+ST_Assert stGtX = 160 And stGtY = 120 And stGtR > 40 And stGtR < 60, "  it looms larger over the approach before it moves"
+SLG_GiantAt 0.7, 0, 160, 120, 40, 320, 240, stGtX, stGtY, stGtR
+ST_Assert stGtX < 160 And stGtY < 120, "  mid-slide it has moved along slg_giant_slide_dx/_dy (left and up)"
+stGtE = SLG_GiantReach!
+ST_Assert ST_Near%(stGtE, slgGiantRingOut, 0.0001), "its reach is the ring's outer edge (a ring is on)"
+stGtOk = -1
+For stI = 0 To 8
+    SLG_GiantAt slgGiantSlideB, 0, (stI Mod 3) * 160, (stI \ 3) * 120, 60, 320, 240, stGtX, stGtY, stGtR
+    If stGtX + stGtR * stGtE > 0 And stGtX - stGtR * stGtE < 320 And stGtY + stGtR * stGtE > 0 And stGtY - stGtR * stGtE < 240 Then stGtOk = 0
+Next stI
+ST_Assert stGtOk, "at slg_giant_slide_end it is wholly off screen from any start on it (corners, edges, centre)"
+ST_Assert ST_Near%(stGtR, 60 * slgGiantLoom, 0.001), "  at slg_giant_loom times its start radius"
+ST_Assert ST_LoadWith%("slg_giant_slide_end", "1.1") = 0, "rejects slg_giant_slide_end past the stage's end (the exit would show it)"
+ST_Assert ST_LoadWith%("slg_giant_slide_start", "0.95") = 0, "rejects slg_giant_slide_start after slg_giant_slide_end"
+ST_Assert ST_LoadWith%("slg_giant_slide_curve", "0") = 0, "rejects slg_giant_slide_curve=0"
+ST_Assert ST_LoadWith%("slg_giant_loom", "0.5") = 0, "rejects slg_giant_loom below 1"
+ST_Assert ST_LoadWith%("slg_giant_c2", "&H1000000") = 0, "rejects a band colour past &HFFFFFF"
+ST_Assert ST_LoadWith%("slg_giant_ring_out", "1.2") = 0, "rejects a ring whose outer edge is inside its inner"
+ST_Assert ST_LoadWith%("slg_moon_tint_b", "1.5") = 0, "rejects a moon tint above 1"
+cfgSlingshot = CFG_Parse$(_EMBEDDED$("CFGSLINGSHOT"))
+stOk = SLG_Load%
+' the look: smooth bands (colour changes down the disc, hardly across it), lit, nothing past its reach
+PGN_GiantSetup slgGiantSeed, slgGiantBands, slgGiantC1, slgGiantC2, slgGiantC3
+stGtImg = _NewImage(200, 200, 32)
+_Dest stGtImg : Cls , _RGB32(0, 0, 0) : _Dest 0
+PGN_RenderGiant stGtImg, 100, 100, 40, 1, slgGiantRingIn, slgGiantRingOut, slgGiantRingOpen, slgGiantRingTilt, 0
+_Source stGtImg
+stGtC = Point(90, 95)
+ST_Assert _Blue32(stGtC) > 60 And _Blue32(stGtC) >= _Red32(stGtC), "the giant's lit face is drawn, cyan to white (blue at least red)"
+ST_Assert Point(2, 2) = _RGB32(0, 0, 0) And Point(100, 150) = _RGB32(0, 0, 0), "  nothing past its limb's haze with the ring off"
+stGtRow = 0 : stGtCol = 0
+For stGtJ = -20 To 19
+    stGtC = Point(95 + stGtJ \ 2, 95) : stGtP = Point(95 + stGtJ \ 2 + 1, 95)
+    stGtRow = stGtRow + Abs(_Green32(stGtC) - _Green32(stGtP))
+    stGtC = Point(95, 95 + stGtJ) : stGtP = Point(95, 95 + stGtJ + 1)
+    stGtCol = stGtCol + Abs(_Green32(stGtC) - _Green32(stGtP))
+Next stGtJ
+ST_Assert stGtCol > 2 * stGtRow, "  banded: the colour changes far more down the disc than across it (no craters)"
+_Dest stGtImg : Cls , _RGB32(0, 0, 0) : _Dest 0
+PGN_RenderGiant stGtImg, 100, 100, 40, 1, slgGiantRingIn, slgGiantRingOut, slgGiantRingOpen, 0, 0.5
+ST_Assert Point(100 + 70, 100) <> _RGB32(0, 0, 0) And Point(100, 100 + 70) = _RGB32(0, 0, 0), "  with a ring: a faint band out to the side, none above or below (it is seen nearly edge-on)"
+_Source 0
+_FreeImage stGtImg
 Print ""
 Print "--- the trajectory bends toward the moon ---"
 Dim stX As Single, stL As Single, stF As Single, stX2 As Single, stL2 As Single, stF2 As Single, stK As Single, stMid As Single

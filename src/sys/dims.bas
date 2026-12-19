@@ -175,6 +175,9 @@ DIM SHARED planetImages(1 TO PLANET_COUNT) AS LONG
 DIM SHARED planetNames(1 TO PLANET_COUNT) AS STRING
 DIM SHARED planetCurrent AS INTEGER : planetCurrent = PLANET_COUNT
 DIM SHARED planetNameIdx AS INTEGER : planetNameIdx = PLANET_COUNT
+CONST SEQ_BG_PLANET = 0     ' a combat PLAY's bg=planet (the default): the level's planet ahead (planetN)
+CONST SEQ_BG_WAYPOINT = 1   ' bg=waypoint: the giant the leg passes on the way (waypointN; #356, level 2's first combat)
+DIM SHARED stageBgBody AS INTEGER   ' the body ahead in this combat (SEQ_BG_*, SEQ_BgBodyOf%)
 
 ' --- game object pools ---
 DIM SHARED bullets(1 TO MAX_BULLETS)     AS GameObj
@@ -212,6 +215,8 @@ DIM SHARED planetR AS SINGLE
 DIM SHARED planetDefDone AS INTEGER
 DIM SHARED planetBgR AS SINGLE     : planetBgR = 3.0
 DIM SHARED planetBgAlpha AS SINGLE : planetBgAlpha = 245.0
+DIM SHARED planetBgX AS SINGLE, planetBgY AS SINGLE   ' where the body ahead was last drawn (the slingshot's giant starts there; #356)
+DIM SHARED giantHidden AS INTEGER   ' --slingshot-dev, G: the waypoint giant not drawn (A/B)
 DIM SHARED cinematicCamX AS SINGLE
 DIM SHARED shipCinVX AS SINGLE
 DIM SHARED cinematicFade AS INTEGER
@@ -383,7 +388,7 @@ DIM SHARED cliGateTutorial AS INTEGER  ' --gate-tutorial (dev): the first-play t
 DIM SHARED cliBackdropDev  AS INTEGER  ' --backdrop-dev (dev): painting coordinates under the mouse, R reloads assets/backdrops.txt
 DIM SHARED cliExplosionDev AS INTEGER  ' --explosion-dev (dev): Z cycles, X detonates, C reloads assets/explosions.txt, V stress test, in play
 DIM SHARED cliThrusterDev AS INTEGER  ' --thruster-dev (dev): [ ] pick a row, , . nudge it, V A/B, F1 knob key, \ reloads and / saves assets/config/thruster.ini, in play
-DIM SHARED cliSlingshotDev AS INTEGER  ' --slingshot-dev (dev): in the moon slingshot, K switches its sound between the new and the old (#356)
+DIM SHARED cliSlingshotDev AS INTEGER  ' --slingshot-dev (dev): in the moon slingshot, K switches its sound between the new and the old (#356); L sets the loops one short of a 1UP; D hides and shows the waypoint giant
 DIM SHARED cliPupDev      AS INTEGER  ' --pup-dev (dev): P spawns the selected kind ahead of the ship, Y picks the next kind, K A/B the pickup sound, in play (#510)
 DIM SHARED pupSfxOld      AS INTEGER  ' -1 while --pup-dev has pickups play the old UI chime
 DIM SHARED pupDevKind     AS INTEGER  ' the kind --pup-dev previews

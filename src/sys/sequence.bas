@@ -76,7 +76,6 @@ Dim Shared seqCrawlKey$(0 To SEQ_MAX - 1)
 Dim Shared seqCrawlUse$(0 To SEQ_MAX - 1)   ' sequence label, or what triggers it in code
 Dim Shared seqCrawlAt(0 To SEQ_MAX - 1) As Integer   ' sequence index; -1 = started by code
 Dim Shared seqJumpCrawl$   ' set by SEQ_JumpToScene when --scene names a code-started crawl
-Dim Shared seqLvlBefore As Long, seqLvlAll As Long   ' the level's combat kill targets before this stage, and all of them (SEQ_LevelKills)
 
 ' Every --scene type (#334). CLI_Parse accepts exactly these (plus crawl:<key>) and
 ' SEQ_SceneList$ can only list these, so --help and the parser cannot drift apart.
@@ -279,43 +278,31 @@ Function SEQ_KillTarget& (seqktAt As Integer)
     SEQ_KillTarget& = seqktT
 End Function
 
-' The kill targets of the combat PLAYs in task seqlkAt's block: before it, and all of them (so the
-' planet ahead grows across a level's combats, SEQ_StageProgress!).
-Sub SEQ_LevelKills (seqlkAt As Integer, seqlkBefore As Long, seqlkAll As Long)
-    Dim seqlkI As Integer
-    seqlkBefore = 0 : seqlkAll = 0
-    For seqlkI = 0 To seqCount - 1
-        If seqLabel$(seqlkI) = seqLabel$(seqlkAt) And seqKind(seqlkI) = SEQ_PLAY Then
-            If LCase$(SEQ_GetKV$(seqSval$(seqlkI), "type")) = "combat" Then
-                seqlkAll = seqlkAll + SEQ_KillTarget&(seqlkI)
-                If seqlkI < seqlkAt Then seqlkBefore = seqlkBefore + SEQ_KillTarget&(seqlkI)
-            End If
-        End If
-    Next seqlkI
-End Sub
-
 ' A combat stage ends on enemy kills, not score (#312): power-ups and bonuses only add points.
 ' stageKills counts ships shot down or caught in a Nova; asteroids and the boss's spores don't count.
 Function SEQ_StageCleared%
     SEQ_StageCleared% = (stageKills >= stageKillTarget)
 End Function
 
-' 0..1 share of the level's combat kills reached (the approaching planet's size): this stage's
-' kills (up to its target) on top of the earlier combat stages' targets in the level (seqLvlBefore
-' of seqLvlAll, SEQ_LevelKills), so with one combat stage it is that stage's share.
+' 0..1 share of this combat stage's kill target reached: the size of the body ahead, which grows over
+' each combat on its own (#356: level 2's waypoint giant over its first combat, Velunis over its second).
 Function SEQ_StageProgress!
-    Dim seqpP As Single, seqpK As Long
+    Dim seqpP As Single
     If stageKillTarget <= 0 Then SEQ_StageProgress! = 1.0 : Exit Function
-    seqpK = stageKills
-    If seqpK > stageKillTarget Then seqpK = stageKillTarget
-    If seqLvlAll > 0 Then
-        seqpP = (seqLvlBefore + seqpK) / CSng(seqLvlAll)
-    Else
-        seqpP = stageKills / CSng(stageKillTarget)
-    End If
+    seqpP = stageKills / CSng(stageKillTarget)
     If seqpP < 0.0 Then seqpP = 0.0
     If seqpP > 1.0 Then seqpP = 1.0
     SEQ_StageProgress! = seqpP
+End Function
+
+' The body a combat PLAY's bg= names: SEQ_BG_PLANET when empty or "planet", SEQ_BG_WAYPOINT for
+' "waypoint", -1 for anything else (the loader rejects it).
+Function SEQ_BgBodyOf% (seqbbV As String)
+    Select Case LCase$(seqbbV)
+        Case "", "planet" : SEQ_BgBodyOf% = SEQ_BG_PLANET
+        Case "waypoint" : SEQ_BgBodyOf% = SEQ_BG_WAYPOINT
+        Case Else : SEQ_BgBodyOf% = -1
+    End Select
 End Function
 
 Sub SEQ_LoadFail(seqlfMsg As String)
@@ -463,7 +450,9 @@ Sub SEQ_Load(seqlData As String)
                 Case "CRAWL"            : SEQ_Add SEQ_CRAWL,   seqlSval
                 Case "CARD", "EMPEROR"  : SEQ_Add SEQ_EMPEROR,  seqlSval
                 Case "TITLE"            : SEQ_Add SEQ_TITLE,    seqlSval
-                Case "PLAY"             : SEQ_Add SEQ_PLAY,     seqlSval
+                Case "PLAY"
+                    SEQ_Add SEQ_PLAY, seqlSval
+                    If SEQ_BgBodyOf%(SEQ_GetKV$(seqlSval, "bg")) < 0 Then SEQ_LoadFail "PLAY: unknown bg='" + SEQ_GetKV$(seqlSval, "bg") + "' (planet or waypoint)"
                 Case "ARRIVE"           : SEQ_Add SEQ_ARRIVE,   seqlSval
                 Case "DOCK"             : SEQ_Add SEQ_DOCK,     seqlSval
                 Case "NEXT"             : SEQ_SetNext seqlSval
@@ -803,7 +792,6 @@ Sub SEQ_Advance()
                     slgLeadF = 0 : slgFromLead = 0
                     levelType = LEVEL_COMBAT
                     bltActive = 0
-                    SEQ_LevelKills seqIdx, seqLvlBefore, seqLvlAll
                     stageKills      = 0
                     spawnTimer      = 0
                     waveStageN      = 0
@@ -811,8 +799,8 @@ Sub SEQ_Advance()
                     seqPrevRoster   = SEQ_PrevRoster$(seqIdx)
                     planetTimer     = 0   ' an unfinished arrival must not draw last chapter's planet here (#168)
                     stageKillTarget = SEQ_KillTarget&(seqIdx)
-                    ' the planet ahead starts where the level's earlier combat left it (3 px on a first combat)
-                    planetBgR       = 3.0 + 37.0 * SEQ_StageProgress!
+                    stageBgBody     = SEQ_BgBodyOf%(SEQ_GetKV$(seqSval$(seqIdx), "bg"))
+                    planetBgR       = 3.0
                     planetBgAlpha   = 245.0
                     If diffTime < (levelNum - 1) * (DIFF_RAMP_DURATION / DIFF_STAGE_COUNT) Then
                         diffTime = (levelNum - 1) * (DIFF_RAMP_DURATION / DIFF_STAGE_COUNT)
@@ -845,8 +833,8 @@ Sub SEQ_Advance()
                     levelType      = LEVEL_SLINGSHOT
                     stageKillTarget = 2147483647
                     planetTimer    = 0
-                    planetBgR      = 3.0
-                    planetBgAlpha  = 245.0
+                    ' from the beat, the body ahead is left as it was: the slingshot draws the waypoint giant from there
+                    If slgFromLead = 0 Then planetBgR = 3.0 : planetBgAlpha = 245.0
                     slgStartReq    = -1
                     If diffTime < (levelNum - 1) * (DIFF_RAMP_DURATION / DIFF_STAGE_COUNT) Then
                         diffTime = (levelNum - 1) * (DIFF_RAMP_DURATION / DIFF_STAGE_COUNT)

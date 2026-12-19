@@ -30,6 +30,9 @@
 ;              wave is that type and it is picked debut_weight times as often (enemies.ini; src/gameplay/roster.bas).
 ;              none or a bad name = every type, no debut. The first combat PLAY has no previous roster, so no debut.
 ;   trigger=n: combat: enemy kills that end the stage (nerf: * NERF_FACTOR, at least 1); asteroid: parsecs
+;   bg=planet|waypoint: combat: the body ahead, growing over this combat's kills (each combat starts it small):
+;              planet (the default) = the level's planetN; waypoint = the giant the leg passes, waypointN (an ice giant
+;              drawn by planetgen, tuned by slg_giant_* in assets/config/slingshot.ini; #356)
 ; ARRIVE mus=<cue>
 ; DOCK   [mus=<cue>]   upgrade dock: spend credits between stages (none after the last stage)
 
@@ -53,10 +56,11 @@ level:1
     NEXT level:2
 
 ; Level 2 (#356): a few waves, the approach beat, the moon slingshot, a few more waves, the arrival.
-; The two combat PLAYs split the level's 18 kills (the planet ahead grows across both).
+; The first combat passes the ice giant (waypoint2 in gamevalues.ini, bg=waypoint), the slingshot rounds its moon, and the second
+; combat closes on the level's planet, each body growing over its own combat's kills.
 level:2
     CRAWL txt=stage2 mus=crawl
-    PLAY type=combat mus=lvl2 trigger=8 roster=solo,vcol,arrow
+    PLAY type=combat mus=lvl2 trigger=8 roster=solo,vcol,arrow bg=waypoint
     PLAY type=slingshot mus=lvl2
     PLAY type=combat mus=lvl2 trigger=10 roster=solo,vcol,arrow
     ARRIVE mus=planet

@@ -52,6 +52,8 @@ Dim Shared slgsSndC As Single, slgsSndRoar As Single, slgsSndOld As Integer, slg
 Dim Shared slgsOneUpReq As Integer, slgsLoopKWas As Integer
 ' the approach beat (#356): the moon's show carried into the stage, and frames since a lead-in's stage began
 Dim Shared slgsCarry As Single, slgsEnterF As Long
+' the waypoint giant behind the moon (#356): where it starts (screen), its radius and opacity; --slingshot-dev D (last frame held)
+Dim Shared slgsGX0 As Single, slgsGY0 As Single, slgsGR0 As Single, slgsGA0 As Single, slgsGiantKWas As Integer
 ' the frame's two views: rolled for the scenery, unrolled for the play layer (slg_roll_scenery_only)
 Dim Shared slgsVpRoll As E3D_Matrix4, slgsVpLevel As E3D_Matrix4
 ' the trajectory ahead, every SLGS_PATH_STEP units (SLINGSHOT_Path), and each debris rock's rail Y/Z
@@ -79,6 +81,13 @@ Sub SLINGSHOT_Begin
     ' from the approach beat: the moon shows as the lead-in left it, the gates and HUD fade in
     slgsEnterF = slgEnterFrames
     If slgFromLead Then slgsCarry = slgLeadMoonShow : slgsEnterF = 0
+    ' the giant: from where the beat left it, or (a --scene start) where slg_giant_* puts it; none without one
+    If slgFromLead Then
+        slgsGA0 = 0
+        If stageBgBody = SEQ_BG_WAYPOINT Then slgsGX0 = planetBgX : slgsGY0 = planetBgY : slgsGR0 = planetBgR : slgsGA0 = 1 - planetBgAlpha / 255
+    Else
+        slgsGX0 = slgGiantX * scrW : slgsGY0 = slgGiantY * scrH : slgsGR0 = slgGiantR : slgsGA0 = slgGiantAlpha
+    End If
     slgsPhase = SLGS_FLY
     If pgnStage = 0 Then PGN_Begin slgMoonSeed, slgMoonCraters, SLGS_MOON_TURN
     SND_SlgStop : slgsSndC = 0 : slgsSndRoar = 0
@@ -363,6 +372,10 @@ Sub SLINGSHOT_Sound
         sssK = KEY_Down%(76) Or KEY_Down%(108)
         If sssK <> 0 And slgsLoopKWas = 0 Then slgsLoops = (slgsLoops \ slgOneUpEvery + 1) * slgOneUpEvery - 1
         slgsLoopKWas = sssK
+        ' D: the waypoint giant hidden or shown (A/B; G is --speech-dev's)
+        sssK = KEY_Down%(68) Or KEY_Down%(100)
+        If sssK <> 0 And slgsGiantKWas = 0 Then giantHidden = Not giantHidden
+        slgsGiantKWas = sssK
     End If
     If slgsSndOld Then SND_SlgStop : slgsSndC = sssC : Exit Sub
     Select Case slgsPhase
@@ -784,7 +797,19 @@ Sub SLINGSHOT_DrawMoon
     Dim ssmB As Single
     If slgsMoonShow <= 0 Or slgsMoonR < 1 Then Exit Sub
     ssmB = slgMoonFadeDark + (1 - slgMoonFadeDark) * slgsMoonShow
-    PGN_Render backBuffer, slgsMoonX, slgsMoonY, slgsMoonR, 0.9 * ssmB, 0.95 * ssmB, 1.0 * ssmB, slgsMoonShow, -1
+    PGN_Render backBuffer, slgsMoonX, slgsMoonY, slgsMoonR, slgMoonTintR * ssmB, slgMoonTintG * ssmB, slgMoonTintB * ssmB, slgsMoonShow, -1
+End Sub
+
+' The waypoint giant behind the moon (#356; drawn before it, so the moon always covers it): from where
+' it started, slid off along slg_giant_slide_dx/_dy and looming larger as the stage runs on
+' (SLG_GiantSlide!, SLG_GiantAt), off screen by slg_giant_slide_end and not drawn in the exit.
+Sub SLINGSHOT_DrawGiant
+    Dim ssgS As Single, ssgX As Single, ssgY As Single, ssgR As Single
+    If giantHidden Or slgsGA0 <= 0 Then Exit Sub
+    ssgS = SLG_GiantSlide!(slgsP, slgsPhase = SLGS_EXIT)
+    If ssgS >= 1 Then Exit Sub
+    SLG_GiantAt slgsP, slgsPhase = SLGS_EXIT, slgsGX0, slgsGY0, slgsGR0, scrW, scrH, ssgX, ssgY, ssgR
+    PGN_RenderGiant backBuffer, ssgX, ssgY, ssgR, slgsGA0, slgGiantRingIn, slgGiantRingOut, slgGiantRingOpen, slgGiantRingTilt, slgGiantRing
 End Sub
 
 ' The wormhole's swirl: each pixel's spiral phase (arms around, twist out) and weight (densest in
@@ -1086,6 +1111,7 @@ Sub SLINGSHOT_DrawBack
         SLINGSHOT_DrawPlaid SLG_PlaidA!(ssbF), ssbF / (slgPlaidSecs * 60)
     End If
 
+    SLINGSHOT_DrawGiant
     SLINGSHOT_MoonAt
     SLINGSHOT_DrawMoon
     If slgsPhase = SLGS_WARP Then SLINGSHOT_WarpStars SLINGSHOT_WarpI!
@@ -1314,11 +1340,14 @@ End Sub
 Sub SLINGSHOT_DrawHud
     Dim sshFill As Integer, sshClr As Long, sshA As Integer, sshTxt As String, sshPal As Integer, sshU As Single, sshI As Single, sshK As Single
     _DEST backBuffer
-    ' --slingshot-dev: which sound is playing (K switches), and L (the loops to one short of a 1UP)
+    ' --slingshot-dev: which sound is playing (K switches), and L (the loops to one short of a 1UP), and the
+    ' waypoint giant (D hides and shows it)
     If cliSlingshotDev Then
         If slgsSndOld Then sshTxt = "SOUND: OLD  K: A/B" : sshPal = 5 Else sshTxt = "SOUND: NEW  K: A/B" : sshPal = 11
         FONT_PrintAlpha fontPalette(sshPal), backBuffer, sshTxt, 4, scrH - 30, 230
         FONT_PrintAlpha fontPalette(11), backBuffer, "LOOPS" + Str$(slgsLoops) + "  L: 1UP ON NEXT LOOP", 4, scrH - 44, 230
+        If giantHidden Then sshTxt = "GIANT: OFF  D: A/B" : sshPal = 5 Else sshTxt = "GIANT: ON  D: A/B" : sshPal = 11
+        FONT_PrintAlpha fontPalette(sshPal), backBuffer, sshTxt, 4, scrH - 58, 230
         sshTxt = ""
     End If
     ' the wormhole: the swirl and the streaks pulled in over everything, a flash hiding the jump back

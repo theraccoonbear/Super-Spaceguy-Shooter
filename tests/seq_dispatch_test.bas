@@ -25,7 +25,7 @@
 '  23.  stale arrival planetTimer cleared when the next combat/asteroid stage starts (#168)
 '  24.  the stage ends on kills, not score; progress follows kills (#312)
 '  25.  the moon slingshot (#356): mid-level 2 between its two combats; a block's first PLAY alone counts
-'       the level; --scene slingshot[2]; the approach beat's hand-over; the planet across both combats; fuel
+'       the level; --scene slingshot[2]; the approach beat's hand-over; each combat's own body ahead (bg=); fuel
 '
 ' Build: from repo root:
 '   ./tools/buildqb tests/seq_dispatch_test.bas
@@ -638,7 +638,7 @@ ST_Reset
 settingNerf = -1
 st21R = ST_Jump%("playing2")
 stageKills = 1
-ST_Assert SEQ_StageCleared% <> 0 And Abs(SEQ_StageProgress! - 0.5) < 0.001, "24.09  nerf level2: 1 kill clears its first combat (8 x 0.1), half the level's 2"
+ST_Assert SEQ_StageCleared% <> 0 And SEQ_StageProgress! = 1,          "24.09  nerf level2: 1 kill clears its first combat (8 x 0.1, at least 1), its body ahead at full size"
 stageKills = 0
 ST_Assert SEQ_StageCleared% = 0 And SEQ_StageProgress! = 0,           "24.10  nerf level2: 0 kills, progress 0"
 
@@ -658,7 +658,7 @@ SEQ_Advance   ' the slingshot's exit hands over: level 2's second combat
 ST_Assert seqIdx = 10 And levelNum = 2 And levelType = LEVEL_COMBAT,  "25.07  then level 2's second combat (idx 10), levelNum still 2"
 ST_Assert stageKillTarget = 10 And stageKills = 0 And spawnTimer = 0, "25.08  its own trigger (10), from 0 kills"
 ST_Assert seqRoster = "solo,vcol,arrow" And seqPrevRoster = "solo,vcol,arrow", "25.09  no second debut: the first combat already had arrow"
-ST_Assert seqLvlBefore = 8 And seqLvlAll = 18 And Abs(SEQ_StageProgress! - 8 / 18) < 0.001, "25.10  the planet ahead carries on from the first combat's 8 of the level's 18 kills"
+ST_Assert SEQ_StageProgress! = 0 And planetBgR = 3 And stageBgBody = SEQ_BG_PLANET, "25.10  the planet ahead (Velunis) starts small: progress is per combat, bg=planet by default"
 stageKills = 10
 ST_Assert SEQ_StageCleared% <> 0 And SEQ_StageProgress! = 1,          "25.11  10 kills clear it, the planet at full size"
 SEQ_Advance   ' ARRIVE
@@ -678,14 +678,17 @@ ST_Reset
 levelNum = 1
 st21R = ST_Jump%("playing2")
 ST_Assert st21R = 8 And levelNum = 2 And stageKillTarget = 8,         "25.18  playing2 -> idx 8, levelNum=2, the first combat's 8 kills"
-ST_Assert seqPrevRoster = "solo,vcol" And seqLvlBefore = 0 And seqLvlAll = 18, "25.19  arrow debuts against level 1's roster; the planet grows over the level's 18 kills"
+ST_Assert seqPrevRoster = "solo,vcol" And stageBgBody = SEQ_BG_WAYPOINT And planetBgR = 3, "25.19  arrow debuts against level 1's roster; the body ahead is the waypoint giant (bg=waypoint), from small"
 stageKills = 8
-ST_Assert SEQ_StageCleared% <> 0 And Abs(SEQ_StageProgress! - 8 / 18) < 0.001, "25.20  8 kills clear it, the planet at 8/18"
+ST_Assert SEQ_StageCleared% <> 0 And SEQ_StageProgress! = 1,          "25.20  8 kills clear it, the giant at full size (its own combat's progress)"
+planetBgR = 39 : planetBgAlpha = 130
 slgLeadF = 40   ' the approach beat is running (boss.bas starts it at the end of the clear-out)
 SEQ_Advance
 ST_Assert seqIdx = 9 And levelNum = 2 And levelType = LEVEL_SLINGSHOT And slgFromLead = -1 And slgLeadF = 0, "25.21  the beat hands over: the slingshot knows it came from it, the beat is over"
+ST_Assert planetBgR = 39 And planetBgAlpha = 130 And stageBgBody = SEQ_BG_WAYPOINT, "25.21a the giant is left as the beat had it: the slingshot draws it from there"
 SEQ_Advance
 ST_Assert seqIdx = 10 And levelNum = 2 And slgFromLead = 0,           "25.22  the second combat clears the flag; level 2 counted once across all three PLAYs"
+ST_Assert stageBgBody = SEQ_BG_PLANET And planetBgR = 3 And planetBgAlpha = 245, "25.22a then Velunis, from small, faded in (no pop-back of the giant)"
 ST_Assert SEQ_SceneTypeOk%("slingshot"),                              "25.23  slingshot is a --scene type"
 ST_Assert InStr(SEQ_SceneList$, "  slingshot" + Chr$(10) + "  slingshot[2]" + Chr$(10)) > 0, "25.24  --help lists slingshot and slingshot[2]"
 ST_Reset
@@ -695,9 +698,19 @@ ST_Assert st21K = 18 And st21L = 1,                                  "25.25  the
 SEQ_Load "level:1" + Chr$(10) + "    PLAY type=slingshot mus=x" + Chr$(10) + "    PLAY type=combat mus=x trigger=4" + Chr$(10) + "    PLAY type=slingshot mus=x" + Chr$(10) + "    PLAY type=combat mus=x trigger=6" + Chr$(10) + "    NEXT level:2" + Chr$(10) + "level:2" + Chr$(10) + "    PLAY type=combat mus=x trigger=5" + Chr$(10) + "    NEXT end" + Chr$(10)
 levelNum = 0
 SEQ_Advance : SEQ_Advance : SEQ_Advance : SEQ_Advance
-ST_Assert levelNum = 1 And levelType = LEVEL_COMBAT And seqLvlBefore = 4 And seqLvlAll = 10, "25.26  slingshot, combat, slingshot, combat: level 1 counted once; kills 4 before of 10"
+ST_Assert levelNum = 1 And levelType = LEVEL_COMBAT And stageKillTarget = 6, "25.26  slingshot, combat, slingshot, combat: level 1 counted once; the last combat's own 6 kills"
 SEQ_Advance
-ST_Assert levelNum = 2 And seqLvlBefore = 0 And seqLvlAll = 5,       "25.27  the next block's first PLAY counts level 2"
+ST_Assert levelNum = 2 And stageKillTarget = 5,                       "25.27  the next block's first PLAY counts level 2"
+' each combat names its body ahead (bg=), the level's planet by default
+ST_Assert SEQ_BgBodyOf%("") = SEQ_BG_PLANET And SEQ_BgBodyOf%("planet") = SEQ_BG_PLANET And SEQ_BgBodyOf%("WayPoint") = SEQ_BG_WAYPOINT And SEQ_BgBodyOf%("moon") = -1, "25.28  SEQ_BgBodyOf%: planet (or none), waypoint (any case); anything else -1"
+ST_Assert seqLoadErr = "",                                           "25.29  a sequence without bg= loads"
+SEQ_Load "level:1" + Chr$(10) + "    PLAY type=combat mus=x trigger=4 bg=waypoint" + Chr$(10) + "    PLAY type=combat mus=x trigger=6" + Chr$(10) + "    NEXT end" + Chr$(10)
+SEQ_Advance
+ST_Assert seqLoadErr = "" And stageBgBody = SEQ_BG_WAYPOINT And planetBgR = 3, "25.30  bg=waypoint: the giant ahead, from small"
+SEQ_Advance
+ST_Assert stageBgBody = SEQ_BG_PLANET And SEQ_StageProgress! = 0,    "25.31  the next combat: the planet, progress from 0 again"
+SEQ_Load "level:1" + Chr$(10) + "    PLAY type=combat mus=x bg=moon" + Chr$(10) + "    NEXT end" + Chr$(10)
+ST_Assert InStr(seqLoadErr, "unknown bg='moon'") > 0,              "25.32  an unknown bg= fails the load"
 ' ────────────────────────────────────────────────────────────────────────────
 Print ""
 Print "=== " + LTrim$(Str$(stPassed + stFailed)) + " tests: " + LTrim$(Str$(stPassed)) + " passed, " + LTrim$(Str$(stFailed)) + " failed ==="

@@ -135,6 +135,12 @@ Sub STAGE_DrawPlanet
     If stVpW < 0.00001 Then Exit Sub
     stCx = (stVpX / stVpW + 1.0) * (scrW * 0.5)
     stCy = (1.0 - stVpY / stVpW) * (scrH * 0.5)
+    planetBgX = stCx : planetBgY = stCy
+    If stageBgBody = SEQ_BG_WAYPOINT Then
+        ' the waypoint giant (#356): drawn per pixel, faded by opacity rather than a dark box
+        If giantHidden = 0 Then PGN_RenderGiant backBuffer, stCx, stCy, planetBgR, 1 - planetBgAlpha / 255, slgGiantRingIn, slgGiantRingOut, slgGiantRingOpen, slgGiantRingTilt, slgGiantRing
+        Exit Sub
+    End If
 
     ' ease any residual overlay to 0 — restores full brightness on arrival
     If planetBgAlpha > 0 Then
@@ -176,7 +182,8 @@ Sub STAGE_DrawPlanetBackground
     If planetTimer > 0 Then Exit Sub
     Dim stNextPlanet As Integer
     stNextPlanet = levelNum
-    If planetImages(stNextPlanet) = 0 Then Exit Sub
+    If stNextPlanet < 1 Or stNextPlanet > PLANET_COUNT Then Exit Sub
+    If stageBgBody = SEQ_BG_PLANET And planetImages(stNextPlanet) = 0 Then Exit Sub
 
     Dim stProg As Single
     Dim stAstDur As Single
@@ -201,7 +208,6 @@ Sub STAGE_DrawPlanetBackground
     Dim stTargetR As Single, stTargetAlpha As Single
     stTargetR     = 3.0 + stProg * 37.0
     stTargetAlpha = 128.0 + (1.0 - stProg) * 117.0
-    If slgLeadF > 0 Then stTargetAlpha = 255.0   ' the approach beat (#356): the planet fades behind the moon coming up
     planetBgR     = planetBgR     + (stTargetR     - planetBgR)     * 0.03
     planetBgAlpha = planetBgAlpha + (stTargetAlpha - planetBgAlpha) * 0.03
 
@@ -216,6 +222,12 @@ Sub STAGE_DrawPlanetBackground
     If stVpW < 0.00001 Then Exit Sub
     stCx = (stVpX / stVpW + 1.0) * (scrW * 0.5)
     stCy = (1.0 - stVpY / stVpW) * (scrH * 0.5)
+    planetBgX = stCx : planetBgY = stCy
+    If stageBgBody = SEQ_BG_WAYPOINT Then
+        ' the waypoint giant (#356): drawn per pixel, faded by opacity rather than a dark box
+        If giantHidden = 0 Then PGN_RenderGiant backBuffer, stCx, stCy, planetBgR, 1 - planetBgAlpha / 255, slgGiantRingIn, slgGiantRingOut, slgGiantRingOpen, slgGiantRingTilt, slgGiantRing
+        Exit Sub
+    End If
 
     If planetBgAlpha >= 250 Then Exit Sub
     Dim stR As Integer, stSeqX As Integer, stSeqY As Integer

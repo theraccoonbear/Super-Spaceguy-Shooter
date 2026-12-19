@@ -53,6 +53,13 @@
 '   s = SLG_LeadMoon!(u)           0..slg_lead_moon_show: the moon emerging ahead from slg_lead_moon_start
 '   w = SLG_LeadPull!(u)           0..1: the ship eased onto the approach line (slg_lead_pull_start.._end)
 '   k = SLG_EnterK!(f)             0..1: the slingshot's gates and HUD fading in f frames after a lead-in
+' The waypoint giant behind the moon (slg_giant_*), a 2D body slid off by parallax:
+'   s = SLG_GiantSlide!(p, exiting)   0..1: its share of the slide at stage progress p (1 in the exit)
+'   SLG_GiantAt p, exiting, x0, y0, r0, w, h, x, y, r   its centre and radius at stage progress p from
+'                                   (x0, y0, r0) on a w x h screen: slid along the slide direction, at
+'                                   slide 1 a screen diagonal plus its own reach away (off screen from
+'                                   any start on it); its radius eased up to r0 x loom by the slide's end
+'   e = SLG_GiantReach!            its reach (disc, haze and ring) in its radii
 ' The stage's sound (slg_snd_* in slingshot.ini; the voice itself is SND_SlgFrame / SND_SlgNext! in snd.bas):
 '   w = SLG_SndWind!(p)            0..1: the approach wind, from progress and the limb's closeness, held from
 '                                  slg_round_end (k = SLG_SndNear!(p): the closeness alone, 0..1)
@@ -89,6 +96,11 @@ Dim Shared slgRingStride As Integer, slgRingSat As Single, slgRingBright As Sing
 Dim Shared slgOneUpEvery As Integer, slgOneUpX As Single
 Dim Shared slgLeadFrames As Integer, slgLeadCardIn As Single, slgLeadCardOut As Single, slgLeadMoonStart As Single, slgLeadMoonShow As Single
 Dim Shared slgLeadPullStart As Single, slgLeadPullEnd As Single, slgEnterFrames As Integer
+Dim Shared slgGiantSeed As Long, slgGiantBands As Single, slgGiantC1 As _Unsigned Long, slgGiantC2 As _Unsigned Long, slgGiantC3 As _Unsigned Long
+Dim Shared slgGiantRing As Single, slgGiantRingIn As Single, slgGiantRingOut As Single, slgGiantRingOpen As Single, slgGiantRingTilt As Single
+Dim Shared slgGiantX As Single, slgGiantY As Single, slgGiantR As Single, slgGiantAlpha As Single, slgGiantLoom As Single
+Dim Shared slgGiantSlideA As Single, slgGiantSlideB As Single, slgGiantCurve As Single, slgGiantDX As Single, slgGiantDY As Single
+Dim Shared slgMoonTintR As Single, slgMoonTintG As Single, slgMoonTintB As Single
 Dim Shared slgWarpTint As Single, slgWarpTwist As Single, slgWarpArms As Integer, slgWarpStreaks As Integer
 Dim Shared slgWarnBand As Single, slgWarnTint As Single
 Dim Shared slgHeatShimmer As Single, slgHeatLimbFar As Single, slgHeatLimbNear As Single, slgHeatCurve As Single, slgHeatSide As Single
@@ -192,6 +204,39 @@ Function SLG_Load%
     slgLeadPullStart = SLG_Num!("slg_lead_pull_start")
     slgLeadPullEnd = SLG_Num!("slg_lead_pull_end")
     slgEnterFrames = SLG_Num!("slg_enter_frames")
+    slgGiantSeed = SLG_Num!("slg_giant_seed")
+    slgGiantBands = SLG_Num!("slg_giant_bands")
+    For slglI = 1 To 3
+        slglC = SLG_Num!("slg_giant_c" + LTrim$(Str$(slglI)))
+        If slglC < 0 Or slglC > 16777215 Or slglC <> Int(slglC) Then
+            slglBad = -1
+        ElseIf slglI = 1 Then
+            slgGiantC1 = _RGB32(slglC \ 65536, (slglC \ 256) And 255, slglC And 255)
+        ElseIf slglI = 2 Then
+            slgGiantC2 = _RGB32(slglC \ 65536, (slglC \ 256) And 255, slglC And 255)
+        Else
+            slgGiantC3 = _RGB32(slglC \ 65536, (slglC \ 256) And 255, slglC And 255)
+        End If
+    Next slglI
+    slgGiantRing = SLG_Num!("slg_giant_ring")
+    slgGiantRingIn = SLG_Num!("slg_giant_ring_in")
+    slgGiantRingOut = SLG_Num!("slg_giant_ring_out")
+    slgGiantRingOpen = SLG_Num!("slg_giant_ring_open")
+    slgGiantRingTilt = SLG_Num!("slg_giant_ring_tilt")
+    slgGiantX = SLG_Num!("slg_giant_x")
+    slgGiantY = SLG_Num!("slg_giant_y")
+    slgGiantR = SLG_Num!("slg_giant_r")
+    slgGiantAlpha = SLG_Num!("slg_giant_alpha")
+    slgGiantSlideA = SLG_Num!("slg_giant_slide_start")
+    slgGiantSlideB = SLG_Num!("slg_giant_slide_end")
+    slgGiantCurve = SLG_Num!("slg_giant_slide_curve")
+    slgGiantDX = SLG_Num!("slg_giant_slide_dx")
+    slgGiantDY = SLG_Num!("slg_giant_slide_dy")
+    slgGiantLoom = SLG_Num!("slg_giant_loom")
+    slgMoonTintR = SLG_Num!("slg_moon_tint_r")
+    slgMoonTintG = SLG_Num!("slg_moon_tint_g")
+    slgMoonTintB = SLG_Num!("slg_moon_tint_b")
+    If slglBad Then slgLoadErr = "config/slingshot.ini: slg_giant_c1..3 colours &H000000..&HFFFFFF" : Exit Function
     slgOneUpX = SLG_Num!("slg_1up_x")
     slgBendR = SLG_Num!("slg_bend_r")
     slgBendBase = SLG_Num!("slg_bend_base")
@@ -325,6 +370,10 @@ Function SLG_Load%
     If slgLeadCardIn <= 0 Or slgLeadCardOut <= slgLeadCardIn Or slgLeadCardOut >= 1 Then slgLoadErr = "config/slingshot.ini: 0 < slg_lead_card_in < slg_lead_card_out < 1" : Exit Function
     If slgLeadMoonStart < 0 Or slgLeadMoonStart >= 1 Or SLG_Frac%(slgLeadMoonShow) = 0 Then slgLoadErr = "config/slingshot.ini: slg_lead_moon_start 0 up to below 1, slg_lead_moon_show above 0 up to 1" : Exit Function
     If slgLeadPullStart < 0 Or slgLeadPullEnd <= slgLeadPullStart Or slgLeadPullEnd > 1 Then slgLoadErr = "config/slingshot.ini: 0 <= slg_lead_pull_start < slg_lead_pull_end <= 1" : Exit Function
+    If slgGiantBands <= 0 Or slgGiantRing < 0 Or slgGiantRing > 1 Or slgGiantRingIn < 1 Or slgGiantRingOut <= slgGiantRingIn Or SLG_Frac%(slgGiantRingOpen) = 0 Then slgLoadErr = "config/slingshot.ini: slg_giant_bands above 0, slg_giant_ring 0..1, 1 <= slg_giant_ring_in < slg_giant_ring_out, slg_giant_ring_open above 0 up to 1" : Exit Function
+    If slgGiantX < 0 Or slgGiantX > 1 Or slgGiantY < 0 Or slgGiantY > 1 Or slgGiantR < 1 Or slgGiantAlpha < 0 Or slgGiantAlpha > 1 Or slgGiantLoom < 1 Then slgLoadErr = "config/slingshot.ini: slg_giant_x and _y 0..1, slg_giant_r at least 1, slg_giant_alpha 0..1, slg_giant_loom at least 1" : Exit Function
+    If slgGiantSlideA < 0 Or slgGiantSlideB <= slgGiantSlideA Or slgGiantSlideB > 1 Or slgGiantCurve <= 0 Or (slgGiantDX = 0 And slgGiantDY = 0) Then slgLoadErr = "config/slingshot.ini: 0 <= slg_giant_slide_start < slg_giant_slide_end <= 1, slg_giant_slide_curve above 0, slg_giant_slide_dx and _dy not both 0" : Exit Function
+    If slgMoonTintR < 0 Or slgMoonTintR > 1 Or slgMoonTintG < 0 Or slgMoonTintG > 1 Or slgMoonTintB < 0 Or slgMoonTintB > 1 Then slgLoadErr = "config/slingshot.ini: slg_moon_tint_r, _g and _b 0..1" : Exit Function
     If slgMoonR0 <= 0 Or slgMoonR1 <= 0 Or slgMoonR2 <= 0 Or slgMoonR3 <= 0 Or slgMoonCraters < 0 Then slgLoadErr = "config/slingshot.ini: moon radii above 0, slg_moon_craters not negative" : Exit Function
     If slgWarpArms < 1 Or slgWarpStreaks < 0 Or slgWarpTint < 0 Or slgWarnBand <= 0 Or slgWarnTint < 0 Then slgLoadErr = "config/slingshot.ini: slg_warp_arms at least 1, slg_warn_band above 0, tints and streaks not negative" : Exit Function
     If slgHeatShimmer < 0 Or slgHeatShimmer > 1 Or slgHeatLimbFar <= slgHeatLimbNear Or slgHeatCurve <= 0 Or slgHeatSide < 0 Then slgLoadErr = "config/slingshot.ini: slg_heat_shimmer 0..1, slg_heat_limb_far above slg_heat_limb_near, slg_heat_curve above 0, slg_heat_side not negative" : Exit Function
@@ -764,6 +813,32 @@ End Function
 Function SLG_EnterK! (slgekF As Long)
     SLG_EnterK! = SLG_Smooth!(0, slgEnterFrames, slgekF)
 End Function
+
+Function SLG_GiantSlide! (slggsP As Single, slggsExit As Integer)
+    Dim slggsU As Single
+    If slggsExit Then SLG_GiantSlide! = 1 : Exit Function
+    slggsU = (slggsP - slgGiantSlideA) / (slgGiantSlideB - slgGiantSlideA)
+    If slggsU <= 0 Then SLG_GiantSlide! = 0 : Exit Function
+    If slggsU >= 1 Then SLG_GiantSlide! = 1 : Exit Function
+    SLG_GiantSlide! = slggsU ^ slgGiantCurve
+End Function
+
+Function SLG_GiantReach!
+    SLG_GiantReach! = 1.08
+    If slgGiantRing > 0 And slgGiantRingOut > 1.08 Then SLG_GiantReach! = slgGiantRingOut
+End Function
+
+Sub SLG_GiantAt (slggaP As Single, slggaExit As Integer, slggaX0 As Single, slggaY0 As Single, slggaR0 As Single, slggaW As Single, slggaH As Single, slggaX As Single, slggaY As Single, slggaR As Single)
+    Dim slggaL As Single, slggaD As Single, slggaS As Single, slggaQ As Single
+    slggaS = SLG_GiantSlide!(slggaP, slggaExit)
+    slggaQ = 1
+    If slggaExit = 0 Then slggaQ = SLG_Smooth!(0, slgGiantSlideB, slggaP)
+    slggaR = slggaR0 * (1 + (slgGiantLoom - 1) * slggaQ)
+    slggaL = Sqr(slgGiantDX * slgGiantDX + slgGiantDY * slgGiantDY)
+    slggaD = slggaS * (Sqr(slggaW * slggaW + slggaH * slggaH) + slggaR * SLG_GiantReach!)
+    slggaX = slggaX0 + slgGiantDX / slggaL * slggaD
+    slggaY = slggaY0 + slgGiantDY / slggaL * slggaD
+End Sub
 
 ' --- the stage's sound ---
 
