@@ -28,7 +28,8 @@ Const SUP_MAX_CH  = 16
 
 Dim Shared supFuelPrice As Single, supShieldPrice As Single, supStepPct As Single
 Dim Shared supMult(1 To SUP_MAX_CH) As Single, supMultCnt As Integer
-Dim Shared supBurn As Single, supMargin As Single, supBossSecs As Single, supAstSecs As Single, supSlgSecs As Single
+Dim Shared supBurn As Single, supMargin As Single, supBossSecs As Single, supAstSecs As Single
+Dim Shared supSlgPass As Single, supLeadSecs As Single, supCombatSecs As Single
 Dim Shared supKillSecs(1 To SUP_MAX_CH) As Single, supKillSecsCnt As Integer
 Dim Shared supBossHpMult As Single : supBossHpMult = 1
 Dim Shared supLoadErr As String
@@ -44,10 +45,14 @@ Function SUP_Load%
     supMargin = Val(CFG_Get$(cfgEconomy, "fuel_margin"))
     supBossSecs = Val(CFG_Get$(cfgEconomy, "fuel_boss_secs"))
     supAstSecs = Val(CFG_Get$(cfgEconomy, "fuel_asteroid_secs"))
-    supSlgSecs = Val(CFG_Get$(cfgEconomy, "fuel_slingshot_secs"))
+    supSlgPass = Val(CFG_Get$(cfgEconomy, "fuel_slingshot_pass"))
+    supLeadSecs = Val(CFG_Get$(cfgEconomy, "fuel_lead_secs"))
+    supCombatSecs = Val(CFG_Get$(cfgEconomy, "fuel_combat_secs"))
     If supBurn <= 0 Or supMargin < 1 Then supLoadErr = "config/economy.ini needs fuel_burn above 0 and fuel_margin 1 or more" : Exit Function
-    If supBossSecs <= 0 Or supAstSecs <= 0 Or supSlgSecs <= 0 Then supLoadErr = "config/economy.ini needs fuel_boss_secs, fuel_asteroid_secs and fuel_slingshot_secs above 0" : Exit Function
+    If supBossSecs <= 0 Or supAstSecs <= 0 Or supSlgPass <= 0 Then supLoadErr = "config/economy.ini needs fuel_boss_secs, fuel_asteroid_secs and fuel_slingshot_pass above 0" : Exit Function
+    If supLeadSecs < 0 Or supCombatSecs < 0 Then supLoadErr = "config/economy.ini needs fuel_lead_secs and fuel_combat_secs 0 or more" : Exit Function
     supBurn = supBurn * DLV_M!("fuel_burn")
+    supSlgPass = supSlgPass * DLV_M!("fuel_burn")
     supBossHpMult = DLV_M!("boss_hp")
     supBossSecs = supBossSecs * supBossHpMult
     UPG_Split CFG_Get$(cfgEconomy, "fuel_kill_secs"), ",", suplV(), supKillSecsCnt
@@ -146,17 +151,22 @@ Function SUP_Buy% (supbKind As Integer, supbN As Integer, supbCh As Integer)
     SUP_Buy% = SUP_OK
 End Function
 
-' Seconds of play the leg after this dock (chapter levelNum + 1) is expected to take, x the
-' play burn and margin: never capped at the tank (SUP_LegReach! is what the tank can take).
+' Fuel the leg after this dock (chapter levelNum + 1) is expected to take, x the margin: its
+' seconds of play (the kills, the openings and clear-outs of its combats after the first, the
+' approach beats, the boss fights, the asteroid fields) x the play burn, plus each moon slingshot's
+' own burn a pass. Never capped at the tank (SUP_LegReach! is what the tank can take).
 Function SUP_LegNeed!
     Dim supnKills As Long, supnBossSecs As Single, supnBoss As Integer, supnAst As Integer, supnSlg As Integer
+    Dim supnCombats As Integer, supnLeads As Integer, supnExtra As Integer
     Dim supnSecs As Single, supnNeed As Single, supnCh As Integer
-    SEQ_NextLeg supnKills, supnBossSecs, supnBoss, supnAst, supnSlg
+    SEQ_NextLeg supnKills, supnBossSecs, supnBoss, supnAst, supnSlg, supnCombats, supnLeads
     supnCh = levelNum + 1
     If supnCh < 1 Then supnCh = 1
     If supnCh > supKillSecsCnt Then supnCh = supKillSecsCnt
-    supnSecs = supnKills * supKillSecs(supnCh) + supnBossSecs * supBossHpMult + supnBoss * supBossSecs + supnAst * supAstSecs + supnSlg * supSlgSecs
-    supnNeed = supnSecs * supBurn * supMargin
+    supnExtra = supnCombats - 1
+    If supnExtra < 0 Then supnExtra = 0
+    supnSecs = supnKills * supKillSecs(supnCh) + supnExtra * supCombatSecs + supnLeads * supLeadSecs + supnBossSecs * supBossHpMult + supnBoss * supBossSecs + supnAst * supAstSecs
+    supnNeed = (supnSecs * supBurn + supnSlg * supSlgPass) * supMargin
     If settingNerf Then supnNeed = supnNeed * NERF_FACTOR
     SUP_LegNeed! = supnNeed
 End Function

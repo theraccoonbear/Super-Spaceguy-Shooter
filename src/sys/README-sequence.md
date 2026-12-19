@@ -172,7 +172,7 @@ The two combats split the level's 18 kills (arrow debuts in the first; the secon
 
 **The 1UP easter egg (#378).** Every `slg_1up_every`-th time the wormhole throws the ship back (loops 5, 10, 15, ...) the restarted stage puts a 1UP power-up (`PUP_ONEUP`, an extra ship, drawn as the HUD's ship icon in the power-up frame) on the approach line, `slg_1up_x` ahead at the Q Zone's centre; a moon dive's restart never does (`SLG_OneUpDue%`). Catching it gives a ship (no cap) and makes the run an easter-egg run (`runEgg`, `CR_EggRun`, cleared per run by `CR_ResetRun`): a `run_flag` telemetry row, no local high score (`SEQ_SaveHighScore`, on a win, a game over or stranded), the win tally's `EGG RUN - NO HIGH SCORE` line, and a score post with `egg` = 1, which the server stores and keeps off the leaderboard. `--slingshot-dev` **L** sets the loops to one short of the next 1UP; `--pup oneup` places one anywhere.
 
-**Fuel.** The dock before level 2 quotes both combats and the slingshot (`SEQ_NextLeg`; `economy.ini` `fuel_slingshot_secs` = 15 s): 18 kills x 3.9 s + 15 s = 85.2 s, so 129.3 fuel, within the first tank upgrade (130).
+**Fuel.** The dock before level 2 quotes both combats, the approach beat and the slingshot (`SEQ_NextLeg`, `SUP_LegNeed!`; `economy.ini`): 8 + 10 kills x 3.9 s = 70.2 s, + the second combat's own opening and clear-out (`fuel_combat_secs` 7.5 s) + the beat (`fuel_lead_secs` 4 s) = 81.7 s x 1.32 = 107.8 fuel, + one slingshot pass at its own burn (`fuel_slingshot_pass` 17 fuel) = 124.8, x 1.15 = 143.6 fuel: more than the base tank (100) and the first tank upgrade (130), within the second (160).
 
 Ember and briefing lines for the slingshot are #518's. The credits already thank $teve for the idea.
 

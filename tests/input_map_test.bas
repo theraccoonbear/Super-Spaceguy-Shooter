@@ -25,8 +25,8 @@ Sub TELEM_RunFlag (trfR As String, trfL As Integer) : End Sub
 Sub TELEM_FuelBought (imapA As Integer, imapP As Long, imapU As Single, imapM As Single, imapC As Integer) : End Sub
 Sub TELEM_ShieldBought (imapA As Integer, imapP As Long, imapC As Integer) : End Sub
 Sub PLAYER_NewShip : End Sub   ' player.bas: the dock's ship burn (#497), never reached here
-Sub SEQ_NextLeg (imapK As Long, imapBS As Single, imapB As Integer, imapA As Integer, imapS As Integer)
-    imapK = 10 : imapBS = 0 : imapB = 0 : imapA = 0 : imapS = 0
+Sub SEQ_NextLeg (imapK As Long, imapBS As Single, imapB As Integer, imapA As Integer, imapS As Integer, imapC As Integer, imapL As Integer)
+    imapK = 10 : imapBS = 0 : imapB = 0 : imapA = 0 : imapS = 0 : imapC = 1 : imapL = 0
 End Sub
 
 '$INCLUDE:'../src/gameplay/difficulty.bas'

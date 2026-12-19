@@ -27,8 +27,8 @@ Sub TELEM_ShipBonus (tsbS As Integer, tsbR As Long, tsbP As Long) : End Sub
 Sub TELEM_RunFlag (trfR As String, trfL As Integer) : End Sub
 Sub TELEM_FuelBought (dltfA As Integer, dltfP As Long, dltfU As Single, dltfM As Single, dltfC As Integer) : End Sub
 Sub TELEM_ShieldBought (dltsA As Integer, dltsP As Long, dltsC As Integer) : End Sub
-Sub SEQ_NextLeg (dltnK As Long, dltnBS As Single, dltnB As Integer, dltnA As Integer, dltnS As Integer)
-    dltnK = 10 : dltnBS = 40 : dltnB = 1 : dltnA = 1 : dltnS = 0
+Sub SEQ_NextLeg (dltnK As Long, dltnBS As Single, dltnB As Integer, dltnA As Integer, dltnS As Integer, dltnC As Integer, dltnL As Integer)
+    dltnK = 10 : dltnBS = 40 : dltnB = 1 : dltnA = 1 : dltnS = 0 : dltnC = 1 : dltnL = 0
 End Sub
 
 '$INCLUDE:'../src/gameplay/difficulty.bas'

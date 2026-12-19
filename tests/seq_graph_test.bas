@@ -146,8 +146,8 @@ SEQ_Advance
 ST_Assert seqIdx = 1 And gameState = GS_PLANET,           "3.03  tasks in a block run in order"
 SEQ_Advance
 ST_Assert seqLabel$(seqIdx) = "c" And seqKind(seqIdx) = SEQ_DOCK, "3.04  a's NEXT (c) is entered, not the block after it in the file"
-Dim sgK As Long, sgS As Single, sgB As Integer, sgA As Integer, sgL As Integer
-SEQ_NextLeg sgK, sgS, sgB, sgA, sgL
+Dim sgK As Long, sgS As Single, sgB As Integer, sgA As Integer, sgL As Integer, sgC As Integer, sgD As Integer
+SEQ_NextLeg sgK, sgS, sgB, sgA, sgL, sgC, sgD
 ST_Assert sgK = 7 And sgS = 9 And sgB = 0 And sgA = 0 And sgL = 0, "3.05  NextLeg sums the PLAYs up to the ARRIVE"
 SEQ_Advance : SEQ_Advance : SEQ_Advance
 ST_Assert seqKind(seqIdx) = SEQ_ARRIVE,                   "3.06  c runs to its ARRIVE"
