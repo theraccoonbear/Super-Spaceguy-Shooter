@@ -88,6 +88,17 @@ Sub E3D_StarfieldUpdate (camX As Single, camY As Single, camZ As Single)
     Next i
 End Sub
 
+' Move every star and the camera position they track by (dx, dy, dz): REBASE_Ship's frame change,
+' so the field stays put on screen and the next E3D_StarfieldUpdate sees only the camera's own motion.
+Sub E3D_StarfieldShift (sfsDX As Single, sfsDY As Single, sfsDZ As Single)
+    Dim i As Integer
+    For i = 1 To E3D_sfCount
+        E3D_sfX(i) = E3D_sfX(i) + sfsDX : E3D_sfY(i) = E3D_sfY(i) + sfsDY : E3D_sfZ(i) = E3D_sfZ(i) + sfsDZ
+    Next i
+    E3D_sfLastCamY = E3D_sfLastCamY + sfsDY
+    E3D_sfLastCamZ = E3D_sfLastCamZ + sfsDZ
+End Sub
+
 ' Project and draw all stars into the current _Dest surface.
 Sub E3D_StarfieldDraw (vpMat As E3D_Matrix4, scrW As Single, scrH As Single)
     Dim i As Integer

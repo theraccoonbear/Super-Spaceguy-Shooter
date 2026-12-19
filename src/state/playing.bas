@@ -9,6 +9,7 @@ Sub GS_PLAYING_Update ()
     Dim gspAstNear As Integer, gspAstI As Integer
     Dim gspTutState As Integer
     Dim spDmg As Integer
+    Dim gspCX As Single, gspCY As Single, gspCZ As Single, gspTX As Single, gspTY As Single, gspTZ As Single
 
     ' ESC confirm dialog: in play and during the planet arrival / cinematic, which it
     ' pauses the same way (nothing below runs while it's open). Input: src/state/pauselogic.bas
@@ -112,7 +113,11 @@ Sub GS_PLAYING_Update ()
             XP_Update
             E3D_StarfieldUpdate cam.POS.x, cam.POS.y, cam.POS.z
         ELSE
-            PLAYER_Update held(E3D_KEY_UP) OR held(E3D_KEY_W), held(E3D_KEY_DOWN) OR held(E3D_KEY_S), held(E3D_KEY_LEFT) OR held(E3D_KEY_A), held(E3D_KEY_RIGHT) OR held(E3D_KEY_D)
+            IF SLINGSHOT_InputOff% THEN
+                PLAYER_Update 0, 0, 0, 0
+            ELSE
+                PLAYER_Update held(E3D_KEY_UP) OR held(E3D_KEY_W), held(E3D_KEY_DOWN) OR held(E3D_KEY_S), held(E3D_KEY_LEFT) OR held(E3D_KEY_A), held(E3D_KEY_RIGHT) OR held(E3D_KEY_D)
+            END IF
 
             IF gameState = GS_PLAYING THEN
                 IF levelType = LEVEL_SLINGSHOT THEN
@@ -243,21 +248,14 @@ Sub GS_PLAYING_Update ()
     BENCH_Lap BENCH_SIM
     ' --- render (always runs, even in orbit mode) ---
     PLAYER_CamUpdate
+    PLAYER_CamPose gspCX, gspCY, gspCZ, gspTX, gspTY, gspTZ
+    cam.POS.x = gspCX : cam.POS.y = gspCY : cam.POS.z = gspCZ
+    cam.target.x = gspTX : cam.target.y = gspTY : cam.target.z = gspTZ
     IF gameState = GS_CINEMATIC THEN
         cam.POS.x = cinematicCamX
-    ELSE
-        cam.POS.x = player.px - CAM_CHASE_X
-    END IF
-    cam.POS.y = camF.lagY + CAM_CHASE_Y - camF.fwdY * CAM_FWD_SCALE
-    cam.POS.z = camF.lagZ               - camF.fwdZ * CAM_FWD_SCALE
-    IF gameState = GS_CINEMATIC THEN
         cam.target.x = cinematicCamX + CAM_CHASE_X + CAM_LEAD_X
         cam.target.y = camF.lagY
         cam.target.z = camF.lagZ
-    ELSE
-        cam.target.x = player.px + CAM_LEAD_X
-        cam.target.y = player.py + camF.fwdY * CAM_LEAD_X
-        cam.target.z = player.pz + camF.fwdZ * CAM_LEAD_X
     END IF
     IF (camF.orbitMode OR camF.angleLocked) AND gameState <> GS_CINEMATIC THEN
         cam.POS.x = player.px + camF.orbitR * COS(camF.orbitPhi) * COS(camF.orbitTheta)

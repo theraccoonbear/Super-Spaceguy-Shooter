@@ -5,7 +5,7 @@
 ' src/state/playing.bas (update, fuel, camera, drawing) and src/gameplay/wave.bas (debris);
 ' everything is frame-stepped, debris uses RNG_GAME only, the effects fixed hashes (PGN_Hash!).
 '   SLINGSHOT_Update     after PLAYER_Update: progress, gravity, the gauge, the outcome, transitions, the
-'                        exit after the success (SLGS_EXIT: the view, the ship, the HUD and the moon eased
+'                        exit after the success (SLGS_EXIT: no input; the view, the HUD and the moon eased
 '                        back over slg_exit_frames, then SLINGSHOT_Handover frees the moon and starts combat),
 '                        the trajectory ahead (slgsPathX/Lat/Phi) and the debris bent along it; then
 '                        SLINGSHOT_Sound: the wind, roar and the crack at the launch's peak (SND_SlgFrame, snd.bas), and the
@@ -44,7 +44,6 @@ Dim Shared slgsScroll As Single, slgsDebrisT As Single, slgsInside As Integer
 Dim Shared slgsRoll As Single, slgsWarnI As Single, slgsLift As Single
 ' the exit (SLGS_EXIT): its frame and progress u, and what it eases back from (taken at its start)
 Dim Shared slgsExF As Long, slgsExU As Single, slgsExRoll0 As Single, slgsExLift0 As Single, slgsExSign As Single
-Dim Shared slgsExY0 As Single, slgsExZ0 As Single, slgsExLagY0 As Single, slgsExLagZ0 As Single, slgsExFwdY0 As Single, slgsExFwdZ0 As Single
 ' the sound (SLINGSHOT_Sound): last frame's launch axis (SLG_LaunchC!: the crack at its peak), the roar held from before the
 ' release, and the --slingshot-dev A/B (-1: the old sound, the one-shot whooshes alone)
 Dim Shared slgsSndC As Single, slgsSndRoar As Single, slgsSndOld As Integer, slgsSndKWas As Integer
@@ -52,12 +51,10 @@ Dim Shared slgsSndC As Single, slgsSndRoar As Single, slgsSndOld As Integer, slg
 Dim Shared slgsOneUpReq As Integer, slgsLoopKWas As Integer
 ' the approach beat (#356): the moon's show carried into the stage, and frames since a lead-in's stage began
 Dim Shared slgsCarry As Single, slgsEnterF As Long
-' the approach beat's autopilot: where it put the ship last frame (SLINGSHOT_Lead), and its per-frame closing share
-Dim Shared slgsLeadPY As Single, slgsLeadPZ As Single
-Const SLGS_LEAD_GAIN = 0.12
-Const SLGS_EXIT_COAST = 0.92
-' the exit: the ship coasting to a stop where it is (its drift carried into combat, never slid back)
-Dim Shared slgsExVY As Single, slgsExVZ As Single
+' where the pocket's start is, from the pocket's own frame: in the approach beat, the ship (the
+' stage's frame is rebased onto it at the hand-over, REBASE_Ship), so the moon is placed as the
+' stage will place it; 0 in the stage
+Dim Shared slgsAnchorY As Single, slgsAnchorZ As Single
 ' the waypoint giant behind the moon (#356): where it starts (screen), its radius and opacity; --slingshot-dev D (last frame held)
 Dim Shared slgsGX0 As Single, slgsGY0 As Single, slgsGR0 As Single, slgsGA0 As Single, slgsGiantKWas As Integer
 ' the frame's two views: rolled for the scenery, unrolled for the play layer (slg_roll_scenery_only)
@@ -83,7 +80,7 @@ Dim Shared slgsSkAge(1 To SLGS_SPARKS) As Integer, slgsSkLife(1 To SLGS_SPARKS) 
 Sub SLINGSHOT_Begin
     slgsLoops = 0
     slgsShips = shipLives
-    SLINGSHOT_Restart
+    SLINGSHOT_Restart slgFromLead
     ' from the approach beat: the moon shows as the lead-in left it, the gates and HUD fade in
     slgsEnterF = slgEnterFrames
     If slgFromLead Then slgsCarry = slgLeadMoonShow : slgsEnterF = 0
@@ -101,14 +98,15 @@ Sub SLINGSHOT_Begin
 End Sub
 
 ' Back to the stage start: progress 0, the ship on the pocket's first centre, a full gauge, no debris.
-Sub SLINGSHOT_Restart
+' The ship is put there by moving the frame (REBASE_Ship), so the view does not jump; ssrKeep keeps
+' its velocity (entered from the approach beat), else it is stopped (a restart in the stage).
+Sub SLINGSHOT_Restart (ssrKeep As Integer)
     Dim ssrI As Integer
     slgsTotal = CLng(SLG_Secs!(settingNerf) * 60)
     slgsFrame = 0 : slgsP = 0 : slgsScroll = 0
     slgsDebrisT = 90
-    player.py = SLG_PocketY!(0) : player.pz = SLG_PocketZ!(0)
-    playerVY = 0 : playerVZ = 0
-    camF.lagY = player.py : camF.lagZ = player.pz : camF.fwdY = 0 : camF.fwdZ = 0
+    REBASE_Ship player.px, SLG_PocketY!(0), SLG_PocketZ!(0), ssrKeep
+    slgsAnchorY = 0 : slgsAnchorZ = 0
     SLG_GaugeReset
     slgsInside = -1 : slgsWarnI = 0
     SLINGSHOT_HeatOff
@@ -177,7 +175,7 @@ Sub SLINGSHOT_Update
     ' a ship was lost here (the moon, or debris): this level type restarts the stage
     If shipLives <> slgsShips Then
         slgsShips = shipLives
-        SLINGSHOT_Restart
+        SLINGSHOT_Restart 0
         slgsPhase = SLGS_FLY
         Exit Sub
     End If
@@ -232,7 +230,7 @@ Sub SLINGSHOT_Update
             player.rx = player.rx + 18
             If slgsT = slgWarpFrames \ 2 Then
                 slgsLoops = slgsLoops + 1
-                SLINGSHOT_Restart
+                SLINGSHOT_Restart 0
                 slgsOneUpReq = SLG_OneUpDue%(slgsLoops, -1)
                 fxFlashTimer = 6
             End If
@@ -253,24 +251,16 @@ Sub SLINGSHOT_Update
                 PLAYER_TakeDamage lives, SHAKE_COLLISION, FLASH_COLLISION
                 If deathTimer = 0 And gameOver = 0 Then
                     ' --god: no ship is lost, the stage still restarts
-                    SLINGSHOT_Restart
+                    SLINGSHOT_Restart 0
                     fxFlashTimer = 10
                 End If
                 slgsPhase = SLGS_FLY
             End If
         Case SLGS_EXIT
-            ' out of the well: no input; the ship coasts to a stop where it is (moved only by its own
-            ' velocity, so its trail and the camera's follow carry straight into combat, never slid)
-            If slgsExF = 0 Then
-                slgsExY0 = player.py : slgsExZ0 = player.pz
-                slgsExVY = playerVY : slgsExVZ = playerVZ
-            End If
+            ' out of the well: no input (SLINGSHOT_InputOff%), so the ship slows as in flight with the
+            ' keys let go; the hand-over rebases it onto combat's centre
             slgsExF = slgsExF + 1
             slgsExU = SLG_ExitU!(slgsExF)
-            SLG_Coast slgsExY0, slgsExVY, SLGS_EXIT_COAST
-            SLG_Coast slgsExZ0, slgsExVZ, SLGS_EXIT_COAST
-            player.py = slgsExY0 : player.pz = slgsExZ0
-            playerVY = slgsExVY : playerVZ = slgsExVZ
             If slgsExF >= slgExitFrames Then SLINGSHOT_Handover : Exit Sub
     End Select
 
@@ -302,6 +292,8 @@ End Sub
 ' slg_exit_grace seconds longer for its first wave and fades the crosshair in (slgExitT, hud.bas).
 Sub SLINGSHOT_Handover
     SLINGSHOT_Free
+    ' combat flies about the lane's centre: the frame moves there, the ship and the view stay put
+    REBASE_Ship player.px, 0, 0, -1
     slgsPhase = SLGS_FLY
     SEQ_Advance
     If levelType = LEVEL_COMBAT And gameState = GS_PLAYING Then
@@ -322,15 +314,14 @@ End Sub
 
 ' One frame of the approach beat (slgLeadF, from frame 1 at the end of the clear-out of the combat
 ' before a slingshot; SEQ_Advance enters the slingshot after slg_lead_frames): the rocks still out
-' shrink away (SLG_LeadRocks!), none left at the hand-over; the ship is steered onto the approach
-' line's start through its velocity (so it banks and its trail follows, never slid sideways) and
-' is on it, still, by the hand-over, so the stage begins on the same view.
+' shrink away (SLG_LeadRocks!), none left at the hand-over; the ship flies as in combat, and the
+' stage's frame starts wherever it is (the pocket's start anchored on it here, the frame rebased
+' onto the pocket at the hand-over), so the stage begins on the same view.
 Sub SLINGSHOT_Lead
-    Dim sslU As Single, sslW As Single, sslI As Integer, sslK0 As Single, sslK As Single
-    Dim sslAY As Single, sslAZ As Single, sslOY As Single, sslOZ As Single, sslVY As Single, sslVZ As Single
+    Dim sslU As Single, sslI As Integer, sslK0 As Single, sslK As Single
     If slgLeadF = 1 Then
         slgsPhase = SLGS_FLY : slgsP = 0
-        slgsLeadPY = player.py : slgsLeadPZ = player.pz
+        slgsEnterF = 0
     End If
     sslK0 = SLG_LeadRocks!(SLG_LeadU!(slgLeadF))
     If slgLeadF < slgLeadFrames Then slgLeadF = slgLeadF + 1
@@ -347,14 +338,7 @@ Sub SLINGSHOT_Lead
             End If
         End If
     Next sslI
-    ' the ship: its own flight blended (by the pull) with an autopilot closing on the line's start
-    sslW = SLG_LeadPull!(sslU)
-    sslOY = player.py : sslOZ = player.pz
-    SLG_LeadSteer sslOY, slgsLeadPY, SLG_PocketY!(0), sslW, SLGS_LEAD_GAIN, sslAY, sslVY
-    SLG_LeadSteer sslOZ, slgsLeadPZ, SLG_PocketZ!(0), sslW, SLGS_LEAD_GAIN, sslAZ, sslVZ
-    player.py = sslAY : player.pz = sslAZ
-    playerVY = sslVY : playerVZ = sslVZ
-    slgsLeadPY = sslAY : slgsLeadPZ = sslAZ
+    slgsAnchorY = player.py - SLG_PocketY!(0) : slgsAnchorZ = player.pz - SLG_PocketZ!(0)
     slgsCarry = SLG_LeadMoon!(sslU)
 End Sub
 
@@ -446,6 +430,11 @@ End Function
 ' and the exit, peaking as the ship comes out of the slingshot (SLG_Boost!).
 Function SLINGSHOT_SlingK!
     SLINGSHOT_SlingK! = SLG_Boost!(SLINGSHOT_LaunchC!)
+End Function
+
+' The exit out of the well takes no steering: the ship slows as in flight with the keys let go.
+Function SLINGSHOT_InputOff%
+    SLINGSHOT_InputOff% = (levelType = LEVEL_SLINGSHOT And gameState = GS_PLAYING And slgsPhase = SLGS_EXIT)
 End Function
 
 ' No heat and no sparks: off the rounding, at the release, and in the wormhole and the dive.
@@ -750,7 +739,7 @@ Sub SLINGSHOT_Camera
     cam.POS.z = cam.POS.z - slgMoonZ * slgCamSwing * sscR - slgMoonY * sscLift
     cam.target.y = cam.target.y + slgMoonY * slgCamLook * sscR
     cam.target.z = cam.target.z + slgMoonZ * slgCamLook * sscR
-    sscRoll = sscR * (_Atan2(-slgMoonY, slgMoonZ) + slgCamRoll * _PI / 180) - slgCamBank * playerVZ / shipMaxVel * _PI / 180
+    sscRoll = sscR * (_Atan2(-slgMoonY, slgMoonZ) + slgCamRoll * _PI / 180) - slgCamBank * playerVZ / shipMaxVel * _PI / 180 * SLG_EnterK!(slgsEnterF)
     If slgsPhase = SLGS_WARP Then sscRoll = sscRoll + slgsT * slgsT * 0.0012
     If slgsPhase = SLGS_EXIT Then
         cam.target.y = cam.target.y - slgMoonY * slgExitWhipLook * sscW
@@ -786,7 +775,7 @@ Sub SLINGSHOT_MoonAt
     Dim ssmAX As Single, ssmAY As Single, ssmBX As Single, ssmBY As Single, ssmOk As Integer, ssmOk2 As Integer
     Dim ssmL As Single, ssmR As Single, ssmT As Single, ssmA As Single, ssmC As Single, ssmS As Single, ssmDX As Single
     Dim ssmPY As Single, ssmPZ As Single, ssmRX As Single, ssmRY As Single, ssmRX2 As Single, ssmRY2 As Single
-    ssmPY = SLG_PocketY!(slgsP) : ssmPZ = SLG_PocketZ!(slgsP)
+    ssmPY = SLG_PocketY!(slgsP) + slgsAnchorY : ssmPZ = SLG_PocketZ!(slgsP) + slgsAnchorZ
     ' placed in the play layer's view (the gates bend toward it there), turned slg_roll_moon of the
     ' way to where the rolled scenery view puts it
     COMBAT_ProjectM slgsVpLevel, scrW, scrH, player.px + 400, ssmPY, ssmPZ, ssmAX, ssmAY, ssmOk

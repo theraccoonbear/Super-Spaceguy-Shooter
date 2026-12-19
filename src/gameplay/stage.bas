@@ -236,9 +236,13 @@ Sub STAGE_DrawPlanetBackground
     stSeqY = (planetSeq \ 6) * 161
     _PUTIMAGE (stCx - stR, stCy - stR)-(stCx + stR, stCy + stR), _
         planetImages(stNextPlanet), backBuffer, (stSeqX, stSeqY)-(stSeqX + 160, stSeqY + 160)
-    Dim stOverlay As Integer
+    ' dimmed over its disc only (the sprite's planet fills its frame), so the stars round it keep their brightness
+    Dim stOverlay As Integer, stDy As Integer, stHw As Single
     stOverlay = CInt(planetBgAlpha)
     If stOverlay > 0 Then
-        Line (stCx - stR, stCy - stR)-(stCx + stR, stCy + stR), _RGBA(0, 0, 0, stOverlay), BF
+        For stDy = -stR To stR
+            stHw = Sqr(stR * stR - stDy * stDy)
+            Line (stCx - stHw, stCy + stDy)-(stCx + stHw, stCy + stDy), _RGBA(0, 0, 0, stOverlay)
+        Next stDy
     End If
 End Sub

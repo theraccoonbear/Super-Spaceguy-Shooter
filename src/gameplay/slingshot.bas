@@ -47,15 +47,12 @@
 '   k = SLG_MoonOut!(c)            0..1: the moon swung out of frame on the launch axis c (slg_moon_out_*)
 '   k = SLG_LeadRocks!(u)          1..0: the rocks left in the approach beat, gone by slg_lead_rock_end
 '   SLG_CombatMoonAt gx, gy, gr, x, y, r   the moon in front of the waypoint giant in the combat before
-'   SLG_LeadSteer own, last, tgt, w, gain, y, v   the beat's autopilot, one frame on one axis (steered, not slid)
-'   SLG_Coast y, v, k              the exit's coast, one frame on one axis
 '   a = SLG_ExitCard!(u)           0..1: the SLINGSHOT +1000 card, in after the HUD is out, out by u=1
 '   a = SLG_ExitCross!(left)       0..1: the crosshair fading in, left frames of slg_exit_cross_frames to go
 ' The approach beat (#356): a combat PLAY followed by a slingshot ends in slg_lead_frames of lead-in
 ' instead of a cut (SLINGSHOT_Lead in the state file); u = SLG_LeadU!(frame) runs 0..1:
 '   a = SLG_LeadCard!(u)           0..1: the SLINGSHOT AHEAD card, in by slg_lead_card_in, out from slg_lead_card_out
 '   s = SLG_LeadMoon!(u)           0..slg_lead_moon_show: the moon emerging ahead from slg_lead_moon_start
-'   w = SLG_LeadPull!(u)           0..1: the autopilot's share steering the ship onto the approach line (slg_lead_pull_start.._end)
 '   k = SLG_EnterK!(f)             0..1: the slingshot's gates and HUD fading in f frames after a lead-in
 ' The waypoint giant behind the moon (slg_giant_*), a 2D body slid off by parallax:
 '   s = SLG_GiantSlide!(p, exiting)   0..1: its share of the slide at stage progress p (1 in the exit)
@@ -99,7 +96,7 @@ Dim Shared slgRingFade As Single, slgRingDots As Integer, slgBendR As Single, sl
 Dim Shared slgRingStride As Integer, slgRingSat As Single, slgRingBright As Single
 Dim Shared slgOneUpEvery As Integer, slgOneUpX As Single
 Dim Shared slgLeadFrames As Integer, slgLeadCardIn As Single, slgLeadCardOut As Single, slgLeadMoonStart As Single, slgLeadMoonShow As Single
-Dim Shared slgLeadPullStart As Single, slgLeadPullEnd As Single, slgEnterFrames As Integer
+Dim Shared slgEnterFrames As Integer
 Dim Shared slgGiantSeed As Long, slgGiantBands As Single, slgGiantC1 As _Unsigned Long, slgGiantC2 As _Unsigned Long, slgGiantC3 As _Unsigned Long
 Dim Shared slgGiantRing As Single, slgGiantRingIn As Single, slgGiantRingOut As Single, slgGiantRingOpen As Single, slgGiantRingTilt As Single
 Dim Shared slgGiantX As Single, slgGiantY As Single, slgGiantR As Single, slgGiantAlpha As Single, slgGiantLoom As Single
@@ -206,8 +203,6 @@ Function SLG_Load%
     slgLeadCardOut = SLG_Num!("slg_lead_card_out")
     slgLeadMoonStart = SLG_Num!("slg_lead_moon_start")
     slgLeadMoonShow = SLG_Num!("slg_lead_moon_show")
-    slgLeadPullStart = SLG_Num!("slg_lead_pull_start")
-    slgLeadPullEnd = SLG_Num!("slg_lead_pull_end")
     slgEnterFrames = SLG_Num!("slg_enter_frames")
     slgGiantSeed = SLG_Num!("slg_giant_seed")
     slgGiantBands = SLG_Num!("slg_giant_bands")
@@ -380,7 +375,6 @@ Function SLG_Load%
     If slgLeadFrames < 2 Or slgEnterFrames < 1 Then slgLoadErr = "config/slingshot.ini: slg_lead_frames at least 2, slg_enter_frames at least 1" : Exit Function
     If slgLeadCardIn <= 0 Or slgLeadCardOut <= slgLeadCardIn Or slgLeadCardOut >= 1 Then slgLoadErr = "config/slingshot.ini: 0 < slg_lead_card_in < slg_lead_card_out < 1" : Exit Function
     If slgLeadMoonStart < 0 Or slgLeadMoonStart >= 1 Or SLG_Frac%(slgLeadMoonShow) = 0 Then slgLoadErr = "config/slingshot.ini: slg_lead_moon_start 0 up to below 1, slg_lead_moon_show above 0 up to 1" : Exit Function
-    If slgLeadPullStart < 0 Or slgLeadPullEnd <= slgLeadPullStart Or slgLeadPullEnd > 1 Then slgLoadErr = "config/slingshot.ini: 0 <= slg_lead_pull_start < slg_lead_pull_end <= 1" : Exit Function
     If slgGiantBands <= 0 Or slgGiantRing < 0 Or slgGiantRing > 1 Or slgGiantRingIn < 1 Or slgGiantRingOut <= slgGiantRingIn Or SLG_Frac%(slgGiantRingOpen) = 0 Then slgLoadErr = "config/slingshot.ini: slg_giant_bands above 0, slg_giant_ring 0..1, 1 <= slg_giant_ring_in < slg_giant_ring_out, slg_giant_ring_open above 0 up to 1" : Exit Function
     If slgGiantX < 0 Or slgGiantX > 1 Or slgGiantY < 0 Or slgGiantY > 1 Or slgGiantR < 1 Or slgGiantAlpha < 0 Or slgGiantAlpha > 1 Or slgGiantLoom < 1 Then slgLoadErr = "config/slingshot.ini: slg_giant_x and _y 0..1, slg_giant_r at least 1, slg_giant_alpha 0..1, slg_giant_loom at least 1" : Exit Function
     If slgGiantSlideA < 0 Or slgGiantSlideB <= slgGiantSlideA Or slgGiantSlideB > 1 Or slgGiantCurve <= 0 Or (slgGiantDX = 0 And slgGiantDY = 0) Then slgLoadErr = "config/slingshot.ini: 0 <= slg_giant_slide_start < slg_giant_slide_end <= 1, slg_giant_slide_curve above 0, slg_giant_slide_dx and _dy not both 0" : Exit Function
@@ -833,12 +827,6 @@ Function SLG_LeadMoon! (slglmU As Single)
     SLG_LeadMoon! = slgLeadMoonShow * SLG_Smooth!(slgLeadMoonStart, 1, slglmU)
 End Function
 
-' The pull onto the approach line's start: 0 until slg_lead_pull_start, 1 (on the line, still) from
-' slg_lead_pull_end, so the camera has settled before the slingshot begins.
-Function SLG_LeadPull! (slglpU As Single)
-    SLG_LeadPull! = SLG_Smooth!(slgLeadPullStart, slgLeadPullEnd, slglpU)
-End Function
-
 ' The slingshot's gates and HUD fading in, f frames into a stage entered from the lead-in.
 Function SLG_EnterK! (slgekF As Long)
     SLG_EnterK! = SLG_Smooth!(0, slgEnterFrames, slgekF)
@@ -924,20 +912,3 @@ End Function
 Function SLG_SndCrack% (slgsr0 As Single, slgsr1 As Single)
     SLG_SndCrack% = (slgsr0 < 1 + slgBoostPeak And slgsr1 >= 1 + slgBoostPeak)
 End Function
-
-' The approach beat's autopilot, one frame on one axis: the ship's own flight this frame (own, from
-' where the autopilot left it, last) blended by the pull w toward a step closing gain of the way
-' from last to the target; v is the step taken, so the ship's velocity (its bank and its trail) is
-' its real motion: it is steered, never slid.
-Sub SLG_LeadSteer (slglsOwn As Single, slglsLast As Single, slglsTgt As Single, slglsW As Single, slglsGain As Single, slglsY As Single, slglsV As Single)
-    Dim slglsA As Single
-    slglsA = slglsLast + (slglsTgt - slglsLast) * slglsGain
-    slglsY = slglsOwn + (slglsA - slglsOwn) * slglsW
-    slglsV = slglsY - slglsLast
-End Sub
-
-' The exit's coast, one frame on one axis: the velocity decays by k and the ship moves by it.
-Sub SLG_Coast (slgctY As Single, slgctV As Single, slgctK As Single)
-    slgctV = slgctV * slgctK
-    slgctY = slgctY + slgctV
-End Sub
