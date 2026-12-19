@@ -249,33 +249,18 @@ For stI = 0 To 240
     stLdPrev = SLG_LeadMoon!(SLG_LeadU!(stI))
 Next stI
 ST_Assert stLdOk, "  and it only ever grows"
+ST_Assert slgLeadCardOut < 1, "  the card is gone before the hand-over"
 ST_Assert SLG_MoonShow!(0) < SLG_LeadMoon!(1) And SLG_MoonShow!(slgMoonFadeEnd) > SLG_LeadMoon!(1), "the stage's own emergence starts below it and passes it, so the carried show hands over without a drop"
-ST_Assert SLG_LeadPull!(0) = 0 And SLG_LeadPull!(slgLeadPullStart) = 0 And SLG_LeadPull!(slgLeadPullEnd) = 1 And SLG_LeadPull!(1) = 1, "the pull onto the approach line: none until slg_lead_pull_start, all of it from slg_lead_pull_end"
-ST_Assert slgLeadPullEnd < 1 And slgLeadCardOut < 1, "  the ship is on the line, still, before the hand-over"
 ST_Assert SLG_EnterK!(0) = 0 And ST_Near%(SLG_EnterK!(30), 0.5, 0.0001) And SLG_EnterK!(60) = 1 And SLG_EnterK!(600) = 1, "the stage's gates and HUD fade in over slg_enter_frames"
 ST_Assert ST_LoadWith%("slg_lead_frames", "1") = 0, "rejects slg_lead_frames=1"
 ST_Assert ST_LoadWith%("slg_lead_card_out", "0.1") = 0, "rejects slg_lead_card_out before slg_lead_card_in"
 ST_Assert ST_LoadWith%("slg_lead_moon_show", "0") = 0, "rejects slg_lead_moon_show=0"
-ST_Assert ST_LoadWith%("slg_lead_pull_end", "0.2") = 0, "rejects slg_lead_pull_end before slg_lead_pull_start"
 ST_Assert ST_LoadWith%("slg_enter_frames", "0") = 0, "rejects slg_enter_frames=0"
 ' the rocks still out: shrinking from slg_lead_rock_start, none left before the hand-over (nothing on screen to jump)
 ST_Assert SLG_LeadRocks!(0) = 1 And SLG_LeadRocks!(slgLeadRockStart) = 1 And SLG_LeadRocks!(slgLeadRockEnd) = 0 And SLG_LeadRocks!(1) = 0 And slgLeadRockEnd < 1, "the rocks: all there until slg_lead_rock_start, none from slg_lead_rock_end, before the hand-over"
 ST_Assert ST_LoadWith%("slg_lead_rock_end", "1") = 0, "rejects slg_lead_rock_end=1 (a rock could still be out at the hand-over)"
 cfgSlingshot = CFG_Parse$(_EMBEDDED$("CFGSLINGSHOT"))
 stOk = SLG_Load%
-' the autopilot, frame by frame, with the pilot pushing the ship off its line the whole beat
-Dim stLdY As Single, stLdLast As Single, stLdOwn As Single, stLdV As Single, stLdVMax As Single, stLdJump As Integer
-stLdLast = -3 : stLdV = 0 : stLdVMax = 0 : stLdJump = 0
-For stI = 1 To slgLeadFrames
-    stLdOwn = stLdLast + stLdV * 0.85 + 0.12 * 0.15   ' the ship's own move: its velocity eased toward a held key
-    SLG_LeadSteer stLdOwn, stLdLast, SLG_PocketY!(0), SLG_LeadPull!(SLG_LeadU!(stI)), 0.12, stLdY, stLdV
-    If Abs(stLdY - stLdLast - stLdV) > 0.00001 Then stLdJump = -1
-    If Abs(stLdV) > stLdVMax Then stLdVMax = Abs(stLdV)
-    stLdLast = stLdY
-Next stI
-ST_Assert stLdJump = 0, "the beat's autopilot: every step is the ship's velocity (it is steered, never slid)"
-ST_Assert Abs(stLdY - SLG_PocketY!(0)) < 0.001 And Abs(stLdV) < 0.001, "  and the ship is on the approach line's start, still, at the hand-over (the stage's first frame puts it there: no jump)"
-ST_Assert stLdVMax < 0.5, "  never faster than a brisk steer (" + LTrim$(Str$(stLdVMax)) + " a frame)"
 ' the moon in front of the giant in the combat before: off its centre, growing faster than it
 Dim stCmX As Single, stCmY As Single, stCmR As Single, stCmR2 As Single
 SLG_CombatMoonAt 160, 120, 3, stCmX, stCmY, stCmR
@@ -534,7 +519,6 @@ ST_Assert stOk <> 0, "  and the real ini loads again"
 Print ""
 Print "--- the exit: from the slingshot back to normal play ---"
 Dim stxU As Single, stxK As Single, stxKMax As Single, stxW As Single, stxWMax As Single, stxWMin As Single, stxMono As Integer, stxPrev As Single
-Dim stxY As Single, stxV As Single
 ST_Assert slgExitFrames = 210 And ST_Near%(slgExitGrace, 2.5, 0.0001) And slgExitCrossFrames = 45, "the shipped exit: 210 frames (3.5 s), a 2.5 s grace before the first wave, the crosshair in over 45 frames"
 ST_Assert SLG_ExitU!(0) = 0 And ST_Near%(SLG_ExitU!(105), 0.5, 0.0001) And SLG_ExitU!(210) = 1 And SLG_ExitU!(400) = 1, "u runs 0..1 over slg_exit_frames, held at 1 after"
 ' the launch: one envelope from the build on the stage through the exit, peaking as the ship comes out
@@ -633,14 +617,6 @@ ST_Assert SLG_ExitOut!(0, slgExitCamEnd) = 1 And SLG_ExitOut!(slgExitCamEnd, slg
 ST_Assert SLG_ExitOut!(1, slgExitCamEnd) = 0 And SLG_ExitOut!(1, slgExitHudEnd) = 0 And SLG_ExitOut!(1, slgExitTendrilEnd) = 0, "  roll and lift, the slingshot HUD and the tendrils are all gone at the hand-over"
 ST_Assert SLG_MoonOut!(0) = 0 And SLG_MoonOut!(slgMoonOutStart) = 0 And SLG_MoonOut!(slgMoonOutEnd) = 1 And SLG_MoonOut!(1 + slgBoostPeak) = 1 And SLG_MoonOut!(1.5) = 1, "the moon: swung out of frame with the launch, from slg_moon_out_start, gone by the launch's peak (the redshift's top, the plaid)"
 ST_Assert slgMoonOutStart > slgRoundB, "  only once the rounding is over (the limb stays a horizon through the closest pass)"
-' the exit's coast: the ship moves only by its own decaying velocity, so it never jumps sideways
-stxY = 2.5 : stxV = 0.1 : stxMono = -1
-For stI = 1 To slgExitFrames
-    stxU = stxY : stxW = stxV
-    SLG_Coast stxY, stxV, 0.92
-    If Abs((stxY - stxU) - stxV) > 0.00001 Or Abs(stxV) > Abs(stxW) Then stxMono = 0
-Next stI
-ST_Assert stxMono And Abs(stxV) < 0.0001 And stxY > 2.5 And stxY < 2.5 + 0.1 / 0.08 + 0.001, "the exit's coast: each step is the ship's own (decaying) velocity, at rest by the hand-over, never slid back to the centre"
 ' the card: only once the slingshot HUD is gone, gone again by the hand-over
 stxMono = -1
 For stI = 0 To 200

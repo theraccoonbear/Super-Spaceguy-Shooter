@@ -68,3 +68,4 @@ spk_tasp_test
 spk_gburst_test
 slingshot_test
 fuel_phase_test
+rebase_test

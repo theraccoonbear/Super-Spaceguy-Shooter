@@ -15,8 +15,8 @@
 # back into the streaks (328), then the streaks and the red receding with the HUD gone (340), the card
 # coming in over them (350), nearly the normal starfield (400).
 # The exit (SLGS_EXIT for 210 frames from the success): the card held over the normal starfield with
-# the ship coasting to a stop where it is (400), the card fading out (480), level 2's second combat's first frame, the same view
-# with no crosshair yet, the hand-over frame by frame (508 to 510: the ship where the exit left it, its
+# the ship slowing with no input (400), the card fading out (480), level 2's second combat's first frame, the same view
+# with no crosshair yet, the hand-over frame by frame (508 to 510: the frame rebased onto combat's centre, the ship where the exit left it on screen, its
 # trail unbroken), Velunis ahead from small (509), the crosshair fading in (530) and full, the first wave still held off by
 # the grace (560). The moon's limb stays close through the rounding, then the launch swings it out of
 # frame (slg_moon_out_*), going at the release (285) and gone by the launch's peak (299).

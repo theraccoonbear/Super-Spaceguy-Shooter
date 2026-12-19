@@ -98,6 +98,16 @@ Sub FX_Clear()
     Next i
 End Sub
 
+' Move every live particle by (dx, dy, dz): REBASE_Ship's frame change, so they stay put on screen.
+Sub FX_Shift (fxsDX As Single, fxsDY As Single, fxsDZ As Single)
+    Dim fxsI As Integer
+    For fxsI = 1 To FX_MAX_PARTICLES
+        If fxPartActive(fxsI) Then
+            fxPartPX(fxsI) = fxPartPX(fxsI) + fxsDX : fxPartPY(fxsI) = fxPartPY(fxsI) + fxsDY : fxPartPZ(fxsI) = fxPartPZ(fxsI) + fxsDZ
+        End If
+    Next fxsI
+End Sub
+
 Sub FX_Flash(scrW As Single, scrH As Single)
     If fxFlashTimer > 0 Then
         Line (0, 0)-(scrW - 1, scrH - 1), _RGBA(220, 25, 25, 95), BF

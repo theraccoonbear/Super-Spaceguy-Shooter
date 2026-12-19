@@ -3,7 +3,7 @@
 # playthrough does. The clear-out after the kill (640): the waypoint giant ahead, opaque over the
 # stars, its moon in front of it (shown from the combat's start, growing faster); the beat: the
 # SLINGSHOT AHEAD / FIND THE Q ZONE card in, the giant staying (700); the moon moving to where the
-# stage's approach will show it, the ship steered onto the approach line (820), the rocks shrunk
+# stage's approach will show it, the ship flying as in combat, the approach anchored on it (820), the rocks shrunk
 # away; the card fading out (900); the hand-over frame by frame (910 to 914): the same view, moon,
 # giant and ship, nothing on screen jumping; the stage's gates and HUD fading in over
 # slg_enter_frames (940, 980); after the slingshot and its exit, level 2's second combat, Velunis

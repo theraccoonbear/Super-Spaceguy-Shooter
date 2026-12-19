@@ -213,10 +213,12 @@ End Function
 ' The leg after the current task (the dock): its PLAY tasks up to the next ARRIVE, as the
 ' combat kill triggers summed, the boss fights' secs= summed (#90), the boss fights with no
 ' secs= (economy.ini fuel_boss_secs each), asteroid fields and moon slingshots (#356; economy.ini
-' fuel_slingshot_secs each) (SUP_LegNeed!'s fuel need). All zero when no leg follows.
-Sub SEQ_NextLeg(seqnKills As Long, seqnBossSecs As Single, seqnBoss As Integer, seqnAst As Integer, seqnSlg As Integer)
+' fuel_slingshot_pass each), the combat PLAYs (each has its own opening and clear-out) and the
+' approach beats among them (a combat whose next PLAY in its block is a slingshot) (SUP_LegNeed!'s
+' fuel need). All zero when no leg follows.
+Sub SEQ_NextLeg(seqnKills As Long, seqnBossSecs As Single, seqnBoss As Integer, seqnAst As Integer, seqnSlg As Integer, seqnCombats As Integer, seqnLeads As Integer)
     Dim seqnI As Integer, seqnStep As Integer, seqnType As String, seqnSecs As String
-    seqnKills = 0 : seqnBossSecs = 0 : seqnBoss = 0 : seqnAst = 0 : seqnSlg = 0
+    seqnKills = 0 : seqnBossSecs = 0 : seqnBoss = 0 : seqnAst = 0 : seqnSlg = 0 : seqnCombats = 0 : seqnLeads = 0
     seqnI = seqIdx
     For seqnStep = 1 To SEQ_MAX
         seqnI = SEQ_NextIdx%(seqnI)
@@ -225,7 +227,10 @@ Sub SEQ_NextLeg(seqnKills As Long, seqnBossSecs As Single, seqnBoss As Integer, 
         If seqKind(seqnI) = SEQ_PLAY Then
             seqnType = LCase$(SEQ_GetKV$(seqSval$(seqnI), "type"))
             Select Case seqnType
-                Case "combat" : seqnKills = seqnKills + Val(SEQ_GetKV$(seqSval$(seqnI), "trigger"))
+                Case "combat"
+                    seqnKills = seqnKills + Val(SEQ_GetKV$(seqSval$(seqnI), "trigger"))
+                    seqnCombats = seqnCombats + 1
+                    If SEQ_BlockPlay$(seqnI, 1) = "slingshot" Then seqnLeads = seqnLeads + 1
                 Case "boss"
                     seqnSecs = SEQ_GetKV$(seqSval$(seqnI), "secs")
                     If Len(seqnSecs) > 0 Then seqnBossSecs = seqnBossSecs + Val(seqnSecs) Else seqnBoss = seqnBoss + 1

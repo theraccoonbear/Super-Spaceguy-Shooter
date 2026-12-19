@@ -72,7 +72,7 @@ Dim sgLv2 As Integer, sgWalk As Integer, sgSlgPlays As Integer
 sgLv2 = SEQ_FindBlock%("level2")
 ST_Assert SEQ_FindBlock%("slingshot") < 0,                "1.11  no secret slingshot block any more"
 ST_Assert sgLv2 >= 0 And SEQ_GetKV$(seqSval$(seqBlkFirst(sgLv2) + 1), "type") = "combat" And SEQ_GetKV$(seqSval$(seqBlkFirst(sgLv2) + 2), "type") = "slingshot" And SEQ_GetKV$(seqSval$(seqBlkFirst(sgLv2) + 3), "type") = "combat" And seqKind(seqBlkFirst(sgLv2) + 4) = SEQ_ARRIVE, "1.12  level 2: CRAWL, combat, the slingshot, combat, ARRIVE"
-ST_Assert Val(SEQ_GetKV$(seqSval$(seqBlkFirst(sgLv2) + 1), "trigger")) + Val(SEQ_GetKV$(seqSval$(seqBlkFirst(sgLv2) + 3), "trigger")) = 18, "1.13  its two combats split the level's 18 kills"
+ST_Assert Val(SEQ_GetKV$(seqSval$(seqBlkFirst(sgLv2) + 1), "trigger")) + Val(SEQ_GetKV$(seqSval$(seqBlkFirst(sgLv2) + 3), "trigger")) = 14, "1.13  its two combats split the level's 14 kills (8, then 6)"
 sgWalk = SEQ_NextIdx%(-1)
 For sgI = 1 To SEQ_MAX
     If sgWalk < 0 Then Exit For
@@ -146,8 +146,8 @@ SEQ_Advance
 ST_Assert seqIdx = 1 And gameState = GS_PLANET,           "3.03  tasks in a block run in order"
 SEQ_Advance
 ST_Assert seqLabel$(seqIdx) = "c" And seqKind(seqIdx) = SEQ_DOCK, "3.04  a's NEXT (c) is entered, not the block after it in the file"
-Dim sgK As Long, sgS As Single, sgB As Integer, sgA As Integer, sgL As Integer
-SEQ_NextLeg sgK, sgS, sgB, sgA, sgL
+Dim sgK As Long, sgS As Single, sgB As Integer, sgA As Integer, sgL As Integer, sgC As Integer, sgD As Integer
+SEQ_NextLeg sgK, sgS, sgB, sgA, sgL, sgC, sgD
 ST_Assert sgK = 7 And sgS = 9 And sgB = 0 And sgA = 0 And sgL = 0, "3.05  NextLeg sums the PLAYs up to the ARRIVE"
 SEQ_Advance : SEQ_Advance : SEQ_Advance
 ST_Assert seqKind(seqIdx) = SEQ_ARRIVE,                   "3.06  c runs to its ARRIVE"
