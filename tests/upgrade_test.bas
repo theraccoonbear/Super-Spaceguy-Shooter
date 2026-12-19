@@ -339,10 +339,10 @@ UT_Assert supKillSecsCnt = 6 And UT_Near%(supKillSecs(1), 4.4) And UT_Near%(supK
 UT_Assert UT_Near%(supBossSecs, 25) And UT_Near%(supAstSecs, 80), "a boss with no secs= 25 s, the asteroid field 80 s"
 levelNum = 0 : utLegKills = 12 : utLegBoss = 0 : utLegBossSecs = 0 : utLegAst = 0
 UT_Assert UT_Close%(SUP_LegNeed!, 80.15), "chapter 1: 12 kills x 4.4 s = 52.8 s x 1.32 x 1.15 = 80.2"
-levelNum = 1 : utLegKills = 14 : utLegSlg = 1 : utLegCombats = 2 : utLegLeads = 1
-UT_Assert UT_Close%(SUP_LegNeed!, 130.24), "chapter 2: 8 + 6 kills x 3.9 s + the second combat 7.5 s + the beat 4 s = 66.1 s x 1.32 = 87.3, + a slingshot pass 26 = 113.3 -> 130.2: past the base tank, 0.2 past the first upgrade (130)"
+levelNum = 1 : utLegKills = 13 : utLegSlg = 1 : utLegCombats = 2 : utLegLeads = 1
+UT_Assert UT_Close%(SUP_LegNeed!, 127.77), "chapter 2: 8 + 5 kills x 3.9 s + the second combat 7.5 s + the beat 4 s = 62.2 s x 1.32 = 82.1, + a slingshot pass 29 = 111.1 -> 127.8: past the base tank, inside the first upgrade (130)"
 utLegCombats = 1 : utLegLeads = 0
-UT_Assert UT_Close%(SUP_LegNeed!, 130.24 - 7.5 * 1.32 * 1.15 - 4 * 1.32 * 1.15), "  one combat and no beat: the second combat and the beat are each costed"
+UT_Assert UT_Close%(SUP_LegNeed!, 127.77 - 7.5 * 1.32 * 1.15 - 4 * 1.32 * 1.15), "  one combat and no beat: the second combat and the beat are each costed"
 utLegSlg = 0 : utLegCombats = 0
 levelNum = 2 : utLegKills = 12 : utLegBossSecs = 22
 UT_Assert UT_Close%(SUP_LegNeed!, 108.08), "chapter 3: 12 x 4.1 s + boss 1's secs=22 = 71.2 s -> 108.1"
@@ -352,7 +352,7 @@ levelNum = 4 : utLegKills = 18 : utLegBossSecs = 25 : utLegAst = 0
 UT_Assert UT_Close%(SUP_LegNeed!, 89.87), "chapter 5: 18 x 1.9 s + boss 2's secs=25 = 59.2 s -> 89.9"
 levelNum = 5 : utLegKills = 24 : utLegBossSecs = 32
 UT_Assert UT_Close%(SUP_LegNeed!, 106.87), "chapter 6: 24 x 1.6 s + boss 3's secs=32 = 70.4 s -> 106.9"
-UT_Assert UT_Near%(supSlgPass, 26) And UT_Near%(supLeadSecs, 4) And UT_Near%(supCombatSecs, 7.5), "a moon slingshot pass (#356) 26 fuel (measured), its approach beat 4 s, a combat after the first 7.5 s"
+UT_Assert UT_Near%(supSlgPass, 29) And UT_Near%(supLeadSecs, 4) And UT_Near%(supCombatSecs, 7.5), "a moon slingshot pass (#356) 29 fuel (the measured sloppy pilot, an upper bound), its approach beat 4 s, a combat after the first 7.5 s"
 UT_Assert UT_Near%(supLeadSecs, Val(CFG_Get$(CFG_Parse$(_EMBEDDED$("CFGSLINGSHOT")), "slg_lead_frames")) / 60), "  the beat matches slingshot.ini's slg_lead_frames"
 levelNum = 2 : utLegKills = 12 : utLegBossSecs = 0 : utLegBoss = 1
 UT_Assert UT_Close%(SUP_LegNeed!, 112.64), "a boss with no secs= uses fuel_boss_secs: 49.2 + 25 s -> 112.6"
@@ -362,7 +362,10 @@ credits = 10000 : utR = UPG_Buy%(UPG_FUEL) : utR = UPG_Buy%(UPG_FUEL)
 UT_Assert UT_Close%(SUP_LegNeed!, 121.44) And SUP_OverTank% = 0 And UT_Close%(SUP_LegReach!, 121.44), "never capped: a 160 tank takes all 121.4"
 UPG_Reset
 credits = 10000 : utR = UPG_Buy%(UPG_FUEL)
-UT_Assert SUP_OverTank% = 0, "the first tank upgrade (130) holds the asteroid leg (chapter 2, 130.2, is just past it)"
+UT_Assert SUP_OverTank% = 0, "the first tank upgrade (130) holds the asteroid leg"
+levelNum = 1 : utLegKills = 13 : utLegAst = 0 : utLegSlg = 1 : utLegCombats = 2 : utLegLeads = 1
+UT_Assert SUP_OverTank% = 0 And UT_Close%(SUP_LegReach!, 127.77), "  and the slingshot leg (chapter 2, 127.8)"
+levelNum = 3 : utLegKills = 0 : utLegAst = 1 : utLegSlg = 0 : utLegCombats = 0 : utLegLeads = 0
 UPG_Reset
 settingNerf = -1
 UT_Assert UT_Close%(SUP_LegNeed!, 12.14) And SUP_OverTank% = 0, "--nerf: 121.4 x 0.1"

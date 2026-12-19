@@ -62,7 +62,7 @@ level:2
     CRAWL txt=stage2 mus=crawl
     PLAY type=combat mus=lvl2 trigger=8 roster=solo,vcol,arrow bg=waypoint
     PLAY type=slingshot mus=lvl2
-    PLAY type=combat mus=lvl2 trigger=6 roster=solo,vcol,arrow
+    PLAY type=combat mus=lvl2 trigger=5 roster=solo,vcol,arrow
     ARRIVE mus=planet
     DOCK mus=dock
     NEXT level:3

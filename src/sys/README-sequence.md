@@ -154,13 +154,13 @@ level:2
     CRAWL txt=stage2 mus=crawl
     PLAY type=combat mus=lvl2 trigger=8 roster=solo,vcol,arrow bg=waypoint
     PLAY type=slingshot mus=lvl2
-    PLAY type=combat mus=lvl2 trigger=6 roster=solo,vcol,arrow
+    PLAY type=combat mus=lvl2 trigger=5 roster=solo,vcol,arrow
     ARRIVE mus=planet
     DOCK mus=dock
     NEXT level:3
 ```
 
-The two combats split the level's 14 kills, 8 and 6: the slingshot is the shortcut, so the second is the short last stretch to the planet (arrow debuts in the first; the second reads the first's roster, so no second debut). The `stage2` crawl sets the slingshot up: the enforcers' drones watch the direct lanes and the tanks are too small to burn straight in, so the route bends past the ice giant Sormustin (`waypoint2` in `assets/gamevalues.ini`) and dives its moon Neula (`moon2`) to be flung on toward Velunis.
+The two combats split the level's 13 kills, 8 and 5: the slingshot is the shortcut, so the second is the short last stretch to the planet (arrow debuts in the first; the second reads the first's roster, so no second debut). The `stage2` crawl sets the slingshot up: the enforcers' drones watch the direct lanes and the tanks are too small to burn straight in, so the route bends past the ice giant Sormustin (`waypoint2` in `assets/gamevalues.ini`) and dives its moon Neula (`moon2`) to be flung on toward Velunis.
 
 **Level counting.** Only a level block's first `PLAY` counts the level (`SEQ_CountsLevel%`): level 2's first combat sets `levelNum` to 2, and neither the slingshot nor the second combat adds to it. A boss never counts. The rule holds for any mix of `PLAY` lines, so a slingshot may open a level or sit anywhere in it. `--scene playing2` lands on the first combat (seeded `levelNum = 1`), `--scene slingshot` / `slingshot2` on the slingshot (seeded 2, which it keeps).
 
@@ -172,7 +172,7 @@ The two combats split the level's 14 kills, 8 and 6: the slingshot is the shortc
 
 **The 1UP easter egg (#378).** Every `slg_1up_every`-th time the wormhole throws the ship back (loops 5, 10, 15, ...) the restarted stage puts a 1UP power-up (`PUP_ONEUP`, an extra ship, drawn as the HUD's ship icon in the power-up frame) on the approach line, `slg_1up_x` ahead at the Q Zone's centre; a moon dive's restart never does (`SLG_OneUpDue%`). Catching it gives a ship (no cap) and makes the run an easter-egg run (`runEgg`, `CR_EggRun`, cleared per run by `CR_ResetRun`): a `run_flag` telemetry row, no local high score (`SEQ_SaveHighScore`, on a win, a game over or stranded), the win tally's `EGG RUN - NO HIGH SCORE` line, and a score post with `egg` = 1, which the server stores and keeps off the leaderboard. `--slingshot-dev` **L** sets the loops to one short of the next 1UP; `--pup oneup` places one anywhere.
 
-**Fuel.** The dock before level 2 quotes both combats, the approach beat and the slingshot (`SEQ_NextLeg`, `SUP_LegNeed!`; `economy.ini`): 8 + 6 kills x 3.9 s = 54.6 s, + the second combat's own opening and clear-out (`fuel_combat_secs` 7.5 s) + the beat (`fuel_lead_secs` 4 s) = 66.1 s x 1.32 = 87.3 fuel, + one slingshot pass at its own burn (`fuel_slingshot_pass` 26 fuel, measured) = 113.3, x 1.15 = 130.2 fuel: more than the base tank (100), and 0.2 past the first tank upgrade (130).
+**Fuel.** The dock before level 2 quotes both combats, the approach beat and the slingshot (`SEQ_NextLeg`, `SUP_LegNeed!`; `economy.ini`): 8 + 5 kills x 3.9 s = 50.7 s, + the second combat's own opening and clear-out (`fuel_combat_secs` 7.5 s) + the beat (`fuel_lead_secs` 4 s) = 62.2 s x 1.32 = 82.1 fuel, + one slingshot pass at its own burn (`fuel_slingshot_pass` 29 fuel, a safe upper bound: the measured sloppy pilot with one wormhole loop; clean 24.3, average 26.1) = 111.1, x 1.15 = 127.8 fuel (the dock shows 128 FU): more than the base tank (100), inside the first tank upgrade (130). The quote slightly overestimates: an average pilot burns about 62.2 s x 1.32 + 26.1 = 108.
 
 Ember and briefing lines for the slingshot are #518's. The credits already thank $teve for the idea.
 
