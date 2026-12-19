@@ -58,7 +58,7 @@ Golden-screenshot tests catch rendering regressions (blend state, font alpha, ov
 | `boss3` | lead-aimed bolts with closing impact rings, then spore clouds |
 | `boss5` | a cut's warning lines, then its beam |
 | `boss6` | devour's pull streaks and chevrons |
-| `win_tally` | the last boss beaten under `--god --nerf` with `--credits 300 --ships 2`, the outro and credits skipped, then the title's win tally: credits bonus, a ship icon per ship left lighting up as `x 2000` counts up, final score (gameplay group: the boss fight sets the frame the title comes up) |
+| `win_tally` | the last boss beaten under `--god --nerf` with `--credits 300 --ships 2`, the outro and credits skipped, then the title's win tally: credits bonus, a ship icon per ship left lighting up as `x 2000` counts up, final score (the version string is masked; gameplay group: the boss fight sets the frame the title comes up) |
 | `crawl` | the chapter 1 crawl as shipped, with no narrator face (they ship off; the faces are covered by `narrator_dialogue`), the text scrolling (gameplay group: the speech timing moves it) |
 | `narrator_dialogue` | the same crawl with `--narrator-dev`: the pilot (bottom left) reads a paragraph, then crossfades to the narrator (bottom right) for the next: a speaker switch (gameplay group) |
 
