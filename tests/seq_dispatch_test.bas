@@ -599,7 +599,7 @@ Print "--- 21. SEQ_NextLeg: the leg after each dock (fuel need, #277) ---"
 Dim st21K As Long, st21F As Single, st21B As Integer, st21A As Integer, st21R As Integer, st21L As Integer, st21C As Integer, st21D As Integer
 ST_Reset
 st21R = ST_Jump%("dock1") : SEQ_NextLeg st21K, st21F, st21B, st21A, st21L, st21C, st21D
-ST_Assert st21K = 18 And st21F = 0 And st21B = 0 And st21A = 0 And st21L = 1 And st21C = 2 And st21D = 1, "21.01  after dock1: chapter 2, 8 + 10 kills in two combats, the approach beat and the moon slingshot"
+ST_Assert st21K = 14 And st21F = 0 And st21B = 0 And st21A = 0 And st21L = 1 And st21C = 2 And st21D = 1, "21.01  after dock1: chapter 2, 8 + 6 kills in two combats, the approach beat and the moon slingshot"
 ST_Reset
 st21R = ST_Jump%("dock2") : SEQ_NextLeg st21K, st21F, st21B, st21A, st21L, st21C, st21D
 ST_Assert st21K = 12 And st21F = 22 And st21B = 0 And st21A = 0 And st21C = 1 And st21D = 0, "21.02  after dock2: chapter 3, 12 kills in one combat (no beat) and boss 1 (secs=22)"
@@ -656,11 +656,11 @@ ST_Assert seqIdx = 9 And levelNum = 2 And levelType = LEVEL_SLINGSHOT, "25.05  i
 ST_Assert gameState = GS_PLAYING And slgStartReq = -1 And slgFromLead = 0 And stageKillTarget = 2147483647, "25.06  GS_PLAYING, set up on its first frame, not from the approach beat, no kill trigger"
 SEQ_Advance   ' the slingshot's exit hands over: level 2's second combat
 ST_Assert seqIdx = 10 And levelNum = 2 And levelType = LEVEL_COMBAT,  "25.07  then level 2's second combat (idx 10), levelNum still 2"
-ST_Assert stageKillTarget = 10 And stageKills = 0 And spawnTimer = 0, "25.08  its own trigger (10), from 0 kills"
+ST_Assert stageKillTarget = 6 And stageKills = 0 And spawnTimer = 0, "25.08  its own trigger (6), from 0 kills"
 ST_Assert seqRoster = "solo,vcol,arrow" And seqPrevRoster = "solo,vcol,arrow", "25.09  no second debut: the first combat already had arrow"
 ST_Assert SEQ_StageProgress! = 0 And planetBgR = 3 And stageBgBody = SEQ_BG_PLANET, "25.10  the planet ahead (Velunis) starts small: progress is per combat, bg=planet by default"
-stageKills = 10
-ST_Assert SEQ_StageCleared% <> 0 And SEQ_StageProgress! = 1,          "25.11  10 kills clear it, the planet at full size"
+stageKills = 6
+ST_Assert SEQ_StageCleared% <> 0 And SEQ_StageProgress! = 1,          "25.11  6 kills clear it, the planet at full size"
 SEQ_Advance   ' ARRIVE
 ST_Assert seqIdx = 11 And gameState = GS_PLANET And planetCurrent = 2 And planetNameIdx = 2, "25.12  ARRIVE at planet 2"
 SEQ_Advance   ' DOCK
@@ -693,7 +693,7 @@ ST_Assert SEQ_SceneTypeOk%("slingshot"),                              "25.23  sl
 ST_Assert InStr(SEQ_SceneList$, "  slingshot" + Chr$(10) + "  slingshot[2]" + Chr$(10)) > 0, "25.24  --help lists slingshot and slingshot[2]"
 ST_Reset
 st21R = ST_Jump%("dock1") : SEQ_NextLeg st21K, st21F, st21B, st21A, st21L, st21C, st21D
-ST_Assert st21K = 18 And st21L = 1,                                  "25.25  the dock before level 2 quotes both combats and the slingshot"
+ST_Assert st21K = 14 And st21L = 1,                                  "25.25  the dock before level 2 quotes both combats and the slingshot"
 ' the rule is general: any level block counts once, whatever its PLAYs
 SEQ_Load "level:1" + Chr$(10) + "    PLAY type=slingshot mus=x" + Chr$(10) + "    PLAY type=combat mus=x trigger=4" + Chr$(10) + "    PLAY type=slingshot mus=x" + Chr$(10) + "    PLAY type=combat mus=x trigger=6" + Chr$(10) + "    NEXT level:2" + Chr$(10) + "level:2" + Chr$(10) + "    PLAY type=combat mus=x trigger=5" + Chr$(10) + "    NEXT end" + Chr$(10)
 levelNum = 0
