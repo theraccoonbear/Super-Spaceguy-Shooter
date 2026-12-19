@@ -20,6 +20,7 @@
 --backdrop-dev
 --explosion-dev
 --thruster-dev
+--slingshot-dev
 --pup-dev
 --speech-dev
 --narrator-dev

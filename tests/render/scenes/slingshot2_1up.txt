@@ -1,0 +1,13 @@
+# The moon slingshot's 1UP (#378). --slingshot-dev's L sets the wormhole loops to 4, one short of a
+# 1UP (the dev labels at the bottom left); the ship steers out to the wormhole, and the 5th loop's
+# restart (200: THROWN BACK - LOOP 5) puts the 1UP on the approach line at the Q Zone's centre: the
+# power-up halo and frame with the HUD's ship icon inside, coming in with the gates (300, 350). The
+# ship steers up to it (370) and catches it: the 1UP pop and a fourth ship icon bottom left, the stage
+# carrying on at loop 5, not restarting (385, 420).
+#! group: gameplay
+#! seed: 1
+#! args: --god --no-telem --slingshot-dev --scene slingshot
+#! shots: 200,300,350,370,385,420
+2 3 L
+0 140 LEFT UP
+330 352 UP RIGHT

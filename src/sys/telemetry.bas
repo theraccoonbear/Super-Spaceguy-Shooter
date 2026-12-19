@@ -346,6 +346,12 @@ Sub TELEM_CreditBonus(tlcbCredits As Long, tlcbRate As Double, tlcbPts As Long)
             + "|points=" + LTrim$(Str$(tlcbPts)) + "|score=" + LTrim$(Str$(score))
 End Sub
 
+' The run became an easter-egg run (#378): why (wormhole_1up: the slingshot's 1UP collected) and
+' the wormhole loop count it came from. Logged once per run (CR_EggRun).
+Sub TELEM_RunFlag(tlrfReason As String, tlrfLoops As Integer)
+    TELEM_Row "run_flag", "reason=" + tlrfReason + "|loops=" + LTrim$(Str$(tlrfLoops)) + "|score=" + LTrim$(Str$(score))
+End Sub
+
 ' A won run (#494): the ships left turned into score, logged once per win.
 Sub TELEM_ShipBonus(tlsbShips As Integer, tlsbRate As Long, tlsbPts As Long)
     TELEM_Row "ship_bonus", "ships=" + LTrim$(Str$(tlsbShips)) + "|rate=" + LTrim$(Str$(tlsbRate)) _
@@ -370,7 +376,7 @@ Sub TELEM_SessionEnd()
            + "|misses=" + LTrim$(Str$(tlMisses)) + "|escapes=" + LTrim$(Str$(telemEscapes)) _
            + "|secs=" + LTrim$(Str$(TELEM_Elapsed&(gameFrame, telemT0))) + "|" + TELEM_At$
     If telemExitReason = "quit" Then tlData = tlData + "|state=" + DBG_StateName$(gameState)
-    tlData = tlData + TELEM_Leg$
+    tlData = tlData + TELEM_Leg$ + "|egg=" + LTrim$(Str$(-(runEgg <> 0)))
     TELEM_Row "session_end", tlData  ' also appends to telemBatch
     DBG_Print "TELEM: SessionEnd rows=" + LTrim$(Str$(Len(telemBatch))) + " bytes"
     TELEM_FlushBatch
@@ -387,6 +393,8 @@ Sub TELEM_SessionEnd()
         Dim tlScoreJson As String, tlDiffJson As String
         ' no level (difficulty.ini never loaded) leaves it out: the server stores those as normal
         If Len(runDifficulty) > 0 Then tlDiffJson = "," + JSON_S$("difficulty", runDifficulty) Else tlDiffJson = ""
+        ' an easter-egg run (#378) says so; the server stores it and keeps it off the leaderboard
+        If runEgg Then tlDiffJson = tlDiffJson + "," + JSON_N$("egg", "1")
         tlScoreJson = JSON_Obj$(JSON_S$("player_id",   leaderboardPlayerID) + "," _
                               + JSON_S$("player_name", telemPlayerName) + "," _
                               + JSON_N$("score",       LTrim$(Str$(score))) + "," _

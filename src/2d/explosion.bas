@@ -694,6 +694,21 @@ Sub XP_Clear ()
     xpLive = 0 : xpFirst = 0 : xpPendN = 0 : xpDropped = 0 : xpSerial = 0
 End Sub
 
+' Move every live and pending particle (and where its spawn started) by (dx, dy, dz): REBASE_Ship's
+' frame change, so they stay put on screen.
+Sub XP_Shift (xsDX As Single, xsDY As Single, xsDZ As Single)
+    Dim xsI As Integer
+    For xsI = 0 To XP_POOL - 1
+        If xpAlive(xsI) Then
+            xpX(xsI) = xpX(xsI) + xsDX : xpY(xsI) = xpY(xsI) + xsDY : xpZ(xsI) = xpZ(xsI) + xsDZ
+            xpOX(xsI) = xpOX(xsI) + xsDX : xpOY(xsI) = xpOY(xsI) + xsDY : xpOZ(xsI) = xpOZ(xsI) + xsDZ
+        End If
+    Next xsI
+    For xsI = 0 To XP_MAX_PENDING - 1
+        If xnOn(xsI) Then xnX(xsI) = xnX(xsI) + xsDX : xnY(xsI) = xnY(xsI) + xsDY : xnZ(xsI) = xnZ(xsI) + xsDZ
+    Next xsI
+End Sub
+
 ' Load the shipped file (the embedded copy); a problem leaves the tables empty, and the test that
 ' parses the same file catches it.
 Sub XP_Load ()

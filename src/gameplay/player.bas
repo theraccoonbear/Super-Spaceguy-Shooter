@@ -215,6 +215,17 @@ Sub PLAYER_CamUpdate
     ' writes from included-file Subs don't update the global, same as UDT array gotcha.
 End Sub
 
+' The chase camera's position and target from the follow state (camF) and the ship, outside the
+' cinematic and the orbit view.
+Sub PLAYER_CamPose (plpX As Single, plpY As Single, plpZ As Single, plpTX As Single, plpTY As Single, plpTZ As Single)
+    plpX = player.px - CAM_CHASE_X
+    plpY = camF.lagY + CAM_CHASE_Y - camF.fwdY * CAM_FWD_SCALE
+    plpZ = camF.lagZ - camF.fwdZ * CAM_FWD_SCALE
+    plpTX = player.px + CAM_LEAD_X
+    plpTY = player.py + camF.fwdY * CAM_LEAD_X
+    plpTZ = player.pz + camF.fwdZ * CAM_LEAD_X
+End Sub
+
 ' The tutorial run cannot be failed: shields and fuel stay full, and it is never stranded.
 ' Separate from --god (godMode), which also refills the laser and must keep working unchanged.
 Sub PLAYER_TutorialGuard

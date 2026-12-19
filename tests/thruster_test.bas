@@ -1,5 +1,7 @@
 ' thruster_test.bas -- the engine voice of #402: demand smoothing, the rumble's de-zippering,
-' its level at different device rates and under narration.
+' its level at different device rates and under narration; the moon slingshot's voice (#356): silent
+' when unasked, bounded, de-zippered, its own noise (no RNG stream moves), the crack, the engine's duck,
+' the same level at 48000 and 96000 Hz.
 '
 ' Build: ./tools/buildqb tests/thruster_test.bas
 ' Run:   ./tests/thruster_test    (exit 0 = pass, exit 1 = any failure)
@@ -61,9 +63,23 @@ Function TT_Run! (ttMs As Long, ttStep As Single)
     TT_Run! = CSng(Sqr(ttSum / ttN))
 End Function
 
+' The slingshot voice for ttMs milliseconds: its rms, and its largest sample in ttPk.
+Function TT_SlgRun! (ttMs As Long, ttPk As Single)
+    Dim ttI As Long, ttN As Long, ttS As Single, ttSum As Double
+    ttN = CLng(ttMs * SAMPLE_RATE / 1000)
+    ttPk = 0
+    For ttI = 1 To ttN
+        ttS = SND_SlgNext!
+        If Abs(ttS) > ttPk Then ttPk = Abs(ttS)
+        ttSum = ttSum + ttS * ttS
+    Next ttI
+    TT_SlgRun! = CSng(Sqr(ttSum / ttN))
+End Function
+
 Dim ttRun As Integer
 Dim ttI As Integer, ttStepA As Single, ttStepB As Single, ttRms As Single, ttRmsLo As Single, ttRmsHi As Single
 Dim ttD1 As Single, ttD2 As Single, ttFq As Single
+Dim ttSlA As Single, ttSlB As Single, ttSlPk As Single, ttSlR As Long, ttSlT As Double, ttSlL As Single
 
 Print "=== thruster_test ==="
 
@@ -268,6 +284,48 @@ For ttRow = -1 To THR_ROWS - 1
 Next ttRow
 TT_Assert ttOk, "readout: every row has a name and help that fit 40 columns"
 
+
+' the moon slingshot's voice (#356)
+TT_Reset
+SND_SlgStop
+ttSlR = rngState(RNG_AUDIO) : ttSlT = thrNoise
+TT_Assert TT_SlgRun!(100, ttSlPk) = 0 And ttSlPk = 0, "slingshot voice: silent with nothing asked of it"
+SND_SlgFrame 0.55, 1900, 0.7, 0.45, 0.6, 35, 0.5
+ttSlA = TT_SlgRun!(300, ttSlPk)
+TT_Assert ttSlA > 0.02 And ttSlPk < 1, "slingshot voice: wind and roar at full are heard and stay in range (rms" + Str$(ttSlA) + ", peak" + Str$(ttSlPk) + ")"
+TT_Assert rngState(RNG_AUDIO) = ttSlR And thrNoise = ttSlT, "slingshot voice: its own noise, no RNG stream or the engine's noise moves"
+SND_SlgFrame 0.55, 220, 0, 0, 0, 35, 0
+ttSlL = TT_SlgRun!(300, ttSlPk)
+SND_SlgFrame 0.55, 1900, 0, 0, 0, 35, 0
+ttSlB = TT_SlgRun!(300, ttSlPk)
+TT_Assert ttSlL > ttSlB * 0.4 And ttSlL < ttSlB * 2.5, "slingshot voice: a dark wind about as loud as a bright one (rms" + Str$(ttSlL) + " vs" + Str$(ttSlB) + ")"
+SND_SlgFrame 0, 1900, 0, 0, 0, 35, 0
+ttSlA = TT_SlgRun!(400, ttSlPk)
+ttSlA = TT_SlgRun!(50, ttSlPk)
+TT_Assert ttSlA < 0.0005 And slwWind = 0, "slingshot voice: eases out to silence when asked for none"
+SND_SlgStop
+SND_SlgCrack 0.9
+ttSlA = TT_SlgRun!(100, ttSlPk)
+TT_Assert ttSlA > 0.03 And ttSlPk < 1, "slingshot voice: the release crack (rms" + Str$(ttSlA) + ", peak" + Str$(ttSlPk) + ")"
+ttSlA = TT_SlgRun!(900, ttSlPk)
+TT_Assert slwCrackPos = -1 And TT_SlgRun!(20, ttSlPk) = 0, "slingshot voice: the crack ends, then silence"
+SND_SlgFrame 0, 1900, 0, 0, 0, 35, 0
+For ttI = 1 To 200 : SND_ThrusterFrame 1 : Next ttI
+ttD1 = thrLevelT
+SND_SlgFrame 0.5, 1900, 0, 0, 0, 35, 0.5
+SND_ThrusterFrame 1
+TT_Assert Abs(thrLevelT - ttD1 * 0.5) < 0.0001, "slingshot voice: the engine ducks under it by the share asked"
+SND_SlgStop
+SND_ThrusterFrame 1
+TT_Assert Abs(thrLevelT - ttD1) < 0.0001, "slingshot voice: stopped, the engine is back to full"
+AUD_SetRate 48000 : SND_SlgStop : slwNoise = 424242
+SND_SlgFrame 0.4, 1000, 0.55, 0.45, 0.6, 35, 0
+ttSlA = TT_SlgRun!(100, ttSlPk) : ttSlA = TT_SlgRun!(400, ttSlPk)
+AUD_SetRate 96000 : SND_SlgStop : slwNoise = 424242
+SND_SlgFrame 0.4, 1000, 0.55, 0.45, 0.6, 35, 0
+ttSlB = TT_SlgRun!(100, ttSlPk) : ttSlB = TT_SlgRun!(400, ttSlPk)
+TT_Assert ttSlB > ttSlA * 0.75 And ttSlB < ttSlA * 1.33, "slingshot voice: the same level at 48000 and 96000 Hz (" + Str$(ttSlA) + " vs" + Str$(ttSlB) + ")"
+AUD_SetRate 48000 : SND_SlgStop
 Print
 Print Str$(ttPassed) + " passed," + Str$(ttFailed) + " failed"
 If ttFailed > 0 Then System 1

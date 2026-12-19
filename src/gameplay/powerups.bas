@@ -9,9 +9,10 @@
 '   g = PUP_Grabbed%(dx, dy, dz)      -1 when a pickup that far from the ship is caught
 '   t = PUP_InTractor%(dx, dy, dz, r) -1 when a tractor beam of reach r holds it
 '   a = PUP_Apply!(kind, chapter)     gives it: shield / fuel up to the cap, else score.
+'                                     PUP_ONEUP: one more ship (shipLives), no cap; returns 1
 '                                     Returns the amount applied; pupOverflowPts says what a full
 '                                     gauge paid in score instead (0 when it wasn't full)
-'   n$ = PUP_KindName$(kind)          "points" / "shield" / "fuel" (telemetry)
+'   n$ = PUP_KindName$(kind)          "points" / "shield" / "fuel" / "oneup" (telemetry)
 '   k = PUP_KindOf%(name$)            the kind for one of those names, 0 for any other
 ' and the pure parts of how one is drawn (#510; playing.bas draws):
 '   y = PUP_Bob!(t, slot)             the drawn-only bob (world units) of the power-up in that slot
@@ -28,7 +29,9 @@
 Const PUP_POINTS = 1
 Const PUP_SHIELD = 2
 Const PUP_FUEL   = 3
-Const PUP_KINDS  = 3
+Const PUP_KINDS  = 3      ' the kinds a wave rolls for (pup_weights)
+Const PUP_ONEUP  = 4      ' the extra ship (#378): never rolled; the slingshot's wormhole puts one out every slg_1up_every loops
+Const PUP_ALL_KINDS = 4  ' every kind, the 1UP included (--pup, --pup-dev)
 Const PUP_MAX_CH = 16
 Const PUP_TRACTOR_DX_MIN = -2   ' the tractor beam reaches from just behind the ship...
 Const PUP_TRACTOR_DX_MAX = 45   ' ...to this far ahead
@@ -180,6 +183,10 @@ Function PUP_Apply! (pupyKind As Integer, pupyCh As Integer)
             Exit Function
         Case PUP_SHIELD : pupyRoom = shieldMax - lives
         Case PUP_FUEL : pupyRoom = fuelMax - fuelLevel
+        Case PUP_ONEUP
+            shipLives = shipLives + 1
+            PUP_Apply! = 1
+            Exit Function
         Case Else : PUP_Apply! = 0 : Exit Function
     End Select
     If pupyRoom < 1 Then
@@ -203,6 +210,7 @@ Function PUP_KindOf% (pupoName As String)
         Case "points" : PUP_KindOf% = PUP_POINTS
         Case "shield" : PUP_KindOf% = PUP_SHIELD
         Case "fuel" : PUP_KindOf% = PUP_FUEL
+        Case "oneup" : PUP_KindOf% = PUP_ONEUP
         Case Else : PUP_KindOf% = 0
     End Select
 End Function
@@ -212,6 +220,7 @@ Function PUP_KindName$ (pupnKind As Integer)
         Case PUP_POINTS : PUP_KindName$ = "points"
         Case PUP_SHIELD : PUP_KindName$ = "shield"
         Case PUP_FUEL : PUP_KindName$ = "fuel"
+        Case PUP_ONEUP : PUP_KindName$ = "oneup"
         Case Else : PUP_KindName$ = "unknown"
     End Select
 End Function

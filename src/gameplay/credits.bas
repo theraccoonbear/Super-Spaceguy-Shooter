@@ -10,6 +10,11 @@
 '   CR_CashOutWin                  the same, then show the tally on the title (HUD_RunTally)
 '   CR_ShipBonusWin                a win only (#494): each ship left (shipLives) adds crShipRate to
 '                                  score once, logs ship_bonus and extends the tally; later calls do nothing
+'   CR_EggRun reason$, loops       the run became an easter-egg run (#378: the slingshot's 1UP collected):
+'                                  runEgg set, run_flag logged once; such a run never updates the local
+'                                  high score (SEQ_SaveHighScore) and its score is posted with egg=1, which
+'                                  the server keeps off the leaderboard
+'   t$ = CR_EggLine$               the win tally's line for an easter-egg run, "" otherwise
 '   CR_ResetRun                    new run (GAME_ResetState): the cash-out may happen again
 '   ok = CR_ParseArg%(s$, n)       --credits <n> validation
 ' No rendering here (HUD_RunTally and the game-over screen show crBonusPts).
@@ -73,11 +78,14 @@ Sub CR_ShipBonusWin
         If crTallyTimer > 0 Then crTallyTimer = crTallyTimer + CR_TALLY_STEP Else crTallyTimer = CR_TALLY_FRAMES
         crTallyLen = crTallyTimer
     End If
+    ' an easter-egg run (#378) shows its tally line even with no bonus to count
+    If runEgg And crTallyTimer = 0 Then crTallyTimer = CR_TALLY_FRAMES : crTallyLen = crTallyTimer
 End Sub
 
 Sub CR_ResetRun
     crBonusDone = 0 : crBonusCredits = 0 : crBonusPts = 0 : crTallyTimer = 0 : crTallyLen = 0
     crShipDone = 0 : crShipCount = 0 : crShipPts = 0
+    runEgg = 0
 End Sub
 
 ' --credits <n>: a whole number 0..999999999. 0 (and crpN untouched) if it isn't one.
@@ -90,4 +98,17 @@ Function CR_ParseArg% (crpS As String, crpN As Long)
     Next crpI
     crpN = Val(crpS)
     CR_ParseArg% = -1
+End Function
+
+' A 1UP was collected (#378): from now on this run is an easter-egg run. Flagged on the first one
+' only; loops is the wormhole loop count it came from (telemetry).
+Sub CR_EggRun (crerReason As String, crerLoops As Integer)
+    If runEgg Then Exit Sub
+    runEgg = -1
+    TELEM_RunFlag crerReason, crerLoops
+End Sub
+
+Function CR_EggLine$
+    CR_EggLine$ = ""
+    If runEgg Then CR_EggLine$ = "EGG RUN - NO HIGH SCORE"
 End Function

@@ -24,6 +24,8 @@
 '  22.  PLAY boss attack=: bossAttackList$ per boss (cumulative attack pool)
 '  23.  stale arrival planetTimer cleared when the next combat/asteroid stage starts (#168)
 '  24.  the stage ends on kills, not score; progress follows kills (#312)
+'  25.  the moon slingshot (#356): mid-level 2 between its two combats; a block's first PLAY alone counts
+'       the level; --scene slingshot[2]; the approach beat's hand-over; each combat's own body ahead (bg=); fuel
 '
 ' Build: from repo root:
 '   ./tools/buildqb tests/seq_dispatch_test.bas
@@ -49,6 +51,7 @@ Sub ST_Reset()
     stageKills   = 0
     levelNum     = 0
     levelType    = 0
+    slgLeadF = 0 : slgFromLead = 0 : slgStartReq = 0
     bltActive    = 0
     settingNerf  = 0
     diffTime     = 0
@@ -101,30 +104,34 @@ End Sub
 '  5  ARRIVE            label=level1
 '  6  DOCK              label=level1
 '  7  CRAWL stage2      label=level2
-'  8  PLAY  combat/18   label=level2
-'  9  ARRIVE            label=level2
-' 10  DOCK              label=level2
-' 11  CRAWL stage3      label=level3
-' 12  PLAY  combat/12   label=level3
-' 13  PLAY  boss        label=level3
-' 14  ARRIVE            label=level3
-' 15  DOCK              label=level3
-' 16  CRAWL stage4      label=level4
-' 17  PLAY  asteroid    label=level4
-' 18  ARRIVE            label=level4
-' 19  DOCK              label=level4
-' 20  CRAWL stage5      label=level5
-' 21  PLAY  combat/18   label=level5
-' 22  PLAY  boss        label=level5
-' 23  ARRIVE            label=level5
-' 24  DOCK              label=level5
-' 25  CRAWL stage6      label=level6
-' 26  PLAY  combat/24   label=level6
-' 27  PLAY  boss        label=level6
-' 28  ARRIVE            label=level6   (no DOCK after the last stage)
-' 29  CRAWL outro       label=outro
-' 30  CRAWL credits     label=outro   (voice=0)
-' 31  TITLE            label=outro
+'  8  PLAY  combat/8    label=level2
+'  9  PLAY  slingshot   label=level2   (#356: mid-level, between the two combats)
+' 10  PLAY  combat/10   label=level2
+' 11  ARRIVE            label=level2
+' 12  DOCK              label=level2
+' 13  CRAWL stage3      label=level3
+' 14  PLAY  combat/12   label=level3
+' 15  PLAY  boss        label=level3
+' 16  ARRIVE            label=level3
+' 17  DOCK              label=level3
+' 18  CRAWL stage4      label=level4
+' 19  PLAY  asteroid    label=level4
+' 20  ARRIVE            label=level4
+' 21  DOCK              label=level4
+' 22  CRAWL stage5      label=level5
+' 23  PLAY  combat/18   label=level5
+' 24  PLAY  boss        label=level5
+' 25  ARRIVE            label=level5
+' 26  DOCK              label=level5
+' 27  CRAWL stage6      label=level6
+' 28  PLAY  combat/24   label=level6
+' 29  PLAY  boss        label=level6
+' 30  ARRIVE            label=level6   (no DOCK after the last stage)
+' 31  CRAWL outro       label=outro
+' 32  CRAWL credits     label=outro   (voice=0)
+' 33  TITLE            label=outro
+' 34  PLAY  combat      label=tutorial   (secret: script=tutorial)
+' 35  TITLE            label=tutorial
 
 Print "=== seq_dispatch_test ==="
 Print ""
@@ -134,7 +141,7 @@ Print ""
 ' ────────────────────────────────────────────────────────────────────────────
 Print "--- 1. parser ---"
 ST_Reset
-ST_Assert seqCount = 34,                                         "1.01  seqCount=34"
+ST_Assert seqCount = 36,                                         "1.01  seqCount=36"
 ST_Assert seqKind(0)  = SEQ_CRAWL,                              "1.02  idx 0 is CRAWL"
 ST_Assert seqLabel$(0) = "crawl0",                              "1.03  idx 0 label=crawl0"
 ST_Assert SEQ_GetKV$(seqSval$(0), "txt") = "intro",             "1.04  idx 0 txt=intro"
@@ -148,19 +155,19 @@ ST_Assert SEQ_GetKV$(seqSval$(4), "type") = "combat",           "1.11  idx 4 typ
 ST_Assert SEQ_GetKV$(seqSval$(4), "trigger") = "12",            "1.12  idx 4 trigger=12"
 ST_Assert seqKind(5)  = SEQ_ARRIVE,                             "1.13  idx 5 is ARRIVE"
 ST_Assert seqLabel$(5) = "level1",                              "1.14  idx 5 label=level1"
-ST_Assert seqKind(13) = SEQ_PLAY,                               "1.15  idx 13 is PLAY"
-ST_Assert SEQ_GetKV$(seqSval$(13), "type") = "boss",            "1.16  idx 13 type=boss"
-ST_Assert seqLabel$(13) = "level3",                             "1.17  idx 13 label=level3"
-ST_Assert seqKind(17) = SEQ_PLAY,                               "1.18  idx 17 is PLAY"
-ST_Assert SEQ_GetKV$(seqSval$(17), "type") = "asteroid",        "1.19  idx 17 type=asteroid"
-ST_Assert seqLabel$(17) = "level4",                             "1.20  idx 17 label=level4"
-ST_Assert seqKind(29) = SEQ_CRAWL,                              "1.21  idx 29 is CRAWL (outro)"
-ST_Assert seqLabel$(29) = "outro",                              "1.22  idx 29 label=outro"
-ST_Assert seqKind(30) = SEQ_CRAWL And seqLabel$(30) = "outro",        "1.23a idx 30 is the CRAWL credits (outro)"
-ST_Assert seqKind(31) = SEQ_TITLE,                              "1.23  idx 31 is TITLE (outro)"
+ST_Assert seqKind(15) = SEQ_PLAY,                               "1.15  idx 15 is PLAY"
+ST_Assert SEQ_GetKV$(seqSval$(15), "type") = "boss",            "1.16  idx 15 type=boss"
+ST_Assert seqLabel$(15) = "level3",                             "1.17  idx 15 label=level3"
+ST_Assert seqKind(19) = SEQ_PLAY,                               "1.18  idx 19 is PLAY"
+ST_Assert SEQ_GetKV$(seqSval$(19), "type") = "asteroid",        "1.19  idx 19 type=asteroid"
+ST_Assert seqLabel$(19) = "level4",                             "1.20  idx 19 label=level4"
+ST_Assert seqKind(31) = SEQ_CRAWL,                              "1.21  idx 31 is CRAWL (outro)"
+ST_Assert seqLabel$(31) = "outro",                              "1.22  idx 31 label=outro"
+ST_Assert seqKind(32) = SEQ_CRAWL And seqLabel$(32) = "outro",        "1.23a idx 32 is the CRAWL credits (outro)"
+ST_Assert seqKind(33) = SEQ_TITLE,                              "1.23  idx 33 is TITLE (outro)"
 ST_Assert seqKind(6) = SEQ_DOCK And seqLabel$(6) = "level1",   "1.24  idx 6 is DOCK (level1, after ARRIVE)"
-ST_Assert seqKind(24) = SEQ_DOCK And seqLabel$(24) = "level5", "1.25  idx 24 is DOCK (level5)"
-ST_Assert seqKind(28) = SEQ_ARRIVE And seqKind(29) = SEQ_CRAWL, "1.26  no DOCK after the last stage"
+ST_Assert seqKind(26) = SEQ_DOCK And seqLabel$(26) = "level5", "1.25  idx 26 is DOCK (level5)"
+ST_Assert seqKind(30) = SEQ_ARRIVE And seqKind(31) = SEQ_CRAWL, "1.26  no DOCK after the last stage"
 
 ' ────────────────────────────────────────────────────────────────────────────
 ' 2. SEQ_GetKV$
@@ -191,24 +198,24 @@ ST_Assert ST_Jump%("crawl1") = 3,    "3.04  crawl1 -> idx 3 (level:1 CRAWL)"
 ST_Reset
 ST_Assert ST_Jump%("playing1") = 4,  "3.05  playing1 -> idx 4 (level:1 combat)"
 ST_Reset
-ST_Assert ST_Jump%("crawl3") = 11,   "3.06  crawl3 -> idx 11 (level:3 CRAWL)"
+ST_Assert ST_Jump%("crawl3") = 13,   "3.06  crawl3 -> idx 13 (level:3 CRAWL)"
 ST_Reset
-ST_Assert ST_Jump%("playing3") = 12, "3.07  playing3 -> idx 12 (level:3 combat)"
+ST_Assert ST_Jump%("playing3") = 14, "3.07  playing3 -> idx 14 (level:3 combat)"
 ST_Reset
-ST_Assert ST_Jump%("boss3") = 13,    "3.08  boss3 -> idx 13 (level:3 boss PLAY)"
+ST_Assert ST_Jump%("boss3") = 15,    "3.08  boss3 -> idx 15 (level:3 boss PLAY)"
 ST_Reset
-ST_Assert ST_Jump%("playing4") = 17, "3.09  playing4 -> idx 17 (level:4 asteroid = playing)"
+ST_Assert ST_Jump%("playing4") = 19, "3.09  playing4 -> idx 19 (level:4 asteroid = playing)"
 ST_Reset
-ST_Assert ST_Jump%("boss5") = 22,    "3.10  boss5 -> idx 22 (level:5 boss PLAY)"
+ST_Assert ST_Jump%("boss5") = 24,    "3.10  boss5 -> idx 24 (level:5 boss PLAY)"
 ST_Reset
-ST_Assert ST_Jump%("playing6") = 26, "3.11  playing6 -> idx 26 (level:6 combat)"
+ST_Assert ST_Jump%("playing6") = 28, "3.11  playing6 -> idx 28 (level:6 combat)"
 ST_Reset
-ST_Assert ST_Jump%("boss6") = 27,    "3.12  boss6 -> idx 27 (level:6 boss PLAY)"
+ST_Assert ST_Jump%("boss6") = 29,    "3.12  boss6 -> idx 29 (level:6 boss PLAY)"
 ST_Reset
 ST_Assert ST_Jump%("dock1") = 6,    "3.13  dock1 -> idx 6 (level:1 DOCK)"
 ST_Assert gameState = 15,            "3.14  dock1 dispatches DOCK_Enter (GS_DOCK)"
 ST_Reset
-ST_Assert ST_Jump%("dock5") = 24,   "3.15  dock5 -> idx 24"
+ST_Assert ST_Jump%("dock5") = 26,   "3.15  dock5 -> idx 26"
 ST_Reset
 ST_Assert SEQ_JumpToScene("dock6") = -1, "3.16  dock6 -> -1 (no dock after the last stage)"
 
@@ -278,21 +285,21 @@ ST_Reset
 ST_GoTo "playing3"
 score = 0 : levelNum = 2   ' simulate levels 1+2 already done
 SEQ_Advance   ' PLAY type=combat, level:3
-ST_Assert seqIdx = 12,                                   "7.01  at idx 12 (level:3 combat)"
+ST_Assert seqIdx = 14,                                   "7.01  at idx 14 (level:3 combat)"
 ST_Assert levelNum = 3,                                  "7.02  levelNum=3"
 ST_Assert stageKillTarget = 12,                        "7.03  stageKillTarget=trigger=12"
 ' kill target -> SEQ_Advance -> boss PLAY
 SEQ_Advance   ' PLAY type=boss
-ST_Assert seqIdx = 13,                                   "7.04  at idx 13 (boss PLAY)"
+ST_Assert seqIdx = 15,                                   "7.04  at idx 15 (boss PLAY)"
 ST_Assert gameState = GS_PLAYING,                        "7.05  gameState stays GS_PLAYING during boss"
 ST_Assert stageKillTarget = 2147483647,                  "7.06  stageKillTarget=MAX (combat trigger disabled)"
 ST_Assert boss.warnTimer = BOSS_WARN_FRAMES,             "7.07  boss.warnTimer set"
 ' boss defeated -> SEQ_Advance -> ARRIVE
 SEQ_Advance   ' ARRIVE
-ST_Assert seqIdx = 14,                                   "7.08  at idx 14 (ARRIVE)"
+ST_Assert seqIdx = 16,                                   "7.08  at idx 16 (ARRIVE)"
 ST_Assert gameState = GS_PLANET,                         "7.09  gameState=GS_PLANET after boss"
 SEQ_Advance   ' DOCK
-ST_Assert seqIdx = 15 And gameState = 15,                "7.10  ARRIVE -> DOCK (idx 15, GS_DOCK)"
+ST_Assert seqIdx = 17 And gameState = 15,                "7.10  ARRIVE -> DOCK (idx 17, GS_DOCK)"
 ST_Assert stLastCue = "dock",                            "7.10b entering the dock switches to the dock cue"
 SEQ_Advance   ' leaving the dock
 ST_Assert gameState = GS_CRAWL And seqLabel$(seqIdx) = "level4", "7.11  DOCK -> next chapter crawl"
@@ -324,7 +331,7 @@ ST_Reset
 settingNerf = -1 : score = 0 : levelNum = 1
 ST_GoTo "playing2"
 SEQ_Advance
-ST_Assert stageKillTarget = 2,                          "8.04  nerf level2: 18 x 0.1 -> 2"
+ST_Assert stageKillTarget = 1,                          "8.04  nerf level2 (first combat): 8 x 0.1 -> 1"
 ST_Reset
 settingNerf = -1 : levelNum = 5
 ST_GoTo "playing6"
@@ -353,10 +360,14 @@ SEQ_Advance            ' CRAWL stage2 (seqIdx=7): levelNum unchanged
 ST_Assert levelNum = 1,                                  "9.03  levelNum unchanged at CRAWL"
 SEQ_Advance            ' PLAY combat level:2 (seqIdx=8)
 ST_Assert levelNum = 2,                                  "9.04  levelNum=2 after level:2 combat"
+SEQ_Advance            ' PLAY slingshot level:2 (seqIdx=9, #356)
+ST_Assert levelNum = 2 And levelType = LEVEL_SLINGSHOT,  "9.04a the slingshot mid-level 2 does not count the level again"
+SEQ_Advance            ' PLAY combat level:2 (seqIdx=10)
+ST_Assert levelNum = 2 And levelType = LEVEL_COMBAT,     "9.04b nor does level 2's second combat"
 SEQ_Advance : SEQ_Advance : SEQ_Advance   ' ARRIVE -> DOCK -> CRAWL stage3
-SEQ_Advance            ' PLAY combat level:3 (seqIdx=12)
+SEQ_Advance            ' PLAY combat level:3 (seqIdx=14)
 ST_Assert levelNum = 3,                                  "9.05  levelNum=3 after level:3 combat"
-SEQ_Advance            ' PLAY boss level:3 (seqIdx=13): levelNum must NOT increment
+SEQ_Advance            ' PLAY boss level:3 (seqIdx=15): levelNum must NOT increment
 ST_Assert levelNum = 3,                                  "9.06  levelNum unchanged on boss PLAY"
 
 ' ────────────────────────────────────────────────────────────────────────────
@@ -368,14 +379,14 @@ ST_Reset
 levelNum = 3
 ST_GoTo "playing4"
 SEQ_Advance
-ST_Assert seqIdx = 17,                                   "10.01  at idx 17 (asteroid PLAY)"
+ST_Assert seqIdx = 19,                                   "10.01  at idx 19 (asteroid PLAY)"
 ST_Assert levelNum = 4,                                  "10.02  levelNum incremented to 4"
 ST_Assert levelType = LEVEL_ASTEROID,                    "10.03  levelType=LEVEL_ASTEROID"
 ST_Assert stageKillTarget = 2147483647,                  "10.04  stageKillTarget=MAX (no kill trigger)"
 ST_Assert gameState = GS_PLAYING,                        "10.05  gameState=GS_PLAYING"
 ' simulate asteroid field completion -> ARRIVE
-SEQ_Advance   ' idx 18: ARRIVE
-ST_Assert seqIdx = 18,                                   "10.06  at idx 18 (ARRIVE)"
+SEQ_Advance   ' idx 20: ARRIVE
+ST_Assert seqIdx = 20,                                   "10.06  at idx 20 (ARRIVE)"
 ST_Assert gameState = GS_PLANET,                         "10.07  gameState=GS_PLANET"
 ST_Assert planetCurrent = 4,                             "10.08  planetCurrent=levelNum=4 (playing4->planet4)"
 ST_Assert planetNameIdx = 4,                             "10.09  planetNameIdx=4"
@@ -389,12 +400,12 @@ Print "--- 11. ARRIVE planet = levelNum ---"
 ST_Reset
 levelNum = 5
 ST_GoTo "playing6"
-SEQ_Advance           ' idx 26: combat PLAY, levelNum -> 6
+SEQ_Advance           ' idx 28: combat PLAY, levelNum -> 6
 ST_Assert levelNum = 6,                                  "11.01  levelNum=6 after level:6 combat"
-SEQ_Advance           ' idx 27: boss PLAY, levelNum unchanged
+SEQ_Advance           ' idx 29: boss PLAY, levelNum unchanged
 ST_Assert levelNum = 6,                                  "11.02  levelNum=6 unchanged on boss PLAY"
-SEQ_Advance           ' idx 28: ARRIVE
-ST_Assert seqIdx = 28,                                   "11.03  at idx 28 (level:6 ARRIVE)"
+SEQ_Advance           ' idx 30: ARRIVE
+ST_Assert seqIdx = 30,                                   "11.03  at idx 30 (level:6 ARRIVE)"
 ST_Assert planetCurrent = 6,                             "11.04  planetCurrent=levelNum=6"
 ST_Assert planetNameIdx = 6,                             "11.05  planetNameIdx=6"
 ' level 3: combat -> boss -> ARRIVE
@@ -429,13 +440,13 @@ ST_Assert seqKind(0) = SEQ_EMPEROR,                      "12.04  EMPEROR alias -
 Print ""
 Print "--- 13. outro -> title fallback ---"
 ST_Reset
-seqIdx = 28   ' position just before outro CRAWL (29)
-SEQ_Advance   ' advance to outro CRAWL (idx 29)
-ST_Assert seqIdx = 29 And gameState = GS_CRAWL,          "13.01  at outro CRAWL"
+seqIdx = 30   ' position just before outro CRAWL (31)
+SEQ_Advance   ' advance to outro CRAWL (idx 31)
+ST_Assert seqIdx = 31 And gameState = GS_CRAWL,          "13.01  at outro CRAWL"
 score = 7777 : highScore = 0 : seqRunActive = -1   ' a run was played (#331)
-SEQ_Advance   ' outro CRAWL -> credits CRAWL (idx 30)
-ST_Assert seqIdx = 30 And gameState = GS_CRAWL,          "13.01a credits CRAWL follows the outro"
-SEQ_Advance   ' credits CRAWL -> SEQ_TITLE (idx 31) -> save highScore -> rewind to first TITLE
+SEQ_Advance   ' outro CRAWL -> credits CRAWL (idx 32)
+ST_Assert seqIdx = 32 And gameState = GS_CRAWL,          "13.01a credits CRAWL follows the outro"
+SEQ_Advance   ' credits CRAWL -> SEQ_TITLE (idx 33) -> save highScore -> rewind to first TITLE
 ST_Assert gameState = GS_TITLE,                          "13.02  outro TITLE -> GS_TITLE"
 ST_Assert seqKind(seqIdx) = SEQ_TITLE,                   "13.03  parked on first SEQ_TITLE node"
 ST_Assert highScore = 7777,                              "13.04  highScore saved via outro TITLE"
@@ -461,7 +472,7 @@ Print ""
 Print "--- 15. --scene boss3 regression (issue #187) ---"
 ST_Reset   ' gameState = GS_TITLE, boss.warnTimer = 0
 Dim st15R As Integer : st15R = SEQ_JumpToScene("boss3")
-ST_Assert st15R = 13,                                    "15.01  boss3 positioned at idx 13"
+ST_Assert st15R = 15,                                    "15.01  boss3 positioned at idx 15"
 SEQ_Advance
 ST_Assert gameState = GS_PLAYING,                        "15.02  gameState=GS_PLAYING after boss dispatch"
 ST_Assert boss.warnTimer = BOSS_WARN_FRAMES,             "15.03  boss.warnTimer set"
@@ -585,21 +596,21 @@ ST_Assert planetTimer = 0,                        "20.06  combat PLAY clears sta
 
 Print ""
 Print "--- 21. SEQ_NextLeg: the leg after each dock (fuel need, #277) ---"
-Dim st21K As Long, st21F As Single, st21B As Integer, st21A As Integer, st21R As Integer
+Dim st21K As Long, st21F As Single, st21B As Integer, st21A As Integer, st21R As Integer, st21L As Integer, st21C As Integer, st21D As Integer
 ST_Reset
-st21R = ST_Jump%("dock1") : SEQ_NextLeg st21K, st21F, st21B, st21A
-ST_Assert st21K = 18 And st21F = 0 And st21B = 0 And st21A = 0, "21.01  after dock1: chapter 2, an 18-kill combat"
+st21R = ST_Jump%("dock1") : SEQ_NextLeg st21K, st21F, st21B, st21A, st21L, st21C, st21D
+ST_Assert st21K = 13 And st21F = 0 And st21B = 0 And st21A = 0 And st21L = 1 And st21C = 2 And st21D = 1, "21.01  after dock1: chapter 2, 8 + 5 kills in two combats, the approach beat and the moon slingshot"
 ST_Reset
-st21R = ST_Jump%("dock2") : SEQ_NextLeg st21K, st21F, st21B, st21A
-ST_Assert st21K = 12 And st21F = 22 And st21B = 0 And st21A = 0, "21.02  after dock2: chapter 3, 12 kills and boss 1 (secs=22)"
+st21R = ST_Jump%("dock2") : SEQ_NextLeg st21K, st21F, st21B, st21A, st21L, st21C, st21D
+ST_Assert st21K = 12 And st21F = 22 And st21B = 0 And st21A = 0 And st21C = 1 And st21D = 0, "21.02  after dock2: chapter 3, 12 kills in one combat (no beat) and boss 1 (secs=22)"
 ST_Reset
-st21R = ST_Jump%("dock3") : SEQ_NextLeg st21K, st21F, st21B, st21A
-ST_Assert st21K = 0 And st21F = 0 And st21B = 0 And st21A = 1, "21.03  after dock3: chapter 4, the asteroid field"
+st21R = ST_Jump%("dock3") : SEQ_NextLeg st21K, st21F, st21B, st21A, st21L, st21C, st21D
+ST_Assert st21K = 0 And st21F = 0 And st21B = 0 And st21A = 1 And st21C = 0, "21.03  after dock3: chapter 4, the asteroid field (no combat)"
 ST_Reset
-st21R = ST_Jump%("dock5") : SEQ_NextLeg st21K, st21F, st21B, st21A
+st21R = ST_Jump%("dock5") : SEQ_NextLeg st21K, st21F, st21B, st21A, st21L, st21C, st21D
 ST_Assert st21K = 24 And st21F = 32 And st21B = 0 And st21A = 0, "21.04  after dock5: chapter 6, 24 kills and boss 3 (secs=32)"
 ST_Reset
-st21R = ST_Jump%("boss6") : SEQ_Advance : SEQ_NextLeg st21K, st21F, st21B, st21A
+st21R = ST_Jump%("boss6") : SEQ_Advance : SEQ_NextLeg st21K, st21F, st21B, st21A, st21L, st21C, st21D
 ST_Assert st21K = 0 And st21F = 0 And st21B = 0 And st21A = 0, "21.05  after the last arrival: no leg ahead"
 
 Print ""
@@ -627,9 +638,79 @@ ST_Reset
 settingNerf = -1
 st21R = ST_Jump%("playing2")
 stageKills = 1
-ST_Assert SEQ_StageCleared% = 0 And Abs(SEQ_StageProgress! - 0.5) < 0.001, "24.09  nerf level2: 1 of 2 kills, progress 0.5"
-stageKills = 2
-ST_Assert SEQ_StageCleared% <> 0,                                    "24.10  nerf level2: 2 kills clear it"
+ST_Assert SEQ_StageCleared% <> 0 And SEQ_StageProgress! = 1,          "24.09  nerf level2: 1 kill clears its first combat (8 x 0.1, at least 1), its body ahead at full size"
+stageKills = 0
+ST_Assert SEQ_StageCleared% = 0 And SEQ_StageProgress! = 0,           "24.10  nerf level2: 0 kills, progress 0"
+
+Print ""
+Print "--- 25. the moon slingshot (#356): mid-level 2, between its two combats ---"
+ST_Reset
+ST_Assert SEQ_BlockPlay$(8, 1) = "slingshot" And SEQ_BlockPlay$(10, -1) = "slingshot" And SEQ_BlockPlay$(10, 1) = "" And SEQ_BlockPlay$(8, -1) = "", "25.01  level 2: combat, then the slingshot, then combat (SEQ_BlockPlay$ stays in its block)"
+ST_Assert SEQ_CountsLevel%(8) And SEQ_CountsLevel%(9) = 0 And SEQ_CountsLevel%(10) = 0 And SEQ_CountsLevel%(19) And SEQ_CountsLevel%(15) = 0 And SEQ_CountsLevel%(7) = 0, "25.02  only a block's first PLAY counts the level (not the slingshot, the second combat, a boss or a CRAWL)"
+ST_Assert SEQ_LevelOf%(9) = 2 And SEQ_LevelOf%(34) = 0,               "25.03  SEQ_LevelOf%: level 2 for its slingshot, 0 for the tutorial block"
+' --scene slingshot, seeded as sss.bas does: the level it plays in, less 1 only for a first PLAY
+ST_Assert SEQ_JumpToScene("slingshot") = 9 And seqLabel$(9) = "level2", "25.04  slingshot -> idx 9, level 2's own slingshot"
+levelNum = SEQ_LevelOf%(seqJumpTo) : If SEQ_CountsLevel%(seqJumpTo) Then levelNum = levelNum - 1
+SEQ_Advance
+ST_Assert seqIdx = 9 And levelNum = 2 And levelType = LEVEL_SLINGSHOT, "25.05  it plays as level 2: levelNum=2, LEVEL_SLINGSHOT"
+ST_Assert gameState = GS_PLAYING And slgStartReq = -1 And slgFromLead = 0 And stageKillTarget = 2147483647, "25.06  GS_PLAYING, set up on its first frame, not from the approach beat, no kill trigger"
+SEQ_Advance   ' the slingshot's exit hands over: level 2's second combat
+ST_Assert seqIdx = 10 And levelNum = 2 And levelType = LEVEL_COMBAT,  "25.07  then level 2's second combat (idx 10), levelNum still 2"
+ST_Assert stageKillTarget = 5 And stageKills = 0 And spawnTimer = 0, "25.08  its own trigger (5), from 0 kills"
+ST_Assert seqRoster = "solo,vcol,arrow" And seqPrevRoster = "solo,vcol,arrow", "25.09  no second debut: the first combat already had arrow"
+ST_Assert SEQ_StageProgress! = 0 And planetBgR = 3 And stageBgBody = SEQ_BG_PLANET, "25.10  the planet ahead (Velunis) starts small: progress is per combat, bg=planet by default"
+stageKills = 5
+ST_Assert SEQ_StageCleared% <> 0 And SEQ_StageProgress! = 1,          "25.11  5 kills clear it, the planet at full size"
+SEQ_Advance   ' ARRIVE
+ST_Assert seqIdx = 11 And gameState = GS_PLANET And planetCurrent = 2 And planetNameIdx = 2, "25.12  ARRIVE at planet 2"
+SEQ_Advance   ' DOCK
+ST_Assert seqIdx = 12 And gameState = 15,                            "25.13  then the dock"
+SEQ_NextLeg st21K, st21F, st21B, st21A, st21L, st21C, st21D
+ST_Assert st21K = 12 And st21F = 22 And st21L = 0,                   "25.14  its fuel quote is level 3's leg (12 kills, boss 1)"
+SEQ_Advance : SEQ_Advance
+ST_Assert levelNum = 3 And levelType = LEVEL_COMBAT,                 "25.15  and level 3 counts as level 3"
+ST_Reset
+st21R = SEQ_JumpToScene("slingshot2")
+ST_Assert st21R = 9,                                                  "25.16  slingshot2 is the same slingshot"
+ST_Assert SEQ_JumpToScene("slingshot3") = -1,                         "25.17  slingshot3 -> -1 (level 3 has none)"
+' --scene playing2 still lands on level 2's first combat, which leads in to the slingshot
+ST_Reset
+levelNum = 1
+st21R = ST_Jump%("playing2")
+ST_Assert st21R = 8 And levelNum = 2 And stageKillTarget = 8,         "25.18  playing2 -> idx 8, levelNum=2, the first combat's 8 kills"
+ST_Assert seqPrevRoster = "solo,vcol" And stageBgBody = SEQ_BG_WAYPOINT And planetBgR = 3, "25.19  arrow debuts against level 1's roster; the body ahead is the waypoint giant (bg=waypoint), from small"
+stageKills = 8
+ST_Assert SEQ_StageCleared% <> 0 And SEQ_StageProgress! = 1,          "25.20  8 kills clear it, the giant at full size (its own combat's progress)"
+planetBgR = 39 : planetBgAlpha = 130
+slgLeadF = 40   ' the approach beat is running (boss.bas starts it at the end of the clear-out)
+SEQ_Advance
+ST_Assert seqIdx = 9 And levelNum = 2 And levelType = LEVEL_SLINGSHOT And slgFromLead = -1 And slgLeadF = 0, "25.21  the beat hands over: the slingshot knows it came from it, the beat is over"
+ST_Assert planetBgR = 39 And planetBgAlpha = 130 And stageBgBody = SEQ_BG_WAYPOINT, "25.21a the giant is left as the beat had it: the slingshot draws it from there"
+SEQ_Advance
+ST_Assert seqIdx = 10 And levelNum = 2 And slgFromLead = 0,           "25.22  the second combat clears the flag; level 2 counted once across all three PLAYs"
+ST_Assert stageBgBody = SEQ_BG_PLANET And planetBgR = 3 And planetBgAlpha = 245, "25.22a then Velunis, from small, faded in (no pop-back of the giant)"
+ST_Assert SEQ_SceneTypeOk%("slingshot"),                              "25.23  slingshot is a --scene type"
+ST_Assert InStr(SEQ_SceneList$, "  slingshot" + Chr$(10) + "  slingshot[2]" + Chr$(10)) > 0, "25.24  --help lists slingshot and slingshot[2]"
+ST_Reset
+st21R = ST_Jump%("dock1") : SEQ_NextLeg st21K, st21F, st21B, st21A, st21L, st21C, st21D
+ST_Assert st21K = 13 And st21L = 1,                                  "25.25  the dock before level 2 quotes both combats and the slingshot"
+' the rule is general: any level block counts once, whatever its PLAYs
+SEQ_Load "level:1" + Chr$(10) + "    PLAY type=slingshot mus=x" + Chr$(10) + "    PLAY type=combat mus=x trigger=4" + Chr$(10) + "    PLAY type=slingshot mus=x" + Chr$(10) + "    PLAY type=combat mus=x trigger=6" + Chr$(10) + "    NEXT level:2" + Chr$(10) + "level:2" + Chr$(10) + "    PLAY type=combat mus=x trigger=5" + Chr$(10) + "    NEXT end" + Chr$(10)
+levelNum = 0
+SEQ_Advance : SEQ_Advance : SEQ_Advance : SEQ_Advance
+ST_Assert levelNum = 1 And levelType = LEVEL_COMBAT And stageKillTarget = 6, "25.26  slingshot, combat, slingshot, combat: level 1 counted once; the last combat's own 6 kills"
+SEQ_Advance
+ST_Assert levelNum = 2 And stageKillTarget = 5,                       "25.27  the next block's first PLAY counts level 2"
+' each combat names its body ahead (bg=), the level's planet by default
+ST_Assert SEQ_BgBodyOf%("") = SEQ_BG_PLANET And SEQ_BgBodyOf%("planet") = SEQ_BG_PLANET And SEQ_BgBodyOf%("WayPoint") = SEQ_BG_WAYPOINT And SEQ_BgBodyOf%("moon") = -1, "25.28  SEQ_BgBodyOf%: planet (or none), waypoint (any case); anything else -1"
+ST_Assert seqLoadErr = "",                                           "25.29  a sequence without bg= loads"
+SEQ_Load "level:1" + Chr$(10) + "    PLAY type=combat mus=x trigger=4 bg=waypoint" + Chr$(10) + "    PLAY type=combat mus=x trigger=6" + Chr$(10) + "    NEXT end" + Chr$(10)
+SEQ_Advance
+ST_Assert seqLoadErr = "" And stageBgBody = SEQ_BG_WAYPOINT And planetBgR = 3, "25.30  bg=waypoint: the giant ahead, from small"
+SEQ_Advance
+ST_Assert stageBgBody = SEQ_BG_PLANET And SEQ_StageProgress! = 0,    "25.31  the next combat: the planet, progress from 0 again"
+SEQ_Load "level:1" + Chr$(10) + "    PLAY type=combat mus=x bg=moon" + Chr$(10) + "    NEXT end" + Chr$(10)
+ST_Assert InStr(seqLoadErr, "unknown bg='moon'") > 0,              "25.32  an unknown bg= fails the load"
 ' ────────────────────────────────────────────────────────────────────────────
 Print ""
 Print "=== " + LTrim$(Str$(stPassed + stFailed)) + " tests: " + LTrim$(Str$(stPassed)) + " passed, " + LTrim$(Str$(stFailed)) + " failed ==="

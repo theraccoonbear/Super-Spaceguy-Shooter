@@ -44,7 +44,7 @@ Five task types:
 | `CRAWL` | `txt=<gtext-key>` `mus=<cue>` `[voice=0]` | Shows the scrolling narrative crawl (text pulled from `assets/gametext.txt` via the given key). `voice=0` makes it an unvoiced crawl, see below |
 | `CARD` (alias `EMPEROR`, kept for backward compatibility) | `img=<image-key>` `mus=<cue>` | Shows a full-screen cutscene card |
 | `TITLE` | `mus=<cue>` | Shows the title screen |
-| `PLAY` | `type=combat\|boss\|asteroid` `mus=<cue>` `[trigger=<n>]` `[roster=<types>]` | Enters gameplay. `trigger` is a score/distance threshold, see below |
+| `PLAY` | `type=combat\|boss\|asteroid` `mus=<cue>` `[trigger=<n>]` `[roster=<types>]` `[bg=planet\|waypoint]` | Enters gameplay. `trigger` is a score/distance threshold, see below |
 | `ARRIVE` | `mus=<cue>` | Shows the planet-arrival screen for the stage just completed |
 | `DOCK` | `[mus=<cue>]` | Opens the upgrade dock (`src/state/dock.bas`); an explicit task in each block that has one (none after the last stage). `--scene dockN` jumps to it |
 
@@ -80,6 +80,12 @@ SEQ_QuitRun               ' pause-menu quit: session end with exit=quit, run ove
 SEQ_QuitProcess           ' window close / title QUIT: a run in progress ends once as exit=quit (no run, nothing)
 SEQ_JumpToScene%(spec$)   ' resolve a --scene spec to a table index; returns -1 + seqLastError on failure
 SEQ_GetKV$(sval$, key$)   ' extract "key=val" from a task's key=val... string
+SEQ_BlockPlay$(i, dir)    ' the type= of the PLAY before (dir -1) or after (+1) task i in its own block, "" if none (#356)
+SEQ_CountsLevel%(i)       ' -1 when PLAY task i counts the level: its block's first PLAY, never a boss
+SEQ_LevelOf%(i)           ' N for a task in block "levelN", else 0
+SEQ_KillTarget&(i)        ' a combat PLAY's kill target (trigger=, x NERF_FACTOR under --nerf, at least 1)
+SEQ_StageProgress!        ' 0..1: this combat's kills over its target (the body ahead's size; each combat from 0)
+SEQ_BgBodyOf%(v$)         ' a combat PLAY's bg= value: SEQ_BG_PLANET ("" or planet), SEQ_BG_WAYPOINT (waypoint), else -1
 SEQ_PrintScenes fh        ' print all valid --scene names, for --help
 ```
 
@@ -99,9 +105,11 @@ bossN      -> the first PLAY type=boss task in label "levelN"
 title      -> the first SEQ_TITLE entry
 emperor    -> the first SEQ_EMPEROR entry
 tutorial   -> the first task of the secret block "tutorial" (SEQ_JumpToLabel%), entered by GAME_StartTutorial (which also starts the step runner), not by SEQ_Advance alone
+slingshot  -> the first PLAY type=slingshot in any "levelN" block (#356: level 2's)
+slingshotN -> the first PLAY type=slingshot in label "levelN"
 ```
 
-It sets `seqIdx` to one *before* the resolved index and returns the resolved index; the caller (`sss.bas`'s startup block) then calls `SEQ_Advance` once to actually land on it, same as normal flow, just seeded to start somewhere other than the very beginning. For `playingN`/`bossN`, `sss.bas` also pre-seeds `levelNum` by parsing the digits out of the scene name (`playingN` → `levelNum = N - 1`, since `SEQ_Advance`'s `combat`/`asteroid` branch increments it; `bossN` → `levelNum = N`, since the boss branch doesn't increment it) so per-level kill targets and planet indices come out the same as if you'd played through normally.
+It sets `seqIdx` to one *before* the resolved index and returns the resolved index; the caller (`sss.bas`'s startup block) then calls `SEQ_Advance` once to actually land on it, same as normal flow, just seeded to start somewhere other than the very beginning. For `playingN`/`slingshotN`, `sss.bas` also pre-seeds `levelNum` from the target task's block (`SEQ_LevelOf%`: N for `levelN`), less 1 when that task is its block's first PLAY (`SEQ_CountsLevel%`), since `SEQ_Advance` counts the level only there: `playing2` → 1 (its first combat counts 2), `slingshot2` → 2 (mid-level, counts nothing). `bossN` → `levelNum = N` from the scene name's digits, since a boss never counts, so per-level kill targets and planet indices come out the same as if you'd played through normally.
 
 ### The tutorial run (#240)
 
@@ -136,6 +144,37 @@ Nothing advances on a timer: there is no timing step, a WAIT never expires, and 
 - The difficulty is the player's chosen one (`DLV_Begin` reads `settingDifficulty`, which nothing here writes).
 
 The block has no `ARRIVE` or `DOCK` (`planetNames` is `1 TO PLANET_COUNT`). Its combat `PLAY` increments `levelNum` to 1, so fire scale and fuel prices read the stage-1 rows; the next `GAME_ResetState` sets it back to 0. `tests/tutorial_run_test.bas` covers the isolation and the gated hand-over to a normal run; `tests/tutorial/run.sh` plays the whole tutorial from a script.
+
+### The moon slingshot (#356): mid-level 2
+
+`PLAY type=slingshot` is the moon slingshot stage (`src/gameplay/slingshot.bas`, `src/state/slingshot.bas`, tuned in `assets/config/slingshot.ini`). It plays in the main flow as level 2's mid-level event, like a mini-boss between two combats:
+
+```
+level:2
+    CRAWL txt=stage2 mus=crawl
+    PLAY type=combat mus=lvl2 trigger=8 roster=solo,vcol,arrow bg=waypoint
+    PLAY type=slingshot mus=lvl2
+    PLAY type=combat mus=lvl2 trigger=5 roster=solo,vcol,arrow
+    ARRIVE mus=planet
+    DOCK mus=dock
+    NEXT level:3
+```
+
+The two combats split the level's 13 kills, 8 and 5: the slingshot is the shortcut, so the second is the short last stretch to the planet (arrow debuts in the first; the second reads the first's roster, so no second debut). The `stage2` crawl sets the slingshot up: the enforcers' drones watch the direct lanes and the tanks are too small to burn straight in, so the route bends past the ice giant Sormustin (`waypoint2` in `assets/gamevalues.ini`) and dives its moon Neula (`moon2`) to be flung on toward Velunis.
+
+**Level counting.** Only a level block's first `PLAY` counts the level (`SEQ_CountsLevel%`): level 2's first combat sets `levelNum` to 2, and neither the slingshot nor the second combat adds to it. A boss never counts. The rule holds for any mix of `PLAY` lines, so a slingshot may open a level or sit anywhere in it. `--scene playing2` lands on the first combat (seeded `levelNum = 1`), `--scene slingshot` / `slingshot2` on the slingshot (seeded 2, which it keeps).
+
+**The body ahead.** Each combat grows its own body ahead from small to full size over its own kills (`SEQ_StageProgress!`), and names it with `bg=` (`SEQ_BgBodyOf%`, kept in `stageBgBody`): `planet`, the default, is the level's planet; `waypoint` is the giant the leg passes, drawn by `PGN_RenderGiant` (`src/2d/planetgen.bas`: smooth cloud bands, a soft limb, a faint ring, no craters) and tuned by `slg_giant_*` in `slingshot.ini`. Level 2's first combat passes the ice giant (`bg=waypoint`), its second closes on Velunis from small. All the bodies are flat 2D discs: depth and motion are faked with size and parallax.
+
+**The approach beat.** A combat whose next `PLAY` in the block is a slingshot (`SEQ_BlockPlay$`) does not cut to it. Once its kill target is met and the clear-out is done (the fighters break off, no more waves), `boss.bas` starts the beat (`slgLeadF`) and `planetTransitionTimer` runs `slg_lead_frames` (4 s) before `SEQ_Advance`. The moon is already there: from the combat's start (`bg=waypoint`) `SLINGSHOT_MoonPrep` builds its surface a slice a frame and `SLINGSHOT_DrawCombatMoon` shows it in front of the giant (`SLG_CombatMoonAt`, `slg_neula_*`: off the giant's centre, growing faster than it), lit as dimly as the giant (both bodies are opaque discs, dark rather than see-through, so the stars never show through them). Each beat frame `SLINGSHOT_Lead` shrinks away the rocks still out (`SLG_LeadRocks!`, gone by `slg_lead_rock_end`, so nothing is on screen to jump at the hand-over); the ship flies as in combat, and the moon moves to where the stage's approach places it, the approach anchored on the ship (`slgsAnchorY`/`Z`). At the hand-over the stage's frame is rebased onto the ship (`REBASE_Ship`: the ship lands on the pocket's start with the camera, stars and particles moved by the same amount), so nothing on screen jumps, re-centres or swings, wherever the ship was; the slingshot camera's bank eases in with its gates. The giant stays as the backdrop. `SLINGSHOT_DrawLeadCard` shows SLINGSHOT AHEAD / FIND THE Q ZONE. The slingshot `PLAY` then sees `slgFromLead`: it keeps the stars, holds the moon at the strength the beat left it until its own emergence passes it, and fades its gates, brackets and HUD in over `slg_enter_frames`. The giant is drawn behind the moon from where the beat left it (`SLINGSHOT_DrawGiant`; a `--scene slingshot` start places it by `slg_giant_x`, `_y`, `_r` and `_alpha`), looms a little larger over the approach, then slides off screen as the stage runs on, slowly and then faster (`SLG_GiantSlide!`, `SLG_GiantAt`), gone by `slg_giant_slide_end`, before the exit's limb wipe. `--slingshot-dev` **D** hides and shows it. The first stage frame is the beat's last view. Every knob is `slg_lead_*` in `slingshot.ini`, and the curves are pure `SLG_` functions tested in `tests/slingshot_test.bas`.
+
+**The exit.** Holding the Q Zone to the end of the stage is the success: +1000, then `SLGS_EXIT` hands over to the second combat over `slg_exit_frames` (3.5 s) instead of a cut. The launch out of the well (a share of the FOV kick and star streaks, eased out) and a camera whip; the moon is already gone: the launch swung it out of frame (`SLG_MoonOut!`, `slg_moon_out_*`, by the launch's peak); any heat left peels off and the wormhole tendrils withdraw; the roll and lift ease to 0; the ship takes no input (`SLINGSHOT_InputOff%`) and slows as in flight with the keys let go, the camera following it as combat's does; the slingshot HUD (Q Zone gauge, phase bar, brackets) fades, and a card shows `SLINGSHOT +1000` and the wormhole loops. Then `SLINGSHOT_Handover` frees the moon's surface (`PGN_Free`) and the wormhole's tables, rebases the frame onto combat's centre (`REBASE_Ship`: the ship, its trail and the view stay put on screen) and calls `SEQ_Advance`. A combat `PLAY` that follows a slingshot in its block (`SEQ_BlockPlay$`) keeps the stars instead of `StarfieldReset`; the hand-over then sets `spawnTimer` to hold the first wave back `slg_exit_grace` seconds and `slgExitT` to fade the crosshair in over `slg_exit_cross_frames` (`hud.bas`). Nothing else in combat changes: every exit knob is in `slingshot.ini`, the easing curves are pure `SLG_` functions tested in `tests/slingshot_test.bas`.
+
+**The 1UP easter egg (#378).** Every `slg_1up_every`-th time the wormhole throws the ship back (loops 5, 10, 15, ...) the restarted stage puts a 1UP power-up (`PUP_ONEUP`, an extra ship, drawn as the HUD's ship icon in the power-up frame) on the approach line, `slg_1up_x` ahead at the Q Zone's centre; a moon dive's restart never does (`SLG_OneUpDue%`). Catching it gives a ship (no cap) and makes the run an easter-egg run (`runEgg`, `CR_EggRun`, cleared per run by `CR_ResetRun`): a `run_flag` telemetry row, no local high score (`SEQ_SaveHighScore`, on a win, a game over or stranded), the win tally's `EGG RUN - NO HIGH SCORE` line, and a score post with `egg` = 1, which the server stores and keeps off the leaderboard. `--slingshot-dev` **L** sets the loops to one short of the next 1UP; `--pup oneup` places one anywhere.
+
+**Fuel.** The dock before level 2 quotes both combats, the approach beat and the slingshot (`SEQ_NextLeg`, `SUP_LegNeed!`; `economy.ini`): 8 + 5 kills x 3.9 s = 50.7 s, + the second combat's own opening and clear-out (`fuel_combat_secs` 7.5 s) + the beat (`fuel_lead_secs` 4 s) = 62.2 s x 1.32 = 82.1 fuel, + one slingshot pass at its own burn (`fuel_slingshot_pass` 29 fuel, a safe upper bound: the measured sloppy pilot with one wormhole loop; clean 24.3, average 26.1) = 111.1, x 1.15 = 127.8 fuel (the dock shows 128 FU): more than the base tank (100), inside the first tank upgrade (130). The quote slightly overestimates: an average pilot burns about 62.2 s x 1.32 + 26.1 = 108.
+
+Ember and briefing lines for the slingshot are #518's. The credits already thank $teve for the idea.
 
 ## How to add a new task type
 

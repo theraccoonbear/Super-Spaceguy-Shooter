@@ -23,7 +23,7 @@ Sub HUD_Draw
     _DEST backBuffer
 
     ' crosshair and target locks — combat only
-    If gameState = GS_PLAYING And levelType <> LEVEL_ASTEROID Then
+    If gameState = GS_PLAYING And levelType <> LEVEL_ASTEROID And levelType <> LEVEL_SLINGSHOT Then
         ' project aim point along ship nose — full E3D rotation Rx*Ry*Rz applied to forward (1,0,0)
         Dim hdRx As Single, hdRy As Single, hdRz As Single
         Dim hdAimPX As Single, hdAimPY As Single, hdAimPZ As Single
@@ -45,10 +45,13 @@ Sub HUD_Draw
             hdCSX = scrW * 0.5 : hdCSY = scrH * 0.5
         End If
         hudRetX = hdCSX : hudRetY = hdCSY
-        LINE (hdCSX - 7, hdCSY)-(hdCSX - 3, hdCSY), _RGB(100, 255, 100)
-        LINE (hdCSX + 3, hdCSY)-(hdCSX + 7, hdCSY), _RGB(100, 255, 100)
-        LINE (hdCSX, hdCSY - 5)-(hdCSX, hdCSY - 2), _RGB(100, 255, 100)
-        LINE (hdCSX, hdCSY + 2)-(hdCSX, hdCSY + 5), _RGB(100, 255, 100)
+        Dim hdXClr As Long
+        hdXClr = _RGB(100, 255, 100)
+        If slgExitT > 0 Then hdXClr = _RGBA(100, 255, 100, Int(255 * SLG_ExitCross!(slgExitT)))   ' fading in after a slingshot (#356)
+        LINE (hdCSX - 7, hdCSY)-(hdCSX - 3, hdCSY), hdXClr
+        LINE (hdCSX + 3, hdCSY)-(hdCSX + 7, hdCSY), hdXClr
+        LINE (hdCSX, hdCSY - 5)-(hdCSX, hdCSY - 2), hdXClr
+        LINE (hdCSX, hdCSY + 2)-(hdCSX, hdCSY + 5), hdXClr
 
         hdTR = 10
         For hdI = 1 To MAX_ENEMIES
@@ -252,7 +255,7 @@ End Function
 Sub HUD_RunTally
     Dim hdtE As Integer, hdtCr As Long, hdtSh As Long, hdtA As Integer
     Dim hdtRows As Integer, hdtY As Integer, hdtShStart As Integer, hdtK As Integer
-    Dim hdtTxt As String, hdtX As Integer
+    Dim hdtTxt As String, hdtX As Integer, hdtHW As Integer, hdtEgg As String
     If crTallyTimer <= 0 Then Exit Sub
     crTallyTimer = crTallyTimer - 1
     hdtE = crTallyLen - crTallyTimer
@@ -265,11 +268,14 @@ Sub HUD_RunTally
         hdtRows = hdtRows + 1
         hdtSh = Int(crShipPts * HUD_TallyFrac!(hdtE - hdtShStart))
     End If
+    ' an easter-egg run (#378): one more line, under the score, and a panel wide enough for it
+    hdtEgg = CR_EggLine$ : hdtHW = 90
+    If Len(hdtEgg) > 0 Then hdtRows = hdtRows + 1 : hdtHW = 98
     hdtA = 255
     If crTallyTimer < 40 Then hdtA = Int(255 * crTallyTimer / 40)
     _Dest backBuffer
     hdtY = 190 - 7 - 17 * hdtRows   ' the bottom stays at 190, above the title's prompt band (y 196)
-    UI_PanelFade scrW \ 2 - 90, hdtY, scrW \ 2 + 90, 190, hdtA
+    UI_PanelFade scrW \ 2 - hdtHW, hdtY, scrW \ 2 + hdtHW, 190, hdtA
     hdtY = hdtY + 4
     UI_TextCentered 11, "MISSION COMPLETE", hdtY, hdtA
     If crBonusCredits > 0 Then
@@ -287,6 +293,7 @@ Sub HUD_RunTally
         UI_Text 14, hdtTxt + LTrim$(Str$(hdtSh)), hdtX + crShipCount * UI_SHIP_STEP - 1, hdtY, hdtA
     End If
     UI_TextCentered 9, "FINAL SCORE " + LTrim$(Str$(score - crBonusPts - crShipPts + hdtCr + hdtSh)), hdtY + 17, hdtA
+    If Len(hdtEgg) > 0 Then UI_TextCentered 12, hdtEgg, hdtY + 34, hdtA
 End Sub
 
 ' How far a tally line has counted up, hdtfE frames after it started: 0 to 1 over CR_TALLY_STEP.

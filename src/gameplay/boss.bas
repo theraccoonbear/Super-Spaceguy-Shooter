@@ -49,7 +49,13 @@ Sub BOSS_Update
         If bssClear <> WVT_CLEAR_WAIT Then
             If debugMode Then DBG_Print "[clear] done after" + Str$(stageClearT) + " frames  forced=" + LTrim$(Str$(bssClear = WVT_CLEAR_FORCE))
             stageClearT = 0
-            planetTransitionTimer = 1
+            If SEQ_BlockPlay$(seqIdx, 1) = "slingshot" Then
+                ' a slingshot comes next (#356): the approach beat leads in to it (SLINGSHOT_Lead)
+                slgLeadF = 1
+                planetTransitionTimer = slgLeadFrames
+            Else
+                planetTransitionTimer = 1
+            End If
         End If
     End If
 

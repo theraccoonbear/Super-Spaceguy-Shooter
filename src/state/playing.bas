@@ -9,6 +9,7 @@ Sub GS_PLAYING_Update ()
     Dim gspAstNear As Integer, gspAstI As Integer
     Dim gspTutState As Integer
     Dim spDmg As Integer
+    Dim gspCX As Single, gspCY As Single, gspCZ As Single, gspTX As Single, gspTY As Single, gspTZ As Single
 
     ' ESC confirm dialog: in play and during the planet arrival / cinematic, which it
     ' pauses the same way (nothing below runs while it's open). Input: src/state/pauselogic.bas
@@ -81,6 +82,7 @@ Sub GS_PLAYING_Update ()
     IF gspSkipPhysics = 0 THEN
         tt = tt + 0.025
         spawnTimer = spawnTimer + 0.025
+        IF slgExitT > 0 THEN slgExitT = slgExitT - 1   ' a slingshot's hand-over: the crosshair fading in (#356)
         IF fireTimer > 0 THEN fireTimer = fireTimer - FIRE_TICK
         IF invTimer > 0 THEN invTimer = invTimer - 1
         IF planetTransitionTimer > 0 THEN
@@ -98,7 +100,7 @@ Sub GS_PLAYING_Update ()
             deathTimer = deathTimer - 1
             IF deathTimer = 0 THEN
                 IF gameOver THEN
-                    IF score > highScore AND tutorialRun = 0 THEN highScore = score : SETTINGS_Save
+                    SEQ_SaveHighScore
                     crawlNextState = GS_GAMEOVER
                     CRAWL_Prep SEQ_CRAWL_DEATH, scrH
                     gameState = GS_CRAWL
@@ -111,12 +113,20 @@ Sub GS_PLAYING_Update ()
             XP_Update
             E3D_StarfieldUpdate cam.POS.x, cam.POS.y, cam.POS.z
         ELSE
-            PLAYER_Update held(E3D_KEY_UP) OR held(E3D_KEY_W), held(E3D_KEY_DOWN) OR held(E3D_KEY_S), held(E3D_KEY_LEFT) OR held(E3D_KEY_A), held(E3D_KEY_RIGHT) OR held(E3D_KEY_D)
+            IF SLINGSHOT_InputOff% THEN
+                PLAYER_Update 0, 0, 0, 0
+            ELSE
+                PLAYER_Update held(E3D_KEY_UP) OR held(E3D_KEY_W), held(E3D_KEY_DOWN) OR held(E3D_KEY_S), held(E3D_KEY_LEFT) OR held(E3D_KEY_A), held(E3D_KEY_RIGHT) OR held(E3D_KEY_D)
+            END IF
 
             IF gameState = GS_PLAYING THEN
-                fuelLevel = fuelLevel - FUEL_DRAIN * dlvFFuelBurn
-                telemLegFuel = telemLegFuel + FUEL_DRAIN * dlvFFuelBurn : telemLegFrames = telemLegFrames + 1
-                IF isManeuver THEN fuelLevel = fuelLevel - FUEL_DRAIN_BOOST * dlvFFuelBurn : telemLegFuel = telemLegFuel + FUEL_DRAIN_BOOST * dlvFFuelBurn
+                IF levelType = LEVEL_SLINGSHOT THEN
+                    SLINGSHOT_Fuel
+                ELSE
+                    fuelLevel = fuelLevel - FUEL_DRAIN * dlvFFuelBurn
+                    telemLegFuel = telemLegFuel + FUEL_DRAIN * dlvFFuelBurn : telemLegFrames = telemLegFrames + 1
+                    IF isManeuver THEN fuelLevel = fuelLevel - FUEL_DRAIN_BOOST * dlvFFuelBurn : telemLegFuel = telemLegFuel + FUEL_DRAIN_BOOST * dlvFFuelBurn
+                END IF
                 IF fuelLevel <= 0 THEN
                     fuelLevel = 0
                     IF fuelStranded = 0 THEN TELEM_FuelExhausted
@@ -163,6 +173,9 @@ Sub GS_PLAYING_Update ()
                     IF gspAstNear = 0 THEN astForceTarget = -1
                 END IF
             END IF
+            IF levelType = LEVEL_SLINGSHOT AND gameState = GS_PLAYING THEN SLINGSHOT_Update
+            IF slgLeadF > 0 AND levelType = LEVEL_COMBAT AND gameState = GS_PLAYING THEN SLINGSHOT_Lead
+            IF slgLeadF = 0 AND stageBgBody = SEQ_BG_WAYPOINT AND levelType = LEVEL_COMBAT AND gameState = GS_PLAYING THEN SLINGSHOT_MoonPrep
             IF tutorialRun = 0 THEN WAVE_Spawn
             IF cliPup <> "" THEN GAME_DevPups
 
@@ -217,7 +230,7 @@ Sub GS_PLAYING_Update ()
 
             ' gameOver with deathTimer>0 is handled at deathTimer expiry above
             IF gameOver AND deathTimer = 0 THEN
-                IF score > highScore AND tutorialRun = 0 THEN highScore = score : SETTINGS_Save
+                SEQ_SaveHighScore
                 gameOverDelay = 90
                 gameState = GS_GAMEOVER
                 StarfieldReset -CAM_OFFSET_X, CAM_OFFSET_Y, 0
@@ -235,33 +248,31 @@ Sub GS_PLAYING_Update ()
     BENCH_Lap BENCH_SIM
     ' --- render (always runs, even in orbit mode) ---
     PLAYER_CamUpdate
+    PLAYER_CamPose gspCX, gspCY, gspCZ, gspTX, gspTY, gspTZ
+    cam.POS.x = gspCX : cam.POS.y = gspCY : cam.POS.z = gspCZ
+    cam.target.x = gspTX : cam.target.y = gspTY : cam.target.z = gspTZ
     IF gameState = GS_CINEMATIC THEN
         cam.POS.x = cinematicCamX
-    ELSE
-        cam.POS.x = player.px - CAM_CHASE_X
-    END IF
-    cam.POS.y = camF.lagY + CAM_CHASE_Y - camF.fwdY * CAM_FWD_SCALE
-    cam.POS.z = camF.lagZ               - camF.fwdZ * CAM_FWD_SCALE
-    IF gameState = GS_CINEMATIC THEN
         cam.target.x = cinematicCamX + CAM_CHASE_X + CAM_LEAD_X
         cam.target.y = camF.lagY
         cam.target.z = camF.lagZ
-    ELSE
-        cam.target.x = player.px + CAM_LEAD_X
-        cam.target.y = player.py + camF.fwdY * CAM_LEAD_X
-        cam.target.z = player.pz + camF.fwdZ * CAM_LEAD_X
     END IF
     IF (camF.orbitMode OR camF.angleLocked) AND gameState <> GS_CINEMATIC THEN
         cam.POS.x = player.px + camF.orbitR * COS(camF.orbitPhi) * COS(camF.orbitTheta)
         cam.POS.y = player.py + camF.orbitR * SIN(camF.orbitPhi)
         cam.POS.z = player.pz + camF.orbitR * COS(camF.orbitPhi) * SIN(camF.orbitTheta)
     END IF
-    E3D_MatLookAt cam, viewMat
-    E3D_MatMul projMat, viewMat, vpMat
+    IF levelType = LEVEL_SLINGSHOT AND gameState = GS_PLAYING THEN
+        SLINGSHOT_Camera
+    ELSE
+        E3D_MatLookAt cam, viewMat
+        E3D_MatMul projMat, viewMat, vpMat
+    END IF
 
     _DEST backBuffer
     LINE (0, 0)-(scrW - 1, scrH - 1), _RGBA(0, 0, 5, 185), BF
     E3D_StarfieldDraw vpMat, scrW, scrH
+    IF levelType = LEVEL_SLINGSHOT THEN SLINGSHOT_DrawBack
     IF bltActive THEN
         Dim gspBltVpX As Single, gspBltVpY As Single, gspBltVpW As Single, gspBltFwd As Single
         gspBltFwd = cam.POS.x + 500.0
@@ -275,6 +286,7 @@ Sub GS_PLAYING_Update ()
         BELT_Draw scrW, scrH
     END IF
     STAGE_DrawPlanetBackground
+    IF stageBgBody = SEQ_BG_WAYPOINT AND levelType = LEVEL_COMBAT THEN SLINGSHOT_DrawCombatMoon
     STAGE_DrawPlanet
     BENCH_Lap BENCH_BACKDROP
 
@@ -301,7 +313,7 @@ Sub GS_PLAYING_Update ()
 
     FOR j = 1 TO MAX_POWERUPS
         IF powerups(j).active THEN
-            IF powerups(j).px > cam.POS.x THEN
+            IF powerups(j).px > cam.POS.x AND powerups(j).meshIdx >= 1 THEN   ' the 1UP (MESH_PUP_ONEUP) has no model: GS_PLAYING_PupGlyphs
                 pPos.x = powerups(j).px : pPos.y = powerups(j).py + PUP_Bob!(tt, j) : pPos.z = powerups(j).pz
                 pRot.x = powerups(j).rx : pRot.y = powerups(j).ry : pRot.z = powerups(j).rz
                 E3D_BuildObjectMat pPos, pRot, powerups(j).scl, objMat
@@ -318,7 +330,9 @@ Sub GS_PLAYING_Update ()
     BENCH_Lap BENCH_PARTICLES
 
     COMBAT_OverlayDraw
+    IF levelType = LEVEL_SLINGSHOT THEN SLINGSHOT_DrawPocket
     GS_PLAYING_PupFrames
+    GS_PLAYING_PupGlyphs
     GS_PLAYING_PupMarks
     ABL_Draw
 
@@ -326,6 +340,8 @@ Sub GS_PLAYING_Update ()
     FX_Draw vpMat, scrW, scrH
     BENCH_Lap BENCH_FX
     HUD_Draw
+    IF levelType = LEVEL_SLINGSHOT AND gameState = GS_PLAYING THEN SLINGSHOT_DrawHud
+    IF slgLeadF > 0 AND levelType = LEVEL_COMBAT AND gameState = GS_PLAYING THEN SLINGSHOT_DrawLeadCard
     BENCH_Lap BENCH_HUD
     TUT_Draw
     XPD_DevDraw
@@ -371,11 +387,17 @@ Sub GS_PLAYING_PupGrab (gpgI As Integer)
         SELECT CASE gpgKind
             CASE PUP_SHIELD : pupPopTxt = "+" + gpgN + " SH" : pupPopPal = 10 : hudFlashKind = 1 : hudFlashTimer = 48
             CASE PUP_FUEL   : pupPopTxt = "+" + gpgN + " FU" : pupPopPal = 6  : hudFlashKind = 3 : hudFlashTimer = 48
+            CASE PUP_ONEUP  : pupPopTxt = "1UP" : pupPopPal = 15
             CASE ELSE       : pupPopTxt = "+" + gpgN : pupPopPal = 14
         END SELECT
     END IF
     IF pupSfxOld THEN SND_Pup ELSE SND_PupChime gpgKind
     TELEM_PowerupCollected PUP_KindName$(gpgKind), gpgAmt
+    ' the 1UP (#378): an easter-egg run from here on; the slingshot counts the new ship as its own
+    IF gpgKind = PUP_ONEUP THEN
+        CR_EggRun "wormhole_1up", slgsLoops
+        IF levelType = LEVEL_SLINGSHOT THEN slgsShips = shipLives
+    END IF
 End Sub
 
 ' The kind's colour (gold points, green shield, orange fuel) at alpha gpcA.
@@ -387,6 +409,7 @@ Function GS_PLAYING_PupClr& (gpcKind As Integer, gpcA As Integer)
     SELECT CASE gpcKind
         CASE PUP_SHIELD : GS_PLAYING_PupClr& = _RGBA32(80, 255, 140, gpcAl)
         CASE PUP_FUEL   : GS_PLAYING_PupClr& = _RGBA32(255, 140, 30, gpcAl)
+        CASE PUP_ONEUP  : GS_PLAYING_PupClr& = _RGBA32(140, 210, 255, gpcAl)
         CASE ELSE       : GS_PLAYING_PupClr& = _RGBA32(255, 215, 40, gpcAl)
     END SELECT
 End Function
@@ -478,6 +501,27 @@ Sub GS_PLAYING_PupFrames
     NEXT gpfI
 End Sub
 
+' The 1UP's glyph (#378): it has no model, so the HUD's ship icon (UI_ShipIcon) sits where a model
+' would, inside the kind's usual halo and frame (GS_PLAYING_PupHalos, GS_PLAYING_PupFrames), once it
+' is near enough for the icon to fit.
+Sub GS_PLAYING_PupGlyphs
+    Dim gpgyI As Integer, gpgyOk As Integer, gpgyOk2 As Integer, gpgyY As Single
+    Dim gpgySX As Single, gpgySY As Single, gpgyEX As Single, gpgyEY As Single
+    _DEST backBuffer
+    FOR gpgyI = 1 TO MAX_POWERUPS
+        IF powerups(gpgyI).active AND powerups(gpgyI).meshIdx = MESH_PUP_ONEUP THEN
+            IF powerups(gpgyI).px > cam.POS.x + 1 THEN
+                gpgyY = powerups(gpgyI).py + PUP_Bob!(tt, gpgyI)
+                COMBAT_Project powerups(gpgyI).px, gpgyY, powerups(gpgyI).pz, gpgySX, gpgySY, gpgyOk
+                COMBAT_Project powerups(gpgyI).px, gpgyY + 1.1, powerups(gpgyI).pz, gpgyEX, gpgyEY, gpgyOk2
+                IF gpgyOk AND gpgyOk2 THEN
+                    IF ABS(gpgySY - gpgyEY) >= UI_SHIP_H * 0.6 THEN UI_ShipIcon INT(gpgySX) - UI_SHIP_W \ 2, INT(gpgySY) - UI_SHIP_H \ 2, -1, 255
+                END IF
+            END IF
+        END IF
+    NEXT gpgyI
+End Sub
+
 ' --pup-dev (#510): K switches the pickup sound between the new chime and the old UI chime and
 ' plays it; Y moves to the next kind and plays it; P puts one of that kind in the ship's path, as
 ' far ahead as a wave's power-ups start (no RNG draw). P does nothing in play otherwise.
@@ -494,7 +538,7 @@ Sub GS_PLAYING_PupDev
     gpdHeldK = gpdDown
     gpdDown = KEY_Down%(121) OR KEY_Down%(89)
     IF gpdDown AND gpdHeldY = 0 THEN
-        gpdKind = gpdKind MOD PUP_KINDS + 1
+        gpdKind = gpdKind MOD PUP_ALL_KINDS + 1
         IF pupSfxOld THEN SND_Pup ELSE SND_PupChime gpdKind
     END IF
     gpdHeldY = gpdDown

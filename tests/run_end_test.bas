@@ -13,6 +13,7 @@
 '   7. --scene title / crawl:death_final reach a TITLE without a run: nothing
 '   8. closing the window or QUIT on the title: one session end at most
 '   9. a win with ships left and no credits: the ship bonus alone, the tally shown (#494)
+'  10. an easter-egg run (#378): no high-score save on a win or game over, the tally line, reset per run
 '
 ' Session ends are counted through the real code's DBG_Print call, so telemOn
 ' stays 0 and no sss_telemetry.csv is written.
@@ -289,6 +290,33 @@ RE_Assert crTallyTimer = 300 And crTallyLen = 300, "9.04  the tally shows for th
 RE_Assert highScore = 7000,                   "9.05  the high score includes the ship bonus"
 CR_ShipBonusWin
 RE_Assert score = 7000 And crShipPts = 6000,  "9.06  a second call adds nothing"
+Print ""
+
+Print "--- 10. an easter-egg run (#378: a 1UP collected) never sets the high score ---"
+RE_Boot
+SEQ_Advance : SEQ_Advance : SEQ_Advance
+RE_NewGame
+RE_Assert runEgg = 0 And CR_EggLine$ = "",     "10.01  a new run is not an easter-egg run"
+SEQ_Advance                                   ' chapter-1 PLAY
+credits = 0 : score = 1000 : shipLives = 2
+CR_EggRun "wormhole_1up", 5
+RE_Assert runEgg = -1,                        "10.02  collecting the 1UP flags the run"
+RE_Assert CR_EggLine$ = "EGG RUN - NO HIGH SCORE" And Len(CR_EggLine$) * 8 <= 196, "10.03  the tally line, inside the widened tally panel"
+reN = RE_AdvanceTo%(GS_TITLE, 64)
+RE_Assert reN > 0 And reEnds = 1 And reLastExit = "win", "10.04  the run wins"
+RE_Assert score = 5000 And crShipPts = 4000,  "10.05  the ship bonus still counts on screen"
+RE_Assert highScore = 0 And reSaves = 0,      "10.06  a win: no high-score save"
+RE_Assert crTallyTimer > 0,                   "10.07  the tally shows (with its easter-egg line)"
+RE_NewGame
+RE_Assert runEgg = 0,                         "10.08  the next run starts unflagged (CR_ResetRun)"
+score = 900 : highScore = 100 : reSaves = 0
+CR_EggRun "wormhole_1up", 10
+SEQ_SaveHighScore                             ' what the game-over and stranded paths call
+RE_Assert highScore = 100 And reSaves = 0,    "10.09  game over in an easter-egg run: no high-score save"
+RE_NewGame
+score = 900 : highScore = 100 : reSaves = 0
+SEQ_SaveHighScore
+RE_Assert highScore = 900 And reSaves = 1,    "10.10  game over in an ordinary run saves it"
 Print ""
 
 Print "=== " + LTrim$(Str$(rePass + reFail)) + " tests: " _

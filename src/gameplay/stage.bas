@@ -135,6 +135,12 @@ Sub STAGE_DrawPlanet
     If stVpW < 0.00001 Then Exit Sub
     stCx = (stVpX / stVpW + 1.0) * (scrW * 0.5)
     stCy = (1.0 - stVpY / stVpW) * (scrH * 0.5)
+    planetBgX = stCx : planetBgY = stCy
+    If stageBgBody = SEQ_BG_WAYPOINT Then
+        ' the waypoint giant (#356): drawn per pixel, faded by opacity rather than a dark box
+        If giantHidden = 0 Then PGN_RenderGiant backBuffer, stCx, stCy, planetBgR, 1 - planetBgAlpha / 255, slgGiantRingIn, slgGiantRingOut, slgGiantRingOpen, slgGiantRingTilt, slgGiantRing
+        Exit Sub
+    End If
 
     ' ease any residual overlay to 0 — restores full brightness on arrival
     If planetBgAlpha > 0 Then
@@ -176,7 +182,8 @@ Sub STAGE_DrawPlanetBackground
     If planetTimer > 0 Then Exit Sub
     Dim stNextPlanet As Integer
     stNextPlanet = levelNum
-    If planetImages(stNextPlanet) = 0 Then Exit Sub
+    If stNextPlanet < 1 Or stNextPlanet > PLANET_COUNT Then Exit Sub
+    If stageBgBody = SEQ_BG_PLANET And planetImages(stNextPlanet) = 0 Then Exit Sub
 
     Dim stProg As Single
     Dim stAstDur As Single
@@ -215,16 +222,27 @@ Sub STAGE_DrawPlanetBackground
     If stVpW < 0.00001 Then Exit Sub
     stCx = (stVpX / stVpW + 1.0) * (scrW * 0.5)
     stCy = (1.0 - stVpY / stVpW) * (scrH * 0.5)
+    planetBgX = stCx : planetBgY = stCy
+    If stageBgBody = SEQ_BG_WAYPOINT Then
+        ' the waypoint giant (#356): drawn per pixel, faded by opacity rather than a dark box
+        If giantHidden = 0 Then PGN_RenderGiant backBuffer, stCx, stCy, planetBgR, 1 - planetBgAlpha / 255, slgGiantRingIn, slgGiantRingOut, slgGiantRingOpen, slgGiantRingTilt, slgGiantRing
+        Exit Sub
+    End If
 
+    If planetBgAlpha >= 250 Then Exit Sub
     Dim stR As Integer, stSeqX As Integer, stSeqY As Integer
     stR    = CInt(planetBgR)
     stSeqX = (planetSeq Mod 6) * 161
     stSeqY = (planetSeq \ 6) * 161
     _PUTIMAGE (stCx - stR, stCy - stR)-(stCx + stR, stCy + stR), _
         planetImages(stNextPlanet), backBuffer, (stSeqX, stSeqY)-(stSeqX + 160, stSeqY + 160)
-    Dim stOverlay As Integer
+    ' dimmed over its disc only (the sprite's planet fills its frame), so the stars round it keep their brightness
+    Dim stOverlay As Integer, stDy As Integer, stHw As Single
     stOverlay = CInt(planetBgAlpha)
     If stOverlay > 0 Then
-        Line (stCx - stR, stCy - stR)-(stCx + stR, stCy + stR), _RGBA(0, 0, 0, stOverlay), BF
+        For stDy = -stR To stR
+            stHw = Sqr(stR * stR - stDy * stDy)
+            Line (stCx - stHw, stCy + stDy)-(stCx + stHw, stCy + stDy), _RGBA(0, 0, 0, stOverlay)
+        Next stDy
     End If
 End Sub

@@ -41,7 +41,7 @@ Sub DBG_Print (arMsg As String) : End Sub
 '$INCLUDE:'../src/audio/snd.bas'
 '$INCLUDE:'../src/audio/music.bas'
 
-Const AR_MAX = 42
+Const AR_MAX = 43
 Const AR_GOLDEN = 34          ' the first AR_GOLDEN renders have a golden hash; the rest are only compared across rates
 Const AR_PH_MAX = 256
 
@@ -146,7 +146,8 @@ Sub AR_Run
     Next arI
     AR_Record "tink"
     AR_HashBegin
-    For arI = 0 To SND_CHIME_N - 1
+    ' the three kinds the golden was taken from; the 1UP's (#378) is an extra, below
+    For arI = 0 To 2
         For arK = 0 To SND_CHIME_LEN - 1 : AR_HashAdd sndChime(arI, arK) : Next arK
     Next arI
     AR_Record "chime"
@@ -258,6 +259,9 @@ Sub AR_Run
     MUS_SetCue "emperor"
     For arK = 0 To AR_Count&(144000) - 1 : AR_HashAdd MUS_MusicSample! : Next arK
     AR_Record "musEmperor"
+    AR_HashBegin
+    For arK = 0 To SND_CHIME_LEN - 1 : AR_HashAdd sndChime(3, arK) : Next arK
+    AR_Record "chime1up"
 End Sub
 
 Dim Shared arPassed As Integer, arFailed As Integer
@@ -278,7 +282,7 @@ End Function
 
 Function AR_Tonal% (arNm As String)
     Select Case arNm
-        Case "shoot", "hit", "pup", "kick", "uiMove", "uiDeny", "uiDel", "uiCol", "uiSpin", "tink", "chime", "engineSine", "musEmperor"
+        Case "shoot", "hit", "pup", "kick", "uiMove", "uiDeny", "uiDel", "uiCol", "uiSpin", "tink", "chime", "chime1up", "engineSine", "musEmperor"
             AR_Tonal% = -1
     End Select
 End Function
@@ -296,7 +300,8 @@ Sub AR_CheckRate (arR As Long)
         Select Case arName
             Case "uiSpin" : arTol = 39
             Case "tink" : arTol = SND_TINK_N
-            Case "chime" : arTol = SND_CHIME_N
+            Case "chime" : arTol = 3
+            Case "chime1up" : arTol = 1
             Case "musSwitch" : arTol = 3
             Case "uiVoice", "engine" : arTol = 2
             Case "speechNatural", "speechFast", "speechClear", "speechClearFast", "speechShipped" : arTol = arPr.phN + 1

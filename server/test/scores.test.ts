@@ -72,6 +72,29 @@ describe("POST /scores", () => {
     expect(await rows("SELECT id FROM scores")).toHaveLength(0);
   });
 
+  it("stores a score without egg as an ordinary run (egg 0)", async () => {
+    expect((await post("/scores", GAME_SCORE)).status).toBe(201);
+    expect(await rows("SELECT egg FROM scores")).toEqual([{ egg: 0 }]);
+  });
+
+  it("stores an easter-egg run (#378) as the game posts it, egg last", async () => {
+    const body = GAME_SCORE.slice(0, -1) + ',"difficulty":"hard","egg":1}';
+    expect((await post("/scores", body)).status).toBe(201);
+    expect(await rows("SELECT score, difficulty, egg FROM scores")).toEqual([{ score: 1450, difficulty: "hard", egg: 1 }]);
+  });
+
+  it.each([
+    ["egg 2", 2],
+    ["a negative egg", -1],
+    ["a fractional egg", 0.5],
+    ["egg as a string", "1"],
+    ["egg as a boolean", true],
+    ["a null egg", null],
+  ])("rejects %s with 400", async (_name, egg) => {
+    expect((await post("/scores", JSON.stringify(score({ egg })))).status).toBe(400);
+    expect(await rows("SELECT id FROM scores")).toHaveLength(0);
+  });
+
   it("accepts score and wave at their ceilings", async () => {
     expect((await post("/scores", JSON.stringify(score({ score: 250000, wave: 100 })))).status).toBe(201);
   });

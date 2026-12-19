@@ -21,6 +21,7 @@ Sub DBG_Print (wttDbg As String) : End Sub
 Sub TELEM_UpgradeBought (wtuItem As String, wtuLevel As Integer, wtuPrice As Long) : End Sub
 Sub TELEM_CreditBonus (wtcC As Long, wtcR As Double, wtcP As Long) : End Sub
 Sub TELEM_ShipBonus (tsbS As Integer, tsbR As Long, tsbP As Long) : End Sub
+Sub TELEM_RunFlag (trfR As String, trfL As Integer) : End Sub
 
 '$INCLUDE:'../src/gameplay/difficulty.bas'
 '$INCLUDE:'../src/sys/rng.bas'

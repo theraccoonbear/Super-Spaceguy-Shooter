@@ -135,7 +135,7 @@ Sub DOCK_Strand
     DOCK_LogVisit "stranded"
     TELEM_RunStranded levelNum, fuelLevel, SUP_LegNeed!, credits, SUP_UnitPrice!(SUP_FUEL, levelNum)
     CR_CashOut
-    If score > highScore And tutorialRun = 0 Then highScore = score : SETTINGS_Save
+    SEQ_SaveHighScore
     telemExitReason = "stranded"
     TELEM_SessionEnd
     seqRunActive = 0
