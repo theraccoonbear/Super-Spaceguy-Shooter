@@ -761,6 +761,7 @@ Sub SEQ_Advance()
     Dim seqaType As String, seqaMus As String, seqaSlg As Integer
     If seqJumpTo = seqIdx + 1 Then seqIdx = seqJumpTo Else seqIdx = SEQ_NextIdx%(seqIdx)
     seqJumpTo = -1
+    TELEM_PhaseEnd "next"   ' the PLAY (or approach beat) being left, before levelNum moves on (#539)
     If seqIdx < 0 Then seqIdx = seqCount
     If seqIdx >= seqCount Then
         SEQ_EndRunWin
@@ -866,6 +867,7 @@ Sub SEQ_Advance()
                     StarfieldReset player.px - CAM_OFFSET_X, CAM_OFFSET_Y, 0
                     gameState = GS_PLAYING
             End Select
+            TELEM_PhaseStart seqaType, seqIdx
         Case SEQ_TITLE
             SEQ_EndRunWin
             SEQ_RewindToTitle

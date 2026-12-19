@@ -1,6 +1,7 @@
 ' telemetry.bas — gameplay event logger
 '
-' Buffers one CSV row per game event (telemCsvBuf) and writes sss_telemetry.csv in telemCsvDir once, at session end (#284).
+' Buffers one CSV row per game event (telemCsvBuf) and appends it to sss_telemetry.csv in telemCsvDir at
+' each planet arrival and dock (#539) and at session end (#284).
 ' telemOn (DIM SHARED in sss.bas) gates all writes; disabled by --no-telem, or by a dev/cheat flag (CLI_ImpliesNoTelem%).
 '
 ' Format: time,session,event,data
@@ -23,6 +24,17 @@ Dim Shared telemLegDodge As Long, telemLegDodgeLast As Long
 Dim Shared telemLegNovaN As Long, telemLegNovaDry As Long, telemLegNovaKills As Long
 Dim Shared telemLegRegen As Long, telemLegArmour As Long
 Dim Shared telemCashedOut As Integer, telemCashedLeft As Long
+
+' Per-phase fuel (#539): a phase is one PLAY task (combat, slingshot, boss, asteroid), and the
+' approach beat that ends a combat before a slingshot is a phase of its own, lead. The burn sites
+' (playing.bas, SLINGSHOT_Fuel) report each frame of flight through TELEM_PhaseFrame; the amount
+' counts under god mode and past an empty tank, so it is the burn the fuel economy has to cover.
+Dim Shared telemPhOpen As Integer, telemPhName As String, telemPhCh As Integer, telemPhSeq As Integer
+Dim Shared telemPhFuel0 As Single, telemPhUsed As Single, telemPhFrames As Long, telemPhBoost As Long
+Dim Shared telemPhKills0 As Long, telemPhLoops As Long, telemPhDives As Long, telemPhOutcome As String
+Dim Shared telemPhLine As String  ' the last FUEL milestone line (tests read it)
+' The fuel the dock quoted for the leg being flown: SUP_LegNeed! as the dock was left, or as the run started.
+Dim Shared telemLegQuote As Single
 
 Function TELEM_NewUUID$
     Dim uuidStr As String
@@ -219,6 +231,8 @@ Sub TELEM_SessionStart()
     telemShotsFired = 0 : telemShotsHit = 0 : telemEscapes = 0 : telemBatch = ""
     telemExitReason = "" : telemBatchRows = 0 : telemT0 = gameFrame
     telemCashedOut = 0 : telemCashedLeft = 0
+    TELEM_PhaseReset
+    telemLegQuote = 0
     TELEM_LegReset
     TELEM_Row "session_start", "player_id=" + telemPlayerID + "|version=" + VERSION$ + "|build=" + BUILD_KIND$ + "|nerf=" + LTrim$(Str$(settingNerf)) + "|difficulty=" + runDifficulty + "|flags=" + telemFlags + "|tv=2"
 End Sub
@@ -252,8 +266,81 @@ Sub TELEM_EnemyEscaped()
 End Sub
 
 Sub TELEM_FuelExhausted()
+    Dim tlfePh As String
+    tlfePh = "none"
+    If telemPhOpen Then tlfePh = telemPhName
     TELEM_Row "fuel_exhausted", "score=" + LTrim$(Str$(score)) + "|shield=" + LTrim$(Str$(lives)) _
-            + "|wave=" + LTrim$(Str$(waveType)) + "|" + TELEM_At$
+            + "|wave=" + LTrim$(Str$(waveType)) + "|" + TELEM_At$ _
+            + "|phase=" + tlfePh + "|frames_into_phase=" + TELEM_N$(telemPhFrames) + "|boost_frames=" + TELEM_N$(telemPhBoost)
+End Sub
+
+' A fuel amount to one decimal place, never in E notation and with its leading zero (Str$ gives ".5").
+Function TELEM_F1$ (tlf1V As Single)
+    Dim tlf1T As Long, tlf1S As String
+    If Abs(tlf1V) >= 200000000 Then tlf1T = 2000000000 Else tlf1T = Int(Abs(tlf1V) * 10 + 0.5)
+    If tlf1V < 0 And tlf1T > 0 Then tlf1S = "-"
+    TELEM_F1$ = tlf1S + TELEM_N$(tlf1T \ 10) + "." + TELEM_N$(tlf1T Mod 10)
+End Function
+
+' A phase starts (#539): a PLAY task (tlpsName its type=, tlpsSeq its sequence index), or the
+' approach beat (lead). An open phase ends first. Nothing in a tutorial run.
+Sub TELEM_PhaseStart (tlpsName As String, tlpsSeq As Integer)
+    If telemPhOpen Then TELEM_PhaseEnd "next"
+    If tutorialRun Then Exit Sub
+    telemPhOpen = -1 : telemPhName = tlpsName : telemPhCh = levelNum : telemPhSeq = tlpsSeq
+    telemPhFuel0 = fuelLevel : telemPhUsed = 0 : telemPhFrames = 0 : telemPhBoost = 0
+    telemPhKills0 = telemKills : telemPhLoops = 0 : telemPhDives = 0 : telemPhOutcome = ""
+End Sub
+
+' One frame of flight in the phase: the fuel it burnt (0 when nothing burns, such as the slingshot's
+' wormhole and dive) and whether the ship was manoeuvring (isManeuver; steering in the slingshot).
+Sub TELEM_PhaseFrame (tlpfBurn As Single, tlpfBoost As Integer)
+    If telemPhOpen = 0 Then Exit Sub
+    telemPhUsed = telemPhUsed + tlpfBurn
+    telemPhFrames = telemPhFrames + 1
+    If tlpfBoost Then telemPhBoost = telemPhBoost + 1
+End Sub
+
+' A slingshot event: "dive" (the moon took the ship), "wormhole" (a loop back to the start) or
+' "success". The last one is the phase's outcome.
+Sub TELEM_PhaseNote (tlpnWhat As String)
+    If telemPhOpen = 0 Then Exit Sub
+    If tlpnWhat = "dive" Then telemPhDives = telemPhDives + 1
+    If tlpnWhat = "wormhole" Then telemPhLoops = telemPhLoops + 1
+    telemPhOutcome = tlpnWhat
+End Sub
+
+' The phase ends: a phase_end row and a FUEL milestone line. tlpeEnd is why: next (the sequence
+' moved on), lead (the combat's approach beat began) or run_end (the run ended inside it).
+Sub TELEM_PhaseEnd (tlpeEnd As String)
+    Dim tlpeD As String, tlpeOut As String
+    If telemPhOpen = 0 Then Exit Sub
+    telemPhOpen = 0
+    tlpeD = "chapter=" + TELEM_N$(telemPhCh) + "|phase=" + telemPhName + "|seq=" + TELEM_N$(telemPhSeq) _
+          + "|end=" + tlpeEnd + "|fuel_start=" + TELEM_F1$(telemPhFuel0) + "|fuel_end=" + TELEM_F1$(fuelLevel) _
+          + "|fuel_used=" + TELEM_F1$(telemPhUsed) + "|frames=" + TELEM_N$(telemPhFrames) _
+          + "|boost_frames=" + TELEM_N$(telemPhBoost) + "|kills=" + TELEM_N$(telemKills - telemPhKills0)
+    telemPhLine = LTrim$(Str$(gameFrame)) + " FUEL phase=" + telemPhName + " chapter=" + TELEM_N$(telemPhCh) _
+                + " used=" + TELEM_F1$(telemPhUsed) + " frames=" + TELEM_N$(telemPhFrames) + " boost=" + TELEM_N$(telemPhBoost) _
+                + " kills=" + TELEM_N$(telemKills - telemPhKills0)
+    If telemPhName = "slingshot" Then
+        tlpeOut = telemPhOutcome
+        If tlpeOut = "" Then tlpeOut = "none"
+        tlpeD = tlpeD + "|loops=" + TELEM_N$(telemPhLoops) + "|dives=" + TELEM_N$(telemPhDives) _
+              + "|steer_frames=" + TELEM_N$(telemPhBoost) + "|outcome=" + tlpeOut
+        telemPhLine = telemPhLine + " loops=" + TELEM_N$(telemPhLoops) + " dives=" + TELEM_N$(telemPhDives)
+    End If
+    TELEM_Row "phase_end", tlpeD
+    DBG_MilestoneWrite telemPhLine
+End Sub
+
+' Forget an open phase without logging it (a new run or a scene jump starts clean).
+Sub TELEM_PhaseReset
+    telemPhOpen = 0 : telemPhFrames = 0 : telemPhBoost = 0 : telemPhName = ""
+End Sub
+
+Sub TELEM_SetQuote (tlsqNeed As Single)
+    telemLegQuote = tlsqNeed
 End Sub
 
 Sub TELEM_PlayerDamaged()
@@ -322,21 +409,28 @@ End Sub
 
 ' A leg flown (#277): from leaving the last dock (or the start) to the planet arrival, the
 ' fuel burned and the seconds spent in play, so #274 can fit economy.ini's leg fuel need.
+' quote is the fuel the dock quoted for this leg (#539), to set against fuel_used. The CSV is written
+' out here, so a run killed later keeps its legs.
 Sub TELEM_StageClear(tlscCh As Integer, tlscFuelUsed As Single, tlscSecs As Single, tlscFuelLeft As Single)
     TELEM_Row "stage_clear", "chapter=" + LTrim$(Str$(tlscCh)) + "|fuel_used=" + LTrim$(Str$(Int(tlscFuelUsed + 0.5))) _
             + "|seconds=" + LTrim$(Str$(Int(tlscSecs + 0.5))) + "|fuel_left=" + LTrim$(Str$(Int(tlscFuelLeft))) _
-            + "|credits=" + LTrim$(Str$(credits)) + TELEM_Leg$
+            + "|credits=" + LTrim$(Str$(credits)) + "|quote=" + TELEM_F1$(telemLegQuote) + TELEM_Leg$
     TELEM_LegReset
+    TELEM_FlushCsv
 End Sub
 
 ' A dock visit ends (#387): what the player had, spent and left, how long, and what they looked at.
 ' The lists are "key:count" (bought, denied) or keys (afford: next level within the credits left but
-' not bought; seen: rows the cursor visited), lv the upgrade levels in UPG_* order.
-Sub TELEM_DockVisit (tldvExit As String, tldvIn As Long, tldvUpg As Long, tldvFuel As Long, tldvShield As Long, tldvFrames As Long, tldvBought As String, tldvDenied As String, tldvAfford As String, tldvSeen As String, tldvLv As String)
+' not bought; seen: rows the cursor visited), lv the upgrade levels in UPG_* order; quote the fuel
+' the dock quotes for the next leg (SUP_LegNeed!, #539), which the next stage_clear repeats.
+Sub TELEM_DockVisit (tldvExit As String, tldvIn As Long, tldvUpg As Long, tldvFuel As Long, tldvShield As Long, tldvFrames As Long, tldvBought As String, tldvDenied As String, tldvAfford As String, tldvSeen As String, tldvLv As String, tldvQuote As Single)
+    telemLegQuote = tldvQuote
     TELEM_Row "dock_visit", "chapter=" + LTrim$(Str$(levelNum)) + "|credits_in=" + TELEM_N$(tldvIn) _
             + "|spent_upg=" + TELEM_N$(tldvUpg) + "|spent_fuel=" + TELEM_N$(tldvFuel) + "|spent_shield=" + TELEM_N$(tldvShield) _
             + "|credits_out=" + TELEM_N$((credits)) + "|secs=" + TELEM_N$(tldvFrames \ 60) + "|exit=" + tldvExit _
-            + "|bought=" + tldvBought + "|denied=" + tldvDenied + "|afford=" + tldvAfford + "|seen=" + tldvSeen + "|lv=" + tldvLv
+            + "|bought=" + tldvBought + "|denied=" + tldvDenied + "|afford=" + tldvAfford + "|seen=" + tldvSeen + "|lv=" + tldvLv _
+            + "|quote=" + TELEM_F1$(tldvQuote)
+    TELEM_FlushCsv
 End Sub
 
 ' End of a run (#268): leftover credits cashed in for score, logged once per run.
@@ -360,6 +454,7 @@ End Sub
 
 Sub TELEM_SessionEnd()
     If tutorialRun Then Exit Sub
+    TELEM_PhaseEnd "run_end"  ' a run that ends in flight logs the phase it ended in (#539)
     If Len(telemSession) = 0 Then Exit Sub  ' idempotent: already ended or never started
     Dim tlLeft As Long
     tlLeft = credits

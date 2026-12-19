@@ -37,6 +37,7 @@ Dim Shared seqRunActive        As Integer   ' sequence.bas
 Dim Shared dtEnds As Integer, dtScorePosts As Integer, dtPostBody As String
 Dim Shared dtBatchN As Integer, dtBatch(1 To 20) As String
 
+Sub DBG_MilestoneWrite (dbgMwLine As String) : End Sub
 Sub DBG_Print (msg As String)
     If Left$(msg, 18) = "TELEM: SessionEnd " Then dtEnds = dtEnds + 1
 End Sub
@@ -385,6 +386,17 @@ TELEM_NovaKill
 DT_Shape "enemy_killed/nova", "enemy_killed"
 TELEM_StageClear 2, 40.4, 61.2, 55
 DT_Shape "stage_clear", "stage_clear"
+TELEM_FuelExhausted
+DT_Shape "fuel_exhausted", "fuel_exhausted"
+TELEM_PhaseStart "combat", 7
+TELEM_PhaseFrame 0.5, -1
+TELEM_FuelExhausted
+TC_Assert InStr(DT_Data$("fuel_exhausted"), "|phase=combat|frames_into_phase=1|boost_frames=1") > 0, "14.13  fuel_exhausted says the phase and how far into it (#539: " + DT_Data$("fuel_exhausted") + ")"
+TELEM_PhaseEnd "next"
+DT_Shape "phase_end", "phase_end"
+TELEM_PhaseStart "slingshot", 8
+TELEM_PhaseEnd "next"
+DT_Shape "phase_end/slingshot", "phase_end"
 TELEM_ShipBurned 2, 10.6, 62.2, 147, 2
 DT_Shape "ship_burned", "ship_burned"
 TC_Assert InStr(DT_Data$("ship_burned"), "chapter=2|fuel=10|need=") = 1 And InStr(DT_Data$("ship_burned"), "|credits=147|ships_left=2") > 0, "14.09  ship_burned carries the burned ship's fuel and the ships left (" + DT_Data$("ship_burned") + ")"
@@ -564,9 +576,11 @@ Print ""
 Print "--- 21. dock_visit: shape, fields and size at the maximum (#387) ---"
 DT_Telem
 levelNum = 3 : credits = 20
-TELEM_DockVisit "launch", 100, 80, 0, 0, 3690, "laser:1", "cannon:1", "thrust", "refuel,repair,laser", "2,0,0,0,0,0,0,0,0,0,0"
+TELEM_DockVisit "launch", 100, 80, 0, 0, 3690, "laser:1", "cannon:1", "thrust", "refuel,repair,laser", "2,0,0,0,0,0,0,0,0,0,0", 129.33
 DT_Shape "dock_visit", "dock_visit"
 TC_Assert InStr(DT_Data$("dock_visit"), "chapter=3|credits_in=100|spent_upg=80|spent_fuel=0|spent_shield=0|credits_out=20|secs=61|exit=launch|bought=laser:1|denied=cannon:1|afford=thrust|seen=refuel,repair,laser|lv=2,0") = 1, "21.01  fields carry the figures given (seconds from frames)"
+TC_Assert Right$(DT_Data$("dock_visit"), 12) = "|quote=129.3", "21.03  dock_visit ends with the quote for the next leg, to one decimal (#539)"
+TC_Assert telemLegQuote > 129.3 And telemLegQuote < 129.4, "21.04  and keeps it for the leg's stage_clear"
 Dim dtDk As Integer, dtDkN As String, dtDkB As String, dtDkS As String, dtDkU As String, dtDkL As String
 dtDkN = "refuel,repair,laser,cannon,rapid,shield,regen,armour,nova,thrust,roll,tractor,fuel"
 dtDkU = "laser,cannon,rapid,shield,regen,armour,nova,thrust,roll,tractor,fuel"
@@ -580,10 +594,10 @@ For dtDk = 1 To 11
     dtDkL = dtDkL + "5"
 Next dtDk
 levelNum = 32767 : credits = DT_BIG
-TELEM_DockVisit "stranded", DT_BIG, DT_BIG, DT_BIG, DT_BIG, DT_BIG, dtDkB, dtDkB, dtDkU, dtDkS, dtDkL
+TELEM_DockVisit "stranded", DT_BIG, DT_BIG, DT_BIG, DT_BIG, DT_BIG, dtDkB, dtDkB, dtDkU, dtDkS, dtDkL, 3.4E+38
 Dim dtDkLen As Long : dtDkLen = Len(DT_Data$("dock_visit"))
 Print "      longest dock_visit data= " + LTrim$(Str$(dtDkLen)) + " characters"
-TC_Assert dtDkLen <= 600, "21.02  dock_visit with every list at its longest stays within 600 characters (real keys, counts capped at 99)"
+TC_Assert dtDkLen <= 640, "21.02  dock_visit with every list at its longest stays within 640 characters (real keys, counts capped at 99, the quote at its cap)"
 telemOn = 0 : ioReadOnly = 0
 Print ""
 

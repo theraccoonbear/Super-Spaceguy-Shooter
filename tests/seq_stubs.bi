@@ -14,3 +14,5 @@ Sub SPK_Say(s As String)            : End Sub
 Function GTEXT_Get$(k As String)    : GTEXT_Get$ = "" : End Function
 Sub DBG_Print(s As String)          : End Sub
 Sub TELEM_SessionEnd()              : End Sub
+Sub TELEM_PhaseEnd(e As String)      : End Sub
+Sub TELEM_PhaseStart(n As String, s As Integer) : End Sub

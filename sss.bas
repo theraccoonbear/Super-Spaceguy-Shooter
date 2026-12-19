@@ -254,6 +254,7 @@ ELSEIF cliScene <> "" THEN
         IF levelNum < 1 THEN levelNum = 1
         planetCurrent = levelNum : planetNameIdx = levelNum
     END IF
+    IF cliSceneType = "playing" OR cliSceneType = "slingshot" THEN TELEM_SetQuote SUP_LegNeed!   ' what a dock would quote for the rest of the leg (#539)
     IF seqJumpCrawl$ = "" AND cliSceneType <> "tutorial" THEN SEQ_Advance
 ELSE
     If telemOn <> 0 And telemConsent = 0 Then

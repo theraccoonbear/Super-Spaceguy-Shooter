@@ -4,11 +4,14 @@
 session_start player_id version build nerf difficulty flags tv
 enemy_killed score kills wave chapter stage_kills stage_target
 enemy_killed/nova score kills wave chapter stage_kills stage_target src
-stage_clear chapter fuel_used seconds fuel_left credits fire_f starve_f starve_n lshots lhits roll_have roll_n roll_lock roll_cool dodge nova_max nova_n nova_dry nova_kills regen armour_saved
+stage_clear chapter fuel_used seconds fuel_left credits quote fire_f starve_f starve_n lshots lhits roll_have roll_n roll_lock roll_cool dodge nova_max nova_n nova_dry nova_kills regen armour_saved
 player_death score kills wave boss cause chapter stage_kills stage_target nova_left roll_ready
 session_end/death exit score kills wave boss shots hits misses escapes secs chapter stage_kills stage_target fire_f starve_f starve_n lshots lhits roll_have roll_n roll_lock roll_cool dodge nova_max nova_n nova_dry nova_kills regen armour_saved egg
 session_end/quit exit score kills wave boss shots hits misses escapes secs chapter stage_kills stage_target state fire_f starve_f starve_n lshots lhits roll_have roll_n roll_lock roll_cool dodge nova_max nova_n nova_dry nova_kills regen armour_saved egg
 credits_earned earned spent left
-dock_visit chapter credits_in spent_upg spent_fuel spent_shield credits_out secs exit bought denied afford seen lv
+dock_visit chapter credits_in spent_upg spent_fuel spent_shield credits_out secs exit bought denied afford seen lv quote
 ship_burned chapter fuel need credits ships_left
 run_flag reason loops score
+fuel_exhausted score shield wave chapter stage_kills stage_target phase frames_into_phase boost_frames
+phase_end chapter phase seq end fuel_start fuel_end fuel_used frames boost_frames kills
+phase_end/slingshot chapter phase seq end fuel_start fuel_end fuel_used frames boost_frames kills loops dives steer_frames outcome

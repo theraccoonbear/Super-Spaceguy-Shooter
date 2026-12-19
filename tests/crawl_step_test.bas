@@ -40,6 +40,8 @@ Sub CR_CashOutWin()                 : End Sub
 Sub CR_ShipBonusWin()               : End Sub
 Sub DOCK_Enter()                    : gameState = GS_DOCK : End Sub
 Sub TELEM_SessionEnd()              : End Sub
+Sub TELEM_PhaseEnd(e As String)      : End Sub
+Sub TELEM_PhaseStart(n As String, s As Integer) : End Sub
 
 '$INCLUDE:'../src/audio/speech.bas'
 '$INCLUDE:'../src/sys/config.bas'

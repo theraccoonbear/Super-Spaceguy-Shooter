@@ -26,6 +26,34 @@ Const FLASH_COLLISION  = 4       ' flashTimer on collision
 Const SHAKE_LASER      = 2       ' shakeTimer on laser hit
 Const FLASH_LASER      = 1       ' flashTimer on laser hit
 
+' One frame of open flight's fuel burn (the per-phase tally, #539): FUEL_DRAIN, plus FUEL_DRAIN_BOOST while
+' manoeuvring, at the difficulty level's fuel_burn. playing.bas burns the same two amounts.
+Function PLAYER_FuelBurn! (plfbBoost As Integer)
+    If plfbBoost Then PLAYER_FuelBurn! = (FUEL_DRAIN + FUEL_DRAIN_BOOST) * dlvFFuelBurn Else PLAYER_FuelBurn! = FUEL_DRAIN * dlvFFuelBurn
+End Function
+
+' The --pilot-dev pilot in open flight (#539): the arrow keys, as bits (1 up, 2 down, 4 left,
+' 8 right), that steer the ship toward a target dy, dz away (the enemy it aims at), held only on
+' the profile's steering frames (frame mod period < on): clean 4 of every 200, average 12 of
+' every 100, sloppy 15 of every 60, so its manoeuvring share follows the profile. Within 0.3 of
+' the target on an axis, that axis is left alone. An unknown profile holds nothing.
+Function PLAYER_PilotKeys% (plpkProf As String, plpkFrame As Long, plpkDY As Single, plpkDZ As Single)
+    Dim plpkOn As Long, plpkPer As Long, plpkK As Integer
+    PLAYER_PilotKeys% = 0
+    Select Case plpkProf
+        Case "clean" : plpkOn = 4 : plpkPer = 200
+        Case "average" : plpkOn = 12 : plpkPer = 100
+        Case "sloppy" : plpkOn = 15 : plpkPer = 60
+        Case Else : Exit Function
+    End Select
+    If (plpkFrame Mod plpkPer) >= plpkOn Then Exit Function
+    If plpkDY > 0.3 Then plpkK = 1
+    If plpkDY < -0.3 Then plpkK = 2
+    If plpkDZ > 0.3 Then plpkK = plpkK Or 8
+    If plpkDZ < -0.3 Then plpkK = plpkK Or 4
+    PLAYER_PilotKeys% = plpkK
+End Function
+
 Sub PLAYER_Update(plrUp As Integer, plrDown As Integer, plrLeft As Integer, plrRight As Integer)
     Dim plrTgtVY As Single, plrTgtVZ As Single
     Dim plrTgtRx As Single, plrTgtRy As Single, plrTgtRz As Single

@@ -24,7 +24,7 @@ Sub GAME_ResetState
     If lives > shieldMax Then lives = shieldMax
     fuelLevel = fuelMax : fuelStranded = 0 : runStranded = 0
     If cliFuel > 0 And cliFuel < fuelMax Then fuelLevel = cliFuel
-    telemLegFuel = 0 : telemLegFrames = 0
+    telemLegFuel = 0 : telemLegFrames = 0 : TELEM_PhaseReset
     tt = 0 : spawnTimer = 0 : fireTimer = 0 : waveCount = 0 : wavePrev = -1 : stageClearT = 0 : bossShieldT = 0
     scorePopTimer = 0 : fxShakeTimer = 0 : fxFlashTimer = 0 : spawnFlashTimer = 0
     pupPopTimer = 0 : hudFlashTimer = 0
@@ -75,6 +75,7 @@ Sub GAME_NewGame
         SEQ_Load _EMBEDDED$("SEQTXT")
         SEQ_Advance
     End If
+    TELEM_SetQuote SUP_LegNeed!   ' the first leg has no dock: what a dock would quote for it (#539)
 End Sub
 
 ' The isolated tutorial run: a normal run's reset, then the tutorial block, with tutorialRun
@@ -194,6 +195,7 @@ Sub GAME_Usage(guErr As String)
     CLI_Emit guFH, "  --enemy-dev            Enemy attacks in play: T picks an enemy type, F a value, - and = nudge it, L re-reads assets/config/enemies.ini from disk (see docs/cli.md)"
     CLI_Emit guFH, "  --speech-dev           Voice A/B: I G B H M O toggle each clarity feature, [ all of them, U says the test line, J cycles the narration preset, ; ' pick an intonation knob, , . nudge it, / re-reads assets/config/speech.ini (see docs/cli.md)"
     CLI_Emit guFH, "  --narrator-dev         Crawls alternate the speaking narrator face paragraph by paragraph (narrator, pilot, ...), to see a speaker switch (see docs/narrator.md)"
+    CLI_Emit guFH, "  --pilot-dev P          Fuel profiles: the scripted pilot P (clean, average or sloppy) aims in open flight and flies the moon slingshot in place of the arrow keys (see tools/dev fuel)"
     CLI_Emit guFH, "  --explode name@frame,...  Detonate these explosions ahead of the ship on those frames of play (for render scenes)"
     CLI_Emit guFH, "  --seed N               Fixed random seed, so a scripted run repeats exactly"
     CLI_Emit guFH, "  --credits N            Start every run with N credits (whole number, 0 or more; for trying the upgrade dock)"

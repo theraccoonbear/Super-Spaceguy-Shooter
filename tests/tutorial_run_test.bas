@@ -47,6 +47,7 @@ Function DBG_StateName$ (s As Integer) : DBG_StateName$ = "GS_TEST" : End Functi
 
 Dim Shared reEnds As Integer, reLastExit As String, reLastCue As String, reSaves As Integer
 
+Sub DBG_MilestoneWrite (dbgMwLine As String) : End Sub
 Sub DBG_Print (msg As String)
     If Left$(msg, 18) = "TELEM: SessionEnd " Then reEnds = reEnds + 1 : reLastExit = telemExitReason
 End Sub

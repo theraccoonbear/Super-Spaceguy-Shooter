@@ -112,6 +112,7 @@ Sub GS_PLAYING_Update ()
             XP_Update
             E3D_StarfieldUpdate cam.POS.x, cam.POS.y, cam.POS.z
         ELSE
+            SLINGSHOT_Pilot : GS_PLAYING_Pilot
             PLAYER_Update held(E3D_KEY_UP) OR held(E3D_KEY_W), held(E3D_KEY_DOWN) OR held(E3D_KEY_S), held(E3D_KEY_LEFT) OR held(E3D_KEY_A), held(E3D_KEY_RIGHT) OR held(E3D_KEY_D)
 
             IF gameState = GS_PLAYING THEN
@@ -121,6 +122,7 @@ Sub GS_PLAYING_Update ()
                     fuelLevel = fuelLevel - FUEL_DRAIN * dlvFFuelBurn
                     telemLegFuel = telemLegFuel + FUEL_DRAIN * dlvFFuelBurn : telemLegFrames = telemLegFrames + 1
                     IF isManeuver THEN fuelLevel = fuelLevel - FUEL_DRAIN_BOOST * dlvFFuelBurn : telemLegFuel = telemLegFuel + FUEL_DRAIN_BOOST * dlvFFuelBurn
+                    TELEM_PhaseFrame PLAYER_FuelBurn!(isManeuver), isManeuver
                 END IF
                 IF fuelLevel <= 0 THEN
                     fuelLevel = 0
@@ -660,4 +662,30 @@ Sub PAUSE_Draw
     NEXT gspKi
     _DEST 0
     _PUTIMAGE , backBuffer, 0
+End Sub
+
+' --pilot-dev (#539) in open flight: aims at the boss, else the nearest enemy ahead, steering only
+' on the profile's steering frames (PLAYER_PilotKeys%); with nothing to aim at (the asteroid field,
+' between waves) the input script's keys stand. Not in the approach beat, which steers itself.
+Sub GS_PLAYING_Pilot
+    Dim gppI As Integer, gppBest As Single, gppDY As Single, gppDZ As Single, gppHave As Integer, gppK As Integer
+    If cliPilot = "" Or gameState <> GS_PLAYING Or levelType = LEVEL_SLINGSHOT Or slgLeadF > 0 Then Exit Sub
+    If boss.active Then
+        gppDY = boss.py - player.py : gppDZ = boss.pz - player.pz : gppHave = -1
+    Else
+        gppBest = 1E+30
+        For gppI = 1 To MAX_ENEMIES
+            If enemies(gppI).active Then
+                If enemies(gppI).px > player.px + 2 And enemies(gppI).px - player.px < gppBest Then
+                    gppBest = enemies(gppI).px - player.px
+                    gppDY = enemies(gppI).py - player.py : gppDZ = enemies(gppI).pz - player.pz : gppHave = -1
+                End If
+            End If
+        Next gppI
+    End If
+    If gppHave = 0 Then Exit Sub
+    gppK = PLAYER_PilotKeys%(cliPilot, gameFrame, gppDY, gppDZ)
+    held(E3D_KEY_UP) = ((gppK And 1) <> 0) : held(E3D_KEY_DOWN) = ((gppK And 2) <> 0)
+    held(E3D_KEY_LEFT) = ((gppK And 4) <> 0) : held(E3D_KEY_RIGHT) = ((gppK And 8) <> 0)
+    held(E3D_KEY_W) = 0 : held(E3D_KEY_S) = 0 : held(E3D_KEY_A) = 0 : held(E3D_KEY_D) = 0
 End Sub

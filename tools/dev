@@ -38,6 +38,9 @@
 #                  unthrottled, N times (default 5); prints avg, p95 and worst
 #                  per phase (simulation, backdrop, scene build, raster, particles,
 #                  overlay, effects, HUD) and the spread across runs
+#   fuel [--profiles P,P] [--levels N,N] [--seed N] [--frames N] [--jobs N]  fuel profiles (#539): plays
+#                  each level (--scene playingN) with each scripted pilot (tests/fuel/<profile>.txt: clean,
+#                  average, sloppy), headless and unthrottled, and prints the fuel burnt per level and phase
 #   record [opts] [sss args]  record a scripted run, picture and sound, to an
 #                  MP4, headless (Xvfb + a null PulseAudio sink + ffmpeg).
 #                  Default: the full playthrough to builds/playthrough.mp4.
@@ -76,7 +79,7 @@
 #                              it, without probing the engine or (re)building
 #
 # Limits (every container run except the game window; 0 or "none" turns one off; see docs/container.md):
-#   SSS_DEV_TIMEOUT=SECS       wall-clock limit for build, test, render and bench (default 3600);
+#   SSS_DEV_TIMEOUT=SECS       wall-clock limit for build, test, render, bench and fuel (default 3600);
 #                              run, headless, shell, record and bake have none
 #   SSS_DEV_MEMORY=SIZE        container RAM limit, also the memory+swap limit (default 4g)
 #   SSS_DEV_CPUS=N             CPUs the container may use (default 3)
@@ -85,7 +88,7 @@
 #                              window (default: they have none, so the game never stalls on a
 #                              CPU quota)
 #   SSS_DEV_JOBS=N             parallel test workers for `test` (default 3; CI uses every CPU)
-#   SSS_DEV_SLOTS=N            build, test, render and bench wait for one of N slots, so
+#   SSS_DEV_SLOTS=N            build, test, render, bench and fuel wait for one of N slots, so
 #                              concurrent runs queue (default 2; 0 = no waiting)
 #   SSS_DEV_SLOT_WAIT=SECS     give up waiting for a slot after SECS (default: wait)
 #   SSS_DEV_LOCKDIR=DIR        where the slot lock files live (default <git dir>/sss-dev-slots)
@@ -103,7 +106,7 @@ CONTAINER_DIR="$REPO/tools/container"
 . "$REPO/tools/speech_stale.sh"
 
 usage() {
-    sed -n "2,96p" "$0" | sed 's/^# \{0,1\}//'
+    sed -n "2,99p" "$0" | sed 's/^# \{0,1\}//'
 }
 
 DRYRUN="${SSS_DEV_DRYRUN:-}"
@@ -484,6 +487,12 @@ cmd_bench() {
     rebuild_if_stale
     run_in tools/container/in/bench.sh "$@"
 }
+cmd_fuel() {
+    pick_engine; acquire_slot; ensure_image
+    RUN_TIMEOUT="$LIM_TIMEOUT"
+    rebuild_if_stale
+    run_in tools/container/in/fuel.sh "$@"
+}
 cmd_record() {
     rec_out=builds/playthrough.mp4
     rec_script=tests/playthrough/playthrough.txt
@@ -720,6 +729,8 @@ _sss_dev() {
             words="$(_sss_dev_scenes "$repo")" ;;
         *:--pup)
             words="shield fuel points" ;;
+        *:--pilot-dev)
+            words="clean average sloppy" ;;
         *:--difficulty)
             words="$(_sss_dev_difficulties "$repo")" ;;
         test:*)
