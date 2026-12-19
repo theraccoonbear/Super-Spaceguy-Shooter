@@ -72,7 +72,7 @@ Dim sgLv2 As Integer, sgWalk As Integer, sgSlgPlays As Integer
 sgLv2 = SEQ_FindBlock%("level2")
 ST_Assert SEQ_FindBlock%("slingshot") < 0,                "1.11  no secret slingshot block any more"
 ST_Assert sgLv2 >= 0 And SEQ_GetKV$(seqSval$(seqBlkFirst(sgLv2) + 1), "type") = "combat" And SEQ_GetKV$(seqSval$(seqBlkFirst(sgLv2) + 2), "type") = "slingshot" And SEQ_GetKV$(seqSval$(seqBlkFirst(sgLv2) + 3), "type") = "combat" And seqKind(seqBlkFirst(sgLv2) + 4) = SEQ_ARRIVE, "1.12  level 2: CRAWL, combat, the slingshot, combat, ARRIVE"
-ST_Assert Val(SEQ_GetKV$(seqSval$(seqBlkFirst(sgLv2) + 1), "trigger")) + Val(SEQ_GetKV$(seqSval$(seqBlkFirst(sgLv2) + 3), "trigger")) = 14, "1.13  its two combats split the level's 14 kills (8, then 6)"
+ST_Assert Val(SEQ_GetKV$(seqSval$(seqBlkFirst(sgLv2) + 1), "trigger")) + Val(SEQ_GetKV$(seqSval$(seqBlkFirst(sgLv2) + 3), "trigger")) = 13, "1.13  its two combats split the level's 13 kills (8, then 5)"
 sgWalk = SEQ_NextIdx%(-1)
 For sgI = 1 To SEQ_MAX
     If sgWalk < 0 Then Exit For
