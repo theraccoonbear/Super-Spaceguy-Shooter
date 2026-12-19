@@ -142,6 +142,13 @@ Sub CLI_Parse()
         Loop
         If cliI > 3 Then GAME_Usage("--pup takes at most 3 kinds")
     End If
+    cliVal = CLI_Value$(cliLine, "--pilot-dev ")
+    If cliVal <> "" Or InStr(cliLine, "--pilot-dev") > 0 Then
+        Select Case cliVal
+            Case "clean", "average", "sloppy" : cliPilot = cliVal
+            Case Else : GAME_Usage("--pilot-dev takes clean, average or sloppy, got '" + cliVal + "'")
+        End Select
+    End If
     cliVal = CLI_Value$(cliLine, "--difficulty ")
     If cliVal <> "" Or InStr(cliLine, "--difficulty") > 0 Then
         If DLV_Index%(cliVal) = 0 Then GAME_Usage("--difficulty takes " + DLV_List$ + ", got '" + cliVal + "'")
@@ -199,6 +206,7 @@ Function CLI_FlagList$
     If cliShields > 0 Then cflOut = cflOut + ",shields"
     If cliFuel > 0 Then cflOut = cflOut + ",fuel"
     If cliPup <> "" Then cflOut = cflOut + ",pup"
+    If cliPilot <> "" Then cflOut = cflOut + ",pilot"
     If cliSeedSet Then cflOut = cflOut + ",seed"
     If iscActive Then cflOut = cflOut + ",script"
     CLI_FlagList$ = Mid$(cflOut, 2)

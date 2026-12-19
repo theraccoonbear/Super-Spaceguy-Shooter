@@ -1,0 +1,16 @@
+# Fuel profile "clean" (#539): a tidy pilot. tools/dev fuel plays one level with it
+# (--scene playingN --seed N); the milestone log's FUEL lines give the fuel per phase.
+# Open flight: --pilot-dev clean aims at the boss or the nearest enemy ahead, steering 4 of every
+# 200 frames (PLAYER_PilotKeys%), so the ship manoeuvres about 10% of the time (isManeuver lasts
+# while it still drifts after a tap); with nothing to aim at, a short tap left, then right, every
+# 400 frames. The slingshot: SLG_PilotKeys% (a wide band, a long lead; no wormhole loop).
+#! args --god --telem --pilot-dev clean
+@GS_PLAYING +0 * FIRE
+@GS_PLAYING +0 4 every 400 LEFT
+@GS_PLAYING +200 4 every 400 RIGHT
+# After the arrival: give up the run at the dock (ESC, Y), then quit from the title (ESC, Q).
+@GS_DOCK +2 ESC
+@GS_DOCK +8 Y
+@GS_CRAWL +60 FIRE ENTER
+@GS_TITLE +5 ESC
+@GS_TITLE +12 Q

@@ -1,0 +1,18 @@
+# Fuel profile "average" (#539): a typical pilot. tools/dev fuel plays one level with it
+# (--scene playingN --seed N); the milestone log's FUEL lines give the fuel per phase.
+# Open flight: --pilot-dev average aims at the boss or the nearest enemy ahead, steering 12 of
+# every 100 frames (PLAYER_PilotKeys%), about 30% manoeuvring; with nothing to aim at, 12-frame
+# holds in each direction in turn, one every 100 frames. The slingshot: SLG_PilotKeys% (a narrower
+# band, a shorter lead).
+#! args --god --telem --pilot-dev average
+@GS_PLAYING +0 * FIRE
+@GS_PLAYING +0 12 every 400 LEFT
+@GS_PLAYING +100 12 every 400 UP
+@GS_PLAYING +200 12 every 400 RIGHT
+@GS_PLAYING +300 12 every 400 DOWN
+# After the arrival: give up the run at the dock (ESC, Y), then quit from the title (ESC, Q).
+@GS_DOCK +2 ESC
+@GS_DOCK +8 Y
+@GS_CRAWL +60 FIRE ENTER
+@GS_TITLE +5 ESC
+@GS_TITLE +12 Q

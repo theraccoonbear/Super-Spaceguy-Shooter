@@ -27,6 +27,7 @@ Const BUILD_KIND$ = "dev"
 ' Vars referenced by telemetry.bas but not under test
 Function DBG_StateName$ (s As Integer) : DBG_StateName$ = "GS_TEST" : End Function
 
+Sub DBG_MilestoneWrite (dbgMwLine As String) : End Sub
 Sub DBG_Print (msg As String) : End Sub
 Sub HTTP_Post (u As String, k As String, b As String, t As String) : End Sub
 Sub HTTP_Get  (u As String, k As String, t As String) : End Sub

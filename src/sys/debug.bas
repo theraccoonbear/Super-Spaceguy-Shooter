@@ -50,6 +50,7 @@ End Function
 ' the sequence step changed, plus EXIT when --frames ends the run:
 '   <frame> <state> <seqIdx> [<label> <TASK> <task args>]
 '   <frame> NARR <label> <paragraph>   a crawl paragraph starts speaking (DBG_MilestoneNarr)
+'   <frame> FUEL phase=... ...          a fuel phase ends (TELEM_PhaseEnd, #539)
 '   <frame> EXIT
 Sub DBG_MilestoneInit()
     Dim dbgMiF As Integer

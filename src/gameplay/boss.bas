@@ -53,6 +53,7 @@ Sub BOSS_Update
                 ' a slingshot comes next (#356): the approach beat leads in to it (SLINGSHOT_Lead)
                 slgLeadF = 1
                 planetTransitionTimer = slgLeadFrames
+                TELEM_PhaseEnd "lead" : TELEM_PhaseStart "lead", seqIdx   ' the beat is a fuel phase of its own (#539)
             Else
                 planetTransitionTimer = 1
             End If

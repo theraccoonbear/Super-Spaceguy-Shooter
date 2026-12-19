@@ -212,11 +212,14 @@ Sub SLINGSHOT_Update
             Select Case ssuO
                 Case SLG_DIVE
                     slgsPhase = SLGS_DIVE : slgsT = 0
+                    TELEM_PhaseNote "dive"
                     SND_Whoosh 3.0
                 Case SLG_WORMHOLE
                     slgsPhase = SLGS_WARP : slgsT = 0
+                    TELEM_PhaseNote "wormhole"
                     SND_Whoosh 2.0
                 Case SLG_SUCCESS
+                    TELEM_PhaseNote "success"
                     SLINGSHOT_Success
                     Exit Sub
             End Select
@@ -658,10 +661,22 @@ $Checking:On
 ' dive burn nothing.
 Sub SLINGSHOT_Fuel
     Dim ssfB As Single
-    If slgsPhase <> SLGS_FLY Then Exit Sub
+    If slgsPhase <> SLGS_FLY Then TELEM_PhaseFrame 0, 0 : Exit Sub
     ssfB = SLG_FuelBurn!(isManeuver) * dlvFFuelBurn
     fuelLevel = fuelLevel - ssfB
     telemLegFuel = telemLegFuel + ssfB : telemLegFrames = telemLegFrames + 1
+    TELEM_PhaseFrame ssfB, isManeuver
+End Sub
+
+' --pilot-dev (#539): the fuel-profile pilot holds the arrow keys in the well (SLG_PilotKeys%), in
+' place of the script's or the player's, so a scripted run comes through the slingshot.
+Sub SLINGSHOT_Pilot
+    Dim sspK As Integer
+    If cliPilot = "" Or levelType <> LEVEL_SLINGSHOT Or gameState <> GS_PLAYING Or slgsPhase <> SLGS_FLY Then Exit Sub
+    sspK = SLG_PilotKeys%(cliPilot, slgsP, slgsLoops, player.py, player.pz, playerVY, playerVZ)
+    held(E3D_KEY_UP) = ((sspK And 1) <> 0) : held(E3D_KEY_DOWN) = ((sspK And 2) <> 0)
+    held(E3D_KEY_LEFT) = ((sspK And 4) <> 0) : held(E3D_KEY_RIGHT) = ((sspK And 8) <> 0)
+    held(E3D_KEY_W) = 0 : held(E3D_KEY_S) = 0 : held(E3D_KEY_A) = 0 : held(E3D_KEY_D) = 0
 End Sub
 
 ' The 1UP (#378) on the approach line: slg_1up_x ahead at the Q Zone's centre where the ship meets

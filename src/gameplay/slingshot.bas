@@ -17,6 +17,7 @@
 '   SLG_GaugeReset / SLG_GaugeStep inside, outDist, nerf     the gauge (slgGauge, slgOutT), one frame
 '   o = SLG_Outcome%(p, y, z, nerf)  SLG_NONE / SLG_DIVE / SLG_WORMHOLE / SLG_SUCCESS this frame
 '   f = SLG_FuelBurn!(steering)    fuel burnt this frame in the well
+'   k = SLG_PilotKeys%(prof, p, loops, y, z, vy, vz)  the --pilot-dev fuel-profile pilot's arrow keys (#539)
 '   w = SLG_WorldLen!              the stage's length in world units (the same under --nerf)
 '   v = SLG_Speed!(nerf)           world units a frame (--nerf: the same world, fast-forwarded)
 '   k = SLG_Bend!(p)               the trajectory's curvature toward the moon, radians per world unit
@@ -539,6 +540,42 @@ Function SLG_Outcome% (slgoP As Single, slgoY As Single, slgoZ As Single, slgoNe
         End If
     End If
     If slgoP >= 1 Then SLG_Outcome% = SLG_SUCCESS
+End Function
+
+' The fuel-profile pilot (--pilot-dev, #539): the arrow keys a scripted pilot holds this frame in the
+' well, as bits (1 up, 2 down, 4 left, 8 right), from the profile, the stage progress p, the wormhole
+' loops so far, and the ship's place (y, z) and velocity (vy, vz). It aims at the Q Zone's centre
+' slgpkLead frames on, where gravity and its own drift will have taken it, and steers an axis only
+' once that is more than a band (a share of the zone's radius) off. clean: a wide band, a long lead;
+' average: a narrower band, a shorter lead; sloppy: a tight band and no lead, so it overshoots
+' and corrects, and before its first loop it aims outside the zone away from the moon, so the
+' wormhole takes it once. An unknown profile holds nothing.
+Function SLG_PilotKeys% (slgpkProf As String, slgpkP As Single, slgpkLoops As Integer, slgpkY As Single, slgpkZ As Single, slgpkVY As Single, slgpkVZ As Single)
+    Dim slgpkBand As Single, slgpkLead As Single, slgpkQ As Single, slgpkG As Single
+    Dim slgpkTY As Single, slgpkTZ As Single, slgpkEY As Single, slgpkEZ As Single, slgpkK As Integer
+    SLG_PilotKeys% = 0
+    Select Case slgpkProf
+        Case "clean" : slgpkBand = 0.45 : slgpkLead = 24
+        Case "average" : slgpkBand = 0.2 : slgpkLead = 10
+        Case "sloppy" : slgpkBand = 0.05 : slgpkLead = 0
+        Case Else : Exit Function
+    End Select
+    slgpkQ = slgpkP + slgpkLead / (slgSecs * 60)
+    If slgpkQ > 1 Then slgpkQ = 1
+    slgpkTY = SLG_PocketY!(slgpkQ) : slgpkTZ = SLG_PocketZ!(slgpkQ)
+    If slgpkProf = "sloppy" And slgpkLoops = 0 Then
+        slgpkTY = slgpkTY - slgMoonY * (SLG_PocketR!(slgpkQ) + 4)
+        slgpkTZ = slgpkTZ - slgMoonZ * (SLG_PocketR!(slgpkQ) + 4)
+    End If
+    slgpkG = SLG_Gravity!(slgpkP) * slgpkLead
+    slgpkEY = slgpkTY - (slgpkY + slgpkVY * slgpkLead + slgpkG * slgMoonY)
+    slgpkEZ = slgpkTZ - (slgpkZ + slgpkVZ * slgpkLead + slgpkG * slgMoonZ)
+    slgpkBand = slgpkBand * SLG_PocketR!(slgpkP)
+    If slgpkEY > slgpkBand Then slgpkK = 1
+    If slgpkEY < -slgpkBand Then slgpkK = 2
+    If slgpkEZ > slgpkBand Then slgpkK = slgpkK Or 8
+    If slgpkEZ < -slgpkBand Then slgpkK = slgpkK Or 4
+    SLG_PilotKeys% = slgpkK
 End Function
 
 ' In the well the ship coasts: a small base burn, and steering thrust costs fuel.

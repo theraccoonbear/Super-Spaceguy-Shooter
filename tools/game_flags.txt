@@ -33,3 +33,4 @@
 --pup
 --screenshot-at
 --enemy-dev
+--pilot-dev

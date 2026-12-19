@@ -313,7 +313,7 @@ Function ISC_ArgKind%(iscAK As String)
     Select Case iscAK
     Case "--god", "--nerf", "--crawls", "--debug", "--no-telem", "--telem", "--gate-tutorial", "--backdrop-dev", "--explosion-dev", "--enemy-dev", "--thruster-dev", "--pup-dev", "--slingshot-dev", "--speech-dev", "--narrator-dev"
         ISC_ArgKind% = 1
-    Case "--scene", "--difficulty", "--credits", "--ships", "--shields", "--fuel", "--pup", "--screenshot-at", "--leaderboard-file", "--seed", "--frames", "--explode"
+    Case "--scene", "--difficulty", "--credits", "--ships", "--shields", "--fuel", "--pup", "--screenshot-at", "--leaderboard-file", "--seed", "--frames", "--explode", "--pilot-dev"
         ISC_ArgKind% = 2
     Case Else
         ISC_ArgKind% = 0

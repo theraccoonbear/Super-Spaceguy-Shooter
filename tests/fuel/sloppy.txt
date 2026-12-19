@@ -1,0 +1,18 @@
+# Fuel profile "sloppy" (#539): a restless pilot. tools/dev fuel plays one level with it
+# (--scene playingN --seed N); the milestone log's FUEL lines give the fuel per phase.
+# Open flight: --pilot-dev sloppy aims at the boss or the nearest enemy ahead, steering 15 of
+# every 60 frames (PLAYER_PilotKeys%), about 60% manoeuvring; with nothing to aim at, 15-frame
+# holds in each direction in turn, one every 60 frames. The slingshot: SLG_PilotKeys% (a tight band
+# and no lead, so it overshoots; one wormhole loop first).
+#! args --god --telem --pilot-dev sloppy
+@GS_PLAYING +0 * FIRE
+@GS_PLAYING +0 15 every 240 LEFT
+@GS_PLAYING +60 15 every 240 UP
+@GS_PLAYING +120 15 every 240 RIGHT
+@GS_PLAYING +180 15 every 240 DOWN
+# After the arrival: give up the run at the dock (ESC, Y), then quit from the title (ESC, Q).
+@GS_DOCK +2 ESC
+@GS_DOCK +8 Y
+@GS_CRAWL +60 FIRE ENTER
+@GS_TITLE +5 ESC
+@GS_TITLE +12 Q

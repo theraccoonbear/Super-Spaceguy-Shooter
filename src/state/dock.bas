@@ -126,7 +126,7 @@ End Sub
 ' The dock_visit row (#387): the tallies from docklogic.bas, as the visit ends.
 Sub DOCK_LogVisit (dklvExit As String)
     TELEM_DockVisit dklvExit, dockCredIn, dockSpentUpg, dockSpentFuel, dockSpentShield, dockFrames, _
-        DOCK_TallyStr$(0), DOCK_TallyStr$(1), DOCK_TallyStr$(3), DOCK_TallyStr$(2), UPG_LevelsStr$
+        DOCK_TallyStr$(0), DOCK_TallyStr$(1), DOCK_TallyStr$(3), DOCK_TallyStr$(2), UPG_LevelsStr$, SUP_LegNeed!
 End Sub
 
 ' The stranded ending (#277): the run is over, scored like a death (leftover credits cashed
