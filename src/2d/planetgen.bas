@@ -379,8 +379,10 @@ End Function
 ' terminator, limb darkening, a thin haze past the limb, and an optional faint ring.
 '   PGN_GiantSetup seed, bands, c1, c2, c3   the band table: c1..c3 (_RGB32) blended by a sum of
 '                                   seeded waves down the latitudes, bands of them pole to pole
-'   PGN_RenderGiant dst, cx, cy, r, alpha, ringIn, ringOut, ringOpen, ringTilt, ringA
-'                                   draw it per pixel over dst at radius r (opacity alpha 0..1);
+'   PGN_RenderGiant dst, cx, cy, r, bright, ringIn, ringOut, ringOpen, ringTilt, ringA
+'                                   draw it per pixel over dst at radius r, lit at bright 0..1: the disc
+'                                   is always opaque (a dim giant is dark, never see-through), its haze
+'                                   and ring dimmed with it;
 '                                   the ring spans ringIn..ringOut radii, open by ringOpen (minor/major),
 '                                   tilted ringTilt degrees, at opacity ringA (0: none); its far half
 '                                   is hidden by the disc
@@ -425,7 +427,7 @@ Sub PGN_RenderGiant (pgrDst As Long, pgrCX As Single, pgrCY As Single, pgrR As S
     Dim pgrLat As Single, pgrI As Long, pgrDot As Single, pgrSh As Single, pgrA As Single, pgrHz As Single
     Dim pgrCr As Single, pgrCg As Single, pgrCb As Single, pgrOr As Single, pgrOg As Single, pgrOb As Single
     Dim pgrOld As _Unsigned Long, pgrOff As _Offset, pgrRowOff As _Offset, pgrFront As Integer, pgrDisc As Single
-    If pgnGiantOk = 0 Or pgrR < 1 Or pgrAlpha <= 0 Then Exit Sub
+    If pgnGiantOk = 0 Or pgrR < 1 Or pgrAlpha < 0 Then Exit Sub
     If pgrOpen < 0.02 Then pgrOpen = 0.02
     pgrW = _Width(pgrDst) : pgrH = _Height(pgrDst)
     pgrInv = 1 / pgrR
@@ -487,8 +489,9 @@ Sub PGN_RenderGiant (pgrDst As Long, pgrCX As Single, pgrCY As Single, pgrR As S
                     If pgrSh > 1 Then pgrSh = 1
                     pgrSh = pgrSh * pgrSh * (3 - 2 * pgrSh)
                     pgrSh = (0.04 + 0.96 * pgrSh) * (0.6 + 0.4 * pgrNZ)
+                    pgrSh = pgrSh * pgrAlpha
                     pgrCr = pgnGR(pgrI) * pgrSh : pgrCg = pgnGG(pgrI) * pgrSh : pgrCb = pgnGB(pgrI) * pgrSh
-                    pgrA = pgrDisc * pgrAlpha
+                    pgrA = pgrDisc
                     pgrOr = pgrOr + (pgrCr - pgrOr) * pgrA : pgrOg = pgrOg + (pgrCg - pgrOg) * pgrA : pgrOb = pgrOb + (pgrCb - pgrOb) * pgrA
                 End If
                 ' the haze: a thin lit glow past the limb

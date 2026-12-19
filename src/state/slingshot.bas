@@ -52,6 +52,12 @@ Dim Shared slgsSndC As Single, slgsSndRoar As Single, slgsSndOld As Integer, slg
 Dim Shared slgsOneUpReq As Integer, slgsLoopKWas As Integer
 ' the approach beat (#356): the moon's show carried into the stage, and frames since a lead-in's stage began
 Dim Shared slgsCarry As Single, slgsEnterF As Long
+' the approach beat's autopilot: where it put the ship last frame (SLINGSHOT_Lead), and its per-frame closing share
+Dim Shared slgsLeadPY As Single, slgsLeadPZ As Single
+Const SLGS_LEAD_GAIN = 0.12
+Const SLGS_EXIT_COAST = 0.92
+' the exit: the ship coasting to a stop where it is (its drift carried into combat, never slid back)
+Dim Shared slgsExVY As Single, slgsExVZ As Single
 ' the waypoint giant behind the moon (#356): where it starts (screen), its radius and opacity; --slingshot-dev D (last frame held)
 Dim Shared slgsGX0 As Single, slgsGY0 As Single, slgsGR0 As Single, slgsGA0 As Single, slgsGiantKWas As Integer
 ' the frame's two views: rolled for the scenery, unrolled for the play layer (slg_roll_scenery_only)
@@ -253,18 +259,18 @@ Sub SLINGSHOT_Update
                 slgsPhase = SLGS_FLY
             End If
         Case SLGS_EXIT
-            ' out of the well: no input, the ship and the camera lag ease back to the centre
+            ' out of the well: no input; the ship coasts to a stop where it is (moved only by its own
+            ' velocity, so its trail and the camera's follow carry straight into combat, never slid)
             If slgsExF = 0 Then
                 slgsExY0 = player.py : slgsExZ0 = player.pz
-                slgsExLagY0 = camF.lagY : slgsExLagZ0 = camF.lagZ : slgsExFwdY0 = camF.fwdY : slgsExFwdZ0 = camF.fwdZ
+                slgsExVY = playerVY : slgsExVZ = playerVZ
             End If
             slgsExF = slgsExF + 1
             slgsExU = SLG_ExitU!(slgsExF)
-            ssuW = SLG_ExitOut!(slgsExU, slgExitCamEnd)
-            player.py = slgsExY0 * ssuW : player.pz = slgsExZ0 * ssuW
-            camF.lagY = slgsExLagY0 * ssuW : camF.lagZ = slgsExLagZ0 * ssuW
-            camF.fwdY = slgsExFwdY0 * ssuW : camF.fwdZ = slgsExFwdZ0 * ssuW
-            playerVY = 0 : playerVZ = 0
+            SLG_Coast slgsExY0, slgsExVY, SLGS_EXIT_COAST
+            SLG_Coast slgsExZ0, slgsExVZ, SLGS_EXIT_COAST
+            player.py = slgsExY0 : player.pz = slgsExZ0
+            playerVY = slgsExVY : playerVZ = slgsExVZ
             If slgsExF >= slgExitFrames Then SLINGSHOT_Handover : Exit Sub
     End Select
 
@@ -304,34 +310,73 @@ Sub SLINGSHOT_Handover
     End If
 End Sub
 
-' One frame of the approach beat (slgLeadF, from frame 1 at the end of the clear-out of the combat
-' before a slingshot; SEQ_Advance enters the slingshot after slg_lead_frames): the moon's surface
-' built a slice a frame and faded in as the stage does, the ship eased onto the approach line's
-' start and held still there, so the stage begins on the same view.
-Sub SLINGSHOT_Lead
-    Dim sslU As Single, sslW As Single, sslO As Integer
-    If slgLeadF = 1 Then
-        If pgnStage = 0 Then PGN_Begin slgMoonSeed, slgMoonCraters, SLGS_MOON_TURN
-        slgsPhase = SLGS_FLY : slgsP = 0
-    End If
-    If slgLeadF < slgLeadFrames Then slgLeadF = slgLeadF + 1
-    If pgnStage > 0 And pgnReady = 0 Then sslO = PGN_Step%
+' The moon's surface in the combat before a slingshot (the moon shows in front of the waypoint
+' giant from the start of it, #356): built a slice a frame, then faded in over slg_moon_ready_frames.
+Sub SLINGSHOT_MoonPrep
+    Dim ssmpO As Integer
+    If pgnStage = 0 Then PGN_Begin slgMoonSeed, slgMoonCraters, SLGS_MOON_TURN
+    If pgnStage > 0 And pgnReady = 0 Then ssmpO = PGN_Step%
     If pgnReady And slgsMoonFade < 1 Then slgsMoonFade = slgsMoonFade + 1 / slgMoonReadyFrames
     If slgsMoonFade > 1 Then slgsMoonFade = 1
+End Sub
+
+' One frame of the approach beat (slgLeadF, from frame 1 at the end of the clear-out of the combat
+' before a slingshot; SEQ_Advance enters the slingshot after slg_lead_frames): the rocks still out
+' shrink away (SLG_LeadRocks!), none left at the hand-over; the ship is steered onto the approach
+' line's start through its velocity (so it banks and its trail follows, never slid sideways) and
+' is on it, still, by the hand-over, so the stage begins on the same view.
+Sub SLINGSHOT_Lead
+    Dim sslU As Single, sslW As Single, sslI As Integer, sslK0 As Single, sslK As Single
+    Dim sslAY As Single, sslAZ As Single, sslOY As Single, sslOZ As Single, sslVY As Single, sslVZ As Single
+    If slgLeadF = 1 Then
+        slgsPhase = SLGS_FLY : slgsP = 0
+        slgsLeadPY = player.py : slgsLeadPZ = player.pz
+    End If
+    sslK0 = SLG_LeadRocks!(SLG_LeadU!(slgLeadF))
+    If slgLeadF < slgLeadFrames Then slgLeadF = slgLeadF + 1
+    SLINGSHOT_MoonPrep
     sslU = SLG_LeadU!(slgLeadF)
+    ' the rocks: each shrunk by this frame's share of what is left, gone from slg_lead_rock_end
+    sslK = SLG_LeadRocks!(sslU)
+    For sslI = 1 To MAX_ASTEROIDS
+        If asteroids(sslI).active Then
+            If sslK <= 0 Or sslK0 <= 0 Then
+                asteroids(sslI).active = 0
+            ElseIf sslK < sslK0 Then
+                asteroids(sslI).scl = asteroids(sslI).scl * sslK / sslK0
+            End If
+        End If
+    Next sslI
+    ' the ship: its own flight blended (by the pull) with an autopilot closing on the line's start
     sslW = SLG_LeadPull!(sslU)
-    player.py = player.py + (SLG_PocketY!(0) - player.py) * sslW
-    player.pz = player.pz + (SLG_PocketZ!(0) - player.pz) * sslW
-    playerVY = playerVY * (1 - sslW) : playerVZ = playerVZ * (1 - sslW)
+    sslOY = player.py : sslOZ = player.pz
+    SLG_LeadSteer sslOY, slgsLeadPY, SLG_PocketY!(0), sslW, SLGS_LEAD_GAIN, sslAY, sslVY
+    SLG_LeadSteer sslOZ, slgsLeadPZ, SLG_PocketZ!(0), sslW, SLGS_LEAD_GAIN, sslAZ, sslVZ
+    player.py = sslAY : player.pz = sslAZ
+    playerVY = sslVY : playerVZ = sslVZ
+    slgsLeadPY = sslAY : slgsLeadPZ = sslAZ
     slgsCarry = SLG_LeadMoon!(sslU)
 End Sub
 
-' The moon emerging ahead in the beat: placed as the stage's approach places it (SLINGSHOT_MoonAt
-' at progress 0, through combat's own view) and shown SLG_LeadMoon! strong.
-Sub SLINGSHOT_DrawLeadMoon
-    If slgsCarry <= 0 Then Exit Sub
-    slgsVpLevel = vpMat : slgsVpRoll = vpMat
-    SLINGSHOT_MoonAt
+' The moon in front of the waypoint giant, in the combat before a slingshot and its approach beat
+' (#356): drawn from when the giant shows, placed off it (SLG_CombatMoonAt) and lit as the giant
+' is; in the beat it moves, from slg_lead_moon_start, to where the stage's approach places it
+' (SLINGSHOT_MoonAt at progress 0, through combat's own view) at the brightness it hands over.
+Sub SLINGSHOT_DrawCombatMoon
+    Dim sscmX As Single, sscmY As Single, sscmR As Single, sscmB As Single, sscmW As Single
+    If planetTimer > 0 Or planetBgR < 1 Then Exit Sub
+    SLG_CombatMoonAt planetBgX, planetBgY, planetBgR, sscmX, sscmY, sscmR
+    sscmB = (1 - planetBgAlpha / 255) * slgsMoonFade
+    If slgLeadF > 0 Then
+        slgsVpLevel = vpMat : slgsVpRoll = vpMat
+        SLINGSHOT_MoonAt
+        sscmW = SLG_Smooth!(slgLeadMoonStart, 1, SLG_LeadU!(slgLeadF))
+        sscmX = sscmX + (slgsMoonX - sscmX) * sscmW
+        sscmY = sscmY + (slgsMoonY - sscmY) * sscmW
+        sscmR = sscmR + (slgsMoonR - sscmR) * sscmW
+        sscmB = sscmB + (slgsMoonShow - sscmB) * sscmW
+    End If
+    slgsMoonX = sscmX : slgsMoonY = sscmY : slgsMoonR = sscmR : slgsMoonShow = sscmB
     SLINGSHOT_DrawMoon
 End Sub
 
@@ -774,16 +819,18 @@ Sub SLINGSHOT_MoonAt
     ssmT = SLG_MoonShow!(slgsP)
     If ssmT < slgsCarry Then ssmT = slgsCarry   ' held where the approach beat left it until the approach passes it
     slgsMoonShow = slgsMoonFade * ssmT
-    ' the exit: swung round toward the bottom of the view, pushed out, shrunk, faded
-    If slgsPhase = SLGS_EXIT Then
-        ssmT = SLG_ExitMoon!(slgsExU)
+    ' the launch: swung round away from the middle of the view, pushed out and shrunk, out of frame by
+    ' slg_moon_out_end (the launch's peak), then not drawn (SLG_MoonOut!)
+    ssmT = SLG_MoonOut!(SLINGSHOT_LaunchC!)
+    If ssmT > 0 Then
+        If slgsMoonDX >= 0 Then slgsExSign = 1 Else slgsExSign = -1
         ssmA = slgsExSign * slgExitMoonSwing * ssmT
         ssmC = Cos(ssmA) : ssmS = Sin(ssmA)
         ssmDX = slgsMoonDX * ssmC - slgsMoonDY * ssmS
         slgsMoonDY = slgsMoonDX * ssmS + slgsMoonDY * ssmC : slgsMoonDX = ssmDX
         ssmL = ssmL + slgExitMoonPush * ssmT
         ssmR = ssmR * (1 - slgExitMoonShrink * ssmT)
-        slgsMoonShow = slgsMoonShow * SLG_ExitMoonShow!(slgsExU)
+        If ssmT >= 1 Then slgsMoonShow = 0
     End If
     ssmR = ssmR * (slgMoonFadeSize + (1 - slgMoonFadeSize) * slgsMoonShow)
     slgsMoonR = ssmR
@@ -797,7 +844,7 @@ Sub SLINGSHOT_DrawMoon
     Dim ssmB As Single
     If slgsMoonShow <= 0 Or slgsMoonR < 1 Then Exit Sub
     ssmB = slgMoonFadeDark + (1 - slgMoonFadeDark) * slgsMoonShow
-    PGN_Render backBuffer, slgsMoonX, slgsMoonY, slgsMoonR, slgMoonTintR * ssmB, slgMoonTintG * ssmB, slgMoonTintB * ssmB, slgsMoonShow, -1
+    PGN_Render backBuffer, slgsMoonX, slgsMoonY, slgsMoonR, slgMoonTintR * ssmB, slgMoonTintG * ssmB, slgMoonTintB * ssmB, 1, -1
 End Sub
 
 ' The waypoint giant behind the moon (#356; drawn before it, so the moon always covers it): from where
