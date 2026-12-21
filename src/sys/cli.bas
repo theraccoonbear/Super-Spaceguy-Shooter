@@ -43,7 +43,7 @@ Sub CLI_Parse()
             cliPos = InStr(cliVal, " ")
             If cliPos = 0 Then cliPos = Len(cliVal) + 1
             Select Case Left$(cliVal, cliPos - 1)
-                Case "--debug", "--no-telem", "--telem"
+                Case "--debug", "--no-telem"
                 Case Else
                     GAME_Usage("unknown option '" + Left$(cliVal, cliPos - 1) + "'")
             End Select
