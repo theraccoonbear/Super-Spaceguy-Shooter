@@ -97,7 +97,7 @@ DB_KEY=${DB_KEY:-}
 EOF
 
 echo "==> Generating version..."
-"$REPODIR/tools/make-version.sh"
+SSS_QB64_DIR="$QB64_DIR" "$REPODIR/tools/make-version.sh"
 
 echo "==> Building sss.bas..."
 mkdir -p "$REPODIR/builds"

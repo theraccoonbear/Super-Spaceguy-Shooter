@@ -5,8 +5,9 @@
 # sss_telemetry.csv it leaves in its own launch folder:
 #   1. the game exited cleanly (exit 0) when --frames ran out, within the time limit;
 #   2. every row has a non-empty session column, and all of them share one id;
-#   3. the first row is session_start, with scene=<the scene> and start=scene;
-#   4. the last row is session_end with exit=frames.
+#   3. the first row is session_start, with a version, scene=<the scene> and start=scene, and the
+#      second is system_info with the OS, build and machine fields (#550);
+#   4. the last row is session_end with exit=frames, after the session's perf row (#550).
 #
 # Usage (needs an X display, or xvfb-run when DISPLAY is unset; in the container:
 #   tools/dev shell tests/telem_csv/run.sh [scene ...]     (default: boss3 dock2 playing1)
@@ -65,9 +66,20 @@ for scene in "${SCENES[@]}"; do
     [ "$ids" -eq 1 ] || fail "$scene: $ids session ids in one run, expected 1"
     first="${rows[0]}"
     last="${rows[-1]}"
+    second="${rows[1]}"
+    [ "$(cut -d, -f3 <<< "$second")" = system_info ] || fail "$scene: the second row is not system_info: ${second:0:120}"
+    [[ "$first" == *"|version="?*"|build="* ]] || fail "$scene: session_start has no version: ${first:0:200}"
+    for key in os bits container commit cc desk scr snd_rate pad fs; do
+        [[ "|$(cut -d, -f4- <<< "$second")|" =~ \|$key=[A-Za-z0-9._-]+\| ]] || fail "$scene: system_info has no $key=<value>: ${second:0:300}"
+    done
+    [[ "$second" =~ ,system_info,os=(windows|linux|macos|other)\| ]] || fail "$scene: system_info os= is not a known name: ${second:0:120}"
+    perf="${rows[-2]}"
+    [[ "$perf" == *",perf,frames="* ]] || fail "$scene: the row before session_end is not perf: ${perf:0:120}"
     [ "$(cut -d, -f3 <<< "$first")" = session_start ] || fail "$scene: the first row is not session_start: ${first:0:120}"
     [[ "$first" == *"|scene=$scene|start=scene|"* ]] || fail "$scene: session_start does not say scene=$scene|start=scene: ${first:0:200}"
     [[ "$last" == *",session_end,exit=frames|"* ]] || fail "$scene: the last row is not session_end with exit=frames: ${last:0:120}"
-    echo "  $scene: ${#rows[@]} rows, one session $(cut -d, -f2 <<< "$first"), session_start first, session_end exit=frames last"
+    echo "  $scene: ${#rows[@]} rows, one session $(cut -d, -f2 <<< "$first"), session_start then system_info first, perf then session_end exit=frames last"
+    echo "    $(cut -d, -f3- <<< "$second")"
+    echo "    $(cut -d, -f3- <<< "$perf")"
 done
 echo "TELEMETRY CSV CHECK PASSED: ${SCENES[*]}"

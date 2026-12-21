@@ -36,6 +36,22 @@ Dim Shared telemPhLine As String  ' the last FUEL milestone line (tests read it)
 ' The fuel the dock quoted for the leg being flown: SUP_LegNeed! as the dock was left, or as the run started.
 Dim Shared telemLegQuote As Single
 
+' System info (#550): SYS_Info$ (sysinfo.bas) at startup, logged as system_info after every
+' session_start with the settings of the moment. Empty (a test that never sets it): no row.
+Dim Shared telemSysInfo As String
+
+' Frame time (#550), for tuning on slow machines: per frame the busy time (loop top to the frame
+' limiter) and the gap between frame starts, in ms, aggregated over the session and logged as the
+' perf row before session_end. Busy time goes into 1 ms buckets for the p95; the last holds 100+.
+Const TELEM_PERF_BUCKETS = 100
+Const TELEM_PERF_BUDGET = 16.667  ' ms: one frame at 60 a second
+Const TELEM_PERF_LATE = 25        ' ms: a gap this long missed a 60 Hz tick
+Dim Shared telemPerfN As Long, telemPerfBusySum As Double, telemPerfBusyMax As Single, telemPerfOver As Long
+Dim Shared telemPerfGapN As Long, telemPerfGapSum As Double, telemPerfGapMax As Single, telemPerfLate As Long
+Dim Shared telemPerfHist(0 To TELEM_PERF_BUCKETS) As Long
+Dim Shared telemPerfPaced As Integer  ' sss.bas: -1 when _LIMIT 60 holds the frame rate (not a flat-out scripted run)
+Dim Shared telemPerfTStart As Double, telemPerfTWorked As Double  ' Timer(0.001) at the frame's start and at its limiter
+
 Function TELEM_NewUUID$
     Dim uuidStr As String
     Dim uuidByte As Integer
@@ -256,9 +272,97 @@ Sub TELEM_SessionOpen (tlsoStart As String)
     telemStart = tlsoStart
     If tlsoStart = "lazy" Then telemT0 = gameFrame
     If tlsoStart <> "new" Then tlsoScene = cliScene
-    TELEM_Row "session_start", "player_id=" + telemPlayerID + "|version=" + VERSION$ + "|build=" + BUILD_KIND$ + "|nerf=" + LTrim$(Str$(settingNerf)) + "|difficulty=" + runDifficulty + "|flags=" + telemFlags + "|scene=" + tlsoScene + "|start=" + tlsoStart + "|tv=3"
+    TELEM_Row "session_start", "player_id=" + telemPlayerID + "|version=" + VERSION$ + "|build=" + BUILD_KIND$ + "|nerf=" + LTrim$(Str$(settingNerf)) + "|difficulty=" + runDifficulty + "|flags=" + telemFlags + "|scene=" + tlsoScene + "|start=" + tlsoStart + "|tv=4"
+    TELEM_PerfReset
+    If Len(telemSysInfo) > 0 Then TELEM_Row "system_info", telemSysInfo + "|" + TELEM_Settings$
 End Sub
 
+
+Sub TELEM_SetSystem (tlssInfo As String)
+    telemSysInfo = tlssInfo
+End Sub
+
+' The settings at the session's start, for system_info: fullscreen, the volumes in percent, narration.
+Function TELEM_Settings$
+    TELEM_Settings$ = "fs=" + TELEM_N$(-(settingFullscreen <> 0)) _
+        + "|vol_music=" + TELEM_N$(Int(volMusic * 100 + 0.5)) + "|vol_sfx=" + TELEM_N$(Int(volSfx * 100 + 0.5)) _
+        + "|vol_speech=" + TELEM_N$(Int(volSpeech * 100 + 0.5)) _
+        + "|narr=" + TELEM_N$(settingNarration) + "|narr_speed=" + TELEM_N$(settingNarrSpeed)
+End Function
+
+Sub TELEM_PerfReset
+    Dim tlprI As Integer
+    telemPerfN = 0 : telemPerfBusySum = 0 : telemPerfBusyMax = 0 : telemPerfOver = 0
+    telemPerfGapN = 0 : telemPerfGapSum = 0 : telemPerfGapMax = 0 : telemPerfLate = 0
+    For tlprI = 0 To TELEM_PERF_BUCKETS
+        telemPerfHist(tlprI) = 0
+    Next tlprI
+End Sub
+
+' One frame: tlpaBusy ms of work, tlpaGap ms since the previous frame started (< 0: not known).
+Sub TELEM_PerfAdd (tlpaBusy As Single, tlpaGap As Single)
+    Dim tlpaB As Long
+    If tlpaBusy < 0 Then Exit Sub
+    telemPerfN = telemPerfN + 1
+    telemPerfBusySum = telemPerfBusySum + tlpaBusy
+    If tlpaBusy > telemPerfBusyMax Then telemPerfBusyMax = tlpaBusy
+    If tlpaBusy > TELEM_PERF_BUDGET Then telemPerfOver = telemPerfOver + 1
+    tlpaB = Int(tlpaBusy)
+    If tlpaB > TELEM_PERF_BUCKETS Then tlpaB = TELEM_PERF_BUCKETS
+    telemPerfHist(tlpaB) = telemPerfHist(tlpaB) + 1
+    If tlpaGap < 0 Then Exit Sub
+    telemPerfGapN = telemPerfGapN + 1
+    telemPerfGapSum = telemPerfGapSum + tlpaGap
+    If tlpaGap > telemPerfGapMax Then telemPerfGapMax = tlpaGap
+    If tlpaGap > TELEM_PERF_LATE Then telemPerfLate = telemPerfLate + 1
+End Sub
+
+' The 95th percentile of the busy time, as the upper edge of its 1 ms bucket (100 = 100 ms or more).
+Function TELEM_PerfP95&
+    Dim tlp9Need As Long, tlp9Acc As Long, tlp9I As Integer
+    If telemPerfN = 0 Then Exit Function
+    tlp9Need = -Int(-telemPerfN * 95 / 100)
+    For tlp9I = 0 To TELEM_PERF_BUCKETS
+        tlp9Acc = tlp9Acc + telemPerfHist(tlp9I)
+        If tlp9Acc >= tlp9Need Then Exit For
+    Next tlp9I
+    If tlp9I >= TELEM_PERF_BUCKETS Then TELEM_PerfP95& = TELEM_PERF_BUCKETS Else TELEM_PerfP95& = tlp9I + 1
+End Function
+
+' The perf row's data: frames, fps (from the gaps), busy time average/p95/worst, frames over the
+' 60 fps budget, the worst gap, gaps that missed a tick, and whether the frame limiter was on.
+Function TELEM_Perf$
+    Dim tlpfFps As Single, tlpfAvg As Single
+    If telemPerfGapSum > 0 Then tlpfFps = telemPerfGapN * 1000 / telemPerfGapSum
+    If telemPerfN > 0 Then tlpfAvg = telemPerfBusySum / telemPerfN
+    TELEM_Perf$ = "frames=" + TELEM_N$(telemPerfN) + "|fps=" + TELEM_F1$(tlpfFps) _
+        + "|busy_avg=" + TELEM_F1$(tlpfAvg) + "|busy_p95=" + TELEM_N$(TELEM_PerfP95&) _
+        + "|busy_max=" + TELEM_F1$(telemPerfBusyMax) + "|over=" + TELEM_N$(telemPerfOver) _
+        + "|gap_max=" + TELEM_F1$(telemPerfGapMax) + "|late=" + TELEM_N$(telemPerfLate) _
+        + "|paced=" + TELEM_N$(-(telemPerfPaced <> 0))
+End Function
+
+' Ms from tlpmA to tlpmB, two Timer(0.001) readings; Timer wraps to 0 at midnight.
+Function TELEM_PerfMs! (tlpmA As Double, tlpmB As Double)
+    Dim tlpmD As Double : tlpmD = tlpmB - tlpmA
+    If tlpmD < 0 Then tlpmD = tlpmD + 86400
+    TELEM_PerfMs! = tlpmD * 1000
+End Function
+
+' The main loop's top: closes the previous frame (its busy time and the gap to this start) into
+' the open session's stats. Two Timer reads a frame in all.
+Sub TELEM_PerfFrameStart
+    Dim tlpsNow As Double : tlpsNow = Timer(0.001)
+    If telemPerfTStart > 0 And telemPerfTWorked > 0 And Len(telemSession) > 0 And telemOn <> 0 And tutorialRun = 0 Then
+        TELEM_PerfAdd TELEM_PerfMs!(telemPerfTStart, telemPerfTWorked), TELEM_PerfMs!(telemPerfTStart, tlpsNow)
+    End If
+    telemPerfTStart = tlpsNow : telemPerfTWorked = 0
+End Sub
+
+' Just before the frame limiter: the frame's work is done.
+Sub TELEM_PerfFrameWorked
+    telemPerfTWorked = Timer(0.001)
+End Sub
 ' A session nobody ended (a --scene run, a --frames cap, a lazy one) ends here as exit=<reason>
 ' when the process exits or a new run begins (#548).
 Sub TELEM_EndOpen (tleoReason As String)
@@ -491,6 +595,7 @@ Sub TELEM_SessionEnd()
     If telemCashedOut Then tlLeft = telemCashedLeft
     TELEM_Row "credits_earned", "earned=" + LTrim$(Str$(creditsEarned)) + "|spent=" + LTrim$(Str$(creditsSpent)) _
             + "|left=" + LTrim$(Str$(tlLeft))
+    If telemPerfN > 0 Then TELEM_Row "perf", TELEM_Perf$
     Dim tlMisses As Long : tlMisses = telemShotsFired - telemShotsHit
     Dim tlData As String
     tlData = "exit=" + telemExitReason _

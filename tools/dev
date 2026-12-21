@@ -226,6 +226,8 @@ run_in() {
         limit_on "$LIM_PIDS" && args+=(--pids-limit "$LIM_PIDS")
     fi
     args+=(--log-driver none --name "$cname")
+    # the game reports container=dev in its telemetry system_info row (#550)
+    args+=(-e SSS_DEV_CONTAINER=1)
     limit_on "$LIM_JOBS" && args+=(-e "QB64_TEST_JOBS=$LIM_JOBS")
     # Without a terminal (an agent, CI, a pipe): stdin is /dev/null, and a command with no
     # limit of its own gets the no-terminal one. The engine enforces it inside the container
