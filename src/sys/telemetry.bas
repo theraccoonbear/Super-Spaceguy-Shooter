@@ -107,6 +107,8 @@ Sub TELEM_Row(tlEvent As String, tlData As String)
     ' a tutorial run has no session, and a row with a blank session would still reach the CSV
     If tutorialRun Then Exit Sub
     If telemOn = 0 Then Exit Sub
+    ' no row without a session id (#548): a path that never started one opens it here
+    If Len(telemSession) = 0 Then TELEM_SessionOpen "lazy"
     If Len(telemCsvDir) > 0 Then
         telemCsvBuf = telemCsvBuf + LTrim$(Str$(Int(Timer))) + "," + telemSession + "," + tlEvent + "," + tlData + Chr$(10)
     End If
@@ -223,10 +225,18 @@ Sub TELEM_FlushBatch
     telemBatch = "" : telemBatchRows = 0
 End Sub
 
+' A run started from New Game.
 Sub TELEM_SessionStart()
+    TELEM_SessionBegin "new"
+End Sub
+
+' A run started by --scene (sss.bas): session_start names the scene (#548).
+Sub TELEM_SceneStart()
+    TELEM_SessionBegin "scene"
+End Sub
+
+Sub TELEM_SessionBegin (tlsbStart As String)
     If tutorialRun Then Exit Sub
-    telemSession = Mid$(Date$, 7, 4) + Mid$(Date$, 1, 2) + Mid$(Date$, 4, 2) _
-                  + Left$(Time$, 2) + Mid$(Time$, 4, 2) + Right$(Time$, 2)
     telemKills = 0 : telemBossReached = 0 : telemBossPhaseLog = 0 : telemDeathCause = ""
     telemShotsFired = 0 : telemShotsHit = 0 : telemEscapes = 0 : telemBatch = ""
     telemExitReason = "" : telemBatchRows = 0 : telemT0 = gameFrame
@@ -234,7 +244,27 @@ Sub TELEM_SessionStart()
     TELEM_PhaseReset
     telemLegQuote = 0
     TELEM_LegReset
-    TELEM_Row "session_start", "player_id=" + telemPlayerID + "|version=" + VERSION$ + "|build=" + BUILD_KIND$ + "|nerf=" + LTrim$(Str$(settingNerf)) + "|difficulty=" + runDifficulty + "|flags=" + telemFlags + "|tv=2"
+    TELEM_SessionOpen tlsbStart
+End Sub
+
+' The id and the session_start row. start= says how it began: new, scene, or lazy (TELEM_Row
+' found no session: a start path that forgot to begin one, or a row after the session ended).
+Sub TELEM_SessionOpen (tlsoStart As String)
+    Dim tlsoScene As String
+    telemSession = Mid$(Date$, 7, 4) + Mid$(Date$, 1, 2) + Mid$(Date$, 4, 2) _
+                  + Left$(Time$, 2) + Mid$(Time$, 4, 2) + Right$(Time$, 2)
+    telemStart = tlsoStart
+    If tlsoStart = "lazy" Then telemT0 = gameFrame
+    If tlsoStart <> "new" Then tlsoScene = cliScene
+    TELEM_Row "session_start", "player_id=" + telemPlayerID + "|version=" + VERSION$ + "|build=" + BUILD_KIND$ + "|nerf=" + LTrim$(Str$(settingNerf)) + "|difficulty=" + runDifficulty + "|flags=" + telemFlags + "|scene=" + tlsoScene + "|start=" + tlsoStart + "|tv=3"
+End Sub
+
+' A session nobody ended (a --scene run, a --frames cap, a lazy one) ends here as exit=<reason>
+' when the process exits or a new run begins (#548).
+Sub TELEM_EndOpen (tleoReason As String)
+    If telemOn = 0 Or tutorialRun Or Len(telemSession) = 0 Then Exit Sub
+    telemExitReason = tleoReason
+    TELEM_SessionEnd
 End Sub
 
 Sub TELEM_EnemyKilled()
@@ -482,6 +512,8 @@ Sub TELEM_SessionEnd()
         DBG_Print "LBRD: score POST skipped -- DB_URL/DB_KEY not set in .env"
     ElseIf telemConsent = 0 Then
         DBG_Print "LBRD: score POST skipped -- no consent"
+    ElseIf telemStart <> "new" Or telemExitReason = "frames" Or telemExitReason = "restart" Then
+        DBG_Print "LBRD: score POST skipped -- not a whole run (start=" + telemStart + ", exit=" + telemExitReason + ")"
     ElseIf score = 0 Then
         DBG_Print "LBRD: score POST skipped -- score=0"
     Else
