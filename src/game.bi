@@ -9,6 +9,7 @@
 '$INCLUDE:'gameplay/supplies.bas'
 '$INCLUDE:'gameplay/powerups.bas'
 '$INCLUDE:'gameplay/wavetiming.bas'
+'$INCLUDE:'gameplay/bosscfg.bas'
 '$INCLUDE:'gameplay/bosshp.bas'
 '$INCLUDE:'gameplay/slingshot.bas'
 '$INCLUDE:'2d/planetgen.bas'

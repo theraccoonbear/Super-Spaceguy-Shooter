@@ -282,6 +282,7 @@ DIM SHARED waveStageN AS INTEGER   ' waves spawned so far in this combat stage (
 DIM SHARED stageClearT AS LONG    ' frames into the clear-out after a combat stage's kill target (0 = not clearing)
 DIM SHARED bossCfgHp AS INTEGER, bossMaxHP AS INTEGER, bossShieldT AS LONG
 DIM SHARED bossModel AS STRING, bossMeshIdx AS INTEGER   ' the fight model= key (sequence.txt) and the mesh slot it picks (BHP_ModelMesh%)
+DIM SHARED bossCfgIdx AS INTEGER   ' the fight's block in assets/config/bosses.ini (BCF_BossIdx%: 1 bastion, 2 hydra, 3 orbiter)
 DIM SHARED held(0 TO 32767) AS INTEGER
 DIM SHARED fireTimer AS SINGLE
 

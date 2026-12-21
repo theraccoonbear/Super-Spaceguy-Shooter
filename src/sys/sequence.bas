@@ -827,8 +827,9 @@ Sub SEQ_Advance()
                     ' per-phase CSV lists (one entry per boss phase); music cue applied in boss.bas at spawn
                     SEQ_SplitCSV SEQ_GetKV$(seqSval$(seqIdx), "mus"), bossMusList$(), bossMusCnt
                     SEQ_SplitCSV SEQ_GetKV$(seqSval$(seqIdx), "speech"), bossSpeechList$(), bossSpeechCnt
-                    bossSeekStr = Val(SEQ_GetKV$(seqSval$(seqIdx), "seek"))   ' bullet homing strength
-                    bossCfgHp   = Val(SEQ_GetKV$(seqSval$(seqIdx), "hp"))     ' 0 = bosses.ini boss_hp_default
+                    ' bullet homing; -1 = none given here: boss.bas takes the boss's own seek from bosses.ini at spawn
+                    If Len(SEQ_GetKV$(seqSval$(seqIdx), "seek")) > 0 Then bossSeekStr = Val(SEQ_GetKV$(seqSval$(seqIdx), "seek")) Else bossSeekStr = -1
+                    bossCfgHp   = Val(SEQ_GetKV$(seqSval$(seqIdx), "hp"))     ' 0 = the boss's own hp in bosses.ini
                     bossModel   = SEQ_GetKV$(seqSval$(seqIdx), "model")      ' bastion (none), hydra or orbiter
                     SEQ_SplitCSV UCase$(SEQ_GetKV$(seqSval$(seqIdx), "attack")), bossAttackList$(), bossAttackCnt
                 Case "slingshot"

@@ -42,6 +42,7 @@ End Sub
 '$INCLUDE:'../src/gameplay/supplies.bas'
 '$INCLUDE:'../src/gameplay/powerups.bas'
 '$INCLUDE:'../src/gameplay/wavetiming.bas'
+'$INCLUDE:'../src/gameplay/bosscfg.bas'
 '$INCLUDE:'../src/gameplay/bosshp.bas'
 '$INCLUDE:'../src/2d/prompttext.bas'
 
@@ -110,7 +111,7 @@ Function DLT_Snap$
         Next dltsN
         dltsS = dltsS + MKS$(WVT_FireScale!(dltsI))
     Next dltsI
-    dltsS = dltsS + MKI$(bhpDefault) + MKI$(bhpNerfMin) + MKS$(bhpPct2) + MKS$(bhpPct3) + MKL$(bhpShieldPad) + MKL$(bhpShieldMin) + MKS$(bhpHpMult)
+    dltsS = dltsS + MKS$(BCF_Get!(1, BCF_HP, 1)) + MKS$(BCF_Get!(3, BCF_FIRE, 3)) + MKI$(bhpNerfMin) + MKS$(bhpPct2) + MKS$(bhpPct3) + MKL$(bhpShieldPad) + MKL$(bhpShieldMin) + MKS$(bhpHpMult)
     For dltsI = 0 To 200 Step 5 : dltsS = dltsS + MKI$(BHP_MaxHP%(dltsI, 0)) + MKI$(BHP_MaxHP%(dltsI, -1)) : Next dltsI
     dltsS = dltsS + MKS$(dlvFEnemyFire) + MKS$(dlvFEnemyLead) + MKS$(dlvFEnemyHoming) + MKS$(dlvFEnemySpeed)
     dltsS = dltsS + MKS$(dlvFDmg) + MKS$(dlvFBossFire) + MKS$(dlvFFuelBurn) + MKS$(dlvFAstInterval)
@@ -220,7 +221,7 @@ DLT_Assert DLT_Near%(pupChance, 0.195) And pupShield = 60 And DLT_Near%(pupFuel(
 DLT_Assert crKill = 30 And crBoss = 720 And crStage = 240 And crAstSurvive = 480 And DLT_Near%(crBonusRate, 1), "credits x1.2: kill 30, boss 720, stage 240, asteroid field 480; cash-in rate stays 1"
 DLT_Assert upgPrice(UPG_LASER, 1) = 68 And upgPrice(UPG_FUEL, 1) = 43, "upgrades x0.85: laser 68, fuel tank 43 (42.5 rounded)"
 DLT_Assert DLT_Near%(supFuelPrice, 1.5) And DLT_Near%(supShieldPrice, 0.75) And DLT_Near%(supBurn, 1.188) And DLT_Near%(SUP_Mult!(2), 1.4), "supplies: fuel $1.50, shields $0.75, burn 1.188/s; the surcharge stays 1.4"
-DLT_Assert BHP_MaxHP%(30, 0) = 21 And BHP_MaxHP%(90, 0) = 63 And BHP_MaxHP%(130, 0) = 91 And BHP_MaxHP%(0, 0) = 21, "boss hit points x0.7: 21, 63, 91 (and the default 30 -> 21)"
+DLT_Assert BHP_MaxHP%(30, 0) = 21 And BHP_MaxHP%(90, 0) = 63 And BHP_MaxHP%(130, 0) = 91 And BHP_MaxHP%(BCF_Get!(1, BCF_HP, 1), 0) = 21, "boss hit points x0.7: 21, 63, 91 (and the bastion's 30 in bosses.ini -> 21)"
 DLT_Assert BHP_MaxHP%(30, -1) = 3 And BHP_MaxHP%(130, -1) = 9, "--nerf after difficulty: 21 -> 3 (the minimum), 91 -> 9"
 DLT_Assert DLV_Dmg%(5) = 4 And DLV_Dmg%(17) = 13 And DLV_Dmg%(1) = 1 And DLV_Dmg%(0) = 0, "damage x0.75: laser 5 -> 4, collision 17 -> 13, never below 1, 0 stays 0"
 DLT_Assert DLT_Near%(dlvFEnemyFire, 1.35) And DLT_Near%(dlvFEnemyLead, 0.6) And DLT_Near%(dlvFEnemyHoming, 0.7) And DLT_Near%(dlvFEnemySpeed, 0.9) And DLT_Near%(dlvFBossFire, 1.3) And DLT_Near%(dlvFFuelBurn, 0.9) And DLT_Near%(dlvFAstInterval, 1.25), "in-play factors: fire 1.35, lead 0.6, homing 0.7, speed 0.9, boss fire 1.3, burn 0.9, asteroids 1.25"

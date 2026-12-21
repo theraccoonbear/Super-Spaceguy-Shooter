@@ -1,19 +1,12 @@
 ' boss.bas -- boss trigger, fire patterns, collision, and death sequence
 '
 ' BOSS_Update : call once per frame in the main game loop (GS_PLAYING).
-'               Calls BOSS_UpdateMovement / BOSS_SetEvasion from behavior.bas.
+'               Calls BOSS_UpdateMovement / BOSS_SetEvasion from behavior.bas (OLD movement); each
+'               boss's tuning is its block in assets/config/bosses.ini (bosscfg.bas, BOSS_K!).
 '
 ' All persistent state is DIM SHARED in sss.bas.
 ' Local variable prefix: bss*
 
-Const BOSS_SPAWN_DIST    = 55    ' boss spawns this far ahead of player
-Const BOSS_FIRE_INIT     = 2.5   ' fire interval at boss spawn (before phase lock-in)
-Const BOSS_FIRE1         = 2.2   ' phase 1 fire interval
-Const BOSS_FIRE2         = 1.5   ' phase 2 fire interval
-Const BOSS_FIRE3         = 0.9   ' phase 3 fire interval
-Const BOSS_SHOT1         = 0.26  ' phase 1 laser speed
-Const BOSS_SHOT2         = 0.30  ' phase 2 laser speed
-Const BOSS_SHOT3         = 0.35  ' phase 3 laser speed
 Const BOSS_DIM_FLOOR     = 0.35  ' minimum lighting factor for boss (keeps it visible at range)
 Const BOSS_ATTITUDE_LERP = 0.07  ' attitude settle rate (< player 0.09 = heavier feel)
 Const BOSS_DEATH_SCALE   = 3    ' world size of the death explosion: the boss is far, so it is drawn big
@@ -21,7 +14,7 @@ Const BOSS_DEATH_SCALE   = 3    ' world size of the death explosion: the boss is
 Sub BOSS_Update
     Dim bssDX As Single, bssDY As Single, bssDZ As Single, bssSpd As Single
     Dim bssEJ As Integer, bssJ As Integer
-    Dim bssShots As Integer
+    Dim bssShots As Integer, bssSpr As Single
     Dim bssHit As Integer
     Dim bssPrevY As Single, bssPrevZ As Single
     Dim bssVY As Single, bssVZ As Single
@@ -67,21 +60,24 @@ Sub BOSS_Update
             If debugMode Then DBG_Print "[boss] spawned  score=" + LTrim$(Str$(score)) + "  model=" + bossModel + "  aabb=" + LTrim$(Str$(boxLib(bossMeshIdx).hx)) + "x" + LTrim$(Str$(boxLib(bossMeshIdx).hy)) + "x" + LTrim$(Str$(boxLib(bossMeshIdx).hz)) + "  verts=" + LTrim$(Str$(meshLib(bossMeshIdx).vCount))
             boss.active  = -1
             boss.meshIdx = bossMeshIdx
-            boss.px = player.px + BOSS_SPAWN_DIST
+            bossCfgIdx = BCF_BossIdx%(bossModel)
+            boss.px = player.px + BOSS_K!(BCF_SPAWN_DIST)
             boss.py = player.py
             boss.pz = player.pz
-            boss.vx = -0.05
+            boss.vx = -BOSS_K!(BCF_APPROACH)
             boss.scl = 1.0
-            bossMaxHP = BHP_MaxHP%(bossCfgHp, settingNerf)
+            If bossCfgHp > 0 Then bossMaxHP = BHP_MaxHP%(bossCfgHp, settingNerf) Else bossMaxHP = BHP_MaxHP%(BOSS_K!(BCF_HP), settingNerf)
+            If bossSeekStr < 0 Then bossSeekStr = BOSS_K!(BCF_SEEK)
+            atkCoolLen = BOSS_K!(BCF_SPECIAL_COOL)
             boss.hp = bossMaxHP
             bossShieldT = 0
             boss.phase       = 1
-            boss.fireTimer   = BOSS_FIRE_INIT * dlvFBossFire
+            boss.fireTimer   = BOSS_K!(BCF_FIRE_INIT) * dlvFBossFire
             boss.moveTimer   = 0
             boss.targetY     = player.py
             boss.targetZ     = player.pz
             boss.state       = 0
-            boss.chargeTimer = BOSS_CHARGE_CD1
+            boss.chargeTimer = BOSS_K!(BCF_CHARGE_CD)
             boss.arcAngle    = RNG!(RNG_GAME) * 6.28318
             If bossMusCnt > 0 And Len(bossMusList$(0)) > 0 Then MUS_SetCue bossMusList$(0)
             telemBossPhaseLog = 0
@@ -119,8 +115,8 @@ Sub BOSS_Update
     End If
 
     ' X approach: close to combat range, speed scales with phase
-    If boss.px > player.px + BOSS_COMBAT_DIST Then
-        boss.px = boss.px + boss.vx * (1.0 + (boss.phase - 1) * 0.4)
+    If boss.px > player.px + BOSS_K!(BCF_COMBAT_DIST) Then
+        boss.px = boss.px + boss.vx * (1.0 + (boss.phase - 1) * BOSS_K!(BCF_APPROACH_GAIN))
     End If
 
     ' intent-driven lateral movement (behavior.bas)
@@ -141,85 +137,48 @@ Sub BOSS_Update
     ATK_Tick
     If CUT_Busy% = 0 Then boss.fireTimer = boss.fireTimer - 0.025
     If boss.fireTimer <= 0 Then
-        Select Case boss.phase
-        Case 1 : bssSpd = BOSS_SHOT1
-        Case 2 : bssSpd = BOSS_SHOT2
-        Case Else : bssSpd = BOSS_SHOT3
-        End Select
+        bssSpd = BOSS_K!(BCF_SHOT_SPEED)
+        bssSpr = BOSS_K!(BCF_FAN_SPREAD)
         IMP_AimLead boss.px, boss.py, boss.pz, player.px, player.py, player.pz, playerVY + devPullY, playerVZ + devPullZ, bssSpd, bssDX, bssDY, bssDZ
 
         bssAtk = ATK_Pick%(bossAttackList$(), bossAttackCnt, RNG!(RNG_GAME))
         If DEV_Busy% Then bssAtk = ATK_LASER  ' devour keeps firing lasers, nothing else
         ATK_Fired bssAtk
+        boss.fireTimer = BOSS_K!(BCF_FIRE) * dlvFBossFire
         If bssAtk <> ATK_LASER Then
             If bssAtk = ATK_SPORE Then BOSS_SporeVolley
             If bssAtk = ATK_CUT Then CUT_Start boss.phase, (RNG!(RNG_GAME) < 0.5), player.px, player.py, player.pz, playerVY, playerVZ
             If bssAtk = ATK_DEVOUR Then DEV_Start boss.phase
-            Select Case boss.phase
-            Case 1 : boss.fireTimer = BOSS_FIRE1 * dlvFBossFire
-            Case 2 : boss.fireTimer = BOSS_FIRE2 * dlvFBossFire
-            Case Else : boss.fireTimer = BOSS_FIRE3 * dlvFBossFire
-            End Select
-            BOSS_SetEvasion boss.phase
         Else
-            Select Case boss.phase
-            Case 1  ' 3-shot Y fan
-                bssShots = 0
-                For bssEJ = 1 To MAX_EBULLETS
-                    If ebullets(bssEJ).active = 0 And bssShots < 3 Then
-                        ebullets(bssEJ).active  = -1
-                        ebullets(bssEJ).meshIdx = MESH_BOSS
-                        ebullets(bssEJ).px = boss.px : ebullets(bssEJ).py = boss.py : ebullets(bssEJ).pz = boss.pz
-                        ebullets(bssEJ).vx = bssDX * BOSS_SHOT1
-                        ebullets(bssEJ).vy = bssDY * BOSS_SHOT1 + (bssShots - 1) * 0.07
-                        ebullets(bssEJ).vz = bssDZ * BOSS_SHOT1
-                        ebullets(bssEJ).scl = 1.0
-                        bssShots = bssShots + 1
-                    End If
-                Next bssEJ
-                boss.fireTimer = BOSS_FIRE1 * dlvFBossFire
-                BOSS_SetEvasion boss.phase
-    
-            Case 2  ' 5-shot aimed cross
-                bssShots = 0
-                For bssEJ = 1 To MAX_EBULLETS
-                    If ebullets(bssEJ).active = 0 And bssShots < 5 Then
-                        ebullets(bssEJ).active  = -1
-                        ebullets(bssEJ).meshIdx = MESH_BOSS
-                        ebullets(bssEJ).px = boss.px : ebullets(bssEJ).py = boss.py : ebullets(bssEJ).pz = boss.pz
-                        ebullets(bssEJ).vx = bssDX * BOSS_SHOT2
+            bssShots = 0
+            For bssEJ = 1 To MAX_EBULLETS
+                If ebullets(bssEJ).active = 0 And bssShots < boss.phase * 2 + 1 Then
+                    ebullets(bssEJ).active  = -1
+                    ebullets(bssEJ).meshIdx = MESH_BOSS
+                    ebullets(bssEJ).px = boss.px : ebullets(bssEJ).py = boss.py : ebullets(bssEJ).pz = boss.pz
+                    ebullets(bssEJ).vx = bssDX * bssSpd
+                    ebullets(bssEJ).vy = bssDY * bssSpd
+                    ebullets(bssEJ).vz = bssDZ * bssSpd
+                    Select Case boss.phase
+                    Case 1  ' 3-shot Y fan
+                        ebullets(bssEJ).vy = ebullets(bssEJ).vy + (bssShots - 1) * bssSpr
+                    Case 2  ' 5-shot aimed cross
                         Select Case bssShots
-                        Case 0 : ebullets(bssEJ).vy = bssDY * BOSS_SHOT2        : ebullets(bssEJ).vz = bssDZ * BOSS_SHOT2
-                        Case 1 : ebullets(bssEJ).vy = bssDY * BOSS_SHOT2 - 0.11 : ebullets(bssEJ).vz = bssDZ * BOSS_SHOT2
-                        Case 2 : ebullets(bssEJ).vy = bssDY * BOSS_SHOT2 + 0.11 : ebullets(bssEJ).vz = bssDZ * BOSS_SHOT2
-                        Case 3 : ebullets(bssEJ).vy = bssDY * BOSS_SHOT2        : ebullets(bssEJ).vz = bssDZ * BOSS_SHOT2 - 0.11
-                        Case 4 : ebullets(bssEJ).vy = bssDY * BOSS_SHOT2        : ebullets(bssEJ).vz = bssDZ * BOSS_SHOT2 + 0.11
+                        Case 1 : ebullets(bssEJ).vy = ebullets(bssEJ).vy - bssSpr
+                        Case 2 : ebullets(bssEJ).vy = ebullets(bssEJ).vy + bssSpr
+                        Case 3 : ebullets(bssEJ).vz = ebullets(bssEJ).vz - bssSpr
+                        Case 4 : ebullets(bssEJ).vz = ebullets(bssEJ).vz + bssSpr
                         End Select
-                        ebullets(bssEJ).scl = 1.0
-                        bssShots = bssShots + 1
-                    End If
-                Next bssEJ
-                boss.fireTimer = BOSS_FIRE2 * dlvFBossFire
-                BOSS_SetEvasion boss.phase
-    
-            Case 3  ' 7-shot diagonal fan, fast
-                bssShots = 0
-                For bssEJ = 1 To MAX_EBULLETS
-                    If ebullets(bssEJ).active = 0 And bssShots < 7 Then
-                        ebullets(bssEJ).active  = -1
-                        ebullets(bssEJ).meshIdx = MESH_BOSS
-                        ebullets(bssEJ).px = boss.px : ebullets(bssEJ).py = boss.py : ebullets(bssEJ).pz = boss.pz
-                        ebullets(bssEJ).vx = bssDX * BOSS_SHOT3
-                        ebullets(bssEJ).vy = bssDY * BOSS_SHOT3 + (bssShots - 3) * 0.07
-                        ebullets(bssEJ).vz = bssDZ * BOSS_SHOT3 + (bssShots - 3) * 0.07
-                        ebullets(bssEJ).scl = 1.0
-                        bssShots = bssShots + 1
-                    End If
-                Next bssEJ
-                boss.fireTimer = BOSS_FIRE3 * dlvFBossFire
-                BOSS_SetEvasion boss.phase
-            End Select
+                    Case Else  ' 7-shot diagonal fan, fast
+                        ebullets(bssEJ).vy = ebullets(bssEJ).vy + (bssShots - 3) * bssSpr
+                        ebullets(bssEJ).vz = ebullets(bssEJ).vz + (bssShots - 3) * bssSpr
+                    End Select
+                    ebullets(bssEJ).scl = 1.0
+                    bssShots = bssShots + 1
+                End If
+            Next bssEJ
         End If
+        BOSS_SetEvasion boss.phase
     End If
 
     ' player vs boss body collision
@@ -293,3 +252,8 @@ Sub BOSS_SporeVolley
     If bsvN >= 2 Then SPORE_Spawn boss.px, boss.py, boss.pz, player.px, player.py + 3.2 * bsvSide, player.pz
     If bsvN >= 3 Then SPORE_Spawn boss.px, boss.py, boss.pz, player.px, player.py, player.pz + 3.2 * bsvSide
 End Sub
+
+' This fight's knob (bosses.ini, bosscfg.bas) for the boss's current phase.
+Function BOSS_K! (bskK As Integer)
+    BOSS_K! = BCF_Get!(bossCfgIdx, bskK, boss.phase)
+End Function
