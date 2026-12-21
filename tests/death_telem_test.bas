@@ -404,6 +404,27 @@ TELEM_RunFlag "wormhole_1up", 5
 DT_Shape "run_flag", "run_flag"
 TC_Assert InStr(DT_Data$("run_flag"), "reason=wormhole_1up|loops=5|score=") = 1, "14.10  run_flag says why and on which wormhole loop (#378: " + DT_Data$("run_flag") + ")"
 TELEM_PlayerDeath
+TC_Assert InStr(DT_Data$("player_death"), "|boss=0|") > 0, "14.14  player_death outside a boss fight says boss=0 (#432)"
+bossModel = "hydra" : boss.phase = 2
+TELEM_BossReached
+TELEM_BossFrame : TELEM_BossFrame : TELEM_BossFrame
+TELEM_BossDamage 5, 0 : TELEM_BossDamage 30, -1
+TELEM_BossLanded : TELEM_BossLanded
+TELEM_BossCharge : TELEM_BossChargeHit : TELEM_BossCharge : TELEM_BossChargeDodged
+TELEM_PlayerDeath
+TC_Assert InStr(DT_Data$("player_death"), "|boss=1|") > 0, "14.15  player_death during a boss fight says boss=1 (#432)"
+TELEM_BossEnd "kill"
+DT_Shape "boss_end", "boss_end"
+TC_Assert InStr(DT_Data$("boss_end"), "boss=hydra|result=kill|frames=3|hits_taken=2|shield_lost=35|ships_lost=1|hits_landed=2|charges=2|charge_hits=1|charges_dodged=1|phase=2|ai=new|") = 1, "14.16  boss_end tallies the fight (" + DT_Data$("boss_end") + ")"
+TELEM_BossFrame : TELEM_BossDamage 5, 0
+TELEM_PlayerDeath
+TC_Assert InStr(DT_Data$("player_death"), "|boss=0|") > 0, "14.17  after the fight boss=0 again: it no longer sticks for the run"
+TELEM_BossReached
+telemExitReason = "quit"
+TELEM_SessionEnd
+TC_Assert InStr(DT_Data$("boss_end"), "boss=hydra|result=quit|frames=0|") = 1, "14.18  a run that ends in a fight closes it once: result=quit"
+DT_Telem
+TELEM_PlayerDeath
 DT_Shape "player_death", "player_death"
 telemExitReason = "death"
 TELEM_SessionEnd

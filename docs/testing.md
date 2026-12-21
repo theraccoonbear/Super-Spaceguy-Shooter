@@ -123,6 +123,18 @@ Each run quits by itself after the arrival (it gives up the run at the dock, the
 
 **Setting the numbers.** Per level, take the median and the worst of the real runs' leg fuel (`stage_clear`'s `fuel_used`) against the dock's `quote`: the quote should cover the median with the margin the design wants and the worst within the tank plus what a dock sells. Per phase, the beat and the slingshot are near-fixed costs (set the slingshot's from the `sloppy` row and the real runs' `loops`), and a combat's cost is its fuel per second times the real runs' combat seconds. Change `economy.ini` (and the tank sizes) in a separate PR that cites the tables and the playtest rows.
 
+## Boss fights
+
+`tools/dev boss` measures how hard each boss fight is, so the boss knobs in `assets/config/bosses.ini` can be set from numbers and the NEW boss behaviour compared with the OLD one (#432). It plays each boss scene (`--scene boss3`, `boss5`, `boss6`) with each `--pilot-dev` pilot (see [Fuel profiles](#fuel-profiles)), with the NEW behaviour and with the OLD one (`--boss-dev old`), once per seed, headless and unthrottled at normal difficulty with `--telem`. The pilot holds fire throughout and aims at the boss on its steering frames; `clean` and `average` dodge a charge once they have reacted to its wind-up (`PLAYER_PilotDodge%`), `sloppy` never does. It then prints a markdown table from each run's `boss_end` row (see "Boss fights" in [the telemetry README](../src/sys/README-telemetry.md)): per boss, pilot and behaviour the kills and deaths, the mean fight length over the kills, hits taken, shield lost, ships lost, the pilot's damaging hits and the charges (hit / dodged).
+
+```bash
+tools/dev boss                                   # bosses 3,5,6 x clean,average,sloppy x new,old x seeds 1-5, under --god
+tools/dev boss --bosses 3 --profiles average --seeds 1,2,3
+tools/dev boss --mortal                          # one ship and no --god: a fight can end in a death
+```
+
+By default the ship is `--god`, so every fight runs to the kill and the shield the boss took is counted in full (compare it with the ship's shield, 100 with no upgrades). `--mortal` plays one ship (`--ships 1`) without `--god`, so the deaths column counts real deaths. Each run quits by itself after the fight; `--frames` (default 9000) is the cap. The runs' launch folders are kept in `builds/boss/<boss>-<pilot>-<ai>-<seed>/`. The scripted pilots fire non-stop and never dodge bullets, so read the figures as a comparison between behaviours and between bosses, not as a player's numbers; real playtests give those (the `boss_end` rows of `sss_telemetry.csv`).
+
 ## CI scripts
 
 The workflows in `.github/workflows/` hold no long inline shell: each non-trivial step is one call to a script in `.github/scripts/`, so it can be run and read outside CI. Every script has a usage header (`--help` prints it) and takes its inputs as arguments or documented env vars (`GITHUB_OUTPUT`, `GH_TOKEN`, `RUNNER_OS` and so on).

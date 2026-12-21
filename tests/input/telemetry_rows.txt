@@ -15,3 +15,4 @@ run_flag reason loops score
 fuel_exhausted score shield wave chapter stage_kills stage_target phase frames_into_phase boost_frames
 phase_end chapter phase seq end fuel_start fuel_end fuel_used frames boost_frames kills
 phase_end/slingshot chapter phase seq end fuel_start fuel_end fuel_used frames boost_frames kills loops dives steer_frames outcome
+boss_end boss result frames hits_taken shield_lost ships_lost hits_landed charges charge_hits charges_dodged phase ai chapter stage_kills stage_target

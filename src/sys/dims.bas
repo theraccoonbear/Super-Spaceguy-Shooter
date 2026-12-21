@@ -283,6 +283,7 @@ DIM SHARED stageClearT AS LONG    ' frames into the clear-out after a combat sta
 DIM SHARED bossCfgHp AS INTEGER, bossMaxHP AS INTEGER, bossShieldT AS LONG
 DIM SHARED bossModel AS STRING, bossMeshIdx AS INTEGER   ' the fight model= key (sequence.txt) and the mesh slot it picks (BHP_ModelMesh%)
 DIM SHARED bossCfgIdx AS INTEGER   ' the fight's block in assets/config/bosses.ini (BCF_BossIdx%: 1 bastion, 2 hydra, 3 orbiter)
+DIM SHARED bossAiNew AS INTEGER : bossAiNew = -1   ' the NEW boss behaviour (#432: station orbit, telegraphed line-up and burst, the charge); 0 = the OLD hunt and darts (--boss-dev B / --boss-dev old)
 DIM SHARED held(0 TO 32767) AS INTEGER
 DIM SHARED fireTimer AS SINGLE
 
@@ -394,6 +395,7 @@ DIM SHARED cliPupDev      AS INTEGER  ' --pup-dev (dev): P spawns the selected k
 DIM SHARED pupSfxOld      AS INTEGER  ' -1 while --pup-dev has pickups play the old UI chime
 DIM SHARED pupDevKind     AS INTEGER  ' the kind --pup-dev previews
 DIM SHARED cliEnemyDev AS INTEGER  '--enemy-dev (dev): T picks an enemy type, F a value, - and = nudge it, L reloads assets/config/enemies.ini, in play
+DIM SHARED cliBossDev AS INTEGER  ' --boss-dev [old] (dev): in a boss fight B switches the NEW/OLD boss behaviour, R reloads assets/config/bosses.ini (#432)
 DIM SHARED cliSpeechDev    AS INTEGER  ' --speech-dev (dev): live A/B toggles for the voice (#236), I G B H M O [ toggle, U says the test line, J cycles the preset
 DIM SHARED cliNarDialogue  AS INTEGER  ' --narrator-dev (dev): crawl paragraphs alternate between the narrator characters (#501)
 DIM SHARED cliExplode      AS STRING   ' --explode name@frame,...: spawn these explosions ahead of the ship on those frames

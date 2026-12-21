@@ -196,6 +196,7 @@ Sub GAME_Usage(guErr As String)
     CLI_Emit guFH, "  --speech-dev           Voice A/B: I G B H M O toggle each clarity feature, [ all of them, U says the test line, J cycles the narration preset, ; ' pick an intonation knob, , . nudge it, / re-reads assets/config/speech.ini (see docs/cli.md)"
     CLI_Emit guFH, "  --narrator-dev         Crawls alternate the speaking narrator face paragraph by paragraph (narrator, pilot, ...), to see a speaker switch (see docs/narrator.md)"
     CLI_Emit guFH, "  --pilot-dev P          Fuel profiles: the scripted pilot P (clean, average or sloppy) aims in open flight and flies the moon slingshot in place of the arrow keys (see tools/dev fuel)"
+    CLI_Emit guFH, "  --boss-dev [old]       Boss behaviour A/B (#432): in a boss fight B switches between the NEW behaviour (station orbit, telegraphed line-up and aimed burst, the charge) and the OLD one (hunt and darts), a label shows which; R reloads assets/config/bosses.ini; --boss-dev old starts with the OLD one (see docs/cli.md)"
     CLI_Emit guFH, "  --explode name@frame,...  Detonate these explosions ahead of the ship on those frames of play (for render scenes)"
     CLI_Emit guFH, "  --seed N               Fixed random seed, so a scripted run repeats exactly"
     CLI_Emit guFH, "  --credits N            Start every run with N credits (whole number, 0 or more; for trying the upgrade dock)"

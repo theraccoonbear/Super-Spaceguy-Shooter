@@ -22,8 +22,8 @@ Const BCF_ORBIT_STEP = 21, BCF_ANCHOR_FOLLOW = 22, BCF_MAX_OFFSET = 23, BCF_HOP 
 Const BCF_ALIGN_FRAMES = 25, BCF_ALIGN_EASE = 26, BCF_BURST_EVERY = 27, BCF_BURST_SHOTS = 28
 Const BCF_BURST_GAP = 29, BCF_FAN_ALTERNATE = 30, BCF_CHARGE_FROM = 31, BCF_CHARGE_WINDUP = 32
 Const BCF_CHARGE_PULL = 33, BCF_CHARGE_SPEED = 34, BCF_CHARGE_REACH = 35, BCF_CHARGE_DMG = 36
-Const BCF_CHARGE_RECOVER = 37, BCF_CHARGE_STALL = 38
-Const BCF_KNOBS = 39
+Const BCF_CHARGE_RECOVER = 37, BCF_CHARGE_STALL = 38, BCF_HOP_SPEED = 39
+Const BCF_KNOBS = 40
 
 Dim Shared bcfV(1 To BCF_BOSSES, 0 To BCF_KNOBS - 1, 1 To 3) As Single
 Dim Shared bcfLoadErr As String
@@ -73,6 +73,7 @@ Sub BCF_Knob (bcfkK As Integer, bcfkName As String, bcfkN As Integer, bcfkMin As
         Case BCF_ANCHOR_FOLLOW : bcfkName = "anchor_follow" : bcfkMin = 0 : bcfkMax = 1
         Case BCF_MAX_OFFSET : bcfkName = "max_offset" : bcfkN = 1 : bcfkMin = 1 : bcfkMax = 30
         Case BCF_HOP : bcfkName = "hop" : bcfkN = 2 : bcfkMin = 0 : bcfkMax = 360
+        Case BCF_HOP_SPEED : bcfkName = "hop_speed" : bcfkMin = 0.001 : bcfkMax = 0.5
         Case BCF_ALIGN_FRAMES : bcfkName = "align_frames" : bcfkMin = 0 : bcfkMax = 300 : bcfkInt = -1
         Case BCF_ALIGN_EASE : bcfkName = "align_ease" : bcfkN = 1 : bcfkMin = 0.001 : bcfkMax = 1
         Case BCF_BURST_EVERY : bcfkName = "burst_every" : bcfkMin = 0 : bcfkMax = 10 : bcfkInt = -1

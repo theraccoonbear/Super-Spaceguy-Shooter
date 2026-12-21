@@ -31,3 +31,4 @@
 --enemy-dev
 --telem
 --pilot-dev
+--boss-dev

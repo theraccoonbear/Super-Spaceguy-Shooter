@@ -65,7 +65,8 @@ A cinematic rail-shooter written entirely in QB64-PE (QBasic). No game framework
 | `BEH_` | `src/gameplay/behavior.bas` | Enemy AI update functions |
 | `STAGE_` | `src/gameplay/stage.bas` | Level layout and enemy-wave scheduling |
 | `REBASE_` | `src/gameplay/rebase.bas` | Moving the ship: `REBASE_Ship` puts it somewhere new by moving the frame (see "Repositioning the ship" below) |
-| `BOSS_` | `src/gameplay/boss.bas` | Boss fight logic and phase management |
+| `BOSS_` | `src/gameplay/boss.bas`, `src/gameplay/behavior.bas` | Boss fight logic and phase management. The NEW behaviour (#432, `bossAiNew`): a station orbiting the ship that sweeps on after each volley, a telegraphed line-up (amber ring, tone) before an aimed burst, and from phase 2 the charge (a red-ring wind-up, a lunge along a line fixed at launch, a stall after a dodge); the OLD hunt and darts stay in `behavior.bas` for the `--boss-dev` A/B (B switches, R reloads `bosses.ini`) |
+| `BCF_` / `BMV_` | `src/gameplay/bosscfg.bas`, `src/gameplay/bossmove.bas` | Per-boss tuning (#432): `bosscfg.bas` loads and checks each boss's block in `assets/config/bosses.ini` (`<boss>_<knob>`: hit points, homing, fire periods, bullet speeds, the old hunt and darts, the orbit, line-up, burst and charge; one value, a pair or one per phase), called from `BHP_Load%`. `bossmove.bas` is the NEW movement and charge as pure steps (`BMV_OrbitStep`, `BMV_ChargeT!`, ...), driven by `tests/boss_ai_test.bas`. `tools/dev boss` compares NEW and OLD with the `--pilot-dev` pilots |
 | `GS_*` | `src/state/*.bas` | Per-screen game states (title, crawl, combat, asteroid, game over, consent, username, leaderboard, lead-in, upgrade dock) |
 | `HUD_` | `src/2d/hud.bas` | In-game heads-up display |
 | `FONT_` | `src/2d/font.bas` | Bitmap font renderer with color palettes |
@@ -260,7 +261,7 @@ tools/dev musictune --mus assets/music/asteroid-dread2.mus --mus assets/music/pr
 |---|---|
 | Where does game flow live? | `src/sys/sequence.bas` — `SEQ_Load` parses `sequence.txt`, `SEQ_Advance` steps forward |
 | Where does combat live? | `src/gameplay/stage.bas` (wave scheduling) + `src/gameplay/behavior.bas` (per-enemy AI) |
-| Where do boss fights live? | `src/gameplay/boss.bas` (phases) + `BOSS_UpdateMovement` in `src/gameplay/behavior.bas` (hunt/evade movement). Bosses never fly authored spline routes; see `docs/adr/0002-remove-forge-tools.md` |
+| Where do boss fights live? | `src/gameplay/boss.bas` (phases, volleys, the NEW orbit and charge) + `src/gameplay/bossmove.bas` (the NEW movement as pure steps) + `BOSS_UpdateMovement` in `src/gameplay/behavior.bas` (the OLD hunt/evade movement); each boss's tuning is its block in `assets/config/bosses.ini` (`bosscfg.bas`). Bosses never fly authored spline routes; see `docs/adr/0002-remove-forge-tools.md` |
 | Where does audio happen? | `src/audio/snd.bas` (SFX triggers) + `src/audio/music.bas` (music engine) |
 | Where does speech happen? | `src/audio/speech.bas` — call `SPK_Say text$` (text$ must come from `gametext.txt`) |
 | Where do shared globals live? | `src/sys/dims.bas` — the game's shared memory layout |

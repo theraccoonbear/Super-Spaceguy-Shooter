@@ -61,6 +61,8 @@ Sub CLI_Parse()
     cliSlingshotDev = (InStr(cliLine, "--slingshot-dev") > 0)
     cliPupDev = (InStr(cliLine, "--pup-dev") > 0)
     cliEnemyDev = (InStr(cliLine, "--enemy-dev") > 0)
+    cliBossDev = (InStr(cliLine, "--boss-dev") > 0)
+    If cliBossDev And CLI_Value$(cliLine, "--boss-dev ") = "old" Then bossAiNew = 0
     cliSpeechDev = (InStr(cliLine, "--speech-dev") > 0)
     cliNarDialogue = (InStr(cliLine, "--narrator-dev") > 0)
     cliVal = CLI_Value$(cliLine, "--explode ")
@@ -207,6 +209,7 @@ Function CLI_FlagList$
     If cliFuel > 0 Then cflOut = cflOut + ",fuel"
     If cliPup <> "" Then cflOut = cflOut + ",pup"
     If cliPilot <> "" Then cflOut = cflOut + ",pilot"
+    If cliBossDev Then cflOut = cflOut + ",boss"
     If cliSeedSet Then cflOut = cflOut + ",seed"
     If iscActive Then cflOut = cflOut + ",script"
     CLI_FlagList$ = Mid$(cflOut, 2)

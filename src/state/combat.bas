@@ -223,6 +223,47 @@ Sub COMBAT_OverlayDraw()
         End If
     End If
 
+    ' NEW boss tells (#432): an amber ring while it lines up for an aimed burst, a red ring closing in
+    ' over the charge's wind-up; --boss-dev's label says which behaviour is flying
+    If boss.active And bossAiNew Then
+        cbtShA = 0
+        If bsnChSt = BSN_CH_WIND Then
+            cbtShA = 1
+        ElseIf bsnAlignT > 0 And bsnBurstLeft = 0 Then
+            cbtShA = 2
+        End If
+        If cbtShA > 0 Then
+            COMBAT_Project boss.px, boss.py, boss.pz, cbtShX, cbtShY, cbtShOk
+            cbtShW = boxLib(boss.meshIdx).hy : If boxLib(boss.meshIdx).hz > cbtShW Then cbtShW = boxLib(boss.meshIdx).hz
+            COMBAT_Project boss.px, boss.py + cbtShW + 0.5, boss.pz, cbtShX2, cbtShY2, cbtShOk2
+            If cbtShOk And cbtShOk2 Then
+                cbtShR = Abs(cbtShY - cbtShY2)
+                If cbtShR > 200 Then cbtShR = 200
+                _Dest backBuffer
+                If cbtShA = 1 Then
+                    ' closes from twice the boss's size onto it as the launch nears
+                    cbtShR = cbtShR * (1 + bsnChT / bsnChWind)
+                    cbtShA = 150 + Int(100 * Sin(tt * 30))
+                    Circle (cbtShX, cbtShY), cbtShR, _RGBA(255, 60, 40, cbtShA)
+                    Circle (cbtShX, cbtShY), cbtShR * 0.94, _RGBA(255, 140, 60, cbtShA \ 2)
+                    Circle (cbtShX, cbtShY), cbtShR * 1.06, _RGBA(255, 60, 40, cbtShA \ 2)
+                Else
+                    cbtShA = 120 + Int(60 * Sin(tt * 16))
+                    Circle (cbtShX, cbtShY), cbtShR * 1.1, _RGBA(255, 190, 60, cbtShA)
+                    Circle (cbtShX, cbtShY), cbtShR * 1.03, _RGBA(255, 220, 120, cbtShA \ 2)
+                End If
+            End If
+        End If
+    End If
+    If cliBossDev And boss.active Then
+        If bossAiNew Then
+            FONT_PrintAlpha fontPalette(11), backBuffer, "BOSS: NEW  B: A/B  R: RELOAD", 4, scrH - 30, 230
+        Else
+            FONT_PrintAlpha fontPalette(5), backBuffer, "BOSS: OLD  B: A/B  R: RELOAD", 4, scrH - 30, 230
+        End If
+        If Len(bsnDevMsg) > 0 Then FONT_PrintAlpha fontPalette(11), backBuffer, UCase$(bsnDevMsg), 4, scrH - 44, 230
+    End If
+
     ' [DEBUG] yellow AABB box overlay around boss
     If debugMode And boss.active Then
         cbtOBdbHx = boxLib(boss.meshIdx).hx
