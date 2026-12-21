@@ -43,7 +43,7 @@ Sub CLI_Parse()
             cliPos = InStr(cliVal, " ")
             If cliPos = 0 Then cliPos = Len(cliVal) + 1
             Select Case Left$(cliVal, cliPos - 1)
-                Case "--debug", "--no-telem"
+                Case "--debug", "--no-telem", "--telem"
                 Case Else
                     GAME_Usage("unknown option '" + Left$(cliVal, cliPos - 1) + "'")
             End Select
@@ -179,7 +179,7 @@ Sub CLI_Parse()
 
     ' seed every random stream before anything draws (sound tables, the player id)
     If cliSeedSet Then RNG_Seed cliSeed Else RNG_Seed RNG_ClockSeed~&
-    telemFlags = CLI_FlagList$
+    telemFlags = CLI_FlagJoin$(CLI_FlagList$, CLI_DevFlags$(cliLine))
 End Sub
 
 ' The word after cvFlag$ (which includes its trailing space) in cvLine$, or "".

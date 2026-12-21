@@ -711,6 +711,20 @@ TC_Assert InStr(DT_Data$("system_info"), ",") = 0 And InStr(DT_Data$("perf"), ",
 TELEM_SetSystem "" : telemPerfPaced = 0
 telemOn = 0 : ioReadOnly = 0
 Print ""
+
+Print "--- 24. no consent: rows stay local, nothing is sent (#550) ---"
+telemConsent = 0
+DT_Telem
+telemCsvDir = "unused" : telemCsvBuf = ""
+TELEM_EnemyKilled
+TC_Assert Len(telemBatch) = 0, "24.01  with no consent, rows go into no network batch"
+TC_Assert InStr(telemCsvBuf, ",enemy_killed,") > 0, "24.02  but they still reach the local CSV"
+telemCsvBuf = "" : telemCsvDir = ""
+telemExitReason = "quit" : TELEM_SessionEnd
+TC_Assert dtBatchN = 0 And dtScorePosts = 0, "24.03  and the session end posts no batch and no score"
+telemConsent = -1
+telemOn = 0 : ioReadOnly = 0
+Print ""
 Print "=== " + LTrim$(Str$(tcPass + tcFail)) + " tests: " _
     + LTrim$(Str$(tcPass)) + " passed, " + LTrim$(Str$(tcFail)) + " failed ==="
 If tcFail > 0 Then System 1 Else System 0

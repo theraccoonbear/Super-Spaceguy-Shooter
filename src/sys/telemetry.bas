@@ -2,7 +2,9 @@
 '
 ' Buffers one CSV row per game event (telemCsvBuf) and appends it to sss_telemetry.csv in telemCsvDir at
 ' each planet arrival and dock (#539) and at session end (#284).
-' telemOn (DIM SHARED in sss.bas) gates all writes; disabled by --no-telem, or by a dev/cheat flag (CLI_ImpliesNoTelem%).
+' telemOn (DIM SHARED in sss.bas) gates all writes; on by default, off only with --no-telem (CLI_TelemDecision%).
+' Rows go into the network batch only once the player has consented (telemConsent), so a --scene
+' run on an install that never showed the data notice keeps its rows in the local CSV.
 '
 ' Format: time,session,event,data
 ' time    = seconds since midnight (INT(Timer))
@@ -129,7 +131,7 @@ Sub TELEM_Row(tlEvent As String, tlData As String)
         telemCsvBuf = telemCsvBuf + LTrim$(Str$(Int(Timer))) + "," + telemSession + "," + tlEvent + "," + tlData + Chr$(10)
     End If
     ' accumulate for bulk HTTP POST; sent in chunks the Worker accepts
-    If Len(DB_URL) > 0 And Len(telemSession) > 0 Then
+    If Len(DB_URL) > 0 And Len(telemSession) > 0 And telemConsent <> 0 Then
         Dim tlRowJson As String
         tlRowJson = JSON_Obj$(JSON_S$("session", telemSession) _
                  + "," + JSON_N$("ev_time", LTrim$(Str$(TELEM_Elapsed&(gameFrame, telemT0)))) _
@@ -236,6 +238,7 @@ End Function
 Sub TELEM_FlushBatch
     If Len(telemBatch) = 0 Then Exit Sub
     If Len(DB_URL) = 0 Or Len(DB_KEY) = 0 Then Exit Sub
+    If telemConsent = 0 Then telemBatch = "" : telemBatchRows = 0 : Exit Sub
     DBG_Print "TELEM: POST batch " + LTrim$(Str$(telemBatchRows)) + " rows " + LTrim$(Str$(Len(telemBatch) + 2)) + " bytes"
     HTTP_Post DB_URL + "/sss_telemetry", DB_KEY, "[" + telemBatch + "]", "telem_batch"
     telemBatch = "" : telemBatchRows = 0
