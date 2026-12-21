@@ -254,6 +254,7 @@ ELSEIF cliScene <> "" THEN
         IF levelNum < 1 THEN levelNum = 1
         planetCurrent = levelNum : planetNameIdx = levelNum
     END IF
+    IF cliSceneType = "playing" OR cliSceneType = "slingshot" OR cliSceneType = "boss" OR cliSceneType = "dock" THEN TELEM_SceneStart   ' a run begun mid-sequence has a session of its own (#548)
     IF cliSceneType = "playing" OR cliSceneType = "slingshot" THEN TELEM_SetQuote SUP_LegNeed!   ' what a dock would quote for the rest of the leg (#539)
     IF seqJumpCrawl$ = "" AND cliSceneType <> "tutorial" THEN SEQ_Advance
 ELSE
@@ -276,7 +277,7 @@ DO
     IF gameState <> GS_CONTROLS AND gameState <> GS_REMAP THEN spkHold = 0  ' the pause menu sets it again this frame; Controls and Remap opened from it keep it
     BENCH_FrameBegin
     IF _EXIT THEN GAME_Quit
-    IF cliFrames > 0 AND gameFrame >= cliFrames THEN BENCH_Report : DBG_MilestoneWrite LTRIM$(STR$(gameFrame)) + " EXIT" : TELEM_FlushCsv : SYSTEM
+    IF cliFrames > 0 AND gameFrame >= cliFrames THEN BENCH_Report : TELEM_EndOpen "frames" : DBG_MilestoneWrite LTRIM$(STR$(gameFrame)) + " EXIT" : TELEM_FlushCsv : SYSTEM
     ' --- input ---
     KEY_FrameBegin
     IF iscActive THEN

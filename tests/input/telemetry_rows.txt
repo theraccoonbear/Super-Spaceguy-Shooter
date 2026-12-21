@@ -1,7 +1,7 @@
 # Expected telemetry payload shapes: the data= keys of each event, in order, as the game builds them.
 # One line per shape: <event>[/<variant>] <key> <key> ... Lines starting with # are comments.
 # Read by tests/death_telem_test.bas; the Worker stores data as free-form key=value text.
-session_start player_id version build nerf difficulty flags tv
+session_start player_id version build nerf difficulty flags scene start tv
 enemy_killed score kills wave chapter stage_kills stage_target
 enemy_killed/nova score kills wave chapter stage_kills stage_target src
 stage_clear chapter fuel_used seconds fuel_left credits quote fire_f starve_f starve_n lshots lhits roll_have roll_n roll_lock roll_cool dodge nova_max nova_n nova_dry nova_kills regen armour_saved

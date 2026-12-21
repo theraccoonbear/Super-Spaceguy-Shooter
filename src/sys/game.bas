@@ -67,6 +67,7 @@ Sub GAME_LoadTuning
 End Sub
 
 Sub GAME_NewGame
+    TELEM_EndOpen "restart"   ' a session still open (a --scene run back at the title, #548) ends before the new one
     GAME_ResetState
     TELEM_SessionStart
     If seqIdx >= 0 And seqIdx < seqCount And seqKind(seqIdx) = SEQ_TITLE Then
@@ -82,6 +83,7 @@ End Sub
 ' set so nothing it does is recorded and it cannot be failed. No TELEM_SessionStart. Returns 0
 ' (seqLastError set) when sequence.txt has no tutorial block. Ended by SEQ_RewindToTitle.
 Function GAME_StartTutorial%
+    TELEM_EndOpen "restart"
     GAME_ResetState
     If seqCount = 0 Then SEQ_Load _EMBEDDED$("SEQTXT")
     If SEQ_JumpToLabel%(SEQ_TUTORIAL_LABEL) < 0 Then GAME_StartTutorial% = 0 : Exit Function
@@ -271,6 +273,7 @@ End Sub
 ' as exit=quit, then queued telemetry gets a short, bounded chance to go out.
 Sub GAME_Quit
     SEQ_QuitProcess
+    TELEM_EndOpen "quit"   ' a session with no run in progress, e.g. a --scene run back at the title (#548)
     TELEM_FlushCsv
     HTTP_Flush 1.5
     System

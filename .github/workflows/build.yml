@@ -282,6 +282,13 @@ jobs:
           tests/tutorial/run.sh waiver
           tests/tutorial/run.sh gated
 
+      # --scene runs with --telem (#548): every CSV row has a session id, framed by session_start and session_end.
+      - name: Telemetry CSV of scene runs (tests/telem_csv)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        shell: bash
+        run: tests/telem_csv/run.sh
+
       - name: Upload tutorial logs on failure
         if: failure()
         uses: actions/upload-artifact@v4
