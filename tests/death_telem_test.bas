@@ -237,7 +237,7 @@ DT_Telem
 TC_Assert InStr(telemBatch, "|flags=god,fuel,script") > 0, "9.01  flags= carries the list"
 telemFlags = ""
 DT_Telem
-TC_Assert InStr(telemBatch, "|flags=|tv=2") > 0, "9.02  no flags: the field is empty"
+TC_Assert InStr(telemBatch, "|flags=|scene=|start=new|tv=3") > 0, "9.02  no flags: the field is empty"
 TELEM_SessionEnd
 Print ""
 
@@ -417,7 +417,7 @@ TELEM_SessionEnd
 DT_Shape "session_end/quit", "session_end"
 TC_Assert Right$(DT_Data$("session_end"), 6) = "|egg=1", "14.12  session_end of an easter-egg run ends egg=1 (#378)"
 runEgg = 0
-TC_Assert InStr(DT_AllRows$, "|flags=|tv=2") > 0, "14.08  session_start carries the schema version tv=2"
+TC_Assert InStr(DT_AllRows$, "|start=new|tv=3") > 0, "14.08  session_start carries the schema version tv=3"
 Print ""
 
 Print "--- 15. starved frames and episodes come from PLAYER_Fire (#387) ---"
@@ -598,6 +598,67 @@ TELEM_DockVisit "stranded", DT_BIG, DT_BIG, DT_BIG, DT_BIG, DT_BIG, dtDkB, dtDkB
 Dim dtDkLen As Long : dtDkLen = Len(DT_Data$("dock_visit"))
 Print "      longest dock_visit data= " + LTrim$(Str$(dtDkLen)) + " characters"
 TC_Assert dtDkLen <= 640, "21.02  dock_visit with every list at its longest stays within 640 characters (real keys, counts capped at 99, the quote at its cap)"
+telemOn = 0 : ioReadOnly = 0
+Print ""
+
+' Every CSV line in the buffer has a non-empty session column (the second field).
+Function DT_CsvBlank& (dtcbBuf As String)
+    Dim dtcbP As Long, dtcbE As Long, dtcbLine As String, dtcbC As Long, dtcbN As Long
+    dtcbP = 1
+    Do While dtcbP <= Len(dtcbBuf)
+        dtcbE = InStr(dtcbP, dtcbBuf, Chr$(10))
+        If dtcbE = 0 Then dtcbE = Len(dtcbBuf) + 1
+        dtcbLine = Mid$(dtcbBuf, dtcbP, dtcbE - dtcbP)
+        dtcbC = InStr(dtcbLine, ",")
+        If dtcbC = 0 Or Mid$(dtcbLine, dtcbC + 1, 1) = "," Then dtcbN = dtcbN + 1
+        dtcbP = dtcbE + 1
+    Loop
+    DT_CsvBlank& = dtcbN
+End Function
+
+' The event of the buffer's first CSV line.
+Function DT_CsvFirst$ (dtcfBuf As String)
+    Dim dtcfLine As String
+    dtcfLine = Left$(dtcfBuf, InStr(dtcfBuf, Chr$(10)) - 1)
+    dtcfLine = Mid$(dtcfLine, InStr(dtcfLine, ",") + 1)
+    dtcfLine = Mid$(dtcfLine, InStr(dtcfLine, ",") + 1)
+    DT_CsvFirst$ = Left$(dtcfLine, InStr(dtcfLine, ",") - 1)
+End Function
+
+Print "--- 22. a --scene start and a row with no session both open one first (#548) ---"
+' the CSV buffer fills only with a launch folder; it is inspected and cleared before any write
+dtBatchN = 0 : dtEnds = 0 : dtScorePosts = 0
+telemOn = -1 : ioReadOnly = -1 : telemFlags = "scene,boss" : telemSession = "" : telemCsvBuf = ""
+telemCsvDir = "unused" : cliScene = "boss6" : score = 700 : levelNum = 6 : gameFrame = 1000
+TELEM_SceneStart
+TELEM_EnemyKilled
+TELEM_BossReached
+TC_Assert Len(telemSession) = 14, "22.01  a --scene start has a real id (" + telemSession + ")"
+TC_Assert InStr(telemBatch, "event:session_start,") > 0 And InStr(telemBatch, "event:session_start,") < InStr(telemBatch, "event:enemy_killed,"), "22.02  session_start comes before the scene's first row"
+TC_Assert InStr(DT_Data$("session_start"), "|flags=scene,boss|scene=boss6|start=scene|tv=3") > 0, "22.03  session_start names the scene and how it began (" + DT_Data$("session_start") + ")"
+TC_Assert DT_Count&(telemBatch, "session:,") = 0, "22.04  no row in the batch has an empty session"
+TC_Assert DT_CsvFirst$(telemCsvBuf) = "session_start" And DT_CsvBlank&(telemCsvBuf) = 0, "22.05  the CSV starts with session_start and no line has an empty session"
+telemCsvBuf = "" : telemCsvDir = ""
+TELEM_EndOpen "frames"
+TC_Assert dtEnds = 1 And InStr(DT_Data$("session_end"), "exit=frames|") = 1, "22.06  a --frames exit ends the open session (" + Left$(DT_Data$("session_end"), 20) + ")"
+TC_Assert dtScorePosts = 0, "22.07  a scene run posts no score"
+TELEM_EndOpen "quit"
+TC_Assert dtEnds = 1 And Len(telemSession) = 0, "22.08  with no session open, TELEM_EndOpen does nothing"
+telemFlags = "" : cliScene = ""
+
+dtBatchN = 0 : dtEnds = 0 : telemCsvDir = "unused" : telemCsvBuf = "" : gameFrame = 5000
+TELEM_EnemyKilled
+TC_Assert Len(telemSession) = 14 And telemStart = "lazy", "22.09  a row with no session opens one (lazy)"
+TC_Assert InStr(telemBatch, "event:session_start,") > 0 And InStr(telemBatch, "event:session_start,") < InStr(telemBatch, "event:enemy_killed,"), "22.10  the lazy session_start comes before the row that opened it"
+TC_Assert InStr(DT_Data$("session_start"), "|scene=|start=lazy|tv=3") > 0, "22.11  and says it began lazily (" + DT_Data$("session_start") + ")"
+TC_Assert DT_Count&(telemBatch, "session:,") = 0 And DT_CsvBlank&(telemCsvBuf) = 0 And DT_CsvFirst$(telemCsvBuf) = "session_start", "22.12  no empty session in the batch or the CSV"
+TC_Assert telemT0 = 5000, "22.13  its elapsed time counts from the row that opened it"
+telemCsvBuf = "" : telemCsvDir = ""
+TELEM_EndOpen "restart"   ' what GAME_NewGame does first
+TC_Assert dtEnds = 1 And dtScorePosts = 0 And InStr(DT_Data$("session_end"), "exit=restart|") = 1, "22.14  the next New Game ends it as exit=restart, with no score post"
+TELEM_SessionStart
+TC_Assert telemStart = "new" And InStr(DT_Data$("session_start"), "|scene=|start=new|tv=3") > 0, "22.15  a New Game session says start=new and no scene"
+telemExitReason = "quit" : TELEM_SessionEnd
 telemOn = 0 : ioReadOnly = 0
 Print ""
 
