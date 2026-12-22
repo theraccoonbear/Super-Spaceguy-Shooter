@@ -70,3 +70,4 @@ slingshot_test
 fuel_phase_test
 rebase_test
 boss_ai_test
+sysinfo_test

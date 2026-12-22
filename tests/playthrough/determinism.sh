@@ -6,7 +6,8 @@
 # that the two runs match:
 #   1. milestones.log line for line, frame numbers and NARR lines (the frame each crawl
 #      paragraph starts speaking) included;
-#   2. sss_telemetry.csv, without the wall-clock columns (time, session) and player_id.
+#   2. sss_telemetry.csv, without the wall-clock columns (time, session), player_id and the
+#      machine rows system_info and perf (#550).
 #
 # Usage (needs what run.sh needs; the --realtime run takes the playthrough's length in
 # real time, about five minutes):
@@ -29,7 +30,7 @@ fail() {
 }
 
 milestones() { tr -d '\r' < "$1/milestones.log"; }
-telemetry() { tr -d '\r' < "$1/sss_telemetry.csv" | cut -d, -f3- | sed -E 's/(^|[,|])player_id=[^|]*/\1/'; }
+telemetry() { tr -d '\r' < "$1/sss_telemetry.csv" | cut -d, -f3- | grep -Ev '^(perf|system_info),' | sed -E 's/(^|[,|])player_id=[^|]*/\1/'; }
 
 run_mode() {
     local mode="$1" out="$2" args=()

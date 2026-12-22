@@ -238,7 +238,7 @@ DT_Telem
 TC_Assert InStr(telemBatch, "|flags=god,fuel,script") > 0, "9.01  flags= carries the list"
 telemFlags = ""
 DT_Telem
-TC_Assert InStr(telemBatch, "|flags=|scene=|start=new|tv=3") > 0, "9.02  no flags: the field is empty"
+TC_Assert InStr(telemBatch, "|flags=|scene=|start=new|tv=4") > 0, "9.02  no flags: the field is empty"
 TELEM_SessionEnd
 Print ""
 
@@ -439,7 +439,7 @@ TELEM_SessionEnd
 DT_Shape "session_end/quit", "session_end"
 TC_Assert Right$(DT_Data$("session_end"), 6) = "|egg=1", "14.12  session_end of an easter-egg run ends egg=1 (#378)"
 runEgg = 0
-TC_Assert InStr(DT_AllRows$, "|start=new|tv=3") > 0, "14.08  session_start carries the schema version tv=3"
+TC_Assert InStr(DT_AllRows$, "|start=new|tv=4") > 0, "14.08  session_start carries the schema version tv=4"
 Print ""
 
 Print "--- 15. starved frames and episodes come from PLAYER_Fire (#387) ---"
@@ -677,7 +677,7 @@ TELEM_EnemyKilled
 TELEM_BossReached
 TC_Assert Len(telemSession) = 14, "22.01  a --scene start has a real id (" + telemSession + ")"
 TC_Assert InStr(telemBatch, "event:session_start,") > 0 And InStr(telemBatch, "event:session_start,") < InStr(telemBatch, "event:enemy_killed,"), "22.02  session_start comes before the scene's first row"
-TC_Assert InStr(DT_Data$("session_start"), "|flags=scene,boss|scene=boss6|start=scene|tv=3") > 0, "22.03  session_start names the scene and how it began (" + DT_Data$("session_start") + ")"
+TC_Assert InStr(DT_Data$("session_start"), "|flags=scene,boss|scene=boss6|start=scene|tv=4") > 0, "22.03  session_start names the scene and how it began (" + DT_Data$("session_start") + ")"
 TC_Assert DT_Count&(telemBatch, "session:,") = 0, "22.04  no row in the batch has an empty session"
 TC_Assert DT_CsvFirst$(telemCsvBuf) = "session_start" And DT_CsvBlank&(telemCsvBuf) = 0, "22.05  the CSV starts with session_start and no line has an empty session"
 telemCsvBuf = "" : telemCsvDir = ""
@@ -702,18 +702,81 @@ dtBatchN = 0 : dtEnds = 0 : telemCsvDir = "unused" : telemCsvBuf = "" : gameFram
 TELEM_EnemyKilled
 TC_Assert Len(telemSession) = 14 And telemStart = "lazy", "22.09  a row with no session opens one (lazy)"
 TC_Assert InStr(telemBatch, "event:session_start,") > 0 And InStr(telemBatch, "event:session_start,") < InStr(telemBatch, "event:enemy_killed,"), "22.10  the lazy session_start comes before the row that opened it"
-TC_Assert InStr(DT_Data$("session_start"), "|scene=|start=lazy|tv=3") > 0, "22.11  and says it began lazily (" + DT_Data$("session_start") + ")"
+TC_Assert InStr(DT_Data$("session_start"), "|scene=|start=lazy|tv=4") > 0, "22.11  and says it began lazily (" + DT_Data$("session_start") + ")"
 TC_Assert DT_Count&(telemBatch, "session:,") = 0 And DT_CsvBlank&(telemCsvBuf) = 0 And DT_CsvFirst$(telemCsvBuf) = "session_start", "22.12  no empty session in the batch or the CSV"
 TC_Assert telemT0 = 5000, "22.13  its elapsed time counts from the row that opened it"
 telemCsvBuf = "" : telemCsvDir = ""
 TELEM_EndOpen "restart"   ' what GAME_NewGame does first
 TC_Assert dtEnds = 1 And dtScorePosts = 0 And InStr(DT_Data$("session_end"), "exit=restart|") = 1, "22.14  the next New Game ends it as exit=restart, with no score post"
 TELEM_SessionStart
-TC_Assert telemStart = "new" And InStr(DT_Data$("session_start"), "|scene=|start=new|tv=3") > 0, "22.15  a New Game session says start=new and no scene"
+TC_Assert telemStart = "new" And InStr(DT_Data$("session_start"), "|scene=|start=new|tv=4") > 0, "22.15  a New Game session says start=new and no scene"
 telemExitReason = "quit" : TELEM_SessionEnd
 telemOn = 0 : ioReadOnly = 0
 Print ""
 
+
+Print "--- 23. system_info follows session_start; perf aggregates frame times (#550) ---"
+Dim dtSys As String, dtPi As Integer
+dtSys = "os=linux|bits=64|arm=0|container=dev|ci=0|commit=abc1234|cc=qb64pe-4.5.0|net=0|desk=1920x1080|scr=320x240|snd_rate=48000|devices=3|pad=1|pad_layout=xpad"
+settingFullscreen = 1 : volMusic = 0.3 : volSfx = 0.9 : volSpeech = 0.4 : settingNarration = 1 : settingNarrSpeed = 2
+TELEM_SetSystem ""
+DT_Telem
+TC_Assert DT_Data$("system_info") = "(no row)", "23.01  no system info set (a test): no system_info row"
+telemExitReason = "quit" : TELEM_SessionEnd
+TELEM_SetSystem dtSys
+DT_Telem
+TC_Assert InStr(telemBatch, "event:session_start,") > 0 And InStr(telemBatch, "event:system_info,") > InStr(telemBatch, "event:session_start,"), "23.02  system_info comes right after session_start"
+TC_Assert DT_Data$("system_info") = dtSys + "|fs=1|vol_music=30|vol_sfx=90|vol_speech=40|narr=1|narr_speed=2", "23.03  system_info is the startup text plus the settings (" + DT_Data$("system_info") + ")"
+DT_Shape "system_info", "system_info"
+TC_Assert InStr(DT_AllRows$, "event:perf,") = 0, "23.04  no frames measured: no perf row yet"
+telemExitReason = "quit" : TELEM_SessionEnd
+TC_Assert InStr(DT_AllRows$, "event:perf,") = 0, "23.05  a session with no frames measured logs no perf row"
+
+' synthetic frames: 100 frames, busy 0.5..99.5 ms (one in each 1 ms bucket), gap 20 ms except
+' three of 50 ms (2090 ms in all: 47.8 fps)
+TELEM_PerfReset
+For dtPi = 1 To 100
+    If dtPi Mod 40 = 0 Or dtPi = 1 Then TELEM_PerfAdd dtPi - 0.5, 50 Else TELEM_PerfAdd dtPi - 0.5, 20
+Next dtPi
+TC_Assert telemPerfN = 100 And telemPerfGapN = 100, "23.06  100 frames counted"
+TC_Assert TELEM_PerfP95& = 95, "23.07  p95 of busy 0.5..99.5 ms is the 95 ms bucket (" + LTrim$(Str$(TELEM_PerfP95&)) + ")"
+TC_Assert telemPerfOver = 83, "23.08  83 frames over the 16.7 ms budget (16.5 is not; " + LTrim$(Str$(telemPerfOver)) + ")"
+TC_Assert telemPerfLate = 3, "23.09  three gaps over 25 ms are late"
+telemPerfPaced = -1
+TC_Assert TELEM_Perf$ = "frames=100|fps=47.8|busy_avg=50.0|busy_p95=95|busy_max=99.5|over=83|gap_max=50.0|late=3|paced=1", "23.10  the perf text (" + TELEM_Perf$ + ")"
+TELEM_PerfReset
+TELEM_PerfAdd 150, -1
+TELEM_PerfAdd 2, 16
+TC_Assert TELEM_PerfP95& = 100 And telemPerfGapN = 1 And telemPerfBusyMax = 150, "23.11  over 100 ms lands in the last bucket; an unknown gap is left out"
+TC_Assert InStr(TELEM_Perf$, "|fps=62.5|") > 0, "23.12  fps comes from the known gaps only (" + TELEM_Perf$ + ")"
+TELEM_PerfReset
+TC_Assert TELEM_Perf$ = "frames=0|fps=0.0|busy_avg=0.0|busy_p95=0|busy_max=0.0|over=0|gap_max=0.0|late=0|paced=1", "23.13  no frames: zeros, no division by zero"
+TC_Assert TELEM_PerfMs!(86399.99#, 0.01#) > 19.9 And TELEM_PerfMs!(86399.99#, 0.01#) < 20.1, "23.14  a reading across midnight still gives the 20 ms between"
+
+DT_Telem
+For dtPi = 1 To 600 : TELEM_PerfAdd 99.9, 999.9 : Next dtPi
+telemExitReason = "quit" : TELEM_SessionEnd
+DT_Shape "perf", "perf"
+TC_Assert InStr(DT_AllRows$, "event:perf,") < InStr(DT_AllRows$, "event:session_end,"), "23.15  perf comes before session_end"
+TC_Assert Len(DT_Data$("perf")) < 1024 And Len(DT_Data$("system_info")) < 1024, "23.16  both rows fit the Worker's 1024-character data cap"
+TC_Assert InStr(DT_Data$("system_info"), ",") = 0 And InStr(DT_Data$("perf"), ",") = 0, "23.17  no comma in either row (it would split the CSV)"
+TELEM_SetSystem "" : telemPerfPaced = 0
+telemOn = 0 : ioReadOnly = 0
+Print ""
+
+Print "--- 24. no consent: rows stay local, nothing is sent (#550) ---"
+telemConsent = 0
+DT_Telem
+telemCsvDir = "unused" : telemCsvBuf = ""
+TELEM_EnemyKilled
+TC_Assert Len(telemBatch) = 0, "24.01  with no consent, rows go into no network batch"
+TC_Assert InStr(telemCsvBuf, ",enemy_killed,") > 0, "24.02  but they still reach the local CSV"
+telemCsvBuf = "" : telemCsvDir = ""
+telemExitReason = "quit" : TELEM_SessionEnd
+TC_Assert dtBatchN = 0 And dtScorePosts = 0, "24.03  and the session end posts no batch and no score"
+telemConsent = -1
+telemOn = 0 : ioReadOnly = 0
+Print ""
 Print "=== " + LTrim$(Str$(tcPass + tcFail)) + " tests: " _
     + LTrim$(Str$(tcPass)) + " passed, " + LTrim$(Str$(tcFail)) + " failed ==="
 If tcFail > 0 Then System 1 Else System 0

@@ -88,6 +88,7 @@ Dim Shared DB_KEY As String
 '$INCLUDE:'src/engine3d.bi'
 '$INCLUDE:'src/sys/dims.bas'
 '$INCLUDE:'src/game.bi'
+'$INCLUDE:'src/sys/sysinfo.bas'
 
 TELEM_LoadCredentials _EMBEDDED$("ENVCONFIG")
 
@@ -221,6 +222,8 @@ IF SPK_ProsodyLoad%(_EMBEDDED$("CFGSPEECH")) = 0 THEN GAME_Usage spkCfgErr
 E3D_CtrlInit
 SETTINGS_Load
 TELEM_Init
+TELEM_SetSystem SYS_Info$
+telemPerfPaced = (iscActive = 0 OR cliRealtime <> 0)
 DBG_MilestoneInit
 IF settingFullscreen THEN _FULLSCREEN _SQUAREPIXELS ELSE _FULLSCREEN OFF
 IF cliCrawls THEN
@@ -276,6 +279,7 @@ DO
     dbgT0 = TIMER
     IF gameState <> GS_CONTROLS AND gameState <> GS_REMAP THEN spkHold = 0  ' the pause menu sets it again this frame; Controls and Remap opened from it keep it
     BENCH_FrameBegin
+    TELEM_PerfFrameStart
     IF _EXIT THEN GAME_Quit
     IF cliFrames > 0 AND gameFrame >= cliFrames THEN BENCH_Report : TELEM_EndOpen "frames" : DBG_MilestoneWrite LTRIM$(STR$(gameFrame)) + " EXIT" : TELEM_FlushCsv : SYSTEM
     ' --- input ---
@@ -373,6 +377,7 @@ DO
             httpLastTag = ""
         End If
     End If
+    TELEM_PerfFrameWorked
     IF iscActive = 0 OR cliRealtime THEN _LIMIT 60  ' scripted runs go flat out unless --realtime: gameplay steps per frame, not per second
     _DISPLAY
     IF cliShotN > 0 THEN GAME_MaybeScreenshot

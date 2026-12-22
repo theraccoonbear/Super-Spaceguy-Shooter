@@ -135,7 +135,7 @@ tools/dev boss --bosses 3 --profiles average --seeds 1,2,3
 tools/dev boss --mortal                          # one ship and no --god: a fight can end in a death
 ```
 
-By default the ship is `--god`, so every fight runs to the kill and the shield the boss took is counted in full (compare it with the ship's shield, 100 with no upgrades). `--mortal` plays one ship (`--ships 1`) without `--god`, so the deaths column counts real deaths. Each run quits by itself after the fight; `--frames` (default 9000) is the cap. The runs' launch folders are kept in `builds/boss/<boss>-<pilot>-<ai>-<seed>/`. The scripted pilots fire non-stop and never dodge bullets, so read the figures as a comparison between behaviours and between bosses, not as a player's numbers; real playtests give those (the `boss_end` rows of `sss_telemetry.csv`).
+By default the ship is `--god`, so every fight runs to the kill and the shield the boss took is counted in full (compare it with the ship's shield, 100 with no upgrades). `--mortal` plays one ship (`--ships 1`) without `--god`, so the deaths column counts real deaths. Each run quits by itself after the fight; `--frames` (default 9000) is the cap. The runs' launch folders are kept in `builds/boss/<boss>-<pilot>-<ai>-<seed>/`. The scripted pilots fire non-stop and never dodge bullets, so read the figures as a comparison between behaviours and between bosses, not as a player's numbers; real playtests give those (the `boss_end` rows of `sss_telemetry.csv`). The runs keep telemetry on for the CSV, so `tools/dev boss` refuses a binary built with `DB_URL` set: build it with an empty `assets/.env`.
 
 ## CI scripts
 

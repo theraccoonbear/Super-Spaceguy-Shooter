@@ -267,14 +267,14 @@ TELEM_PhaseStart "boss", 4
 TC_Assert FP_Count%("phase_end") = 1 And FP_Val$(FP_Row$("phase_end", 1), "end") = "next", "5.02  a new phase closes the open one"
 TC_Assert InStr(FP_Row$("session_start", 1), "|start=lazy|") > 0, "5.03b  with no session open, the first row opened one (#548)"
 ' the session end writes the CSV, so its rows are read from the batch it posts instead (#548)
-DB_URL = "https://example.test" : DB_KEY = "k" : telemCsvDir = "" : fpPosted = ""
+DB_URL = "https://example.test" : DB_KEY = "k" : telemCsvDir = "" : fpPosted = "" : telemConsent = -1  ' rows reach the batch only with consent (#550)
 TELEM_SessionEnd
 TC_Assert InStr(fpPosted, "phase=boss|seq=4|end=run_end|") > 0, "5.03  a run that ends in flight logs its phase with end=run_end"
 TC_Assert InStr(fpPosted, "session:,") = 0 And InStr(fpPosted, "event:session_end,") > 0, "5.03c  every row has a session id, and the session ends (#548)"
 fpPosted = ""
 TELEM_SessionEnd
 TC_Assert fpPosted = "" And InStr(fpMlog, "FUEL phase=boss") > 0, "5.04  once"
-DB_URL = "" : DB_KEY = ""
+DB_URL = "" : DB_KEY = "" : telemConsent = 0
 FP_Reset
 TELEM_PhaseStart "combat", 3
 TELEM_PhaseReset

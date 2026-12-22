@@ -1,38 +1,54 @@
-' Which launch flags make a session unrepresentative, so telemetry and score submission
-' stay off for it (#418). Pure: it reads only its arguments.
+' Which launch flags make a session a dev, cheat or test run (#418), and whether telemetry runs.
+' Telemetry is on unless --no-telem is given; dev flags no longer turn it off, they are named in
+' session_start's flags= so analysis can leave those sessions out. Pure: it reads only its arguments.
 
-' 1 when cliLine$ holds a flag that implies --no-telem, with the first such flag in
-' reason$ (else ""). Whole space-separated tokens are compared, so a flag's value never
-' counts: "--input-script tests/foo-dev.txt" is caused by --input-script, and
-' "--settings-dir tests/foo-dev" is a plain run. A token counts as a dev flag when it
-' starts with "--" and ends in "-dev", which covers flags added later.
-Function CLI_ImpliesNoTelem% (cliLine As String, reason As String)
-    Dim cnRest As String, cnTok As String, cnPos As Integer
-    reason = "" : CLI_ImpliesNoTelem% = 0
+' 1 when cliLine$ holds a dev, cheat or test flag, with the first such flag in reason$ (else "").
+' Whole space-separated tokens are compared, so a flag's value never counts: "--input-script
+' tests/foo-dev.txt" is caused by --input-script, and "--settings-dir tests/foo-dev" is a plain
+' run. A token counts as a dev flag when it starts with "--" and ends in "-dev", which covers
+' flags added later.
+Function CLI_DevFlag% (cliLine As String, reason As String)
+    Dim cnList As String, cnComma As Integer
+    cnList = CLI_DevFlags$(cliLine)
+    reason = "" : CLI_DevFlag% = 0
+    If cnList = "" Then Exit Function
+    cnComma = InStr(cnList, ",")
+    If cnComma = 0 Then reason = "--" + cnList Else reason = "--" + Left$(cnList, cnComma - 1)
+    CLI_DevFlag% = -1
+End Function
+
+' Every dev, cheat or test flag in cliLine$, in order, without the leading "--", comma-separated
+' ("god,boss-dev,frames"); a flag given twice is listed once. "" for a plain run.
+Function CLI_DevFlags$ (cliLine As String)
+    Dim cnRest As String, cnTok As String, cnPos As Integer, cnOut As String, cnHit As Integer
     cnRest = LTrim$(cliLine)
     Do While cnRest <> ""
         cnPos = InStr(cnRest, " ")
         If cnPos = 0 Then cnPos = Len(cnRest) + 1
         cnTok = Left$(cnRest, cnPos - 1)
         cnRest = LTrim$(Mid$(cnRest, cnPos + 1))
+        cnHit = 0
         If Left$(cnTok, 2) = "--" Then
-            If Len(cnTok) > 6 And Right$(cnTok, 4) = "-dev" Then
-                reason = cnTok : CLI_ImpliesNoTelem% = -1 : Exit Function
-            End If
+            If Len(cnTok) > 6 And Right$(cnTok, 4) = "-dev" Then cnHit = -1
             Select Case cnTok
                 Case "--god", "--nerf", "--scene", "--bench", "--input-script", "--explode", _
                      "--seed", "--frames", "--credits", "--ships", "--shields", "--fuel", "--pup", _
                      "--screenshot-at", "--leaderboard-file"
-                    reason = cnTok : CLI_ImpliesNoTelem% = -1 : Exit Function
+                    cnHit = -1
             End Select
         End If
+        If cnHit Then
+            If InStr("," + cnOut + ",", "," + Mid$(cnTok, 3) + ",") = 0 Then cnOut = cnOut + "," + Mid$(cnTok, 3)
+        End If
     Loop
+    CLI_DevFlags$ = Mid$(cnOut, 2)
 End Function
 
 ' Whether telemetry runs this session (-1 on, 0 off), with in why$ the rule that decided it
-' for the --debug line (empty for a plain run). Precedence: --no-telem always wins, then
-' --telem cancels an implied off, then CLI_ImpliesNoTelem%. --telem leaves consent alone.
-' Tokens are compared whole, so --telem is never found inside --no-telem.
+' for the --debug line (empty for a plain run). --no-telem turns it off; nothing else does.
+' --telem is accepted and changes nothing (telemetry is on by default). Consent still applies:
+' nothing is sent before the player has agreed. Tokens are compared whole, so --telem is never
+' found inside --no-telem.
 Function CLI_TelemDecision% (cliLine As String, why As String)
     Dim cdRest As String, cdTok As String, cdPos As Integer
     Dim cdNo As Integer, cdYes As Integer, cdFlag As String
@@ -51,14 +67,33 @@ Function CLI_TelemDecision% (cliLine As String, why As String)
         If cdYes Then why = "off, --no-telem wins over --telem" Else why = "off, --no-telem"
         Exit Function
     End If
-    If CLI_ImpliesNoTelem%(cliLine, cdFlag) = 0 Then
-        CLI_TelemDecision% = -1
-        If cdYes Then why = "on, --telem given, no dev flag to override"
+    CLI_TelemDecision% = -1
+    If CLI_DevFlag%(cliLine, cdFlag) Then
+        why = "on, with dev flag " + cdFlag + " (named in flags=)"
     ElseIf cdYes Then
-        CLI_TelemDecision% = -1
-        why = "on, --telem overrides " + cdFlag
-    Else
-        CLI_TelemDecision% = 0
-        why = "off, " + cdFlag + " implies --no-telem"
+        why = "on, --telem (the default)"
     End If
+End Function
+
+' session_start's flags=: cfjBase$ (CLI_FlagList$, the flags that changed the run) plus every
+' other dev flag in cfjDev$ (CLI_DevFlags$), so a --bench or --frames session is named
+' too. The flags the base already names under its own word are not repeated.
+Function CLI_FlagJoin$ (cfjBase As String, cfjDev As String)
+    Dim cfjOut As String, cfjRest As String, cfjTok As String, cfjPos As Integer
+    cfjOut = cfjBase
+    cfjRest = cfjDev
+    Do While cfjRest <> ""
+        cfjPos = InStr(cfjRest, ",")
+        If cfjPos = 0 Then cfjPos = Len(cfjRest) + 1
+        cfjTok = Left$(cfjRest, cfjPos - 1)
+        cfjRest = Mid$(cfjRest, cfjPos + 1)
+        Select Case cfjTok
+            Case "god", "nerf", "scene", "credits", "ships", "shields", "fuel", "pup", "pilot-dev", "boss-dev", "seed", "input-script"
+            Case Else
+                If InStr("," + cfjOut + ",", "," + cfjTok + ",") = 0 Then
+                    If cfjOut = "" Then cfjOut = cfjTok Else cfjOut = cfjOut + "," + cfjTok
+                End If
+        End Select
+    Loop
+    CLI_FlagJoin$ = cfjOut
 End Function

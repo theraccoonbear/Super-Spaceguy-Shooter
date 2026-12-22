@@ -49,6 +49,11 @@ done
 REPO="$(pwd)"
 BIN="$REPO/builds/sss"
 [ -x "$BIN" ] || { echo "Error: no $BIN (tools/dev build)" >&2; exit 1; }
+# The runs keep telemetry on for the CSV, so refuse a binary that could send it (as the playthrough does).
+if [ -f "$REPO/assets/.env" ] && grep -Eq '^DB_URL=.+' "$REPO/assets/.env"; then
+    echo "Error: assets/.env sets DB_URL, so $BIN may send telemetry; rebuild with an empty assets/.env" >&2
+    exit 1
+fi
 IFS=, read -r -a bosses <<< "$BOSSES"
 IFS=, read -r -a profs <<< "$PROFILES"
 IFS=, read -r -a ais <<< "$AIS"

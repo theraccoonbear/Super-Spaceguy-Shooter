@@ -1,8 +1,8 @@
-' cli_telem_test.bas -- which launch flags imply --no-telem (src/sys/cliflags.bas, #418)
+' cli_telem_test.bas -- the dev-flag list and the telemetry decision (src/sys/cliflags.bas, #418, #550)
 '
-' Any --...-dev flag and the cheat/test flags switch telemetry off; a plain run, or one with
-' only flags that don't change the session, leaves it on; a flag's value never counts.
-' --telem cancels an implied off, --no-telem beats everything, and tokens match whole.
+' Any --...-dev flag and the cheat/test flags count as dev flags (CLI_DevFlag%, CLI_DevFlags$); a flag's
+' value never counts. Telemetry is on unless --no-telem is given; a dev flag only names the session
+' in flags= (CLI_FlagJoin$). --telem is accepted and changes nothing; tokens match whole.
 '
 ' Build: ./tools/buildqb tests/cli_telem_test.bas
 ' Run:   builds/cli_telem_test    (exit 0 = pass, exit 1 = any failure)
@@ -28,11 +28,11 @@ End Sub
 ' line$ must be implied (want$ the flag named) or not (want$ = "")
 Sub CT_Check(ctLine As String, ctWant As String)
     Dim ctReason As String, ctHit As Integer
-    ctHit = CLI_ImpliesNoTelem%(ctLine, ctReason)
+    ctHit = CLI_DevFlag%(ctLine, ctReason)
     If ctWant = "" Then
-        CT_Assert ctHit = 0 And ctReason = "", "stays on: '" + ctLine + "'"
+        CT_Assert ctHit = 0 And ctReason = "", "plain run: '" + ctLine + "'"
     Else
-        CT_Assert ctHit <> 0 And ctReason = ctWant, "off by " + ctWant + ": '" + ctLine + "'"
+        CT_Assert ctHit <> 0 And ctReason = ctWant, "dev flag " + ctWant + ": '" + ctLine + "'"
     End If
 End Sub
 
@@ -91,25 +91,36 @@ CT_Check "--settings-dir tests/foo-dev.txt --debug", ""
 CT_Check "--input-script tests/foo-dev.txt", "--input-script"
 CT_Check "--scene my-dev", "--scene"
 
-Print "--- --telem and --no-telem precedence ---"
+Print "--- the telemetry decision ---"
+' #550: telemetry is on unless --no-telem; a dev flag only names the session in flags=
 CT_Decide "", -1, ""
-CT_Decide "--god", 0, "off, --god implies --no-telem"
-CT_Decide "--god --telem", -1, "on, --telem overrides --god"
-CT_Decide "--telem --god", -1, "on, --telem overrides --god"
-CT_Decide "--backdrop-dev --telem --debug", -1, "on, --telem overrides --backdrop-dev"
+CT_Decide "--god", -1, "on, with dev flag --god (named in flags=)"
+CT_Decide "--scene boss3 --frames 600", -1, "on, with dev flag --scene (named in flags=)"
+CT_Decide "--boss-dev --nerf", -1, "on, with dev flag --boss-dev (named in flags=)"
+CT_Decide "--god --telem", -1, "on, with dev flag --god (named in flags=)"
+CT_Decide "--telem", -1, "on, --telem (the default)"
+CT_Decide "--debug --difficulty hard", -1, ""
 CT_Decide "--god --no-telem", 0, "off, --no-telem"
 CT_Decide "--no-telem", 0, "off, --no-telem"
+CT_Decide "--scene boss3 --no-telem --input-script x.txt", 0, "off, --no-telem"
 CT_Decide "--god --telem --no-telem", 0, "off, --no-telem wins over --telem"
 CT_Decide "--no-telem --telem --god", 0, "off, --no-telem wins over --telem"
-CT_Decide "--telem", -1, "on, --telem given, no dev flag to override"
-CT_Decide "--debug --difficulty hard", -1, ""
-Print "--- the substring trap: --telem is not found in --no-telem ---"
-CT_Decide "--no-telem --god", 0, "off, --no-telem"
-CT_Decide "--no-telem-x --god", 0, "off, --god implies --no-telem"
-CT_Decide "--telemetry --god", 0, "off, --god implies --no-telem"
+' tokens match whole
+CT_Decide "--no-telem-x --god", -1, "on, with dev flag --god (named in flags=)"
+CT_Decide "--telemetry", -1, ""
 CT_Decide "--settings-dir x--no-telem", -1, ""
-CT_Decide "--settings-dir x--telem --god", 0, "off, --god implies --no-telem"
-CT_Decide "--input-script tests/--telem.txt", 0, "off, --input-script implies --no-telem"
+CT_Decide "--input-script tests/--no-telem.txt", -1, "on, with dev flag --input-script (named in flags=)"
+
+' every dev flag, in order and once each, and session_start's flags= built from them
+CT_Assert CLI_DevFlags$("") = "", "no dev flags in an empty line"
+CT_Assert CLI_DevFlags$("--debug --difficulty hard --settings-dir a-dev") = "", "no dev flags in a plain run"
+CT_Assert CLI_DevFlags$("--god --boss-dev --frames 60 --god --seed 1") = "god,boss-dev,frames,seed", "all of them, once each (" + CLI_DevFlags$("--god --boss-dev --frames 60 --god --seed 1") + ")"
+CT_Assert CLI_FlagJoin$("god,scene,script", "god,scene,input-script,bench,frames") = "god,scene,script,bench,frames", "flags= adds the dev flags the base does not name"
+CT_Assert CLI_FlagJoin$("pilot", "pilot-dev,bench") = "pilot,bench", "--pilot-dev is already pilot"
+CT_Assert CLI_FlagJoin$("boss", "boss-dev,frames") = "boss,frames", "--boss-dev is already boss"
+CT_Assert CLI_FlagJoin$("", "frames") = "frames", "an empty base"
+CT_Assert CLI_FlagJoin$("", "") = "", "a plain run: empty flags="
+CT_Assert CLI_FlagJoin$("god", "explode,screenshot-at,leaderboard-file,bench,frames") = "god,explode,screenshot-at,leaderboard-file,bench,frames", "the test and capture flags are named"
 
 Print ""
 Print "=== " + LTrim$(Str$(ctPassed + ctFailed)) + " tests: " + LTrim$(Str$(ctPassed)) + " passed, " + LTrim$(Str$(ctFailed)) + " failed ==="

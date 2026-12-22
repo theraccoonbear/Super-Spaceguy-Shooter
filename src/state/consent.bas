@@ -9,7 +9,7 @@
 Sub GS_CONSENT_Update()
     Dim cnPX1 As Integer : cnPX1 = scrW \ 2 - 132
     Dim cnPX2 As Integer : cnPX2 = scrW \ 2 + 132
-    Dim cnPY1 As Integer : cnPY1 = scrH \ 2 - 76
+    Dim cnPY1 As Integer : cnPY1 = scrH \ 2 - 100
     Dim cnPY2 As Integer : cnPY2 = scrH \ 2 + 76
     Dim cnPick As Integer : cnPick = CONSENT_Input%
 
@@ -20,11 +20,13 @@ Sub GS_CONSENT_Update()
     UI_DrawPanel cnPX1, cnPY1, cnPX2, cnPY2, "DATA NOTICE"
 
     ' body text (centered)
-    Dim cnBY As Integer : cnBY = scrH \ 2 - 52
-    FONT_PrintCenteredAlpha fontPalette(9), backBuffer, "THIS GAME SENDS ANONYMOUS",  cnBY,      scrW, 255
-    FONT_PrintCenteredAlpha fontPalette(9), backBuffer, "GAMEPLAY DATA TO THE DEV.",  cnBY + 16, scrW, 255
-    FONT_PrintCenteredAlpha fontPalette(8), backBuffer, "NO PERSONAL INFO COLLECTED.", cnBY + 32, scrW, 255
-    FONT_PrintCenteredAlpha fontPalette(8), backBuffer, "A RANDOM ID LINKS SESSIONS.", cnBY + 48, scrW, 255
+    Dim cnBY As Integer : cnBY = scrH \ 2 - 76
+    FONT_PrintCenteredAlpha fontPalette(9), backBuffer, "THIS GAME SENDS ANONYMOUS",      cnBY,      scrW, 255
+    FONT_PrintCenteredAlpha fontPalette(9), backBuffer, "GAMEPLAY AND SYSTEM DATA",      cnBY + 16, scrW, 255
+    FONT_PrintCenteredAlpha fontPalette(9), backBuffer, "(OS, SCREEN, FPS) TO THE DEV.", cnBY + 32, scrW, 255
+    FONT_PrintCenteredAlpha fontPalette(8), backBuffer, "NO PERSONAL INFO COLLECTED.",    cnBY + 48, scrW, 255
+    FONT_PrintCenteredAlpha fontPalette(8), backBuffer, "NO FILES OR IP ADDRESSES.",      cnBY + 64, scrW, 255
+    FONT_PrintCenteredAlpha fontPalette(8), backBuffer, "A RANDOM ID LINKS SESSIONS.",    cnBY + 80, scrW, 255
 
     LINE (cnPX1 + 8, scrH \ 2 + 16)-(cnPX2 - 8, scrH \ 2 + 16), _RGB(0, 55, 110)
 
