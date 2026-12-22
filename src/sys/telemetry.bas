@@ -41,6 +41,9 @@ Dim Shared telemLegQuote As Single
 ' System info (#550): SYS_Info$ (sysinfo.bas) at startup, logged as system_info after every
 ' session_start with the settings of the moment. Empty (a test that never sets it): no row.
 Dim Shared telemSysInfo As String
+' Build facts from the embedded .env (#555), set by TELEM_LoadCredentials: QBooster builds write
+' BUILD_OS, BUILD_ARCH, BUILD_TARGET and BUILD_CC there; empty in a qb64pe build. SYS_Info$ reads them.
+Dim Shared envBuildOs As String, envBuildArch As String, envBuildTarget As String, envBuildCc As String
 
 ' Frame time (#550), for tuning on slow machines: per frame the busy time (loop top to the frame
 ' limiter) and the gap between frame starts, in ms, aggregated over the session and logged as the
@@ -88,6 +91,10 @@ Sub TELEM_LoadCredentials (tlcContent As String)
                 Select Case Left$(tlcLine, tlcEq - 1)
                     Case "DB_URL" : DB_URL = Mid$(tlcLine, tlcEq + 1)
                     Case "DB_KEY" : DB_KEY = Mid$(tlcLine, tlcEq + 1)
+                    Case "BUILD_OS" : envBuildOs = Mid$(tlcLine, tlcEq + 1)
+                    Case "BUILD_ARCH" : envBuildArch = Mid$(tlcLine, tlcEq + 1)
+                    Case "BUILD_TARGET" : envBuildTarget = Mid$(tlcLine, tlcEq + 1)
+                    Case "BUILD_CC" : envBuildCc = Mid$(tlcLine, tlcEq + 1)
                 End Select
             End If
         End If
@@ -275,7 +282,7 @@ Sub TELEM_SessionOpen (tlsoStart As String)
     telemStart = tlsoStart
     If tlsoStart = "lazy" Then telemT0 = gameFrame
     If tlsoStart <> "new" Then tlsoScene = cliScene
-    TELEM_Row "session_start", "player_id=" + telemPlayerID + "|version=" + VERSION$ + "|build=" + BUILD_KIND$ + "|nerf=" + LTrim$(Str$(settingNerf)) + "|difficulty=" + runDifficulty + "|flags=" + telemFlags + "|scene=" + tlsoScene + "|start=" + tlsoStart + "|tv=4"
+    TELEM_Row "session_start", "player_id=" + telemPlayerID + "|version=" + VERSION$ + "|build=" + BUILD_KIND$ + "|nerf=" + LTrim$(Str$(settingNerf)) + "|difficulty=" + runDifficulty + "|flags=" + telemFlags + "|scene=" + tlsoScene + "|start=" + tlsoStart + "|tv=5"
     TELEM_PerfReset
     If Len(telemSysInfo) > 0 Then TELEM_Row "system_info", telemSysInfo + "|" + TELEM_Settings$
 End Sub

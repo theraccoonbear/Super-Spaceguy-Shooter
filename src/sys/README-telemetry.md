@@ -6,7 +6,7 @@ The author wants aggregate, anonymous gameplay data (where do players die, how f
 
 ## Consent and configuration flow
 
-1. **Backend configuration** (developer-side, not player-side): `assets/.env` (gitignored, one `KEY=value` per line) provides `DB_URL` and `DB_KEY`, embedded into the binary at build time via `$EMBED:'assets/.env':'ENVCONFIG'` and loaded by `TELEM_LoadCredentials` at startup. Empty or absent `assets/.env` means `DB_URL`/`DB_KEY` stay empty strings and **all network telemetry is compiled-in but inert**: events still get written to the local CSV, nothing goes over the network. CI writes its own `assets/.env` from repository secrets at build time.
+1. **Backend configuration** (developer-side, not player-side): `assets/.env` (gitignored, one `KEY=value` per line) provides `DB_URL` and `DB_KEY`, embedded into the binary at build time via `$EMBED:'assets/.env':'ENVCONFIG'` and loaded by `TELEM_LoadCredentials` at startup. Empty or absent `assets/.env` means `DB_URL`/`DB_KEY` stay empty strings and **all network telemetry is compiled-in but inert**: events still get written to the local CSV, nothing goes over the network. CI writes its own `assets/.env` from repository secrets at build time. A QBooster build also writes the non-secret `BUILD_OS`, `BUILD_ARCH`, `BUILD_TARGET` and `BUILD_CC` lines there for `system_info` (see [System info](#system-info-and-frame-time-550)); unknown keys are ignored.
 2. **Player consent** (runtime, per-install): on first launch (if telemetry isn't disabled via `--no-telem`), `src/state/consent.bas` shows a one-screen disclosure (`GS_CONSENT`) saying the game sends anonymous gameplay and system data (OS, screen, FPS), with no personal info, files or IP addresses, before anything is sent. SPACE consents for this session only; `S` saves `telem_consent=1` to `sss_settings.ini` so it never asks again; ESC disables telemetry for the session (`telemOn = 0`).
 3. **Player identity**: a random UUID (`telemPlayerID`, `TELEM_NewUUID$` in `telemetry.bas`) is generated once and persisted in `sss_settings.ini`. This is the only per-player identifier, and it isn't tied to anything outside the local settings file. A player-chosen callsign (`telemPlayerName`, `src/state/username.bas`) is also collected, but only for on-screen leaderboard display, not as an analytics ID.
 4. **CLI override**: `--no-telem` disables telemetry (and skips the consent prompt) for a single session regardless of saved consent. Nothing else turns it off (#550): dev, cheat and test flags (every `--...-dev` flag, `--god`, `--nerf`, `--scene`, `--bench`, `--input-script`, `--explode`, `--seed`, `--frames`, `--credits`, `--ships`, `--shields`, `--fuel`, `--pup`, `--screenshot-at`, `--leaderboard-file`; `CLI_DevFlags$` in `src/sys/cliflags.bas`, listed in [docs/cli.md](../../docs/cli.md)) leave it on and are named in `session_start`'s `flags=`, so those sessions can be left out of an analysis. Their rows are sent like any other's, but only with consent: `TELEM_Row` adds a row to the network batch only when `telemConsent` is set (the data notice OKed this launch, or saved), so a `--scene` run, which skips the notice, on an install that never OKed it keeps its rows in the local CSV. `--telem` is accepted and changes nothing; `--no-telem` wins over it. With `--debug` a line says which rule decided. Automated runs pass `--no-telem` (render tests, `tools/dev bench`, `record`, `headless` without `--telem`) or refuse a binary built with `DB_URL` (playthrough, tutorial runs, `tests/telem_csv`).
@@ -36,7 +36,7 @@ Before #548 the `--scene` starts logged their rows with an empty session column 
 
 ### Per-leg counters and schema version (#387)
 
-`session_start` ends with `tv=4` (the telemetry schema version; 3 added `scene` and `start`, #548; 4 added the `system_info` and `perf` rows, #550). A leg runs from the run start or a dock to the next planet arrival; its counters are appended to `stage_clear` and, for the unfinished last leg, to `session_end`, then reset. Everything is counted in frames and events, never wall time, so the determinism check can diff the CSV. The counters live in `telemetry.bas` and the game reaches them through `TELEM_NoteFire`, `TELEM_NoteRoll`, `TELEM_NoteNova`, `TELEM_NoteDodge`, `TELEM_NoteRegen`, `TELEM_NoteArmour` and `TELEM_NovaKill`.
+`session_start` ends with `tv=5` (the telemetry schema version; 3 added `scene` and `start`, #548; 4 added the `system_info` and `perf` rows, #550; 5 added `system_info`'s `arch` and `target` and its build-time `.env` overrides, #555). A leg runs from the run start or a dock to the next planet arrival; its counters are appended to `stage_clear` and, for the unfinished last leg, to `session_end`, then reset. Everything is counted in frames and events, never wall time, so the determinism check can diff the CSV. The counters live in `telemetry.bas` and the game reaches them through `TELEM_NoteFire`, `TELEM_NoteRoll`, `TELEM_NoteNova`, `TELEM_NoteDodge`, `TELEM_NoteRegen`, `TELEM_NoteArmour` and `TELEM_NovaKill`.
 
 | Field | Meaning |
 |---|---|
@@ -101,19 +101,23 @@ A leg's fuel is split by phase, so the fuel economy (the dock's quote, `fuel_mar
 
 ### System info and frame time (#550)
 
-Two rows describe the machine, so a report of slow play or a crash can be tied to a platform, and frame time can be tuned on slow machines. Neither carries a hostname, user name, path, IP or MAC address, serial number, locale, or device name: every value is a number or a word from the fixed lists below, and `SYS_Clean$` (`src/sys/sysinfo.bas`) keeps only letters, digits and `. _ -` in the free-form ones (`container`, `commit`, `cc`), at most 32 characters.
+Two rows describe the machine, so a report of slow play or a crash can be tied to a platform, and frame time can be tuned on slow machines. Neither carries a hostname, user name, path, IP or MAC address, serial number, locale, or device name: every value is a number or a word from the fixed lists below, and `SYS_Clean$` (`src/sys/sysinfo.bas`) keeps only letters, digits and `. _ -` in the free-form ones (`container`, `commit`, `cc`, and `os`, `arch` and `target` when they come from the `.env`), at most 32 characters.
 
 `system_info` follows every `session_start`. Its first part is built once at startup by `SYS_Info$` (`src/sys/sysinfo.bas`, after the screen, audio and controllers are up) and handed to `TELEM_SetSystem`; the settings part is read when the session opens.
 
+Build keys (#555): QBooster's `_OS$` says `[LINUX][64BIT]` on every non-Windows target, so a QBooster build also writes four non-secret lines into the embedded `.env`: `BUILD_OS`, `BUILD_ARCH`, `BUILD_TARGET` and `BUILD_CC`. `TELEM_LoadCredentials` reads them into `envBuildOs`, `envBuildArch`, `envBuildTarget` and `envBuildCc`, and each one that is set replaces the field below it would otherwise come from. A build without them (any qb64pe build) logs exactly the fields it did before: `arch` and `target` are left out rather than logged empty, because every other value in the row is non-empty and an absent key already says "not set".
+
 | Field | Meaning |
 |---|---|
-| `os` | `windows`, `linux`, `macos` or `other`, from `_OS$` |
-| `bits` | `32` or `64`, from `_OS$` |
-| `arm` | 1 on an ARM build |
+| `os` | `windows`, `linux`, `macos` or `other`, from `_OS$`; in a build whose `.env` sets `BUILD_OS`, that value (QBooster: `windows`, `linux`, `macos`, `ios`, `android`, `web`, `switch`, `vita`, `wiiu`, `steamdeck`) |
+| `bits` | `32` or `64`, from `_OS$`; with `BUILD_ARCH` set, 32 for `x86`, `armv7`, `wasm32` and `ppc` (the Wii U's 32-bit PowerPC) and 64 for anything else (`x86_64`, `arm64`, an unlisted name) |
+| `arm` | 1 on an ARM build (`_OS$` says ARM; with `BUILD_ARCH` set, a name starting `arm` or `aarch`) |
+| `arch` | `BUILD_ARCH` (`x86_64`, `arm64`, `x86`, `armv7`, `ppc`, `wasm32`); left out when the key is absent |
 | `container` | `dev` in the `tools/dev` container (it sets `SSS_DEV_CONTAINER=1`), `other` in another Podman or Docker container (`/run/.containerenv`, `/.dockerenv`), else `none` |
 | `ci` | 1 when the `CI` environment variable is set (and not `false` or `0`) |
 | `commit` | `BUILD_COMMIT$`, the short commit the binary was built from |
-| `cc` | `BUILD_CC$`, the toolchain: `qb64pe-<version>` (from the QB64-PE install, `unknown` when it can't be read), or whatever `SSS_TOOLCHAIN` names at build time (QBooster, #531, should set it); `tools/make-version.sh` writes it |
+| `cc` | the toolchain: `BUILD_CC` from the `.env` when set (QBooster writes `qbooster-<12-char commit>`, optionally `-dirty`), else `BUILD_CC$`: `qb64pe-<version>` (from the QB64-PE install, `unknown` when it can't be read), or whatever `SSS_TOOLCHAIN` names at build time; `tools/make-version.sh` writes it |
+| `target` | `BUILD_TARGET`, the artifact flavour (`sss-macos`, `sss-linux-x86_64`, `sss-apk`, `web-jspi`, `libretro`, `host`, ...); left out when the key is absent |
 | `net` | 1 when the build has telemetry credentials (`DB_URL`), 0 for a no-credentials build (local, CI) |
 | `desk` | the desktop resolution, `WxH` (`_DESKTOPWIDTH`, `_DESKTOPHEIGHT`) |
 | `scr` | the game's screen, `WxH` (320x240; the window or fullscreen scales it) |
@@ -178,7 +182,7 @@ Without a configured backend, `sss_telemetry.csv` in the launch folder is the on
 
 ## Testing in isolation
 
-`tests/telem_creds_test.bas` covers `.env` parsing (`TELEM_LoadCredentials`): normal values, comments/blank lines, rejecting stale key names, missing keys, empty content, and values containing `=`. It doesn't exercise the network path; that's covered indirectly by [`http_queue_test`](README-http.md#testing-in-isolation), which tests the underlying HTTP layer telemetry POSTs through.
+`tests/telem_creds_test.bas` covers `.env` parsing (`TELEM_LoadCredentials`): normal values, comments/blank lines, rejecting stale key names, missing keys, empty content, and values containing `=`. It also covers the `BUILD_*` keys, and `tests/sysinfo_test.bas` how `system_info` uses them. It doesn't exercise the network path; that's covered indirectly by [`http_queue_test`](README-http.md#testing-in-isolation), which tests the underlying HTTP layer telemetry POSTs through.
 
 ```bash
 tools/buildqb tests/telem_creds_test.bas && builds/telem_creds_test

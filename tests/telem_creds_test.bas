@@ -54,6 +54,7 @@ End Sub
 ' --- helpers ---
 Sub TC_Reset ()
     DB_URL = "" : DB_KEY = ""
+    envBuildOs = "" : envBuildArch = "" : envBuildTarget = "" : envBuildCc = ""
 End Sub
 
 Print "=== telem_creds_test ==="
@@ -130,6 +131,34 @@ Print "--- 6. value with embedded '=' ---"
 TC_Reset
 TELEM_LoadCredentials "DB_KEY=abc=def=ghi" + Chr$(10)
 TC_Assert DB_KEY = "abc=def=ghi", "6.01  embedded '=' in value preserved"
+Print ""
+
+' ────────────────────────────────────────────────────────────────────────────
+' 7. Build keys (QBooster, #555): read beside the credentials, never into them
+' ────────────────────────────────────────────────────────────────────────────
+Print "--- 7. BUILD_* keys ---"
+TC_Reset
+Dim tc7 As String
+tc7 = "DB_URL=https://a.b/v1" + Chr$(13) + Chr$(10) _
+    + "BUILD_OS=web" + Chr$(13) + Chr$(10) _
+    + "BUILD_ARCH=wasm32" + Chr$(10) _
+    + "# BUILD_TARGET=commented-out" + Chr$(10) _
+    + "BUILD_TARGET=web-jspi" + Chr$(10) _
+    + "BUILD_CC=qbooster-0123456789ab-dirty" + Chr$(10) _
+    + "BUILD_OTHER=ignored" + Chr$(10) _
+    + "build_os=lowercase-key-ignored" + Chr$(10) _
+    + "DB_KEY=k"
+TELEM_LoadCredentials tc7
+TC_Assert envBuildOs = "web" And envBuildArch = "wasm32", "7.01  BUILD_OS and BUILD_ARCH parsed (CRLF stripped)"
+TC_Assert envBuildTarget = "web-jspi", "7.02  BUILD_TARGET parsed, the commented line skipped"
+TC_Assert envBuildCc = "qbooster-0123456789ab-dirty", "7.03  BUILD_CC parsed"
+TC_Assert DB_URL = "https://a.b/v1" And DB_KEY = "k", "7.04  credentials unaffected by the build keys"
+TC_Reset
+TELEM_LoadCredentials "DB_URL=https://only.url/v1" + Chr$(10) + "DB_KEY=k" + Chr$(10)
+TC_Assert envBuildOs = "" And envBuildArch = "" And envBuildTarget = "" And envBuildCc = "", "7.05  no build keys: all four empty"
+TC_Reset
+TELEM_LoadCredentials "BUILD_OS=macos" + Chr$(10)
+TC_Assert envBuildOs = "macos" And DB_URL = "" And DB_KEY = "", "7.06  a .env with only build keys leaves the credentials empty"
 Print ""
 
 ' ────────────────────────────────────────────────────────────────────────────
