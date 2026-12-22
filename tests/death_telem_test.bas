@@ -237,7 +237,7 @@ DT_Telem
 TC_Assert InStr(telemBatch, "|flags=god,fuel,script") > 0, "9.01  flags= carries the list"
 telemFlags = ""
 DT_Telem
-TC_Assert InStr(telemBatch, "|flags=|scene=|start=new|tv=4") > 0, "9.02  no flags: the field is empty"
+TC_Assert InStr(telemBatch, "|flags=|scene=|start=new|tv=5") > 0, "9.02  no flags: the field is empty"
 TELEM_SessionEnd
 Print ""
 
@@ -417,7 +417,7 @@ TELEM_SessionEnd
 DT_Shape "session_end/quit", "session_end"
 TC_Assert Right$(DT_Data$("session_end"), 6) = "|egg=1", "14.12  session_end of an easter-egg run ends egg=1 (#378)"
 runEgg = 0
-TC_Assert InStr(DT_AllRows$, "|start=new|tv=4") > 0, "14.08  session_start carries the schema version tv=4"
+TC_Assert InStr(DT_AllRows$, "|start=new|tv=5") > 0, "14.08  session_start carries the schema version tv=5"
 Print ""
 
 Print "--- 15. starved frames and episodes come from PLAYER_Fire (#387) ---"
@@ -635,7 +635,7 @@ TELEM_EnemyKilled
 TELEM_BossReached
 TC_Assert Len(telemSession) = 14, "22.01  a --scene start has a real id (" + telemSession + ")"
 TC_Assert InStr(telemBatch, "event:session_start,") > 0 And InStr(telemBatch, "event:session_start,") < InStr(telemBatch, "event:enemy_killed,"), "22.02  session_start comes before the scene's first row"
-TC_Assert InStr(DT_Data$("session_start"), "|flags=scene,boss|scene=boss6|start=scene|tv=4") > 0, "22.03  session_start names the scene and how it began (" + DT_Data$("session_start") + ")"
+TC_Assert InStr(DT_Data$("session_start"), "|flags=scene,boss|scene=boss6|start=scene|tv=5") > 0, "22.03  session_start names the scene and how it began (" + DT_Data$("session_start") + ")"
 TC_Assert DT_Count&(telemBatch, "session:,") = 0, "22.04  no row in the batch has an empty session"
 TC_Assert DT_CsvFirst$(telemCsvBuf) = "session_start" And DT_CsvBlank&(telemCsvBuf) = 0, "22.05  the CSV starts with session_start and no line has an empty session"
 telemCsvBuf = "" : telemCsvDir = ""
@@ -650,14 +650,14 @@ dtBatchN = 0 : dtEnds = 0 : telemCsvDir = "unused" : telemCsvBuf = "" : gameFram
 TELEM_EnemyKilled
 TC_Assert Len(telemSession) = 14 And telemStart = "lazy", "22.09  a row with no session opens one (lazy)"
 TC_Assert InStr(telemBatch, "event:session_start,") > 0 And InStr(telemBatch, "event:session_start,") < InStr(telemBatch, "event:enemy_killed,"), "22.10  the lazy session_start comes before the row that opened it"
-TC_Assert InStr(DT_Data$("session_start"), "|scene=|start=lazy|tv=4") > 0, "22.11  and says it began lazily (" + DT_Data$("session_start") + ")"
+TC_Assert InStr(DT_Data$("session_start"), "|scene=|start=lazy|tv=5") > 0, "22.11  and says it began lazily (" + DT_Data$("session_start") + ")"
 TC_Assert DT_Count&(telemBatch, "session:,") = 0 And DT_CsvBlank&(telemCsvBuf) = 0 And DT_CsvFirst$(telemCsvBuf) = "session_start", "22.12  no empty session in the batch or the CSV"
 TC_Assert telemT0 = 5000, "22.13  its elapsed time counts from the row that opened it"
 telemCsvBuf = "" : telemCsvDir = ""
 TELEM_EndOpen "restart"   ' what GAME_NewGame does first
 TC_Assert dtEnds = 1 And dtScorePosts = 0 And InStr(DT_Data$("session_end"), "exit=restart|") = 1, "22.14  the next New Game ends it as exit=restart, with no score post"
 TELEM_SessionStart
-TC_Assert telemStart = "new" And InStr(DT_Data$("session_start"), "|scene=|start=new|tv=4") > 0, "22.15  a New Game session says start=new and no scene"
+TC_Assert telemStart = "new" And InStr(DT_Data$("session_start"), "|scene=|start=new|tv=5") > 0, "22.15  a New Game session says start=new and no scene"
 telemExitReason = "quit" : TELEM_SessionEnd
 telemOn = 0 : ioReadOnly = 0
 Print ""
@@ -679,6 +679,12 @@ DT_Shape "system_info", "system_info"
 TC_Assert InStr(DT_AllRows$, "event:perf,") = 0, "23.04  no frames measured: no perf row yet"
 telemExitReason = "quit" : TELEM_SessionEnd
 TC_Assert InStr(DT_AllRows$, "event:perf,") = 0, "23.05  a session with no frames measured logs no perf row"
+' a build whose .env carries the BUILD_* keys (#555): arch and target join the row
+TELEM_SetSystem "os=web|bits=32|arm=0|arch=wasm32|container=none|ci=0|commit=abc1234|cc=qbooster-0123456789ab|target=web-jspi|net=0|desk=1920x1080|scr=320x240|snd_rate=48000|devices=3|pad=0|pad_layout=none"
+DT_Telem
+DT_Shape "system_info/build", "system_info"
+telemExitReason = "quit" : TELEM_SessionEnd
+TELEM_SetSystem dtSys
 
 ' synthetic frames: 100 frames, busy 0.5..99.5 ms (one in each 1 ms bucket), gap 20 ms except
 ' three of 50 ms (2090 ms in all: 47.8 fps)

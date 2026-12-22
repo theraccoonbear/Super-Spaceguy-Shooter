@@ -3,6 +3,7 @@
 # Read by tests/death_telem_test.bas; the Worker stores data as free-form key=value text.
 session_start player_id version build nerf difficulty flags scene start tv
 system_info os bits arm container ci commit cc net desk scr snd_rate devices pad pad_layout fs vol_music vol_sfx vol_speech narr narr_speed
+system_info/build os bits arm arch container ci commit cc target net desk scr snd_rate devices pad pad_layout fs vol_music vol_sfx vol_speech narr narr_speed
 perf frames fps busy_avg busy_p95 busy_max over gap_max late paced
 enemy_killed score kills wave chapter stage_kills stage_target
 enemy_killed/nova score kills wave chapter stage_kills stage_target src

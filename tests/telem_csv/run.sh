@@ -72,7 +72,8 @@ for scene in "${SCENES[@]}"; do
     for key in os bits container commit cc desk scr snd_rate pad fs; do
         [[ "|$(cut -d, -f4- <<< "$second")|" =~ \|$key=[A-Za-z0-9._-]+\| ]] || fail "$scene: system_info has no $key=<value>: ${second:0:300}"
     done
-    [[ "$second" =~ ,system_info,os=(windows|linux|macos|other)\| ]] || fail "$scene: system_info os= is not a known name: ${second:0:120}"
+    # os= mirrors SYS_Clean$: letters, digits and . _ - only, 1 to 32 characters (BUILD_OS can name any target)
+    [[ "$second" =~ ,system_info,os=[A-Za-z0-9._-]{1,32}\| ]] || fail "$scene: system_info os= is empty or not a cleaned name: ${second:0:120}"
     perf="${rows[-2]}"
     [[ "$perf" == *",perf,frames="* ]] || fail "$scene: the row before session_end is not perf: ${perf:0:120}"
     [ "$(cut -d, -f3 <<< "$first")" = session_start ] || fail "$scene: the first row is not session_start: ${first:0:120}"
