@@ -23,7 +23,7 @@ It runs natively on Linux, macOS, and Windows as a single compiled binary with n
 - Parallax starfield backdrop, with true 3D-modeled ships, asteroids, and pickups (planets are 2D sprites)
 - Fully procedural audio: music, sound effects, and synthesized speech, with no audio files
 - Persistent settings (music/SFX/speech/narration volumes, fullscreen, telemetry consent, player callsign, key and gamepad bindings)
-- Optional anonymous gameplay telemetry and an online leaderboard (opt-in, disabled unless a backend is configured)
+- Optional anonymous gameplay and system telemetry (OS, screen, frame rate; no personal info) and an online leaderboard (opt-in, disabled unless a backend is configured)
 - Cross-platform CI/CD building, testing, and releasing on all three platforms
 
 ## Download and run

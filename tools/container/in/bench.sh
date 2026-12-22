@@ -21,7 +21,7 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
 for i in $(seq 1 "$REPEAT"); do
-    xvfb-run -a -s "-screen 0 1280x720x24" builds/sss --input-script "$SCRIPT" --settings-dir "$tmp" --bench "$tmp/run$i.txt" "$@" > "$tmp/out$i.txt" 2>&1 || {
+    xvfb-run -a -s "-screen 0 1280x720x24" builds/sss --no-telem --input-script "$SCRIPT" --settings-dir "$tmp" --bench "$tmp/run$i.txt" "$@" > "$tmp/out$i.txt" 2>&1 || {
         grep -v "^ALSA lib" "$tmp/out$i.txt" >&2 || true
         echo "Error: bench run $i failed" >&2
         exit 1

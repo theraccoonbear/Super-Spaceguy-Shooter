@@ -87,7 +87,7 @@ Print ""
 
 Print "--- 2. telemetry ---"
 telemOn = -1
-DB_URL = "https://example.invalid/rest/v1"
+DB_URL = "https://example.invalid/rest/v1" : telemConsent = -1  ' rows reach the batch only with consent (#550)
 telemSession = "20260101000000"
 TELEM_Init
 TELEM_Row "enemy_killed", "score=100"

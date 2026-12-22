@@ -179,7 +179,7 @@ Sub CLI_Parse()
 
     ' seed every random stream before anything draws (sound tables, the player id)
     If cliSeedSet Then RNG_Seed cliSeed Else RNG_Seed RNG_ClockSeed~&
-    telemFlags = CLI_FlagList$
+    telemFlags = CLI_FlagJoin$(CLI_FlagList$, CLI_DevFlags$(cliLine))
 End Sub
 
 ' The word after cvFlag$ (which includes its trailing space) in cvLine$, or "".
