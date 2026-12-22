@@ -8,7 +8,9 @@
 ' Pad (last device used): an arcade letter spinner over the same string -- the character
 ' under the cursor is highlighted with arrows above and below it.
 '
-' On confirm (ENTER / pad Start, >= 3 chars), writes telemPlayerName + calls SETTINGS_Save.
+' On done (ENTER / pad Start, >= 3 chars) or skip: from Settings, saves (or restores) and goes
+' back; on the first run, a confirm step shows the name with OK / EDIT first (UN_ConfDraw,
+' UN_ConfUpdate), since the first-run prompt is not shown again. OK calls SETTINGS_Save.
 
 Const UN_BOX_VIS = 18  ' visible columns in the input box (one slot reserved for cursor)
 
@@ -16,13 +18,53 @@ Sub GS_USERNAME_Init ()
     unCursorPos = Len(telemPlayerName)
     unScrollOff = 0
     unBlinkN = 0
-    unRepDir = 0
+    UN_RepReset held(E3D_KEY_UP), held(E3D_KEY_DOWN)
+    unConfirm = 0
 End Sub
 
 ' One prompt (key name or pad badge) and what it does, side by side.
 Sub UN_Hint (uhTok As String, uhDesc As String, uhX As Integer, uhY As Integer, uhPal As Integer, uhA As Integer)
     UI_PromptsAt uhTok, INP_LastDevice%, uhX, uhY, 15, uhA, 0
     FONT_PrintAlpha fontPalette(uhPal), backBuffer, uhDesc, uhX + UI_PromptsW%(uhTok, INP_LastDevice%) + FONT_CHAR_W, uhY, uhA
+End Sub
+
+' The first-run confirm step over the same panel: the name to be saved, OK / EDIT, and where to
+' change it later.
+Sub UN_ConfDraw (ucdPad As Integer)
+    Dim ucdY As Integer : ucdY = scrH \ 2 - 46
+    Dim ucdName As String, ucdW As Integer
+    FONT_PrintCenteredAlpha fontPalette(9), backBuffer, "YOUR CALLSIGN:", ucdY, scrW, 255
+    ucdName = FONT_RichTrunc$("~F" + telemPlayerName, 28)
+    ucdW = TXE_VisCol%(telemPlayerName, 0, Len(telemPlayerName))
+    If ucdW > 28 Then ucdW = 28
+    FONT_PrintRichAlpha fontPalette(), backBuffer, ucdName, scrW \ 2 - ucdW * FONT_CHAR_W \ 2, ucdY + 20, 255
+    Dim ucdOkPal As Integer, ucdEdPal As Integer, ucdOk As String, ucdEd As String
+    ucdOk = "  OK  " : ucdEd = "  EDIT  " : ucdOkPal = 8 : ucdEdPal = 8
+    If unConfSel = 0 Then ucdOk = "> OK <" : ucdOkPal = 15 Else ucdEd = "> EDIT <" : ucdEdPal = 15
+    FONT_PrintAlpha fontPalette(ucdOkPal), backBuffer, ucdOk, scrW \ 2 - 8 * FONT_CHAR_W, ucdY + 42, 255
+    FONT_PrintAlpha fontPalette(ucdEdPal), backBuffer, ucdEd, scrW \ 2 + 1 * FONT_CHAR_W, ucdY + 42, 255
+    FONT_PrintCenteredAlpha fontPalette(8), backBuffer, "CHANGE IT LATER IN SETTINGS.", ucdY + 62, scrW, 255
+    If ucdPad Then
+        UN_Hint UI_Tok$("", E3D_ACT_CONFIRM), "CHOOSE", scrW \ 2 - 112, ucdY + 82, 9, 255
+        UN_Hint UI_Tok$("", E3D_ACT_BACK), "EDIT", scrW \ 2 + 12, ucdY + 82, 8, 200
+    Else
+        UN_Hint UI_Tok$("ENTER", E3D_ACT_CONFIRM), "CHOOSE", scrW \ 2 - 112, ucdY + 82, 9, 255
+        UN_Hint UI_Tok$("ESC", E3D_ACT_BACK), "EDIT", scrW \ 2 + 12, ucdY + 82, 8, 200
+    End If
+End Sub
+
+' The confirm step's frame: OK saves and moves on, EDIT goes back to the entry with the name
+' as it was before done or skip.
+Sub UN_ConfUpdate
+    Select Case UN_ConfInput%
+        Case UN_DONE
+            SETTINGS_Save
+            LEADIN_Init : gameState = GS_LEADIN
+        Case UN_BACK
+            telemPlayerName = unConfPrev
+            unCursorPos = Len(telemPlayerName) : unScrollOff = 0 : unBlinkN = 0
+            UN_RepReset held(E3D_KEY_UP), held(E3D_KEY_DOWN)
+    End Select
 End Sub
 
 Sub GS_USERNAME_Update ()
@@ -37,6 +79,15 @@ Sub GS_USERNAME_Update ()
     E3D_StarfieldDraw vpMat, scrW, scrH
 
     UI_DrawPanel unPX1, unPY1, unPX2, unPY2, "PILOT CALLSIGN"
+
+    If unConfirm Then
+        UN_ConfDraw unPad
+        _DEST 0
+        _PUTIMAGE , backBuffer, 0
+        UN_ConfUpdate
+        MUS_Fill 0
+        Exit Sub
+    End If
 
     Dim unBY As Integer : unBY = scrH \ 2 - 46
     FONT_PrintCenteredAlpha fontPalette(9), backBuffer, "ENTER YOUR CALLSIGN.",           unBY,      scrW, 255
@@ -114,13 +165,14 @@ Sub GS_USERNAME_Update ()
 
     Select Case UN_Input%(telemPlayerName, unCursorPos, UN_MAX_LEN)
         Case UN_DONE  ' min 3 chars
+            unConfPrev = telemPlayerName
             If Len(telemPlayerName) = 0 Then telemPlayerName = UN_AutoName$
             If Len(telemPlayerName) >= UN_MIN_LEN Then
-                SETTINGS_Save
                 If unFromSettings Then
+                    SETTINGS_Save
                     unFromSettings = 0 : TITLE_ReturnTo GS_OPTIONS
                 Else
-                    LEADIN_Init : gameState = GS_LEADIN
+                    UN_ConfOpen
                 End If
             End If
 
@@ -129,9 +181,9 @@ Sub GS_USERNAME_Update ()
                 telemPlayerName = unSavedName
                 unFromSettings = 0 : TITLE_ReturnTo GS_OPTIONS
             Else
+                unConfPrev = telemPlayerName
                 telemPlayerName = UN_AutoName$
-                SETTINGS_Save
-                LEADIN_Init : gameState = GS_LEADIN
+                UN_ConfOpen
             End If
 
         Case UN_EDIT

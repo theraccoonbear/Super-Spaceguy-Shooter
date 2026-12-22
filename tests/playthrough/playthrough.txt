@@ -9,12 +9,14 @@
 #
 # Data notice: SPACE is OK.
 @GS_CONSENT +0 SPACE
-# Callsign "ace7", then ENTER (one typed key per frame).
+# Callsign "ace7", then ENTER (one typed key per frame), and ENTER again on the confirm step (OK).
+# It counts presses once ENTER from the entry is up, so frame +6, not +5.
 @GS_USERNAME +0 A
 @GS_USERNAME +1 C
 @GS_USERNAME +2 E
 @GS_USERNAME +3 1 7
 @GS_USERNAME +4 ENTER
+@GS_USERNAME +6 ENTER
 # Lead-in cards: any key press skips one.
 @GS_LEADIN +0 SPACE
 @GS_LEADIN +1 SPACE

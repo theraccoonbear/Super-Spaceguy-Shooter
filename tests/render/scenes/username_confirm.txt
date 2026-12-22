@@ -1,0 +1,11 @@
+# First-run callsign confirm step on the pad (#557): AAA spelled, Start opens the confirm with OK
+# selected and the line about Settings, then right selects EDIT.
+#! group: ui
+#! seed: 1
+#! args: --god --no-telem --scene username
+#! shots: 32,42
+10 10 PAD_DPAD_UP
+14 14 PAD_A
+18 18 PAD_A
+24 24 PAD_START
+36 36 PAD_DPAD_RIGHT
