@@ -39,6 +39,7 @@ remap_test
 menu_test
 pause_settings_test
 callsign_pad_test
+callsign_repeat_test
 powerup_test
 wave_timing_test
 boss_hp_test

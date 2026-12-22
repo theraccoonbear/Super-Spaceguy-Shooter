@@ -61,7 +61,7 @@ The tutorial leaves no record (no score, high score or telemetry) and cannot be 
 
 On the data notice, X is "don't ask again" (S on the keyboard).
 
-**Callsign entry.** On the keyboard, type the name, then ENTER (or SPACE) when done or ESC to skip. On a gamepad it's an arcade letter spinner: up / down spin the character under the cursor (A-Z, 0-9, space, `-`, `.`; hold to repeat), left / right move, A goes to the next character (adding one at the end), B deletes, Y cycles that character's colour, Start is done and Back skips. Both edit the same name, so you can switch device mid-entry.
+**Callsign entry.** On the keyboard, type the name, then ENTER (or SPACE) when done or ESC to skip. On a gamepad it's an arcade letter spinner: up / down spin the character under the cursor (A-Z, 0-9, space, `-`, `.`; hold to repeat, for up to 3 seconds before it needs a release), left / right move, A goes to the next character (adding one at the end), B deletes, Y cycles that character's colour, Start is done and Back skips. Both edit the same name, so you can switch device mid-entry. On the first run, done or skip shows the name to be saved with OK / EDIT before it is kept; it can be changed later under Settings > CALLSIGN.
 
 ## Upgrade dock
 
