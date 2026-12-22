@@ -20,3 +20,10 @@ simple = { limit = 10, period = 60 }
 name = "TELEMETRY_LIMITER"
 namespace_id = "28202"
 simple = { limit = 30, period = 60 }
+
+# Browser origins allowed to call the Worker cross-origin (#552), comma-separated, matched exactly.
+# An origin is scheme://host[:port] with no path, so the GitHub Pages entry also covers QBooster's
+# PR previews under /QBooster/pr-N/. Never add localhost here: for `wrangler dev`, set
+# CORS_ORIGINS in the gitignored .dev.vars instead (server/README.md).
+[vars]
+CORS_ORIGINS = "https://theraccoonbear.github.io"
