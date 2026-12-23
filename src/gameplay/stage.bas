@@ -31,8 +31,8 @@ Sub STAGE_Update
     End If
     If planetR < 70.0 Then planetR = planetR + (70.0 - planetR) * 0.006
 
-    ' planetary defenses: wipe remaining enemies at timer 30, no score
-    If planetTimer = 30 And planetDefDone = 0 Then
+    ' planetary defenses: wipe remaining enemies at timer STAGE_WIPE_AT, no score
+    If planetTimer = STAGE_WIPE_AT And planetDefDone = 0 Then
         planetDefDone = -1
         For stI = 1 To MAX_ENEMIES
             If enemies(stI).active Then
@@ -42,26 +42,11 @@ Sub STAGE_Update
         Next stI
     End If
 
-    ' glide ship back to lane center before cinematic starts; velocity decays naturally
-    ' camera lag and asteroids shift by the same delta so nothing slides relative to the camera
-    If gameState = GS_PLANET Then
-        Dim stDY As Single, stDZ As Single
-        stDY = (0 - player.py) * 0.04
-        stDZ = (0 - player.pz) * 0.04
-        player.py  = player.py  + stDY
-        player.pz  = player.pz  + stDZ
-        camF.lagY  = camF.lagY  + stDY
-        camF.lagZ  = camF.lagZ  + stDZ
-        For stI = 1 To MAX_ASTEROIDS
-            If asteroids(stI).active Then
-                asteroids(stI).py = asteroids(stI).py + stDY
-                asteroids(stI).pz = asteroids(stI).pz + stDZ
-            End If
-        Next stI
-    End If
-
-    ' cinematic transition: camera freezes, ship rockets toward planet
-    If planetTimer = 120 And gameState = GS_PLANET Then
+    ' cinematic transition: the ship, in the player's hands until now, goes back on the lane's
+    ' centre by moving the world's frame (REBASE_Ship: nothing on screen moves; the enemies are gone
+    ' since STAGE_WIPE_AT), then the camera stops and the ship rockets toward the planet
+    If planetTimer = camArrivalCin And gameState = GS_PLANET Then
+        REBASE_Ship player.px, 0, 0, 0
         gameState    = GS_CINEMATIC
         cinematicCamX = player.px - CAM_CHASE_X
         shipCinVX    = 0.06
@@ -94,8 +79,9 @@ Sub STAGE_Update
             fuelStranded = 0
             TELEM_StageClear levelNum, telemLegFuel, telemLegFrames / 60, fuelLevel
             telemLegFuel = 0 : telemLegFrames = 0
-            player.py = player.py * 0.25 : player.pz = player.pz * 0.25
-            camF.lagY = 0 : camF.lagZ = 0 : camF.fwdY = 0 : camF.fwdZ = 0
+            ' the next stage starts at rest: the ship on the lane's centre, the camera settled behind it
+            player.py = 0 : player.pz = 0
+            camF.lagY = 0 : camF.lagZ = 0 : camF.fwdY = 0 : camF.fwdZ = 0 : camF.turnY = 0 : camF.turnZ = 0
             playerVY = 0 : playerVZ = 0
             For stI = 1 To MAX_ENEMIES   : enemies(stI).active = 0 : enemyFireTimer(stI) = 0 : Next stI
             For stI = 1 To MAX_BULLETS   : bullets(stI).active = 0  : Next stI
@@ -120,7 +106,7 @@ End Sub
 
 Sub STAGE_DrawPlanet
     Dim stSeqX As Integer, stSeqY As Integer
-    Dim stRi As Integer, stMsgAlpha As Integer
+    Dim stRi As Integer, stMsgAlpha As Integer, stMsgT As Integer
 
     If planetTimer = 0 Then Exit Sub
 
@@ -160,12 +146,13 @@ Sub STAGE_DrawPlanet
         End If
     End If
 
-    ' "Entering [Planet] Airspace" — fades in, holds, fades out
-    If planetTimer >= 80 And planetTimer <= 380 Then
-        If planetTimer < 120 Then
-            stMsgAlpha = Int((planetTimer - 80) / 40.0 * 255)
-        ElseIf planetTimer > 320 Then
-            stMsgAlpha = Int((380 - planetTimer) / 60.0 * 255)
+    ' "Entering [Planet] Airspace" — fades in over the 40 frames before the cinematic, holds, fades out
+    stMsgT = planetTimer - camArrivalCin + 120
+    If stMsgT >= 80 And stMsgT <= 380 Then
+        If stMsgT < 120 Then
+            stMsgAlpha = Int((stMsgT - 80) / 40.0 * 255)
+        ElseIf stMsgT > 320 Then
+            stMsgAlpha = Int((380 - stMsgT) / 60.0 * 255)
         Else
             stMsgAlpha = 255
         End If

@@ -95,6 +95,8 @@ Sub GS_PLAYING_Update ()
             IF laserEnergy > laserMax THEN laserEnergy = laserMax
         END IF
         STAGE_Update
+        ' the stage just ended behind its fade (SEQ_Advance): this frame stays black, never the old scene
+        IF gameState <> GS_PLAYING AND gameState <> GS_PLANET AND gameState <> GS_CINEMATIC THEN MUS_Fill 0 : EXIT SUB
 
         IF deathTimer > 0 THEN
             deathTimer = deathTimer - 1

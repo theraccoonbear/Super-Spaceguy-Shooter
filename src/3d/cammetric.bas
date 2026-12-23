@@ -144,7 +144,7 @@ Sub CAM_Measure
     cmOffHist(cmI) = cmOffHist(cmI) + 1
 
     ' the keys held (none while the flight takes no input)
-    If gameState = GS_PLAYING And fuelStranded = 0 And SLINGSHOT_InputOff% = 0 Then
+    If (gameState = GS_PLAYING Or gameState = GS_PLANET) And fuelStranded = 0 And SLINGSHOT_InputOff% = 0 Then
         ' held() is 1 from the keyboard, -1 from a script: compare with 0 (true = -1)
         cmInZ = ((held(E3D_KEY_LEFT) <> 0) Or (held(E3D_KEY_A) <> 0)) - ((held(E3D_KEY_RIGHT) <> 0) Or (held(E3D_KEY_D) <> 0))
         cmInY = ((held(E3D_KEY_DOWN) <> 0) Or (held(E3D_KEY_S) <> 0)) - ((held(E3D_KEY_UP) <> 0) Or (held(E3D_KEY_W) <> 0))

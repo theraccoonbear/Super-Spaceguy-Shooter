@@ -61,7 +61,7 @@ Sub PLAYER_Update(plrUp As Integer, plrDown As Integer, plrLeft As Integer, plrR
 
     ' input -> target velocity
     plrTgtVY = 0 : plrTgtVZ = 0
-    If gameState = GS_PLAYING And Not fuelStranded Then
+    If (gameState = GS_PLAYING Or gameState = GS_PLANET) And Not fuelStranded Then
         If plrUp    Then plrTgtVY =  shipMaxVel
         If plrDown  Then plrTgtVY = -shipMaxVel
         If plrLeft  Then plrTgtVZ = -shipMaxVel
@@ -73,7 +73,7 @@ Sub PLAYER_Update(plrUp As Integer, plrDown As Integer, plrLeft As Integer, plrR
     playerVZ = playerVZ + (plrTgtVZ - playerVZ) * PLAYER_ACCEL
 
     ' update position from velocity
-    If gameState = GS_PLAYING And Not fuelStranded Then
+    If (gameState = GS_PLAYING Or gameState = GS_PLANET) And Not fuelStranded Then
         player.py = player.py + playerVY
         player.pz = player.pz + playerVZ
     End If

@@ -52,6 +52,8 @@ Dim Shared camTune(0 To CAM_TUNES - 1) As CamTune
 Dim Shared camLoadErr As String
 Dim Shared camCfg As String   ' camera.ini parsed, keys "section.key"
 Dim Shared camLegacy As Integer   ' --cam-dev O: every chase state uses [legacy] (the A/B)
+Dim Shared camArrivalCin As Integer   ' the arrival's frame the cinematic starts on ([arrival] cinematic_at)
+Const STAGE_WIPE_AT = 30              ' the arrival's frame the planet's defences wipe the enemies (stage.bas)
 Dim Shared camViewRoll As Single, camViewFov As Single   ' this frame's scenery roll (radians) and FOV, set with the view (the readout and the measurement)
 Dim Shared camShiftX As Single, camShiftY As Single, camShiftZ As Single   ' how far REBASE_Ship has moved the frame since the last measurement (cammetric.bas leaves it out of the camera's motion)
 
@@ -150,13 +152,16 @@ Function CAM_Load% (crlSrc As String)
         End If
     Next crlT
     E3D_sfParallax(0) = 0
+    camArrivalCin = Val(CFG_Get$(camCfg, "arrival.cinematic_at"))
+    If crlOk And CFG_Get$(camCfg, "arrival.cinematic_at") = "" Then crlOk = 0 : camLoadErr = "camera.ini: no cinematic_at in [arrival]"
+    If crlOk And (camArrivalCin <= STAGE_WIPE_AT Or camArrivalCin > 600) Then crlOk = 0 : camLoadErr = "camera.ini: [arrival] cinematic_at must be after the arrival's enemy wipe (frame" + Str$(STAGE_WIPE_AT) + ") and at most 600"
     CAM_Load% = crlOk
 End Function
 
-' The tuning for this frame's camera state ([legacy] for every chase state under the --cam-dev A/B).
+' The tuning for this frame's camera state ([legacy] for every state under the --cam-dev A/B).
 Function CAM_TuneFor%
-    If gameState = GS_CINEMATIC Then CAM_TuneFor% = CAM_T_CINEMATIC : Exit Function
     If camLegacy Then CAM_TuneFor% = CAM_T_LEGACY : Exit Function
+    If gameState = GS_CINEMATIC Then CAM_TuneFor% = CAM_T_CINEMATIC : Exit Function
     If gameState = GS_PLANET Then CAM_TuneFor% = CAM_T_ARRIVAL : Exit Function
     If tutorialRun Then CAM_TuneFor% = CAM_T_TUTORIAL : Exit Function
     Select Case levelType
@@ -253,10 +258,15 @@ Sub CAM_Frame
     cam.target.x = crfTX : cam.target.y = crfTY : cam.target.z = crfTZ
     camViewRoll = 0 : camViewFov = cam.fov
     If gameState = GS_CINEMATIC Then
+        ' the camera stops where it is along the rail while the ship flies on; a rig tuning eases its
+        ' aim back to the rail itself (the look-ahead and turn running out with the ship's sideways
+        ' speed), where [legacy] snapped it there
         cam.POS.x = cinematicCamX
-        cam.target.x = cinematicCamX + CAM_CHASE_X + camTune(CAM_T_CINEMATIC).leadX
-        cam.target.y = camF.lagY
-        cam.target.z = camF.lagZ
+        cam.target.x = cinematicCamX + CAM_CHASE_X + camTune(CAM_TuneFor%).leadX
+        If camTune(CAM_TuneFor%).mode = CAM_MODE_LEGACY Then
+            cam.target.y = camF.lagY
+            cam.target.z = camF.lagZ
+        End If
     End If
     If (camF.orbitMode Or camF.angleLocked) And gameState <> GS_CINEMATIC Then
         cam.POS.x = player.px + camF.orbitR * Cos(camF.orbitPhi) * Cos(camF.orbitTheta)
