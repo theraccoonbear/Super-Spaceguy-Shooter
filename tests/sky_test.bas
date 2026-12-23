@@ -5,7 +5,7 @@
 ' and pitch, rolled (the slingshot's scenery view) and not (its play layer), at two FOVs, and
 ' still after the camera moves across with the far layer following it. CAM_SkyTan! turns a
 ' screen offset at the rest view into the direction that shows there, and a direction behind the
-' view is refused.
+' view is refused. A rolled view turns the sky about the rail's point by minus the roll, the belt's rule.
 '
 ' Build: ./tools/buildqb tests/sky_test.bas
 ' Run:   builds/sky_test    (exit 0 = pass, exit 1 = any failure)
@@ -130,6 +130,23 @@ For skI = 0 To 3
 Next skI
 SK_Assert skE < 0.01, "CAM_SkyTan!: a screen offset at the rest view comes back within 0.01 px (" + Str$(skE) + ")"
 If skE < 0.01 Then Print "PASS  CAM_SkyTan!: screen offsets at the rest view come back within 0.01 px"
+
+' the belt's rule (BELT_Draw turns each pebble's angle by -bltRoll about the rail's vanishing point):
+' a direction's angle about that point under a rolled view is its unrolled angle minus the roll
+Dim skCX As Single, skCY As Single, skA0 As Single, skA1 As Single, skDA As Single
+SK_View 0, 0, 0, 10, 0, 0, 0, GAME_FOV, skVp
+CAM_SkyAt skVp, 1, 0, 0, skCX, skCY, skOk
+CAM_SkyAt skVp, 1, 0.2, 0.3, skSX, skSY, skOk
+skA0 = _Atan2(skSY - skCY, skSX - skCX)
+SK_View 0, 0, 0, 10, 0, 0, 0.5, GAME_FOV, skVp
+CAM_SkyAt skVp, 1, 0, 0, skCX, skCY, skOk
+CAM_SkyAt skVp, 1, 0.2, 0.3, skSX, skSY, skOk
+skA1 = _Atan2(skSY - skCY, skSX - skCX)
+skDA = skA1 - (skA0 - 0.5)
+If skDA > _Pi Then skDA = skDA - 2 * _Pi
+If skDA < -_Pi Then skDA = skDA + 2 * _Pi
+SK_Assert Abs(skDA) < 0.001, "a rolled view turns the sky about the rail's point by minus the roll, as the belt does (off by" + Str$(skDA) + " rad)"
+If Abs(skDA) < 0.001 Then Print "PASS  a rolled view turns the sky by minus the roll about the rail's point, as BELT_Draw turns the pebbles"
 
 CAM_SkyAt skVp, -1, 0.2, 0.1, skSX, skSY, skOk
 SK_Assert skOk = 0, "a direction behind the view is refused"

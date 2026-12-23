@@ -146,6 +146,16 @@ Camera trails behind (-X) and above (+Y) the player. All `.e3d` mesh data uses t
 
 `REBASE_Ship newX, newY, newZ, keepVel` (`src/gameplay/rebase.bas`) is the one way to say "the ship is here now". It moves the frame rather than the ship: the same delta goes, in the same frame, to the ship, the follow camera (`camF`'s lag and this frame's `cam.POS`/`cam.target`; the look-ahead `camF.fwd*` is an offset from the ship and stays), the stars (`E3D_StarfieldShift`), the particles and thruster trail (`FX_Shift`), the explosions (`XP_Shift`), and the bolts, rocks and power-ups in flight. The frames before and after render the same apart from normal motion, so nothing slides, swings or kinks. Velocity is kept unless `keepVel` is 0. Enemies, the boss, spores and boss cuts hold their own world-space anchors and are not moved: rebase only with no fight running. Screen-space scenery (planets, the moon, the HUD) needs nothing. Never drag the ship into place through its velocity, and never snap the camera after it. The chase camera's pose is `PLAYER_CamPose`; `tests/rebase_test.bas` checks the primitive and the slingshot's hand-overs with it.
 
+## Camera rig
+
+One follow model drives the camera in play (`src/3d/camrig.bas`, #541); every camera state is a tuning of it in `assets/config/camera.ini`, and no caller special-cases the camera.
+
+- **The pose** (`CAM_Pose`) is a function of the ship and the follow state `camF`: the lagged ship position, the look-ahead and the view's turn. A `rig` tuning moves the camera with the ship rather than turning it. Position and aim trail the ship by the same lag and shift together toward the look-ahead. The view turns at most `turn_max` / `pitch_max`, by at most `turn_rate` a frame. A held key moves the ship on screen the way it is steered.
+- **States.** Combat, boss, asteroid, slingshot, arrival, cinematic and tutorial each have a tuning. The cinematic holds the camera along the rail and lets its aim ease back. The locked angle (TAB, saved as `cam_phi` / `cam_r`) is the chase pose at that offset. The orbit view is an instant debug view; closing it eases back (`[lock] exit_keep`). `[legacy]` is the camera before #541, reached with the `--cam-dev` **O** A/B.
+- **The sky.** Stars follow the camera across by layer (`[stars]`): the far layer keeps to directions and the near layer slides. Scenery bodies (the planet ahead, the waypoint giant, the moons) are placed at directions through `CAM_SkyAt`, so they turn and roll with the stars. Belt pebbles radiate from the rail's direction and turn with the roll. In the slingshot only the scenery rolls; the play layer stays level.
+- **Hand-overs never snap.** Moving the ship goes through `REBASE_Ship` (above). Stage starts seed the stars from the real pose (`CAM_StarsReset`), and the arrival keeps the keys until `[arrival] cinematic_at`.
+- **Measured, not judged.** `cammetric.bas` writes a `CAM` line per camera phase. `tests/camcheck/limits.txt` bounds them (see "Camera checks" in [docs/testing.md](docs/testing.md)). `camrig_test`, `cam_feel_test`, `sky_test` and `rebase_test` check the rig without the game.
+
 ---
 
 ## Architectural invariants — never violate these

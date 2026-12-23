@@ -5,7 +5,8 @@
 ' the game had before the rig (the formula as it stood in player.bas), over a grid of ship
 ' positions, velocities, lag and look-ahead states and top speeds; and the rig: at rest it is that
 ' same camera, its lag moves the view without turning it, its look-ahead is at most 1 either way,
-' and its turn reaches turn_max / pitch_max at most turn_rate a frame.
+' and its turn reaches turn_max / pitch_max at most turn_rate a frame. The locked angle (TAB) is the
+' chase pose at its offset, not turning with the lag, and closing the orbit view eases onto it.
 '
 ' Build: ./tools/buildqb tests/camrig_test.bas
 ' Run:   builds/camrig_test    (exit 0 = pass, exit 1 = any failure)
@@ -47,7 +48,7 @@ For ctT = 0 To CAM_TUNES - 1
     If camTune(ctT).lagRate <= 0 Or camTune(ctT).lookRate <= 0 Or camTune(ctT).leadX <= 0 Then ctAll = 0
 Next ctT
 CT_Assert ctAll, "every camera state has a tuning (combat, boss, asteroid, slingshot, arrival, cinematic, tutorial)"
-ctOk = CAM_Load%("[combat]" + Chr$(10) + "lag_rate=0.1" + Chr$(10) + "look_rate=0.05" + Chr$(10) + "look_div=0" + Chr$(10) + "lead_x=7" + Chr$(10) + "fwd_scale=0" + Chr$(10) + "turn_rate=1" + Chr$(10) + "[stars]" + Chr$(10) + "parallax_mid=0.5" + Chr$(10) + "parallax_near=1" + Chr$(10) + "[arrival]" + Chr$(10) + "cinematic_at=60" + Chr$(10) + "[boss]" + Chr$(13) + Chr$(10) + "lag_rate=0.2" + Chr$(10))
+ctOk = CAM_Load%("[combat]" + Chr$(10) + "lag_rate=0.1" + Chr$(10) + "look_rate=0.05" + Chr$(10) + "look_div=0" + Chr$(10) + "lead_x=7" + Chr$(10) + "fwd_scale=0" + Chr$(10) + "turn_rate=1" + Chr$(10) + "[stars]" + Chr$(10) + "parallax_mid=0.5" + Chr$(10) + "parallax_near=1" + Chr$(10) + "[arrival]" + Chr$(10) + "cinematic_at=60" + Chr$(10) + "[lock]" + Chr$(10) + "exit_keep=0.85" + Chr$(10) + "[boss]" + Chr$(13) + Chr$(10) + "lag_rate=0.2" + Chr$(10))
 CT_Assert ctOk And camTune(CAM_T_BOSS).lagRate = Val("0.2") And camTune(CAM_T_BOSS).leadX = 7 And camTune(CAM_T_ASTEROID).lagRate = Val("0.1") And E3D_sfParallax(1) = 0.5 And E3D_sfParallax(2) = 1, "a section's own key wins; a key it leaves out comes from [combat]; [stars] sets the parallax"
 ctOk = CAM_Load%("[combat]" + Chr$(10) + "lag_rate=0.1" + Chr$(10) + "look_rate=0.05" + Chr$(10) + "lead_x=7" + Chr$(10) + "fwd_scale=0" + Chr$(10))
 CT_Assert ctOk = 0 And InStr(camLoadErr, "look_div") > 0, "a missing key is refused, by name (" + camLoadErr + ")"
@@ -152,6 +153,45 @@ CT_Assert ctOk = 0 And InStr(camLoadErr, "mode") > 0, "an unknown mode is refuse
 ctOk = CAM_Load%("[combat]" + Chr$(10) + "mode=rig" + Chr$(10) + "lag_rate=0.1" + Chr$(10) + "look_rate=0.05" + Chr$(10) + "look_div=0" + Chr$(10) + "lead_x=7" + Chr$(10))
 CT_Assert ctOk = 0 And InStr(camLoadErr, "turn_rate") > 0, "a rig tuning needs a turn_rate (" + camLoadErr + ")"
 ctOk = CAM_Load%(_EMBEDDED$("CFGCAMERA"))
+
+' the locked angle (P5): the chase pose with the lock's offset, keeping the rig's lag and look-ahead
+Dim Shared ctK As Single, ctE As Single, ctDX As Single, ctDY As Single, ctDZ As Single, ctL As Single
+ctOk = CAM_Load%("[combat]" + Chr$(10) + "lag_rate=0.1" + Chr$(10) + "look_rate=0.05" + Chr$(10) + "look_div=0" + Chr$(10) + "lead_x=7" + Chr$(10) + "turn_rate=1" + Chr$(10) + "[stars]" + Chr$(10) + "parallax_mid=0" + Chr$(10) + "parallax_near=1" + Chr$(10) + "[arrival]" + Chr$(10) + "cinematic_at=60" + Chr$(10))
+CT_Assert ctOk = 0 And InStr(camLoadErr, "exit_keep") > 0, "a missing [lock] exit_keep is refused (" + camLoadErr + ")"
+ctOk = CAM_Load%("[combat]" + Chr$(10) + "lag_rate=0.1" + Chr$(10) + "look_rate=0.05" + Chr$(10) + "look_div=0" + Chr$(10) + "lead_x=7" + Chr$(10) + "turn_rate=1" + Chr$(10) + "[stars]" + Chr$(10) + "parallax_mid=0" + Chr$(10) + "parallax_near=1" + Chr$(10) + "[arrival]" + Chr$(10) + "cinematic_at=60" + Chr$(10) + "[lock]" + Chr$(10) + "exit_keep=1" + Chr$(10))
+CT_Assert ctOk = 0 And InStr(camLoadErr, "exit_keep") > 0, "an exit_keep of 1 (never closing) is refused (" + camLoadErr + ")"
+ctOk = CAM_Load%(_EMBEDDED$("CFGCAMERA"))
+gameState = GS_PLAYING : levelType = LEVEL_COMBAT : tutorialRun = 0 : camLegacy = 0
+shipMaxVel = 0.12 : player.px = 40 : player.py = 1.5 : player.pz = -2
+camF.lagY = 0.4 : camF.lagZ = -0.7 : camF.fwdY = 0.5 : camF.fwdZ = -0.3 : camF.turnY = 0.02 : camF.turnZ = -0.03
+camF.orbitMode = 0 : camF.angleLocked = 0
+CAM_ShipPose ctOX, ctOY, ctOZ, ctOTX, ctOTY, ctOTZ
+camF.angleLocked = -1 : camF.orbitPhi = CAM_DEFAULT_PHI : camF.orbitR = CAM_DEFAULT_R : camF.orbitTheta = _Pi
+CAM_ShipPose ctX, ctY, ctZ, ctTX, ctTY, ctTZ
+ctE = Abs(ctX - ctOX) + Abs(ctY - ctOY) + Abs(ctZ - ctOZ) + Abs(ctTX - ctOTX) + Abs(ctTY - ctOTY) + Abs(ctTZ - ctOTZ)
+CT_Assert ctE < 0.01, "locked at the default angle is the chase pose (off by" + Str$(ctE) + ")"
+camF.orbitPhi = 0.5 : camF.orbitR = 9
+CAM_ShipPose ctX, ctY, ctZ, ctTX, ctTY, ctTZ
+ctE = Abs(ctX - (player.px - 9 * Cos(0.5))) + Abs(ctY - (ctOY - CAM_CHASE_Y + 9 * Sin(0.5))) + Abs(ctZ - ctOZ) + Abs(ctTX - ctOTX)
+CT_Assert ctE < 0.001, "a locked angle puts the camera at its offset from the rig's lagged point, aimed the rig's lead ahead (off by" + Str$(ctE) + ")"
+ctDX = ctTX - ctX : ctDY = ctTY - ctY : ctDZ = ctTZ - ctZ
+camF.lagY = camF.lagY + 2 : camF.lagZ = camF.lagZ - 3
+CAM_ShipPose ctX, ctY, ctZ, ctTX, ctTY, ctTZ
+ctE = Abs(ctTX - ctX - ctDX) + Abs(ctTY - ctY - ctDY) + Abs(ctTZ - ctZ - ctDZ)
+CT_Assert ctE < 0.0001, "the locked view does not turn with the lag (its direction off by" + Str$(ctE) + ")"
+' the orbit view closing: the first frame is where the orbit view was, then it eases onto the lock
+camF.orbitMode = -1 : camOrbitWas = 0 : CAM_BlendClear
+CAM_Frame
+ctOX = cam.POS.x : ctOY = cam.POS.y : ctOZ = cam.POS.z : ctOTX = cam.target.x : ctOTY = cam.target.y : ctOTZ = cam.target.z
+camF.orbitMode = 0 : camF.angleLocked = -1
+CAM_Frame
+ctE = Abs(cam.POS.x - ctOX) + Abs(cam.POS.y - ctOY) + Abs(cam.POS.z - ctOZ) + Abs(cam.target.x - ctOTX) + Abs(cam.target.y - ctOTY) + Abs(cam.target.z - ctOTZ)
+CT_Assert ctE < 0.001, "the frame the orbit view closes starts where the view was (off by" + Str$(ctE) + ")"
+For ctF = 1 To 40 : CAM_Frame : Next ctF
+CAM_ShipPose ctX, ctY, ctZ, ctTX, ctTY, ctTZ
+ctE = Abs(cam.POS.x - ctX) + Abs(cam.POS.y - ctY) + Abs(cam.POS.z - ctZ) + Abs(cam.target.x - ctTX) + Abs(cam.target.y - ctTY) + Abs(cam.target.z - ctTZ)
+CT_Assert ctE < 0.01, "40 frames on it has eased onto the locked pose (off by" + Str$(ctE) + ")"
+camF.orbitMode = 0 : camF.angleLocked = 0 : camOrbitWas = 0 : CAM_BlendClear
 
 Print ""
 Print "Results:" + Str$(ctPassed) + " passed," + Str$(ctFailed) + " failed"

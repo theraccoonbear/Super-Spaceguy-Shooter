@@ -11,6 +11,7 @@ Dim Shared bltClr(1 To BELT_MAX)       As Long
 Dim Shared bltMaxD                     As Single   ' screen half-diagonal
 Dim Shared bltCtrX                     As Single   ' belt vanishing point screen X (set by playing.bas)
 Dim Shared bltCtrY                     As Single   ' belt vanishing point screen Y
+Dim Shared bltRoll                     As Single   ' the view's roll (radians): the pebbles turn with it (playing.bas)
 
 Dim Shared E3D_sfCount As Integer
 Dim Shared E3D_sfX(1 To E3D_SF_MAX)   As Single
@@ -200,8 +201,8 @@ Sub BELT_Draw(bldW As Single, bldH As Single)
     bldCX = bltCtrX
     bldCY = bltCtrY
     For bldI = 1 To bltCount
-        bldX = Int(bldCX + COS(bltAngle(bldI)) * bltDepth(bldI))
-        bldY = Int(bldCY + SIN(bltAngle(bldI)) * bltDepth(bldI))
+        bldX = Int(bldCX + COS(bltAngle(bldI) - bltRoll) * bltDepth(bldI))
+        bldY = Int(bldCY + SIN(bltAngle(bldI) - bltRoll) * bltDepth(bldI))
         If bldX >= 0 And bldX < bldW And bldY >= 0 And bldY < bldH Then
             bldC  = bltClr(bldI)
             bldDF = bltDepth(bldI) / bltMaxD

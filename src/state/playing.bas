@@ -267,15 +267,11 @@ Sub GS_PLAYING_Update ()
     E3D_StarfieldDraw vpMat, scrW, scrH
     IF levelType = LEVEL_SLINGSHOT THEN SLINGSHOT_DrawBack
     IF bltActive THEN
-        Dim gspBltVpX As Single, gspBltVpY As Single, gspBltVpW As Single, gspBltFwd As Single
-        gspBltFwd = cam.POS.x + 500.0
-        gspBltVpX = gspBltFwd * vpMat.m(0,0) + cam.POS.y * vpMat.m(0,1) + cam.POS.z * vpMat.m(0,2) + vpMat.m(0,3)
-        gspBltVpY = gspBltFwd * vpMat.m(1,0) + cam.POS.y * vpMat.m(1,1) + cam.POS.z * vpMat.m(1,2) + vpMat.m(1,3)
-        gspBltVpW = gspBltFwd * vpMat.m(3,0) + cam.POS.y * vpMat.m(3,1) + cam.POS.z * vpMat.m(3,2) + vpMat.m(3,3)
-        IF gspBltVpW > 0.00001 THEN
-            bltCtrX = (gspBltVpX / gspBltVpW + 1.0) * (scrW * 0.5)
-            bltCtrY = (1.0 - gspBltVpY / gspBltVpW) * (scrH * 0.5)
-        END IF
+        ' the pebbles radiate from where the sky puts the rail's direction, turned with the view's roll
+        Dim gspBltX As Single, gspBltY As Single, gspBltOk As Integer
+        CAM_SkyAt vpMat, 1, 0, 0, gspBltX, gspBltY, gspBltOk
+        IF gspBltOk THEN bltCtrX = gspBltX : bltCtrY = gspBltY
+        bltRoll = camViewRoll
         BELT_Draw scrW, scrH
     END IF
     STAGE_DrawPlanetBackground

@@ -58,7 +58,10 @@ Dim Shared camArrivalCin As Integer   ' the arrival's frame the cinematic starts
 Const STAGE_WIPE_AT = 30              ' the arrival's frame the planet's defences wipe the enemies (stage.bas)
 Dim Shared camViewRoll As Single, camViewFov As Single   ' this frame's scenery roll (radians) and FOV, set with the view (the readout and the measurement)
 Dim Shared camShiftX As Single, camShiftY As Single, camShiftZ As Single   ' how far REBASE_Ship has moved the frame since the last measurement (cammetric.bas leaves it out of the camera's motion)
-Dim Shared camSkyPx As Single, camSkyPop As Long   ' this phase: the scenery's largest miss off where the sky puts it (px), frames a giant was dropped while on screen (CAM_SkyNote)
+Dim Shared camSkyPx As Single, camSkyPop As Long   ' this phase: the scenery's largest miss off where the sky puts it (px), and its pops (CAM_SkyNote)
+Dim Shared camLockKeep As Double   ' [lock] exit_keep: the share of the orbit view's offset kept each frame after it closes
+Dim Shared camBlendX As Single, camBlendY As Single, camBlendZ As Single, camBlendTX As Single, camBlendTY As Single, camBlendTZ As Single   ' that offset, easing out
+Dim Shared camOrbitWas As Integer, camLastX As Single, camLastY As Single, camLastZ As Single, camLastTX As Single, camLastTY As Single, camLastTZ As Single
 
 Function CAM_TuneName$ (crnT As Integer)
     Select Case crnT
@@ -158,6 +161,9 @@ Function CAM_Load% (crlSrc As String)
     camArrivalCin = Val(CFG_Get$(camCfg, "arrival.cinematic_at"))
     If crlOk And CFG_Get$(camCfg, "arrival.cinematic_at") = "" Then crlOk = 0 : camLoadErr = "camera.ini: no cinematic_at in [arrival]"
     If crlOk And (camArrivalCin <= STAGE_WIPE_AT Or camArrivalCin > 600) Then crlOk = 0 : camLoadErr = "camera.ini: [arrival] cinematic_at must be after the arrival's enemy wipe (frame" + Str$(STAGE_WIPE_AT) + ") and at most 600"
+    camLockKeep = Val(CFG_Get$(camCfg, "lock.exit_keep"))
+    If crlOk And CFG_Get$(camCfg, "lock.exit_keep") = "" Then crlOk = 0 : camLoadErr = "camera.ini: no exit_keep in [lock]"
+    If crlOk And (camLockKeep < 0 Or camLockKeep >= 1) Then crlOk = 0 : camLoadErr = "camera.ini: [lock] exit_keep must be 0 to below 1"
     CAM_Load% = crlOk
 End Function
 
@@ -238,9 +244,26 @@ Sub CAM_FollowShip
     camF.lagY = crsLY : camF.lagZ = crsLZ : camF.fwdY = crsFY : camF.fwdZ = crsFZ : camF.turnY = crsTY : camF.turnZ = crsTZ
 End Sub
 
+' The locked angle (TAB, #311: the orbit view's phi and distance, saved as cam_phi / cam_r) under a
+' rig tuning: the chase pose with that offset in place of the default one, so it keeps the rig's
+' lag and look-ahead and does not turn with them. Under [legacy] the lock is the old orbit position.
+Function CAM_LockRig%
+    CAM_LockRig% = (camF.angleLocked <> 0 And camF.orbitMode = 0 And camTune(CAM_TuneFor%).mode = CAM_MODE_RIG)
+End Function
+
+' How far behind the ship (x) and above it (y) the camera sits this frame: the chase offset, or the
+' locked angle's.
+Function CAM_BackX#
+    If CAM_LockRig% Then CAM_BackX# = camF.orbitR * Cos(camF.orbitPhi) Else CAM_BackX# = CAM_CHASE_X
+End Function
+
+Function CAM_UpY#
+    If CAM_LockRig% Then CAM_UpY# = camF.orbitR * Sin(camF.orbitPhi) Else CAM_UpY# = CAM_CHASE_Y
+End Function
+
 ' The chase pose from the follow state and the ship, for this frame's tuning.
 Sub CAM_ShipPose (crhX As Single, crhY As Single, crhZ As Single, crhTX As Single, crhTY As Single, crhTZ As Single)
-    CAM_Pose CAM_TuneFor%, player.px, player.py, player.pz, camF.lagY, camF.lagZ, camF.fwdY, camF.fwdZ, camF.turnY, camF.turnZ, CAM_CHASE_X, CAM_CHASE_Y, crhX, crhY, crhZ, crhTX, crhTY, crhTZ
+    CAM_Pose CAM_TuneFor%, player.px, player.py, player.pz, camF.lagY, camF.lagZ, camF.fwdY, camF.fwdZ, camF.turnY, camF.turnZ, CAM_BackX#, CAM_UpY#, crhX, crhY, crhZ, crhTX, crhTY, crhTZ
 End Sub
 
 ' A fresh starfield round the camera where the chase pose puts it for the ship now, so the first
@@ -252,7 +275,9 @@ Sub CAM_StarsReset
 End Sub
 
 ' This frame's camera (cam.POS, cam.target) in play: the follow state eased, the chase pose, then
-' the cinematic's held camera, or the orbit view / the locked angle. The view matrices are the caller's.
+' the cinematic's held camera, or the orbit view / the old locked angle. When the orbit view closes
+' (TAB to the lock, R back to the chase) the camera eases from where the view was ([lock] exit_keep)
+' instead of snapping. The view matrices are the caller's.
 Sub CAM_Frame
     Dim crfX As Single, crfY As Single, crfZ As Single, crfTX As Single, crfTY As Single, crfTZ As Single
     CAM_FollowShip
@@ -264,18 +289,37 @@ Sub CAM_Frame
         ' the camera stops where it is along the rail while the ship flies on; a rig tuning eases its
         ' aim back to the rail itself (the look-ahead and turn running out with the ship's sideways
         ' speed), where [legacy] snapped it there
-        cam.POS.x = cinematicCamX
-        cam.target.x = cinematicCamX + CAM_CHASE_X + camTune(CAM_TuneFor%).leadX
+        cam.POS.x = cinematicCamX + CAM_CHASE_X - CAM_BackX#
+        cam.target.x = cam.POS.x + CAM_BackX# + camTune(CAM_TuneFor%).leadX
         If camTune(CAM_TuneFor%).mode = CAM_MODE_LEGACY Then
             cam.target.y = camF.lagY
             cam.target.z = camF.lagZ
         End If
     End If
-    If (camF.orbitMode Or camF.angleLocked) And gameState <> GS_CINEMATIC Then
+    If (camF.orbitMode Or (camF.angleLocked And CAM_LockRig% = 0)) And gameState <> GS_CINEMATIC Then
         cam.POS.x = player.px + camF.orbitR * Cos(camF.orbitPhi) * Cos(camF.orbitTheta)
         cam.POS.y = player.py + camF.orbitR * Sin(camF.orbitPhi)
         cam.POS.z = player.pz + camF.orbitR * Cos(camF.orbitPhi) * Sin(camF.orbitTheta)
     End If
+    If camF.orbitMode = 0 And camOrbitWas Then
+        camBlendX = camLastX - cam.POS.x : camBlendY = camLastY - cam.POS.y : camBlendZ = camLastZ - cam.POS.z
+        camBlendTX = camLastTX - cam.target.x : camBlendTY = camLastTY - cam.target.y : camBlendTZ = camLastTZ - cam.target.z
+    End If
+    If camF.orbitMode = 0 Then
+        cam.POS.x = cam.POS.x + camBlendX : cam.POS.y = cam.POS.y + camBlendY : cam.POS.z = cam.POS.z + camBlendZ
+        cam.target.x = cam.target.x + camBlendTX : cam.target.y = cam.target.y + camBlendTY : cam.target.z = cam.target.z + camBlendTZ
+        camBlendX = camBlendX * camLockKeep : camBlendY = camBlendY * camLockKeep : camBlendZ = camBlendZ * camLockKeep
+        camBlendTX = camBlendTX * camLockKeep : camBlendTY = camBlendTY * camLockKeep : camBlendTZ = camBlendTZ * camLockKeep
+        If Abs(camBlendX) + Abs(camBlendY) + Abs(camBlendZ) + Abs(camBlendTX) + Abs(camBlendTY) + Abs(camBlendTZ) < 0.001 Then CAM_BlendClear
+    End If
+    camOrbitWas = camF.orbitMode
+    camLastX = cam.POS.x : camLastY = cam.POS.y : camLastZ = cam.POS.z
+    camLastTX = cam.target.x : camLastTY = cam.target.y : camLastTZ = cam.target.z
+End Sub
+
+' No orbit-exit ease in progress (a new game, or when it has run out).
+Sub CAM_BlendClear
+    camBlendX = 0 : camBlendY = 0 : camBlendZ = 0 : camBlendTX = 0 : camBlendTY = 0 : camBlendTZ = 0
 End Sub
 
 ' Where a body infinitely far along the direction (dx, dy, dz) shows through vp: where every star

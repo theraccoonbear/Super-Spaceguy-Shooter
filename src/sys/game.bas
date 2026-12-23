@@ -31,7 +31,7 @@ Sub GAME_ResetState
     thrusterScale = 0.30 : invTimer = 120 : deathTimer = 0 : escConfirm = 0 : titleEscConfirm = 0 : launchOpen = 0
     lbrdPollDone = 0
     camF.lagY = 0 : camF.lagZ = 0 : camF.fwdY = 0 : camF.fwdZ = 0 : camF.turnY = 0 : camF.turnZ = 0
-    camF.orbitMode = 0
+    camF.orbitMode = 0 : camOrbitWas = 0 : CAM_BlendClear
     playerVY = 0 : playerVZ = 0
     boss.active = 0 : boss.hp = 0 : boss.warnTimer = 0 : boss.moveTimer = 0 : boss.state = 0
     planetTimer = 0 : planetSeq = 0 : planetTick = 0 : planetR = 3.0 : planetDefDone = 0 : planetCurrent = PLANET_COUNT : planetNameIdx = PLANET_COUNT : stageBgBody = SEQ_BG_PLANET
