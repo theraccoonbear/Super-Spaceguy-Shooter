@@ -41,6 +41,7 @@ fail() {
 
 [ -x "$BIN" ] || fail "no game binary at $BIN (build it first: tools/dev build)"
 case "$BIN" in /*) ;; *) BIN="$(pwd)/$BIN" ;; esac
+case "$OUT" in /*) ;; *) OUT="$(pwd)/$OUT" ;; esac
 XVFB=()
 if [ -z "${DISPLAY:-}" ]; then
     command -v xvfb-run > /dev/null || fail "no DISPLAY and no xvfb-run"

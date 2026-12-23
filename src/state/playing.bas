@@ -7,7 +7,7 @@ Sub GS_PLAYING_Update ()
     Dim gspSkipPhysics As Integer
     Dim i As Integer, j As Integer
     Dim gspAstNear As Integer, gspAstI As Integer
-    Dim gspTutState As Integer
+    Dim gspTutState As Integer, gspStars As Integer
     Dim spDmg As Integer
 
     ' ESC confirm dialog: in play and during the planet arrival / cinematic, which it
@@ -111,7 +111,7 @@ Sub GS_PLAYING_Update ()
             END IF
             FX_Update
             XP_Update
-            E3D_StarfieldUpdate cam.POS.x, cam.POS.y, cam.POS.z
+            gspStars = -1
         ELSE
             SLINGSHOT_Pilot : GS_PLAYING_Pilot
             IF SLINGSHOT_InputOff% THEN
@@ -227,7 +227,7 @@ Sub GS_PLAYING_Update ()
             player.py = player.py + devPullY : player.pz = player.pz + devPullZ
             FX_Update
             XP_Update
-            E3D_StarfieldUpdate cam.POS.x, cam.POS.y, cam.POS.z
+            gspStars = -1
             IF bltActive THEN BELT_Update scrW, scrH
 
             ' gameOver with deathTimer>0 is handled at deathTimer expiry above
@@ -235,7 +235,7 @@ Sub GS_PLAYING_Update ()
                 SEQ_SaveHighScore
                 gameOverDelay = 90
                 gameState = GS_GAMEOVER
-                StarfieldReset -CAM_OFFSET_X, CAM_OFFSET_Y, 0
+                StarfieldReset -CAM_OFFSET_X, CAM_OFFSET_Y, 0 : gspStars = 0
                 MUS_SetCue "gameover"
                 SPK_Say sSpkGameOver
                 gameOver = 0
@@ -256,6 +256,8 @@ Sub GS_PLAYING_Update ()
         E3D_MatLookAt cam, viewMat
         E3D_MatMul projMat, viewMat, vpMat
     END IF
+    ' the stars move after the camera, so they and the view they are drawn through are the same frame's
+    IF gspStars THEN E3D_StarfieldUpdate cam.POS.x, cam.POS.y, cam.POS.z
     IF dbgMlogPath <> "" OR cliCamDev THEN CAM_Measure
 
     _DEST backBuffer

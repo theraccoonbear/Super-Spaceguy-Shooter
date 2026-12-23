@@ -49,7 +49,7 @@ Each subsystem doc listed in the [README's Documentation table](../README.md#doc
 
 ## Camera checks
 
-The camera (#541, `src/3d/camrig.bas`) is judged by numbers from seeded scripted runs, not by feel. With `SSS_MILESTONE_LOG` set the game writes one `CAM` line per camera phase (combat, boss, asteroid, lead, the slingshot's `slg_fly` / `slg_warp` / `slg_dive` / `slg_exit`, arrival, cinematic, tutorial; `src/3d/cammetric.bas` lists the fields): the view's largest and 95th-percentile yaw off the rail, its largest pitch and roll, the largest one-frame change of view direction (`jump_deg`), camera position (`jump_pos`, with `REBASE_Ship` frame moves left out) and the ship on screen (`jump_px`), the same three on the phase's first frame (`hand_*`, the hand-over from the phase before), the ship's distance from the screen's middle, and the frames on which a held key moves the ship the other way on screen (`wrong_way`) or leaves it on the other side of the middle (`wrong_side`). `--cam-dev` shows the same numbers live.
+The camera (#541, `src/3d/camrig.bas`) is judged by numbers from seeded scripted runs, not by feel. With `SSS_MILESTONE_LOG` set the game writes one `CAM` line per camera phase (combat, boss, asteroid, lead, the slingshot's `slg_fly` / `slg_warp` / `slg_dive` / `slg_exit`, arrival, cinematic, tutorial; `src/3d/cammetric.bas` lists the fields): the view's largest and 95th-percentile yaw off the rail, its largest pitch and roll, the largest one-frame change of view direction (`jump_deg`), camera position (`jump_pos`, with `REBASE_Ship` frame moves left out) and the ship on screen (`jump_px`), the same three on the phase's first frame (`hand_*`, the hand-over from the phase before), the ship's distance from where a still ship sits on screen, and the frames on which a held key moves the ship the other way on screen by more than a quarter pixel (`wrong_way`) or leaves it on the other side of where a still ship sits (`wrong_side`), both resting while the devourer's pull or an evasive roll moves the ship and for a second after. `--cam-dev` shows the same numbers live.
 
 ```bash
 tools/dev build
@@ -59,6 +59,8 @@ tests/camcheck/check.sh builds/playthrough/milestones.log   # any milestone log,
 ```
 
 `run.sh` plays each script off screen in its own launch folder under `builds/camcheck/` and hands the logs to `check.sh`, which prints the CAM lines as a table and fails naming every phase and number over its limit (`<phase> <key> <max>` lines; `*` is the default, a phase's own line overrides it). The playthrough and tutorial runners skip `CAM` lines; the determinism check compares them like the rest of the log. CI runs `run.sh` with the playthrough's log in the playthrough job.
+
+Two unit tests check the rig without the game: `tests/camrig_test.bas` (the ini, the rig's pose and follow, and that the `[legacy]` tuning is exactly the camera before #541) and `tests/cam_feel_test.bas`, which flies the real ship and camera at every thrust level in `upgrades.ini` and fails if the view turns past `turn_max` / `pitch_max` (or 8 degrees) or more than 0.3 degrees a frame, if a held key moves the ship the wrong way or leaves it on the wrong side, or if the ship crosses its rest point or fails to settle after the key is let go. It prints the `[legacy]` numbers beside the rig's for the before and after.
 
 ## Render tests
 

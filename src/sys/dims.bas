@@ -157,6 +157,8 @@ TYPE CamFollow
     orbitTheta  AS SINGLE
     orbitPhi    AS SINGLE
     orbitR      AS SINGLE
+    turnY       AS SINGLE   ' the view's turn toward the look-ahead, pitch and yaw (radians; src/3d/camrig.bas)
+    turnZ       AS SINGLE
 END TYPE
 
 ' --- game objects ---

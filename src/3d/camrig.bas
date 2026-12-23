@@ -1,12 +1,22 @@
 ' camrig.bas -- the camera rig (#541): one follow model, its tunings, and the pose it gives
 '
-' The follow state is camF (dims.bas): the lagged ship position (lagY/Z) and the smoothed
-' look-ahead (fwdY/Z, the ship's velocity over a full-speed divisor). Each frame
+' The follow state is camF (dims.bas): the lagged ship position (lagY/Z), the look-ahead (fwdY/Z,
+' the ship's velocity over a full-speed divisor, eased) and the view's turn (turnY/Z, radians).
+' Each frame
 '   CAM_Follow t, ...     eases that state toward the ship (PLAYER_CamUpdate calls it)
 '   CAM_Pose t, ...       turns it and the ship into a camera position and target (pure)
 ' t is a tuning, camTune(CAM_T_*), read from assets/config/camera.ini: one [section] per
-' camera state (combat, boss, asteroid, slingshot, arrival, cinematic, tutorial), each key
-' falling back to [combat] when its section leaves it out.
+' camera state (combat, boss, asteroid, slingshot, arrival, cinematic, tutorial, and legacy, the
+' camera before #541 for the --cam-dev A/B), each key falling back to [combat] when its section
+' leaves it out.
+'
+' mode=rig: the camera follows the ship by moving, not by turning. Its position and its aim
+' both trail the ship by the same lag (so the lag never turns the view), both shifted lead_lat
+' toward where the ship is heading (the look-ahead), and the view turns at most turn_max (yaw)
+' and pitch_max toward it, by at most turn_rate a frame. With look_rate equal to lag_rate the
+' look-ahead stays in step with the lag, so the ship moves on screen the way it is steered and
+' settles back to the middle without crossing it. mode=legacy: the camera as it was (aimed at
+' the ship itself plus lead_x times the look-ahead, pulled back fwd_scale against it).
 '
 '   ok = CAM_Load%(text$)    parse camera.ini; 0 and camLoadErr on a bad or missing value
 '   t = CAM_TuneFor%         the tuning for this frame's state
@@ -20,19 +30,28 @@ Const CAM_T_SLINGSHOT = 3
 Const CAM_T_ARRIVAL = 4
 Const CAM_T_CINEMATIC = 5
 Const CAM_T_TUTORIAL = 6
-Const CAM_TUNES = 7
+Const CAM_T_LEGACY = 7   ' the camera before #541 (--cam-dev O)
+Const CAM_TUNES = 8
+Const CAM_MODE_LEGACY = 0
+Const CAM_MODE_RIG = 1
 
 Type CamTune
     lagRate  As Double   ' position lag: share of the gap to the ship closed a frame
     lookRate As Double   ' look-ahead: share of the gap to its target closed a frame
     lookDiv  As Double   ' the sideways speed that gives a full look-ahead (0 = the ship's top speed)
     leadX    As Double   ' the target's distance ahead of the ship
-    fwdScale As Double   ' the camera pulled back against the look-ahead
+    fwdScale As Double   ' legacy: the camera pulled back against the look-ahead
+    mode     As Integer  ' CAM_MODE_RIG or CAM_MODE_LEGACY
+    leadLat  As Double   ' rig: the camera and its aim shifted this far toward a full look-ahead
+    turnMax  As Double   ' rig: the largest yaw toward the look-ahead, radians
+    pitchMax As Double   ' rig: the largest pitch toward the look-ahead, radians
+    turnRate As Double   ' rig: the most the view turns a frame, radians
 End Type
 
 Dim Shared camTune(0 To CAM_TUNES - 1) As CamTune
 Dim Shared camLoadErr As String
 Dim Shared camCfg As String   ' camera.ini parsed, keys "section.key"
+Dim Shared camLegacy As Integer   ' --cam-dev O: every chase state uses [legacy] (the A/B)
 Dim Shared camViewRoll As Single, camViewFov As Single   ' this frame's scenery roll (radians) and FOV, set with the view (the readout and the measurement)
 Dim Shared camShiftX As Single, camShiftY As Single, camShiftZ As Single   ' how far REBASE_Ship has moved the frame since the last measurement (cammetric.bas leaves it out of the camera's motion)
 
@@ -44,6 +63,7 @@ Function CAM_TuneName$ (crnT As Integer)
         Case CAM_T_SLINGSHOT: CAM_TuneName$ = "slingshot"
         Case CAM_T_ARRIVAL: CAM_TuneName$ = "arrival"
         Case CAM_T_CINEMATIC: CAM_TuneName$ = "cinematic"
+        Case CAM_T_LEGACY: CAM_TuneName$ = "legacy"
         Case Else: CAM_TuneName$ = "tutorial"
     End Select
 End Function
@@ -67,42 +87,66 @@ Function CAM_Sectioned$ (crsSrc As String)
     CAM_Sectioned$ = crsOut
 End Function
 
-' A knob for tuning crkT: its own section's value, else [combat]'s; crkOk = 0 when neither has it.
-Function CAM_Knob# (crkT As Integer, crkKey As String, crkOk As Integer)
+' A knob for tuning crkT: its own section's value, else [combat]'s, else crkDef when crkReq is 0;
+' with crkReq set and neither section having it, crkOk = 0 and camLoadErr names it.
+Function CAM_KnobS$ (crkT As Integer, crkKey As String, crkReq As Integer, crkDef As String, crkOk As Integer)
     Dim crkV As String
     crkV = CFG_Get$(camCfg, CAM_TuneName$(crkT) + "." + crkKey)
     If crkV = "" Then crkV = CFG_Get$(camCfg, "combat." + crkKey)
     If crkV = "" Then
-        crkOk = 0
-        If camLoadErr = "" Then camLoadErr = "camera.ini: no " + crkKey + " for [" + CAM_TuneName$(crkT) + "]"
+        crkV = crkDef
+        If crkReq Then
+            crkOk = 0
+            If camLoadErr = "" Then camLoadErr = "camera.ini: no " + crkKey + " for [" + CAM_TuneName$(crkT) + "]"
+        End If
     End If
-    CAM_Knob# = Val(crkV)
+    CAM_KnobS$ = crkV
+End Function
+
+Function CAM_Knob# (crkT As Integer, crkKey As String, crkOk As Integer)
+    CAM_Knob# = Val(CAM_KnobS$(crkT, crkKey, -1, "", crkOk))
 End Function
 
 Function CAM_Load% (crlSrc As String)
-    Dim crlT As Integer, crlOk As Integer
+    Dim crlT As Integer, crlOk As Integer, crlM As String, crlD As Double
     camLoadErr = "" : crlOk = -1
     camCfg = CFG_Parse$(CAM_Sectioned$(crlSrc))
+    crlD = _Pi / 180
     For crlT = 0 To CAM_TUNES - 1
+        crlM = LCase$(CAM_KnobS$(crlT, "mode", 0, "rig", crlOk))
+        If crlM = "legacy" Then
+            camTune(crlT).mode = CAM_MODE_LEGACY
+        ElseIf crlM = "rig" Then
+            camTune(crlT).mode = CAM_MODE_RIG
+        ElseIf crlOk Then
+            crlOk = 0 : camLoadErr = "camera.ini: [" + CAM_TuneName$(crlT) + "] mode must be rig or legacy, got " + crlM
+        End If
         camTune(crlT).lagRate = CAM_Knob#(crlT, "lag_rate", crlOk)
         camTune(crlT).lookRate = CAM_Knob#(crlT, "look_rate", crlOk)
         camTune(crlT).lookDiv = CAM_Knob#(crlT, "look_div", crlOk)
         camTune(crlT).leadX = CAM_Knob#(crlT, "lead_x", crlOk)
-        camTune(crlT).fwdScale = CAM_Knob#(crlT, "fwd_scale", crlOk)
+        camTune(crlT).fwdScale = Val(CAM_KnobS$(crlT, "fwd_scale", 0, "0", crlOk))
+        camTune(crlT).leadLat = Val(CAM_KnobS$(crlT, "lead_lat", 0, "0", crlOk))
+        camTune(crlT).turnMax = Val(CAM_KnobS$(crlT, "turn_max", 0, "0", crlOk)) * crlD
+        camTune(crlT).pitchMax = Val(CAM_KnobS$(crlT, "pitch_max", 0, "0", crlOk)) * crlD
+        camTune(crlT).turnRate = Val(CAM_KnobS$(crlT, "turn_rate", 0, "0", crlOk)) * crlD
         If crlOk Then
             If camTune(crlT).lagRate <= 0 Or camTune(crlT).lagRate > 1 Or camTune(crlT).lookRate <= 0 Or camTune(crlT).lookRate > 1 Then
                 crlOk = 0 : camLoadErr = "camera.ini: [" + CAM_TuneName$(crlT) + "] lag_rate and look_rate must be in (0, 1]"
             ElseIf camTune(crlT).lookDiv < 0 Or camTune(crlT).leadX <= 0 Then
                 crlOk = 0 : camLoadErr = "camera.ini: [" + CAM_TuneName$(crlT) + "] look_div must be 0 or more, lead_x more than 0"
+            ElseIf camTune(crlT).mode = CAM_MODE_RIG And (camTune(crlT).turnMax < 0 Or camTune(crlT).turnMax > 30 * crlD Or camTune(crlT).pitchMax < 0 Or camTune(crlT).pitchMax > 30 * crlD Or camTune(crlT).turnRate <= 0 Or camTune(crlT).leadLat < 0) Then
+                crlOk = 0 : camLoadErr = "camera.ini: [" + CAM_TuneName$(crlT) + "] turn_max and pitch_max must be 0 to 30, turn_rate more than 0, lead_lat 0 or more"
             End If
         End If
     Next crlT
     CAM_Load% = crlOk
 End Function
 
-' The tuning for this frame's camera state.
+' The tuning for this frame's camera state ([legacy] for every chase state under the --cam-dev A/B).
 Function CAM_TuneFor%
     If gameState = GS_CINEMATIC Then CAM_TuneFor% = CAM_T_CINEMATIC : Exit Function
+    If camLegacy Then CAM_TuneFor% = CAM_T_LEGACY : Exit Function
     If gameState = GS_PLANET Then CAM_TuneFor% = CAM_T_ARRIVAL : Exit Function
     If tutorialRun Then CAM_TuneFor% = CAM_T_TUTORIAL : Exit Function
     Select Case levelType
@@ -114,9 +158,11 @@ Function CAM_TuneFor%
 End Function
 
 ' Ease the follow state toward the ship: the lag toward its position (held when crfHold), the
-' look-ahead toward its velocity over the tuning's divisor (crfMaxV, the ship's top speed, when 0).
-Sub CAM_Follow (crfT As Integer, crfY As Single, crfZ As Single, crfVY As Single, crfVZ As Single, crfMaxV As Single, crfHold As Integer, crfLagY As Single, crfLagZ As Single, crfFwdY As Single, crfFwdZ As Single)
-    Dim crfDiv As Double, crfTY As Single, crfTZ As Single
+' look-ahead toward its velocity over the tuning's divisor (crfMaxV, the ship's top speed, when 0;
+' at most 1 either way in a rig tuning), and in a rig tuning the view's turn toward its share of
+' turn_max / pitch_max, by at most turn_rate (the two together).
+Sub CAM_Follow (crfT As Integer, crfY As Single, crfZ As Single, crfVY As Single, crfVZ As Single, crfMaxV As Single, crfHold As Integer, crfLagY As Single, crfLagZ As Single, crfFwdY As Single, crfFwdZ As Single, crfTurnY As Single, crfTurnZ As Single)
+    Dim crfDiv As Double, crfTY As Single, crfTZ As Single, crfDY As Double, crfDZ As Double, crfM As Double
     If crfHold = 0 Then
         crfLagY = crfLagY + (crfY - crfLagY) * camTune(crfT).lagRate
         crfLagZ = crfLagZ + (crfZ - crfLagZ) * camTune(crfT).lagRate
@@ -125,32 +171,58 @@ Sub CAM_Follow (crfT As Integer, crfY As Single, crfZ As Single, crfVY As Single
     If crfDiv <= 0 Then crfDiv = crfMaxV
     If crfDiv <= 0 Then crfDiv = 1
     crfTY = crfVY / crfDiv : crfTZ = crfVZ / crfDiv
+    If camTune(crfT).mode = CAM_MODE_RIG Then
+        If crfTY > 1 Then crfTY = 1
+        If crfTY < -1 Then crfTY = -1
+        If crfTZ > 1 Then crfTZ = 1
+        If crfTZ < -1 Then crfTZ = -1
+    End If
     crfFwdY = crfFwdY + (crfTY - crfFwdY) * camTune(crfT).lookRate
     crfFwdZ = crfFwdZ + (crfTZ - crfFwdZ) * camTune(crfT).lookRate
+    If camTune(crfT).mode = CAM_MODE_RIG Then
+        crfDY = crfFwdY * camTune(crfT).pitchMax - crfTurnY
+        crfDZ = crfFwdZ * camTune(crfT).turnMax - crfTurnZ
+        crfM = Sqr(crfDY * crfDY + crfDZ * crfDZ)
+        If crfM > camTune(crfT).turnRate Then crfDY = crfDY * camTune(crfT).turnRate / crfM : crfDZ = crfDZ * camTune(crfT).turnRate / crfM
+        crfTurnY = crfTurnY + crfDY : crfTurnZ = crfTurnZ + crfDZ
+    Else
+        crfTurnY = 0 : crfTurnZ = 0
+    End If
 End Sub
 
 ' The camera's position and target from the follow state and the ship (chase offset crpCX
 ' behind, crpCY above).
-Sub CAM_Pose (crpT As Integer, crpSX As Single, crpSY As Single, crpSZ As Single, crpLagY As Single, crpLagZ As Single, crpFwdY As Single, crpFwdZ As Single, crpCX As Double, crpCY As Double, crpX As Single, crpY As Single, crpZ As Single, crpTX As Single, crpTY As Single, crpTZ As Single)
+Sub CAM_Pose (crpT As Integer, crpSX As Single, crpSY As Single, crpSZ As Single, crpLagY As Single, crpLagZ As Single, crpFwdY As Single, crpFwdZ As Single, crpTurnY As Single, crpTurnZ As Single, crpCX As Double, crpCY As Double, crpX As Single, crpY As Single, crpZ As Single, crpTX As Single, crpTY As Single, crpTZ As Single)
+    Dim crpD As Double, crpLY As Single, crpLZ As Single
     crpX = crpSX - crpCX
-    crpY = crpLagY + crpCY - crpFwdY * camTune(crpT).fwdScale
-    crpZ = crpLagZ - crpFwdZ * camTune(crpT).fwdScale
     crpTX = crpSX + camTune(crpT).leadX
-    crpTY = crpSY + crpFwdY * camTune(crpT).leadX
-    crpTZ = crpSZ + crpFwdZ * camTune(crpT).leadX
+    If camTune(crpT).mode = CAM_MODE_RIG Then
+        crpLY = crpLagY + crpFwdY * camTune(crpT).leadLat
+        crpLZ = crpLagZ + crpFwdZ * camTune(crpT).leadLat
+        crpD = crpCX + camTune(crpT).leadX
+        crpY = crpLY + crpCY
+        crpZ = crpLZ
+        crpTY = crpLY + Tan(crpTurnY) * crpD
+        crpTZ = crpLZ + Tan(crpTurnZ) * crpD
+    Else
+        crpY = crpLagY + crpCY - crpFwdY * camTune(crpT).fwdScale
+        crpZ = crpLagZ - crpFwdZ * camTune(crpT).fwdScale
+        crpTY = crpSY + crpFwdY * camTune(crpT).leadX
+        crpTZ = crpSZ + crpFwdZ * camTune(crpT).leadX
+    End If
 End Sub
 
 ' The follow state (camF) eased toward the ship for this frame's tuning; the lag is held in the cinematic.
 Sub CAM_FollowShip
-    Dim crsLY As Single, crsLZ As Single, crsFY As Single, crsFZ As Single
-    crsLY = camF.lagY : crsLZ = camF.lagZ : crsFY = camF.fwdY : crsFZ = camF.fwdZ
-    CAM_Follow CAM_TuneFor%, player.py, player.pz, playerVY, playerVZ, shipMaxVel, (gameState = GS_CINEMATIC), crsLY, crsLZ, crsFY, crsFZ
-    camF.lagY = crsLY : camF.lagZ = crsLZ : camF.fwdY = crsFY : camF.fwdZ = crsFZ
+    Dim crsLY As Single, crsLZ As Single, crsFY As Single, crsFZ As Single, crsTY As Single, crsTZ As Single
+    crsLY = camF.lagY : crsLZ = camF.lagZ : crsFY = camF.fwdY : crsFZ = camF.fwdZ : crsTY = camF.turnY : crsTZ = camF.turnZ
+    CAM_Follow CAM_TuneFor%, player.py, player.pz, playerVY, playerVZ, shipMaxVel, (gameState = GS_CINEMATIC), crsLY, crsLZ, crsFY, crsFZ, crsTY, crsTZ
+    camF.lagY = crsLY : camF.lagZ = crsLZ : camF.fwdY = crsFY : camF.fwdZ = crsFZ : camF.turnY = crsTY : camF.turnZ = crsTZ
 End Sub
 
 ' The chase pose from the follow state and the ship, for this frame's tuning.
 Sub CAM_ShipPose (crhX As Single, crhY As Single, crhZ As Single, crhTX As Single, crhTY As Single, crhTZ As Single)
-    CAM_Pose CAM_TuneFor%, player.px, player.py, player.pz, camF.lagY, camF.lagZ, camF.fwdY, camF.fwdZ, CAM_CHASE_X, CAM_CHASE_Y, crhX, crhY, crhZ, crhTX, crhTY, crhTZ
+    CAM_Pose CAM_TuneFor%, player.px, player.py, player.pz, camF.lagY, camF.lagZ, camF.fwdY, camF.fwdZ, camF.turnY, camF.turnZ, CAM_CHASE_X, CAM_CHASE_Y, crhX, crhY, crhZ, crhTX, crhTY, crhTZ
 End Sub
 
 ' This frame's camera (cam.POS, cam.target) in play: the follow state eased, the chase pose, then

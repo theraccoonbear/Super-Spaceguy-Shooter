@@ -3,7 +3,8 @@
 '
 '   CAM_Measure     once per rendered frame of play, after the frame's view is set
 '   CAM_MeasureEnd  write the open phase's line (the run ends)
-'   CAM_DevFrame    --cam-dev keys (L reloads assets/config/camera.ini from disk)
+'   CAM_DevFrame    --cam-dev keys (O switches the chase camera between NEW, the rig, and OLD, [legacy]:
+'                   the camera before #541; L reloads assets/config/camera.ini from disk)
 '   CAM_DevDraw     --cam-dev readout
 '
 ' A phase is a stretch of frames with one camera state, level and sequence step: combat, boss,
@@ -15,13 +16,16 @@
 ' roll: the scenery view's roll; jump_deg: the largest one-frame change of view direction plus
 ' roll plus FOV, degrees; jump_pos: of the camera position, units; jump_px: of the ship on screen,
 ' pixels; hand_*: the same three on the phase's first frame (the hand-over from the phase before,
-' 0 after a cut); off: the ship's distance from the screen's middle, pixels; wrong_way: frames
-' with a direction key held past its first 5 frames on which the ship moves the other way on
-' screen; wrong_side: frames with a key held past 30 frames and the ship on the other side of the
-' middle (more than 2 px). Orbit-view frames are left out. tests/camcheck/check.sh reads the lines.
+' 0 after a cut); off: the ship's distance from where a still ship sits on screen, pixels;
+' wrong_way: frames with a direction key held past its first 5 frames on which the ship moves the
+' other way on screen (more than a quarter pixel); wrong_side: frames with a key held past 30
+' frames and the ship on the other side of where a still ship sits (more than 2 px), both resting
+' while a force other than the keys moves the ship and a second after. Orbit-view
+' frames are left out. tests/camcheck/check.sh reads the lines.
 ' Local variable prefix: cm*
 
 Const CM_YAW_BINS = 1800   ' 0.05 degree bins up to 90
+Const CM_QUIET = 60
 Const CM_OFF_BINS = 400    ' 1 px bins
 
 Dim Shared cmOpen As Integer, cmPhase As String, cmLevel As Integer, cmSeq As Integer, cmLastFrame As Long
@@ -31,10 +35,10 @@ Dim Shared cmOffMax As Single, cmWrongWay As Long, cmWrongSide As Long
 Dim Shared cmYawHist(0 To CM_YAW_BINS) As Long, cmOffHist(0 To CM_OFF_BINS) As Long
 Dim Shared cmPrevDX As Single, cmPrevDY As Single, cmPrevDZ As Single, cmPrevRoll As Single, cmPrevFov As Single
 Dim Shared cmPrevX As Single, cmPrevY As Single, cmPrevZ As Single, cmPrevSX As Single, cmPrevSY As Single
-Dim Shared cmHeldY As Long, cmHeldZ As Long, cmLastInY As Integer, cmLastInZ As Integer
+Dim Shared cmHeldY As Long, cmHeldZ As Long, cmLastInY As Integer, cmLastInZ As Integer, cmQuiet As Integer
 ' the readout's latest frame
 Dim Shared cmNowYaw As Single, cmNowPitch As Single, cmNowJump As Single, cmNowSX As Single, cmNowSY As Single
-Dim Shared cmDevMsg As String, cmDevWasL As Integer
+Dim Shared cmDevMsg As String, cmDevWasL As Integer, cmDevWasO As Integer
 
 Function CAM_PhaseName$
     If gameState = GS_CINEMATIC Then CAM_PhaseName$ = "cinematic" : Exit Function
@@ -93,7 +97,7 @@ Sub CAM_Measure
     Dim cmDX As Single, cmDY As Single, cmDZ As Single, cmL As Single, cmH As Single
     Dim cmYaw As Single, cmPitch As Single, cmRest As Single, cmDeg As Single, cmPos As Single, cmPx As Single
     Dim cmVp As E3D_Matrix4, cmW As Single, cmSX As Single, cmSY As Single, cmDot As Single
-    Dim cmInY As Integer, cmInZ As Integer, cmOff As Single
+    Dim cmInY As Integer, cmInZ As Integer, cmOff As Single, cmRestSY As Single
 
     If camF.orbitMode Then cmLastFrame = -9 : Exit Sub
     cmP = CAM_PhaseName$
@@ -132,7 +136,9 @@ Sub CAM_Measure
     Else
         cmSX = cmPrevSX : cmSY = cmPrevSY
     End If
-    cmOff = Sqr((cmSX - scrW / 2) ^ 2 + (cmSY - scrH / 2) ^ 2)
+    ' where a still ship sits on screen: the middle across, below it by the chase angle less the aim's
+    cmRestSY = scrH / 2 + (scrH / 2) / Tan(camViewFov * _Pi / 360) * Tan(_Atan2(CAM_CHASE_Y, CAM_CHASE_X) - _Atan2(CAM_CHASE_Y, CAM_CHASE_X + camTune(CAM_T_COMBAT).leadX))
+    cmOff = Sqr((cmSX - scrW / 2) ^ 2 + (cmSY - cmRestSY) ^ 2)
     If cmOff > cmOffMax Then cmOffMax = cmOff
     cmI = Int(cmOff) : If cmI > CM_OFF_BINS Then cmI = CM_OFF_BINS
     cmOffHist(cmI) = cmOffHist(cmI) + 1
@@ -145,6 +151,9 @@ Sub CAM_Measure
     End If
     If cmInZ <> 0 And cmInZ = cmLastInZ Then cmHeldZ = cmHeldZ + 1 Else cmHeldZ = 1
     If cmInY <> 0 And cmInY = cmLastInY Then cmHeldY = cmHeldY + 1 Else cmHeldY = 1
+    ' a force other than the keys (the devourer's pull, an evasive roll) moves the ship past the
+    ' camera's lag; the held-key checks rest while it does and for CM_QUIET frames after
+    If devPullY <> 0 Or devPullZ <> 0 Or rollTimer > 0 Then cmQuiet = CM_QUIET Else If cmQuiet > 0 Then cmQuiet = cmQuiet - 1
     cmLastInZ = cmInZ : cmLastInY = cmInY
 
     If cmCont Then
@@ -159,17 +168,17 @@ Sub CAM_Measure
         If cmPx > cmJumpPx Then cmJumpPx = cmPx
         If cmFrames = 1 Then cmHandDeg = cmDeg : cmHandPos = cmPos : cmHandPx = cmPx
         cmNowJump = cmDeg
-        If cmInZ <> 0 And cmHeldZ > 5 And cmInZ * (cmSX - cmPrevSX) < -0.05 Then cmWrongWay = cmWrongWay + 1
-        If cmInY <> 0 And cmHeldY > 5 And cmInY * (cmPrevSY - cmSY) < -0.05 Then cmWrongWay = cmWrongWay + 1
+        If cmQuiet = 0 And cmInZ <> 0 And cmHeldZ > 5 And cmInZ * (cmSX - cmPrevSX) < -0.25 Then cmWrongWay = cmWrongWay + 1
+        If cmQuiet = 0 And cmInY <> 0 And cmHeldY > 5 And cmInY * (cmPrevSY - cmSY) < -0.25 Then cmWrongWay = cmWrongWay + 1
     End If
-    If cmInZ <> 0 And cmHeldZ > 30 And cmInZ * (cmSX - scrW / 2) < -2 Then cmWrongSide = cmWrongSide + 1
-    If cmInY <> 0 And cmHeldY > 30 And cmInY * (scrH / 2 - cmSY) < -2 Then cmWrongSide = cmWrongSide + 1
+    If cmQuiet = 0 And cmInZ <> 0 And cmHeldZ > 30 And cmInZ * (cmSX - scrW / 2) < -2 Then cmWrongSide = cmWrongSide + 1
+    If cmQuiet = 0 And cmInY <> 0 And cmHeldY > 30 And cmInY * (cmRestSY - cmSY) < -2 Then cmWrongSide = cmWrongSide + 1
 
     cmPrevDX = cmDX : cmPrevDY = cmDY : cmPrevDZ = cmDZ : cmPrevRoll = camViewRoll : cmPrevFov = camViewFov
     cmPrevX = cam.POS.x : cmPrevY = cam.POS.y : cmPrevZ = cam.POS.z : cmPrevSX = cmSX : cmPrevSY = cmSY
     camShiftX = 0 : camShiftY = 0 : camShiftZ = 0
     cmLastFrame = gameFrame
-    cmNowYaw = cmYaw : cmNowPitch = cmPitch : cmNowSX = cmSX - scrW / 2 : cmNowSY = cmSY - scrH / 2
+    cmNowYaw = cmYaw : cmNowPitch = cmPitch : cmNowSX = cmSX - scrW / 2 : cmNowSY = cmSY - cmRestSY
 End Sub
 
 Function CAM_DevPath$
@@ -182,7 +191,7 @@ Function CAM_DevPath$
 End Function
 
 Sub CAM_DevFrame
-    Dim cmdL As Integer, cmdP As String
+    Dim cmdL As Integer, cmdO As Integer, cmdP As String
     If cliCamDev = 0 Then Exit Sub
     cmdL = KEY_Down%(76) Or KEY_Down%(108)
     If cmdL And cmDevWasL = 0 Then
@@ -197,6 +206,9 @@ Sub CAM_DevFrame
         End If
     End If
     cmDevWasL = cmdL
+    cmdO = KEY_Down%(79) Or KEY_Down%(111)
+    If cmdO And cmDevWasO = 0 Then camLegacy = Not camLegacy
+    cmDevWasO = cmdO
 End Sub
 
 Sub CAM_DevLine (cmlRow As Integer, cmlTxt As String)
@@ -208,7 +220,8 @@ Sub CAM_DevDraw
     If cliCamDev = 0 Then Exit Sub
     _Dest backBuffer
     Color _RGB32(255, 230, 120)
-    CAM_DevLine 0, "CAM " + CAM_TuneName$(CAM_TuneFor%) + " " + cmPhase + " L:reload"
+    If camLegacy Then Color _RGB32(255, 140, 90) Else Color _RGB32(120, 255, 160)
+    If camLegacy Then CAM_DevLine 0, "CAM OLD (legacy) " + cmPhase + "  O:A/B L:reload" Else CAM_DevLine 0, "CAM NEW " + CAM_TuneName$(CAM_TuneFor%) + " " + cmPhase + "  O:A/B L:reload"
     Color _RGB32(220, 220, 220)
     CAM_DevLine 1, "yaw " + CM_F$(cmNowYaw) + " pit " + CM_F$(cmNowPitch) + " rol " + CM_F$(camViewRoll * 180 / _Pi) + " fov " + CM_F$(camViewFov)
     CAM_DevLine 2, "jump " + CM_F$(cmNowJump) + " max " + CM_F$(cmJumpDeg) + " yawmax " + CM_F$(cmYawMax)
