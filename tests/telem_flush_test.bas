@@ -151,6 +151,10 @@ TC_Assert TELEM_HideCheck%(0) = 0, "3.05  removed: no flush"
 TC_Assert TELEM_HideCheck%(-1) <> 0, "3.06  present again: flush again"
 TC_Assert TELEM_HIDE_CHECK_FRAMES <= 10, "3.07  checked at least every 10 frames"
 TC_Assert TELEM_HIDE_FILE$ = "/tmp/qbrt_hidden", "3.08  the sentinel path"
+TC_Assert TELEM_HideEvery%("web", "") = 1, "3.09  BUILD_OS web: checked every frame"
+TC_Assert TELEM_HideEvery%("", "web-jspi") = 1, "3.10  a web-* BUILD_TARGET: checked every frame"
+TC_Assert TELEM_HideEvery%("linux", "sss-linux-x86_64") = TELEM_HIDE_CHECK_FRAMES, "3.11  native: every TELEM_HIDE_CHECK_FRAMES frames"
+TC_Assert TELEM_HideEvery%("", "") = TELEM_HIDE_CHECK_FRAMES, "3.12  no build info: the native cadence"
 
 Print "--- 4. partial batches, then the final one ---"
 TF_Rows 6, 10

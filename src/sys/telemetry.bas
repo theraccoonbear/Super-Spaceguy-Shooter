@@ -69,8 +69,8 @@ Const TELEM_NET_GAP_SECS = 15    ' wall-clock seconds between two mid-session PO
 Const TELEM_HIDE_GAP_SECS = 3    ' a page-hide flush may post sooner than that, never twice in 3 s
 Const TELEM_NET_BUSY_MAX = 3     ' no mid-session POST while this many requests are queued or in flight
 ' The browser runtime (QBooster) creates this file when the page is hidden or closing and deletes it
-' when the page shows again; natively it never exists. Checked every TELEM_HIDE_CHECK_FRAMES frames:
-' the time a hidden page keeps running is short (and not guaranteed on iOS), so the check is frequent.
+' when the page shows again; natively it never exists. Native builds check every TELEM_HIDE_CHECK_FRAMES frames;
+' web builds (BUILD_OS web or a web-* BUILD_TARGET) check every frame, since a hidden page steps about once a second.
 Const TELEM_HIDE_FILE$ = "/tmp/qbrt_hidden"
 Const TELEM_HIDE_CHECK_FRAMES = 10
 Dim Shared telemFlushFrames As Long   ' periodic flush period in frames; 0 means TELEM_FLUSH_SECS * 60, below 0 no mid-session flushes
@@ -293,6 +293,10 @@ Function TELEM_NetOk% (tnoBusy As Integer, tnoNow As Double, tnoLast As Double, 
     TELEM_NetOk% = -1
 End Function
 
+Function TELEM_HideEvery% (tlheOs As String, tlheTarget As String)
+    If LCase$(tlheOs) = "web" Or LCase$(Left$(tlheTarget, 4)) = "web-" Then TELEM_HideEvery% = 1 Else TELEM_HideEvery% = TELEM_HIDE_CHECK_FRAMES
+End Function
+
 ' One check of the hide file (tlhcNow: present now): -1 on its rising edge only, so a flush fires once
 ' when the page is hidden, not again while it stays hidden, and again after it has shown once more.
 Function TELEM_HideCheck% (tlhcNow As Integer)
@@ -326,7 +330,7 @@ Sub TELEM_Tick (ttBusy As Integer)
     Dim ttPeriod As Long
     telemNetBusy = ttBusy
     If telemOn = 0 Then Exit Sub
-    If gameFrame Mod TELEM_HIDE_CHECK_FRAMES = 0 Then
+    If gameFrame Mod TELEM_HideEvery%(envBuildOs, envBuildTarget) = 0 Then
         If TELEM_HideCheck%(_FileExists(TELEM_HIDE_FILE$)) And Len(telemSession) > 0 Then TELEM_FlushPoint TELEM_HIDE_GAP_SECS
     End If
     If Len(telemSession) = 0 Then Exit Sub
