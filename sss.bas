@@ -377,6 +377,7 @@ DO
             httpLastTag = ""
         End If
     End If
+    TELEM_Tick httpQCount - (httpEasyH <> 0)  ' mid-session flushes and the page-hide check (#561)
     TELEM_PerfFrameWorked
     IF iscActive = 0 OR cliRealtime THEN _LIMIT 60  ' scripted runs go flat out unless --realtime: gameplay steps per frame, not per second
     _DISPLAY

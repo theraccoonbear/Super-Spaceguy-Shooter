@@ -143,6 +143,7 @@ End Sub
 
 DB_URL = "https://example.test/rest/v1" : DB_KEY = "key" : telemConsent = -1
 telemOn = -1 : telemCsvDir = "/nonexistent-csv-dir"
+telemFlushFrames = -1  ' rows are read back from telemCsvBuf, so no mid-session flush (#561) empties it
 
 Print "=== tutorial_run_test ==="
 Print ""

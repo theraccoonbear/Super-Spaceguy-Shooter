@@ -1,7 +1,7 @@
 ' telemetry.bas — gameplay event logger
 '
 ' Buffers one CSV row per game event (telemCsvBuf) and appends it to sss_telemetry.csv in telemCsvDir at
-' each planet arrival and dock (#539) and at session end (#284).
+' each planet arrival and dock (#539), at session end (#284) and at the mid-session flushes (#561).
 ' telemOn (DIM SHARED in sss.bas) gates all writes; on by default, off only with --no-telem (CLI_TelemDecision%).
 ' Rows go into the network batch only once the player has consented (telemConsent), so a --scene
 ' run on an install that never showed the data notice keeps its rows in the local CSV.
@@ -56,6 +56,29 @@ Dim Shared telemPerfGapN As Long, telemPerfGapSum As Double, telemPerfGapMax As 
 Dim Shared telemPerfHist(0 To TELEM_PERF_BUCKETS) As Long
 Dim Shared telemPerfPaced As Integer  ' sss.bas: -1 when _LIMIT 60 holds the frame rate (not a flat-out scripted run)
 Dim Shared telemPerfTStart As Double, telemPerfTWorked As Double  ' Timer(0.001) at the frame's start and at its limiter
+
+' Mid-session flushes (#561): a tab closed mid-level never reaches session end, so the pending rows
+' go out (CSV and network) every TELEM_FLUSH_SECS of the session and at safe points: a phase start,
+' planet arrival, a dock, a wave spawn TELEM_SAFE_SECS after the last flush, and the page being hidden.
+' Mid-session POSTs keep a wall-clock gap and wait while the HTTP queue is busy (the rows stay in the
+' batch), so they stay far under the Worker's 30 telemetry POSTs a minute per IP. The final flush at
+' session end is not held back. Frames, not wall time, schedule the CSV, so scripted runs agree.
+Const TELEM_FLUSH_SECS = 45      ' periodic flush, in seconds of the session (60 frames each)
+Const TELEM_SAFE_SECS = 15       ' a wave spawn flushes once this long has passed since the last flush
+Const TELEM_NET_GAP_SECS = 15    ' wall-clock seconds between two mid-session POSTs: 4 a minute at most
+Const TELEM_HIDE_GAP_SECS = 3    ' a page-hide flush may post sooner than that, never twice in 3 s
+Const TELEM_NET_BUSY_MAX = 3     ' no mid-session POST while this many requests are queued or in flight
+' The browser runtime (QBooster) creates this file when the page is hidden or closing and deletes it
+' when the page shows again; natively it never exists. Checked every TELEM_HIDE_CHECK_FRAMES frames:
+' the time a hidden page keeps running is short (and not guaranteed on iOS), so the check is frequent.
+Const TELEM_HIDE_FILE$ = "/tmp/qbrt_hidden"
+Const TELEM_HIDE_CHECK_FRAMES = 10
+Dim Shared telemFlushFrames As Long   ' periodic flush period in frames; 0 means TELEM_FLUSH_SECS * 60, below 0 no mid-session flushes
+Dim Shared telemFlushLast As Long     ' gameFrame of the last mid-session flush
+Dim Shared telemNetLastT As Double    ' Timer at the last mid-session POST
+Dim Shared telemNetPosted As Integer  ' -1 once a mid-session POST has gone out (telemNetLastT is valid)
+Dim Shared telemNetBusy As Integer    ' HTTP requests queued or in flight, set each frame by TELEM_Tick
+Dim Shared telemHideWas As Integer    ' the hide file was present at the last check
 
 Function TELEM_NewUUID$
     Dim uuidStr As String
@@ -112,8 +135,8 @@ Sub TELEM_Init()
     End If
 End Sub
 
-' Write the buffered CSV rows (header first when the file is new) in one open/close. Called once
-' per session at its end, and on a --frames exit, so a kill never touches the disk.
+' Write the buffered CSV rows (header first when the file is new) in one open/close. Called
+' at session end, on a --frames exit and at every mid-session flush (TELEM_FlushPoint, #561).
 Sub TELEM_FlushCsv
     Dim tlF As Integer, tlNew As Integer, tlPath As String
     If Len(telemCsvBuf) = 0 Then Exit Sub
@@ -251,6 +274,67 @@ Sub TELEM_FlushBatch
     telemBatch = "" : telemBatchRows = 0
 End Sub
 
+' -1 when a periodic flush is due: tfdPeriod frames or more since the last one.
+Function TELEM_FlushDue% (tfdNow As Long, tfdLast As Long, tfdPeriod As Long)
+    TELEM_FlushDue% = ((tfdNow - tfdLast) >= tfdPeriod)
+End Function
+
+' -1 when a mid-session POST may go out: the HTTP queue has room (tnoBusy requests waiting or in
+' flight) and tnoGap wall-clock seconds have passed since the last one (Timer wraps at midnight).
+Function TELEM_NetOk% (tnoBusy As Integer, tnoNow As Double, tnoLast As Double, tnoPosted As Integer, tnoGap As Single)
+    Dim tnoD As Double
+    TELEM_NetOk% = 0
+    If tnoBusy >= TELEM_NET_BUSY_MAX Then Exit Function
+    If tnoPosted Then
+        tnoD = tnoNow - tnoLast
+        If tnoD < 0 Then tnoD = tnoD + 86400
+        If tnoD < tnoGap Then Exit Function
+    End If
+    TELEM_NetOk% = -1
+End Function
+
+' One check of the hide file (tlhcNow: present now): -1 on its rising edge only, so a flush fires once
+' when the page is hidden, not again while it stays hidden, and again after it has shown once more.
+Function TELEM_HideCheck% (tlhcNow As Integer)
+    TELEM_HideCheck% = (tlhcNow <> 0 And telemHideWas = 0)
+    telemHideWas = (tlhcNow <> 0)
+End Function
+
+' A mid-session flush: the CSV always, the network batch when TELEM_NetOk% allows (otherwise the
+' rows wait for the next flush). tfpGap is the wall-clock gap this kind of flush must keep.
+Sub TELEM_FlushPoint (tfpGap As Single)
+    Dim tfpNow As Double
+    If telemOn = 0 Or tutorialRun Or telemFlushFrames < 0 Then Exit Sub
+    telemFlushLast = gameFrame
+    TELEM_FlushCsv
+    If Len(telemBatch) = 0 Or Len(DB_URL) = 0 Or Len(DB_KEY) = 0 Or telemConsent = 0 Then Exit Sub
+    tfpNow = Timer
+    If TELEM_NetOk%(telemNetBusy, tfpNow, telemNetLastT, telemNetPosted, tfpGap) = 0 Then Exit Sub
+    TELEM_FlushBatch
+    telemNetLastT = tfpNow : telemNetPosted = -1
+    telemNetBusy = telemNetBusy + 1
+End Sub
+
+' A wave spawned: a quiet moment to flush, if TELEM_SAFE_SECS have passed since the last flush.
+Sub TELEM_SafePoint
+    If Len(telemSession) = 0 Then Exit Sub
+    If TELEM_FlushDue%(gameFrame, telemFlushLast, TELEM_SAFE_SECS * 60) Then TELEM_FlushPoint TELEM_NET_GAP_SECS
+End Sub
+
+' Once a frame from the main loop; ttBusy is the HTTP requests queued or in flight.
+Sub TELEM_Tick (ttBusy As Integer)
+    Dim ttPeriod As Long
+    telemNetBusy = ttBusy
+    If telemOn = 0 Then Exit Sub
+    If gameFrame Mod TELEM_HIDE_CHECK_FRAMES = 0 Then
+        If TELEM_HideCheck%(_FileExists(TELEM_HIDE_FILE$)) And Len(telemSession) > 0 Then TELEM_FlushPoint TELEM_HIDE_GAP_SECS
+    End If
+    If Len(telemSession) = 0 Then Exit Sub
+    ttPeriod = telemFlushFrames
+    If ttPeriod = 0 Then ttPeriod = TELEM_FLUSH_SECS * 60
+    If TELEM_FlushDue%(gameFrame, telemFlushLast, ttPeriod) Then TELEM_FlushPoint TELEM_NET_GAP_SECS
+End Sub
+
 ' A run started from New Game.
 Sub TELEM_SessionStart()
     TELEM_SessionBegin "new"
@@ -265,7 +349,7 @@ Sub TELEM_SessionBegin (tlsbStart As String)
     If tutorialRun Then Exit Sub
     telemKills = 0 : telemBossReached = 0 : telemBossPhaseLog = 0 : telemDeathCause = ""
     telemShotsFired = 0 : telemShotsHit = 0 : telemEscapes = 0 : telemBatch = ""
-    telemExitReason = "" : telemBatchRows = 0 : telemT0 = gameFrame
+    telemExitReason = "" : telemBatchRows = 0 : telemT0 = gameFrame : telemFlushLast = gameFrame
     telemCashedOut = 0 : telemCashedLeft = 0
     TELEM_PhaseReset
     telemLegQuote = 0
@@ -434,6 +518,7 @@ Sub TELEM_PhaseStart (tlpsName As String, tlpsSeq As Integer)
     telemPhOpen = -1 : telemPhName = tlpsName : telemPhCh = levelNum : telemPhSeq = tlpsSeq
     telemPhFuel0 = fuelLevel : telemPhUsed = 0 : telemPhFrames = 0 : telemPhBoost = 0
     telemPhKills0 = telemKills : telemPhLoops = 0 : telemPhDives = 0 : telemPhOutcome = ""
+    TELEM_FlushPoint TELEM_NET_GAP_SECS  ' a phase start is a safe point to send what is pending (#561)
 End Sub
 
 ' One frame of flight in the phase: the fuel it burnt (0 when nothing burns, such as the slingshot's
@@ -560,7 +645,7 @@ Sub TELEM_StageClear(tlscCh As Integer, tlscFuelUsed As Single, tlscSecs As Sing
             + "|seconds=" + LTrim$(Str$(Int(tlscSecs + 0.5))) + "|fuel_left=" + LTrim$(Str$(Int(tlscFuelLeft))) _
             + "|credits=" + LTrim$(Str$(credits)) + "|quote=" + TELEM_F1$(telemLegQuote) + TELEM_Leg$
     TELEM_LegReset
-    TELEM_FlushCsv
+    TELEM_FlushPoint TELEM_NET_GAP_SECS
 End Sub
 
 ' A dock visit ends (#387): what the player had, spent and left, how long, and what they looked at.
@@ -574,7 +659,7 @@ Sub TELEM_DockVisit (tldvExit As String, tldvIn As Long, tldvUpg As Long, tldvFu
             + "|credits_out=" + TELEM_N$((credits)) + "|secs=" + TELEM_N$(tldvFrames \ 60) + "|exit=" + tldvExit _
             + "|bought=" + tldvBought + "|denied=" + tldvDenied + "|afford=" + tldvAfford + "|seen=" + tldvSeen + "|lv=" + tldvLv _
             + "|quote=" + TELEM_F1$(tldvQuote)
-    TELEM_FlushCsv
+    TELEM_FlushPoint TELEM_NET_GAP_SECS
 End Sub
 
 ' End of a run (#268): leftover credits cashed in for score, logged once per run.
