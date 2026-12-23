@@ -1,0 +1,11 @@
+# Camera check (#541): the level 3 boss fight, holding each direction in turn and firing.
+#! seed: 1
+#! args: --god --no-telem --scene boss3
+#! frames: 900
+0 900 FIRE
+60 180 LEFT
+240 360 RIGHT
+420 500 UP
+560 640 DOWN
+700 760 RIGHT
+761 820 LEFT

@@ -1,0 +1,3 @@
+# Camera limits (#541) for tests/camcheck/check.sh: <phase> <key> <max>; phase * is the default,
+# a phase's own line overrides it. Keys are the CAM line's (src/3d/cammetric.bas).
+* yaw_max 999

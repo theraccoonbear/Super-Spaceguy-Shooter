@@ -22,6 +22,7 @@ Sub REBASE_Ship (rbX As Single, rbY As Single, rbZ As Single, rbKeepVel As Integ
     camF.lagY = camF.lagY + rbDY : camF.lagZ = camF.lagZ + rbDZ
     cam.POS.x = cam.POS.x + rbDX : cam.POS.y = cam.POS.y + rbDY : cam.POS.z = cam.POS.z + rbDZ
     cam.target.x = cam.target.x + rbDX : cam.target.y = cam.target.y + rbDY : cam.target.z = cam.target.z + rbDZ
+    camShiftX = camShiftX + rbDX : camShiftY = camShiftY + rbDY : camShiftZ = camShiftZ + rbDZ
     E3D_StarfieldShift rbDX, rbDY, rbDZ
     FX_Shift rbDX, rbDY, rbDZ
     XP_Shift rbDX, rbDY, rbDZ

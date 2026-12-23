@@ -764,6 +764,7 @@ Sub SLINGSHOT_Camera
     slgsRoll = sscRoll
     sscC = cam
     sscC.fov = GAME_FOV + slgFovKick * sscS
+    camViewRoll = sscRoll : camViewFov = sscC.fov
     E3D_MatPerspective sscC, scrW / scrH, sscProj
     ' the play layer: unrolled when slg_roll_scenery_only, else the same rolled view
     If slgRollScenery Then

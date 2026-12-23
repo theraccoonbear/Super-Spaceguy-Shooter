@@ -20,6 +20,7 @@ Option _Explicit
 $CONSOLE:ONLY
 '$INCLUDE:'../src/sys/failfast.bi'
 $EMBED:'assets/config/slingshot.ini':'CFGSLINGSHOT'
+$EMBED:'assets/config/camera.ini':'CFGCAMERA'
 $EMBED:'assets/config/economy.ini':'CFGECONOMY'
 $EMBED:'assets/config/upgrades.ini':'CFGUPGRADES'
 $EMBED:'assets/config/difficulty.ini':'CFGDIFFICULTY'
@@ -52,6 +53,7 @@ Dim Shared seqRunActive As Integer
 '$INCLUDE:'../src/2d/effects.bas'
 '$INCLUDE:'../src/2d/backdrop.bas'
 '$INCLUDE:'../src/2d/explosion.bas'
+'$INCLUDE:'../src/3d/camrig.bas'
 '$INCLUDE:'../src/gameplay/player.bas'
 '$INCLUDE:'../src/gameplay/rebase.bas'
 '$INCLUDE:'../src/gameplay/slingshot.bas'
@@ -189,7 +191,7 @@ Dim Shared rtAllX(0 To RT_MAXF, 1 To 80) As Single, rtAllY(0 To RT_MAXF, 1 To 80
 Sub RT_Fly (rlF As Integer, rlKey As Integer, rlK0 As Integer, rlK1 As Integer, rlRb As Integer, rlR As Integer, rlRbY As Single, rlRbZ As Single)
     Dim rlI As Integer, rlJ As Integer, rlOn As Integer
     rtYawF(0) = 0 : rtOZF(0) = 0 : rtOYF(0) = CAM_CHASE_Y
-    rtPitchF(0) = _Atan2(-CAM_CHASE_Y, CAM_CHASE_X + CAM_LEAD_X)
+    rtPitchF(0) = _Atan2(-CAM_CHASE_Y, CAM_CHASE_X + camTune(CAM_T_COMBAT).leadX)
     For rlI = 1 To rlF
         rlOn = (rlI >= rlK0 And rlI <= rlK1)
         RT_Frame rlOn And rlKey = 1, rlOn And rlKey = 2, rlOn And rlKey = 3, rlOn And rlKey = 4
@@ -248,6 +250,7 @@ cfgSlingshot = CFG_Parse$(_EMBEDDED$("CFGSLINGSHOT"))
 Dim Shared rtOk0 As Integer
 rtOk0 = SLG_Load%
 RT_Assert rtOk0, "slingshot.ini loads"
+RT_Assert CAM_Load%(_EMBEDDED$("CFGCAMERA")), "camera.ini loads " + camLoadErr
 
 Print ""
 Print "--- the primitive: the frame moves, nothing on screen does ---"

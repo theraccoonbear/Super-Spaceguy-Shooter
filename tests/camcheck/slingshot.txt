@@ -1,0 +1,6 @@
+# Camera check (#541): the moon slingshot from a --scene start, flown by the scripted pilot
+# through the launch and the exit into level 2's second combat, which it strafes.
+#! seed: 1
+#! args: --god --no-telem --scene slingshot --pilot-dev clean
+#! frames: 4200
+@GS_PLAYING +0 * FIRE

@@ -9,7 +9,6 @@ Sub GS_PLAYING_Update ()
     Dim gspAstNear As Integer, gspAstI As Integer
     Dim gspTutState As Integer
     Dim spDmg As Integer
-    Dim gspCX As Single, gspCY As Single, gspCZ As Single, gspTX As Single, gspTY As Single, gspTZ As Single
 
     ' ESC confirm dialog: in play and during the planet arrival / cinematic, which it
     ' pauses the same way (nothing below runs while it's open). Input: src/state/pauselogic.bas
@@ -77,6 +76,7 @@ Sub GS_PLAYING_Update ()
     IF gameState = GS_PLAYING THEN THR_DevFrame
     IF gameState = GS_PLAYING THEN GS_PLAYING_PupDev
     IF gameState = GS_PLAYING THEN EDV_Frame
+    IF gameState = GS_PLAYING THEN CAM_DevFrame
 
     ' --- physics (skipped when camera orbit is active) ---
     IF gspSkipPhysics = 0 THEN
@@ -249,27 +249,14 @@ Sub GS_PLAYING_Update ()
 
     BENCH_Lap BENCH_SIM
     ' --- render (always runs, even in orbit mode) ---
-    PLAYER_CamUpdate
-    PLAYER_CamPose gspCX, gspCY, gspCZ, gspTX, gspTY, gspTZ
-    cam.POS.x = gspCX : cam.POS.y = gspCY : cam.POS.z = gspCZ
-    cam.target.x = gspTX : cam.target.y = gspTY : cam.target.z = gspTZ
-    IF gameState = GS_CINEMATIC THEN
-        cam.POS.x = cinematicCamX
-        cam.target.x = cinematicCamX + CAM_CHASE_X + CAM_LEAD_X
-        cam.target.y = camF.lagY
-        cam.target.z = camF.lagZ
-    END IF
-    IF (camF.orbitMode OR camF.angleLocked) AND gameState <> GS_CINEMATIC THEN
-        cam.POS.x = player.px + camF.orbitR * COS(camF.orbitPhi) * COS(camF.orbitTheta)
-        cam.POS.y = player.py + camF.orbitR * SIN(camF.orbitPhi)
-        cam.POS.z = player.pz + camF.orbitR * COS(camF.orbitPhi) * SIN(camF.orbitTheta)
-    END IF
+    CAM_Frame
     IF levelType = LEVEL_SLINGSHOT AND gameState = GS_PLAYING THEN
         SLINGSHOT_Camera
     ELSE
         E3D_MatLookAt cam, viewMat
         E3D_MatMul projMat, viewMat, vpMat
     END IF
+    IF dbgMlogPath <> "" OR cliCamDev THEN CAM_Measure
 
     _DEST backBuffer
     LINE (0, 0)-(scrW - 1, scrH - 1), _RGBA(0, 0, 5, 185), BF
@@ -350,6 +337,7 @@ Sub GS_PLAYING_Update ()
     THR_DevDraw
     GS_PLAYING_PupDevDraw
     EDV_Draw
+    CAM_DevDraw
 
     IF camF.orbitMode THEN
         _DEST backBuffer

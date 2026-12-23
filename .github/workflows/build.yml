@@ -289,6 +289,13 @@ jobs:
         shell: bash
         run: tests/telem_csv/run.sh
 
+      # The camera's numbers (#541): the seeded camera runs and the playthrough's CAM lines, against tests/camcheck/limits.txt.
+      - name: Camera checks (tests/camcheck)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        shell: bash
+        run: tests/camcheck/run.sh --log builds/playthrough/milestones.log
+
       - name: Upload tutorial logs on failure
         if: failure()
         uses: actions/upload-artifact@v4

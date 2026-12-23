@@ -47,6 +47,19 @@ The game writes a milestone log when the `SSS_MILESTONE_LOG` env var names a fil
 
 Each subsystem doc listed in the [README's Documentation table](../README.md#documentation) has its own "Testing in isolation" section with more detail.
 
+## Camera checks
+
+The camera (#541, `src/3d/camrig.bas`) is judged by numbers from seeded scripted runs, not by feel. With `SSS_MILESTONE_LOG` set the game writes one `CAM` line per camera phase (combat, boss, asteroid, lead, the slingshot's `slg_fly` / `slg_warp` / `slg_dive` / `slg_exit`, arrival, cinematic, tutorial; `src/3d/cammetric.bas` lists the fields): the view's largest and 95th-percentile yaw off the rail, its largest pitch and roll, the largest one-frame change of view direction (`jump_deg`), camera position (`jump_pos`, with `REBASE_Ship` frame moves left out) and the ship on screen (`jump_px`), the same three on the phase's first frame (`hand_*`, the hand-over from the phase before), the ship's distance from the screen's middle, and the frames on which a held key moves the ship the other way on screen (`wrong_way`) or leaves it on the other side of the middle (`wrong_side`). `--cam-dev` shows the same numbers live.
+
+```bash
+tools/dev build
+tools/dev shell tests/camcheck/run.sh             # the scripts in tests/camcheck/*.txt, checked against tests/camcheck/limits.txt
+tools/dev shell tests/camcheck/run.sh --report    # print the table, never fail
+tests/camcheck/check.sh builds/playthrough/milestones.log   # any milestone log, e.g. the playthrough's
+```
+
+`run.sh` plays each script off screen in its own launch folder under `builds/camcheck/` and hands the logs to `check.sh`, which prints the CAM lines as a table and fails naming every phase and number over its limit (`<phase> <key> <max>` lines; `*` is the default, a phase's own line overrides it). The playthrough and tutorial runners skip `CAM` lines; the determinism check compares them like the rest of the log. CI runs `run.sh` with the playthrough's log in the playthrough job.
+
 ## Render tests
 
 Golden-screenshot tests catch rendering regressions (blend state, font alpha, overlays) that the headless tests can't see. Each scene in `tests/render/scenes/` is a short seeded [scripted playtest](cli.md): an input script whose `#!` lines give its seed and `sss` options (read by the game itself, see the input-script header above), the frames to screenshot, and any rectangles to leave out of the comparison. The runner plays each one under Xvfb and compares every screenshot with `tests/render/golden/<scene>-<frame>.png` using `tools/imgdiff.bas`, a small QB64 compare tool. The font compositing rules themselves (glyph holes stay transparent, font calls leave blending on, partial opacity, rich colour codes) are pixel-checked off-screen by `tests/font_render_test.bas` in the regular suite, on every OS.

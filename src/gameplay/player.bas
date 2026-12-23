@@ -224,34 +224,15 @@ Function PLAYER_BulletSlot%
 End Function
 
 
+' The follow camera's state eased toward the ship (CAM_FollowShip, src/3d/camrig.bas).
 Sub PLAYER_CamUpdate
-    Dim plcFwdTgtY As Single, plcFwdTgtZ As Single
-
-    ' positional lag: camera position tracks player Y/Z with smoothing
-    If gameState <> GS_CINEMATIC Then
-        camF.lagY = camF.lagY + (player.py - camF.lagY) * CAM_LAG_RATE
-        camF.lagZ = camF.lagZ + (player.pz - camF.lagZ) * CAM_LAG_RATE
-    End If
-
-    ' orientation lag: smooth forward direction from velocity (slower than position lag)
-    plcFwdTgtY = playerVY / PLAYER_MAX_VEL
-    plcFwdTgtZ = playerVZ / PLAYER_MAX_VEL
-    camF.fwdY = camF.fwdY + (plcFwdTgtY - camF.fwdY) * CAM_FWD_RATE
-    camF.fwdZ = camF.fwdZ + (plcFwdTgtZ - camF.fwdZ) * CAM_FWD_RATE
-
-    ' cam.POS and cam.target are set in sss.bas after this call — nested UDT field
-    ' writes from included-file Subs don't update the global, same as UDT array gotcha.
+    CAM_FollowShip
 End Sub
 
 ' The chase camera's position and target from the follow state (camF) and the ship, outside the
-' cinematic and the orbit view.
+' cinematic and the orbit view (CAM_ShipPose).
 Sub PLAYER_CamPose (plpX As Single, plpY As Single, plpZ As Single, plpTX As Single, plpTY As Single, plpTZ As Single)
-    plpX = player.px - CAM_CHASE_X
-    plpY = camF.lagY + CAM_CHASE_Y - camF.fwdY * CAM_FWD_SCALE
-    plpZ = camF.lagZ - camF.fwdZ * CAM_FWD_SCALE
-    plpTX = player.px + CAM_LEAD_X
-    plpTY = player.py + camF.fwdY * CAM_LEAD_X
-    plpTZ = player.pz + camF.fwdZ * CAM_LEAD_X
+    CAM_ShipPose plpX, plpY, plpZ, plpTX, plpTY, plpTZ
 End Sub
 
 ' The tutorial run cannot be failed: shields and fuel stay full, and it is never stranded.

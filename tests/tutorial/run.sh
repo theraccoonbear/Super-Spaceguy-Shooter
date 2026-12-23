@@ -86,13 +86,14 @@ echo "game exited with $rc after $((SECONDS - start))s"
 # QB64-PE writes CRLF line ends
 mapfile -t raw < <(tr -d "\r" < milestones.log)
 # "<frame> <state> <seqIdx> [<label> <TASK> <args>]" -> "<state> [<label> <TASK> [type=...]]";
-# "<frame> TUT ..." -> "TUT ..."; the "STEP" lines (the script position) are for diagnosis only, and FUEL lines (#539) are not milestones
+# "<frame> TUT ..." -> "TUT ..."; the "STEP" lines (the script position) are for diagnosis only, FUEL lines (#539) and CAM lines (#541) are not milestones
 normalize() {
     local fr st sq lab task rest line
     while read -r fr st sq lab task rest; do
         [ "$st" = EXIT ] && continue
         [ "$st" = STEP ] && continue
         [ "$st" = FUEL ] && continue
+        [ "$st" = CAM ] && continue
         if [ "$st" = TUT ]; then
             echo "TUT $sq $lab $task" | sed 's/ *$//'
             continue
