@@ -46,6 +46,7 @@
 '$INCLUDE:'audio/speechdev.bas'
 '$INCLUDE:'sys/bench.bas'
 '$INCLUDE:'sys/game.bas'
+'$INCLUDE:'sys/storylogic.bas'
 '$INCLUDE:'sys/settingslogic.bas'
 '$INCLUDE:'sys/settingsio.bas'
 '$INCLUDE:'2d/ui.bas'
