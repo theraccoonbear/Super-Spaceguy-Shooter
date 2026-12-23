@@ -9,6 +9,7 @@ Sub SETTINGS_Save()                 : End Sub
 Sub CR_StageClear()                 : End Sub
 Sub CR_CashOutWin()                 : End Sub
 Sub CR_ShipBonusWin()               : End Sub
+Sub CAM_StarsReset()                : End Sub
 Sub DOCK_Enter()                    : gameState = GS_DOCK : End Sub
 Sub SPK_Say(s As String)            : End Sub
 Function GTEXT_Get$(k As String)    : GTEXT_Get$ = "" : End Function

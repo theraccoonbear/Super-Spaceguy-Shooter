@@ -1,6 +1,6 @@
 ' cam_feel_test.bas -- the combat chase camera, by the numbers (src/3d/camrig.bas, #541)
 '
-' Flies the real flight (PLAYER_Update) and follow camera (PLAYER_CamUpdate, PLAYER_CamPose) from
+' Flies the real flight (PLAYER_Update), follow camera (PLAYER_CamUpdate, PLAYER_CamPose) and starfield from
 ' assets/config/camera.ini at each thrust level in upgrades.ini, holding each direction, a
 ' diagonal and a reversal, letting go after each, and checks on every frame:
 '   - the view turns at most turn_max (yaw) and pitch_max off the rail, and never more than 8
@@ -13,6 +13,9 @@
 '     pixel) 4 seconds later.
 ' The [legacy] tuning (the camera before #541, the --cam-dev A/B) is flown the same way and its
 ' numbers printed, so the before and after sit side by side.
+' The starfield: a reset at a stage's pose moves no star on screen at the first update; strafing
+' slides a near or medium star in proportion to 1 / depth and a far star not at all; and on a long
+' strafe every star that wraps round does so off screen, while the field stays on screen.
 '
 ' Build: ./tools/buildqb tests/cam_feel_test.bas
 ' Run:   builds/cam_feel_test    (exit 0 = pass, exit 1 = any failure)
@@ -83,9 +86,10 @@ End Function
 ' This frame's view through the follow camera: yaw and pitch off the rail (degrees, pitch from
 ' the rest pose's), the view direction, and the ship on screen.
 Dim Shared cfYaw As Single, cfPitch As Single, cfDX As Single, cfDY As Single, cfDZ As Single, cfSX As Single, cfSY As Single
+Dim Shared cfVp As E3D_Matrix4
 Sub CF_View
     Dim cvX As Single, cvY As Single, cvZ As Single, cvTX As Single, cvTY As Single, cvTZ As Single
-    Dim cvProj As E3D_Matrix4, cvView As E3D_Matrix4, cvVp As E3D_Matrix4, cvW As Single, cvLen As Single
+    Dim cvProj As E3D_Matrix4, cvView As E3D_Matrix4, cvW As Single, cvLen As Single
     PLAYER_CamPose cvX, cvY, cvZ, cvTX, cvTY, cvTZ
     cam.POS.x = cvX : cam.POS.y = cvY : cam.POS.z = cvZ
     cam.target.x = cvTX : cam.target.y = cvTY : cam.target.z = cvTZ
@@ -93,14 +97,14 @@ Sub CF_View
     cam.fov = GAME_FOV
     E3D_MatPerspective cam, scrW / scrH, cvProj
     E3D_MatLookAt cam, cvView
-    E3D_MatMul cvProj, cvView, cvVp
+    E3D_MatMul cvProj, cvView, cfVp
     cvLen = Sqr((cvTX - cvX) ^ 2 + (cvTY - cvY) ^ 2 + (cvTZ - cvZ) ^ 2)
     cfDX = (cvTX - cvX) / cvLen : cfDY = (cvTY - cvY) / cvLen : cfDZ = (cvTZ - cvZ) / cvLen
     cfYaw = Abs(_Atan2(cfDZ, cfDX)) * 180 / _Pi
     cfPitch = Abs(_Atan2(cfDY, Sqr(cfDX * cfDX + cfDZ * cfDZ)) - _Atan2(-CAM_CHASE_Y, CAM_CHASE_X + camTune(CAM_TuneFor%).leadX)) * 180 / _Pi
-    cvW = player.px * cvVp.m(3, 0) + player.py * cvVp.m(3, 1) + player.pz * cvVp.m(3, 2) + cvVp.m(3, 3)
-    cfSX = ((player.px * cvVp.m(0, 0) + player.py * cvVp.m(0, 1) + player.pz * cvVp.m(0, 2) + cvVp.m(0, 3)) / cvW + 1) * scrW * 0.5
-    cfSY = (1 - (player.px * cvVp.m(1, 0) + player.py * cvVp.m(1, 1) + player.pz * cvVp.m(1, 2) + cvVp.m(1, 3)) / cvW) * scrH * 0.5
+    cvW = player.px * cfVp.m(3, 0) + player.py * cfVp.m(3, 1) + player.pz * cfVp.m(3, 2) + cfVp.m(3, 3)
+    cfSX = ((player.px * cfVp.m(0, 0) + player.py * cfVp.m(0, 1) + player.pz * cfVp.m(0, 2) + cfVp.m(0, 3)) / cvW + 1) * scrW * 0.5
+    cfSY = (1 - (player.px * cfVp.m(1, 0) + player.py * cfVp.m(1, 1) + player.pz * cfVp.m(1, 2) + cfVp.m(1, 3)) / cvW) * scrH * 0.5
 End Sub
 
 ' One flight at the current thrust: the holds below, each followed by 240 frames let go.
@@ -232,6 +236,126 @@ Next cfT
 camLegacy = 0
 
 Print ""
+Print "--- the starfield ([stars] in camera.ini) ---"
+Dim Shared cfSI As Integer, cfSN As Integer, cfBad As Long, cfSX0(1 To E3D_SF_MAX) As Single, cfSY0(1 To E3D_SF_MAX) As Single
+Dim Shared cfSV0(1 To E3D_SF_MAX) As Integer, cfVX0(1 To E3D_SF_MAX) As Single, cfX0(1 To E3D_SF_MAX) As Single
+Dim Shared cfWY0(1 To E3D_SF_MAX) As Single, cfWZ0(1 To E3D_SF_MAX) As Single
+Dim Shared cfStX As Single, cfStY As Single, cfStWY As Single, cfStWZ As Single
+Dim Shared cfKMin As Single, cfKMax As Single, cfFarMax As Single, cfK As Single, cfWraps As Long, cfWrapSeen As Long
+Dim Shared cfVisRest As Long, cfVisMin As Long, cfVisN As Long, cfF2 As Integer, cfDYc As Single, cfDZc As Single, cfVisSum As Double
+CF_Assert E3D_sfParallax(0) = 0 And E3D_sfParallax(2) > 0, "the far layer is locked to the camera; the near layer slides when the camera strafes"
+
+' a stage's start: the field seeded round the camera it is drawn from; one update later no star on
+' screen has moved but for its own scroll ahead
+camLegacy = 0 : E3D_sfLocked = 0 : shipMaxVel = cfVel(0)
+gameState = GS_PLAYING : levelType = LEVEL_COMBAT
+player.px = 40 : player.py = 1.5 : player.pz = -2 : playerVY = 0 : playerVZ = 0
+camF.lagY = 1.5 : camF.lagZ = -2 : camF.fwdY = 0 : camF.fwdZ = 0 : camF.turnY = 0 : camF.turnZ = 0
+CAM_StarsReset
+CF_View
+For cfSI = 1 To E3D_sfCount : cfVX0(cfSI) = E3D_sfVX(cfSI) : E3D_sfVX(cfSI) = 0 : cfSV0(cfSI) = CF_StarAt%(cfSI) : cfSX0(cfSI) = cfStX : cfSY0(cfSI) = cfStY : Next cfSI
+E3D_StarfieldUpdate cam.POS.x, cam.POS.y, cam.POS.z
+cfBad = 0 : cfSN = 0
+For cfSI = 1 To E3D_sfCount
+    If CF_StarAt%(cfSI) <> cfSV0(cfSI) Then cfBad = cfBad + 1
+    If cfSV0(cfSI) Then
+        cfSN = cfSN + 1
+        If Abs(cfStX - cfSX0(cfSI)) > 0.001 Or Abs(cfStY - cfSY0(cfSI)) > 0.001 Then cfBad = cfBad + 1
+    End If
+    E3D_sfVX(cfSI) = cfVX0(cfSI)
+Next cfSI
+cfVisRest = cfSN
+CF_Assert cfBad = 0 And cfSN > 50, "a reset at the stage's pose, then an update: none of the" + Str$(cfSN) + " stars on screen moves (" + LTrim$(Str$(cfBad)) + " did)"
+
+' strafing: a star fixed across slides by (camera step x focal length) / depth, a far star not at all
+StarfieldReset 0, 0, 0
+For cfSI = 1 To E3D_sfCount : E3D_sfVX(cfSI) = 0 : Next cfSI
+CF_Straight 0
+For cfSI = 1 To E3D_sfCount : cfSV0(cfSI) = CF_StarAt%(cfSI) : cfSX0(cfSI) = cfStX : Next cfSI
+E3D_StarfieldUpdate 0, 0, 0.05
+CF_Straight 0.05
+cfKMin = 1E+09 : cfKMax = 0 : cfFarMax = 0 : cfSN = 0
+For cfSI = 1 To E3D_sfCount
+    If cfSV0(cfSI) And CF_StarAt%(cfSI) Then
+        If E3D_sfF(cfSI) < 1 Then
+            cfK = Abs(cfStX - cfSX0(cfSI)) * E3D_sfX(cfSI)
+            If cfK < cfKMin Then cfKMin = cfK
+            If cfK > cfKMax Then cfKMax = cfK
+            cfSN = cfSN + 1
+        ElseIf Abs(cfStX - cfSX0(cfSI)) > cfFarMax Then
+            cfFarMax = Abs(cfStX - cfSX0(cfSI))
+        End If
+    End If
+Next cfSI
+Print "  strafe 0.05: slide x depth " + CF_F$(cfKMin) + " to " + CF_F$(cfKMax) + " px over" + Str$(cfSN) + " sliding stars; the others at most" + Str$(cfFarMax) + " px"
+CF_Assert cfSN >= 5 And (cfKMax - cfKMin) <= cfKMax * 0.01, "  a near or medium star slides in proportion to 1 / depth (within 1%)"
+CF_Assert cfFarMax < 0.001, "  a star locked to the camera does not slide"
+
+' a long strafe at top thrust, each way: every star the camera leaves behind across wraps round
+' off screen (neither where the frame's move left it nor where the wrap puts it is on screen)
+' and the field does not thin out on screen
+shipMaxVel = cfVel(cfLvN - 1)
+player.px = 0 : player.py = 0 : player.pz = 0 : playerVY = 0 : playerVZ = 0
+camF.lagY = 0 : camF.lagZ = 0 : camF.fwdY = 0 : camF.fwdZ = 0 : camF.turnY = 0 : camF.turnZ = 0
+CAM_StarsReset
+CF_View
+cfWraps = 0 : cfWrapSeen = 0 : cfVisMin = 99999 : cfVisSum = 0
+For cfF2 = 1 To 2400
+    For cfSI = 1 To E3D_sfCount : cfSV0(cfSI) = CF_StarAt%(cfSI) : cfX0(cfSI) = E3D_sfX(cfSI) : cfWY0(cfSI) = E3D_sfY(cfSI) : cfWZ0(cfSI) = E3D_sfZ(cfSI) : Next cfSI
+    cfDYc = cam.POS.y : cfDZc = cam.POS.z
+    PLAYER_Update (cfF2 > 600 And cfF2 <= 1200), (cfF2 > 1800), (cfF2 > 1200 And cfF2 <= 1800), (cfF2 <= 600)
+    PLAYER_CamUpdate
+    CF_View
+    E3D_StarfieldUpdate cam.POS.x, cam.POS.y, cam.POS.z
+    cfDYc = cam.POS.y - cfDYc : cfDZc = cam.POS.z - cfDZc
+    cfVisN = 0
+    For cfSI = 1 To E3D_sfCount
+        If CF_StarAt%(cfSI) And E3D_sfVX(cfSI) < -0.03 Then cfVisN = cfVisN + 1
+        If E3D_sfX(cfSI) <= cfX0(cfSI) Then
+            If Abs(E3D_sfY(cfSI) - cfWY0(cfSI) - cfDYc * E3D_sfF(cfSI)) > 0.0001 Or Abs(E3D_sfZ(cfSI) - cfWZ0(cfSI) - cfDZc * E3D_sfF(cfSI)) > 0.0001 Then
+                cfWraps = cfWraps + 1
+                If CF_StarAt%(cfSI) Then cfWrapSeen = cfWrapSeen + 1
+                cfStWY = E3D_sfY(cfSI) : cfStWZ = E3D_sfZ(cfSI)
+                E3D_sfY(cfSI) = cfWY0(cfSI) + cfDYc * E3D_sfF(cfSI) : E3D_sfZ(cfSI) = cfWZ0(cfSI) + cfDZc * E3D_sfF(cfSI)
+                If CF_StarAt%(cfSI) Then cfWrapSeen = cfWrapSeen + 1
+                E3D_sfY(cfSI) = cfStWY : E3D_sfZ(cfSI) = cfStWZ
+            End If
+        End If
+    Next cfSI
+    If cfF2 > 120 Then cfVisSum = cfVisSum + cfVisN : If cfVisN < cfVisMin Then cfVisMin = cfVisN
+    If cfF2 = 1 Then cfVisRest = cfVisN
+Next cfF2
+cfSN = 0
+For cfSI = 1 To E3D_sfCount : If E3D_sfF(cfSI) < 1 Then cfSN = cfSN + 1
+Next cfSI
+Print "  long strafe at thrust " + CF_F$(shipMaxVel) + ":" + Str$(cfWraps) + " wraps," + Str$(cfWrapSeen) + " on screen; near and medium stars on screen" + Str$(cfVisRest) + " at the start, after the first 2 s at least" + Str$(cfVisMin) + ", on average" + Str$(Int(cfVisSum / 2280))
+CF_Assert cfWraps > 0 And cfWrapSeen = 0, "  every wrap happens off screen (no star pops in or out)"
+CF_Assert cfVisMin * 2 >= cfVisRest And cfVisSum / 2280 >= cfVisRest * 0.75, "  the near and medium layers stay on screen: never under half, on average at least three quarters of the start"
+
+Print ""
 Print "Results:" + Str$(cfPassed) + " passed," + Str$(cfFailed) + " failed"
 If cfFailed > 0 Then System 1
 System 0
+
+' Star sfaI through cfVp: -1 when on screen (cfStX, cfStY its pixel; set either way while ahead).
+Function CF_StarAt% (sfaI As Integer)
+    Dim sfaW As Single
+    CF_StarAt% = 0
+    sfaW = E3D_sfX(sfaI) * cfVp.m(3, 0) + E3D_sfY(sfaI) * cfVp.m(3, 1) + E3D_sfZ(sfaI) * cfVp.m(3, 2) + cfVp.m(3, 3)
+    If sfaW <= 0.00001 Then Exit Function
+    cfStX = ((E3D_sfX(sfaI) * cfVp.m(0, 0) + E3D_sfY(sfaI) * cfVp.m(0, 1) + E3D_sfZ(sfaI) * cfVp.m(0, 2) + cfVp.m(0, 3)) / sfaW + 1) * scrW * 0.5
+    cfStY = (1 - (E3D_sfX(sfaI) * cfVp.m(1, 0) + E3D_sfY(sfaI) * cfVp.m(1, 1) + E3D_sfZ(sfaI) * cfVp.m(1, 2) + cfVp.m(1, 3)) / sfaW) * scrH * 0.5
+    If cfStX >= 0 And cfStX < scrW And cfStY >= 0 And cfStY < scrH Then CF_StarAt% = -1
+End Function
+
+' A level camera at (0, 0, csZ) looking down the rail, into cfVp.
+Sub CF_Straight (csZ As Single)
+    Dim csProj As E3D_Matrix4, csView As E3D_Matrix4
+    cam.POS.x = 0 : cam.POS.y = 0 : cam.POS.z = csZ
+    cam.target.x = 10 : cam.target.y = 0 : cam.target.z = csZ
+    cam.up.x = 0 : cam.up.y = 1 : cam.up.z = 0
+    cam.fov = GAME_FOV
+    E3D_MatPerspective cam, scrW / scrH, csProj
+    E3D_MatLookAt cam, csView
+    E3D_MatMul csProj, csView, cfVp
+End Sub

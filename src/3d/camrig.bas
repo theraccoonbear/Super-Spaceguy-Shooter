@@ -140,6 +140,16 @@ Function CAM_Load% (crlSrc As String)
             End If
         End If
     Next crlT
+    For crlT = 1 To 2
+        If crlT = 1 Then crlM = "parallax_mid" Else crlM = "parallax_near"
+        If CFG_Get$(camCfg, "stars." + crlM) = "" Then
+            If crlOk Then crlOk = 0 : camLoadErr = "camera.ini: no " + crlM + " in [stars]"
+        Else
+            E3D_sfParallax(crlT) = Val(CFG_Get$(camCfg, "stars." + crlM))
+            If crlOk And (E3D_sfParallax(crlT) < 0 Or E3D_sfParallax(crlT) > 1) Then crlOk = 0 : camLoadErr = "camera.ini: [stars] " + crlM + " must be 0 to 1"
+        End If
+    Next crlT
+    E3D_sfParallax(0) = 0
     CAM_Load% = crlOk
 End Function
 
@@ -223,6 +233,14 @@ End Sub
 ' The chase pose from the follow state and the ship, for this frame's tuning.
 Sub CAM_ShipPose (crhX As Single, crhY As Single, crhZ As Single, crhTX As Single, crhTY As Single, crhTZ As Single)
     CAM_Pose CAM_TuneFor%, player.px, player.py, player.pz, camF.lagY, camF.lagZ, camF.fwdY, camF.fwdZ, camF.turnY, camF.turnZ, CAM_CHASE_X, CAM_CHASE_Y, crhX, crhY, crhZ, crhTX, crhTY, crhTZ
+End Sub
+
+' A fresh starfield round the camera where the chase pose puts it for the ship now, so the first
+' frame's stars sit where they will be drawn from (a stage's start in play).
+Sub CAM_StarsReset
+    Dim crrX As Single, crrY As Single, crrZ As Single, crrTX As Single, crrTY As Single, crrTZ As Single
+    CAM_ShipPose crrX, crrY, crrZ, crrTX, crrTY, crrTZ
+    StarfieldReset crrX, crrY, crrZ
 End Sub
 
 ' This frame's camera (cam.POS, cam.target) in play: the follow state eased, the chase pose, then

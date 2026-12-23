@@ -207,7 +207,7 @@ Sub CAM_DevFrame
     End If
     cmDevWasL = cmdL
     cmdO = KEY_Down%(79) Or KEY_Down%(111)
-    If cmdO And cmDevWasO = 0 Then camLegacy = Not camLegacy
+    If cmdO And cmDevWasO = 0 Then camLegacy = Not camLegacy : E3D_sfLocked = camLegacy
     cmDevWasO = cmdO
 End Sub
 

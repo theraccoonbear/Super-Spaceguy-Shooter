@@ -22,6 +22,15 @@ Dim Shared E3D_sfRY(1 To E3D_SF_MAX)  As Single   ' per-star lateral recycle ran
 Dim Shared E3D_sfRZ(1 To E3D_SF_MAX)  As Single
 Dim Shared E3D_sfLastCamY As Single
 Dim Shared E3D_sfLastCamZ As Single
+Dim Shared E3D_sfF(1 To E3D_SF_MAX)   As Single   ' share of the camera's movement across the star follows
+' each layer's parallax (0 dim/far, 1 medium, 2 bright/near): 0 locked to the camera, 1 fixed in the
+' world across; camera.ini [stars] sets it (src/3d/camrig.bas)
+Dim Shared E3D_sfParallax(0 To 2) As Single
+Dim Shared E3D_sfLocked As Integer   ' every layer locked to the camera (the --cam-dev O A/B's camera before #541)
+' the wrap bound across, per unit of depth: tan of the view's half-angle (36 degrees up and down,
+' 44 across at 4:3) plus 15 degrees for the rig's turn and rest pitch
+Const E3D_SF_WRAP_Y = 1.235
+Const E3D_SF_WRAP_Z = 1.670
 
 ' Reset the starfield and record the starting camera position.
 Sub E3D_StarfieldInit (camY As Single, camZ As Single)
@@ -59,31 +68,43 @@ Sub E3D_StarfieldAddLayer (camX As Single, camY As Single, camZ As Single, count
             E3D_sfVX(n)  = -(spdMin + RNG!(RNG_STARS) * (spdMax - spdMin))
             E3D_sfRY(n)  = rangeY
             E3D_sfRZ(n)  = rangeZ
+            E3D_sfF(n)   = 1 - E3D_sfParallax(bright)
             E3D_sfClr(n) = colors(Int(RNG!(RNG_STARS) * 3))
         End If
     Next i
 End Sub
 
-' Scroll stars in X; shift all Y/Z by the camera's movement delta so the
-' field tracks the player laterally — gives the "infinite space" feel.
+' Scroll stars in X. Across, a star follows the camera's movement by its layer's share
+' (E3D_sfF: 1 locked to the camera, a direction; 0 fixed in the world, so strafing shows
+' parallax). A star the camera has moved past across goes to the other side, at the same depth,
+' onto the edge of a bound wider than the view (E3D_SF_WRAP_*), so it leaves and enters off screen.
 Sub E3D_StarfieldUpdate (camX As Single, camY As Single, camZ As Single)
     Dim i As Integer
     Dim dY As Single, dZ As Single
-    Dim ry As Single, rz As Single
+    Dim ry As Single, rz As Single, sfuD As Single, sfuB As Single, sfuO As Single, sfuF As Single
     dY = camY - E3D_sfLastCamY
     dZ = camZ - E3D_sfLastCamZ
     E3D_sfLastCamY = camY
     E3D_sfLastCamZ = camZ
     For i = 1 To E3D_sfCount
         E3D_sfX(i) = E3D_sfX(i) + E3D_sfVX(i)
-        E3D_sfY(i) = E3D_sfY(i) + dY
-        E3D_sfZ(i) = E3D_sfZ(i) + dZ
+        If E3D_sfLocked Then sfuF = 1 Else sfuF = E3D_sfF(i)
+        E3D_sfY(i) = E3D_sfY(i) + dY * sfuF
+        E3D_sfZ(i) = E3D_sfZ(i) + dZ * sfuF
         If E3D_sfX(i) < camX - 2 Then
             ry = E3D_sfRY(i)
             rz = E3D_sfRZ(i)
             E3D_sfX(i) = camX + 20 + RNG!(RNG_STARS) * 30
             E3D_sfY(i) = camY + RNG!(RNG_STARS) * ry - ry * 0.5
             E3D_sfZ(i) = camZ + RNG!(RNG_STARS) * rz - rz * 0.5
+        ElseIf sfuF < 1 Then
+            sfuD = E3D_sfX(i) - camX
+            If sfuD > 0.1 Then
+                sfuB = sfuD * E3D_SF_WRAP_Y : sfuO = E3D_sfY(i) - camY
+                If sfuO > sfuB Then E3D_sfY(i) = camY - sfuB Else If sfuO < -sfuB Then E3D_sfY(i) = camY + sfuB
+                sfuB = sfuD * E3D_SF_WRAP_Z : sfuO = E3D_sfZ(i) - camZ
+                If sfuO > sfuB Then E3D_sfZ(i) = camZ - sfuB Else If sfuO < -sfuB Then E3D_sfZ(i) = camZ + sfuB
+            End If
         End If
     Next i
 End Sub

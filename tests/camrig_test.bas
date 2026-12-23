@@ -47,12 +47,16 @@ For ctT = 0 To CAM_TUNES - 1
     If camTune(ctT).lagRate <= 0 Or camTune(ctT).lookRate <= 0 Or camTune(ctT).leadX <= 0 Then ctAll = 0
 Next ctT
 CT_Assert ctAll, "every camera state has a tuning (combat, boss, asteroid, slingshot, arrival, cinematic, tutorial)"
-ctOk = CAM_Load%("[combat]" + Chr$(10) + "lag_rate=0.1" + Chr$(10) + "look_rate=0.05" + Chr$(10) + "look_div=0" + Chr$(10) + "lead_x=7" + Chr$(10) + "fwd_scale=0" + Chr$(10) + "turn_rate=1" + Chr$(10) + "[boss]" + Chr$(13) + Chr$(10) + "lag_rate=0.2" + Chr$(10))
-CT_Assert ctOk And camTune(CAM_T_BOSS).lagRate = Val("0.2") And camTune(CAM_T_BOSS).leadX = 7 And camTune(CAM_T_ASTEROID).lagRate = Val("0.1"), "a section's own key wins; a key it leaves out comes from [combat]"
+ctOk = CAM_Load%("[combat]" + Chr$(10) + "lag_rate=0.1" + Chr$(10) + "look_rate=0.05" + Chr$(10) + "look_div=0" + Chr$(10) + "lead_x=7" + Chr$(10) + "fwd_scale=0" + Chr$(10) + "turn_rate=1" + Chr$(10) + "[stars]" + Chr$(10) + "parallax_mid=0.5" + Chr$(10) + "parallax_near=1" + Chr$(10) + "[boss]" + Chr$(13) + Chr$(10) + "lag_rate=0.2" + Chr$(10))
+CT_Assert ctOk And camTune(CAM_T_BOSS).lagRate = Val("0.2") And camTune(CAM_T_BOSS).leadX = 7 And camTune(CAM_T_ASTEROID).lagRate = Val("0.1") And E3D_sfParallax(1) = 0.5 And E3D_sfParallax(2) = 1, "a section's own key wins; a key it leaves out comes from [combat]; [stars] sets the parallax"
 ctOk = CAM_Load%("[combat]" + Chr$(10) + "lag_rate=0.1" + Chr$(10) + "look_rate=0.05" + Chr$(10) + "lead_x=7" + Chr$(10) + "fwd_scale=0" + Chr$(10))
 CT_Assert ctOk = 0 And InStr(camLoadErr, "look_div") > 0, "a missing key is refused, by name (" + camLoadErr + ")"
 ctOk = CAM_Load%("[combat]" + Chr$(10) + "lag_rate=0" + Chr$(10) + "look_rate=0.05" + Chr$(10) + "look_div=0" + Chr$(10) + "lead_x=7" + Chr$(10) + "fwd_scale=0" + Chr$(10))
 CT_Assert ctOk = 0, "a lag_rate of 0 is refused (" + camLoadErr + ")"
+ctOk = CAM_Load%("[combat]" + Chr$(10) + "lag_rate=0.1" + Chr$(10) + "look_rate=0.05" + Chr$(10) + "look_div=0" + Chr$(10) + "lead_x=7" + Chr$(10) + "turn_rate=1" + Chr$(10) + "[stars]" + Chr$(10) + "parallax_mid=1.5" + Chr$(10) + "parallax_near=1" + Chr$(10))
+CT_Assert ctOk = 0 And InStr(camLoadErr, "parallax_mid") > 0, "a star parallax past 1 is refused (" + camLoadErr + ")"
+ctOk = CAM_Load%("[combat]" + Chr$(10) + "lag_rate=0.1" + Chr$(10) + "look_rate=0.05" + Chr$(10) + "look_div=0" + Chr$(10) + "lead_x=7" + Chr$(10) + "turn_rate=1" + Chr$(10))
+CT_Assert ctOk = 0 And InStr(camLoadErr, "[stars]") > 0, "a missing [stars] parallax is refused (" + camLoadErr + ")"
 
 Print ""
 Print "--- [legacy] is the chase camera as it was before the rig ---"

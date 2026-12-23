@@ -815,7 +815,7 @@ Sub SEQ_Advance()
                     If diffScale > 1.0 Then diffScale = 1.0
                     MUS_SetCue seqaMus
                     ' after a slingshot the stars have already eased back from its streaks: no reset
-                    If seqaSlg = 0 Then StarfieldReset player.px - CAM_OFFSET_X, CAM_OFFSET_Y, 0
+                    If seqaSlg = 0 Then CAM_StarsReset
                     gameState = GS_PLAYING
                 Case "boss"
                     ' stageKillTarget set to max so combat trigger won't re-fire during boss
@@ -848,7 +848,7 @@ Sub SEQ_Advance()
                     diffScale = diffTime / DIFF_RAMP_DURATION
                     If diffScale > 1.0 Then diffScale = 1.0
                     MUS_SetCue seqaMus
-                    If slgFromLead = 0 Then StarfieldReset player.px - CAM_OFFSET_X, CAM_OFFSET_Y, 0
+                    If slgFromLead = 0 Then CAM_StarsReset
                     gameState = GS_PLAYING
                 Case "asteroid"
                     If SEQ_CountsLevel%(seqIdx) Then levelNum = levelNum + 1
@@ -869,7 +869,7 @@ Sub SEQ_Advance()
                     diffScale = diffTime / DIFF_RAMP_DURATION
                     If diffScale > 1.0 Then diffScale = 1.0
                     MUS_SetCue seqaMus
-                    StarfieldReset player.px - CAM_OFFSET_X, CAM_OFFSET_Y, 0
+                    CAM_StarsReset
                     gameState = GS_PLAYING
             End Select
             TELEM_PhaseStart seqaType, seqIdx
