@@ -6,7 +6,11 @@
 # (turn_rate 0.3), on a phase's first frame too (the hand-over from the phase before); the camera
 # moves at most 0.2 a frame (0.12 is its normal follow; the stage-end snap made it 0.43); a held
 # key never moves the ship the wrong way on screen or leaves it on the wrong side.
-# The slingshot's own camera (slg_* phases) has no limits until P4.
+# The sky (P4): every scenery body (the planet ahead, the waypoint giant, the moons) is drawn within a
+# pixel of where its direction shows through the scenery view (CAM_SkyAt), and the slingshot's giant
+# never vanishes while it still shows (it fades out first). The approach beat hands over to the slingshot
+# with the chase camera's frame turn at most. The slingshot's own scripted camera (its swing, roll,
+# FOV kick and the exit's whip) is not limited further.
 combat    yaw_max    8
 combat    pitch_max  8
 combat    jump_deg   0.35
@@ -44,3 +48,6 @@ cinematic pitch_max  8
 cinematic jump_deg   0.35
 cinematic hand_deg   0.35
 cinematic jump_pos   0.2
+*         sky_px     1
+*         sky_pop    0
+slg_fly   hand_deg   0.35

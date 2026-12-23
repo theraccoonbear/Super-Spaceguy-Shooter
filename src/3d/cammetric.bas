@@ -12,6 +12,7 @@
 ' cinematic, tutorial. When it ends, with SSS_MILESTONE_LOG set, one line:
 '   <frame> CAM phase=<p> level=<n> frames=<n> yaw_max= yaw_p95= pitch_max= roll_max= jump_deg=
 '       jump_pos= jump_px= hand_deg= hand_pos= hand_px= off_max= off_p95= wrong_way= wrong_side=
+'       sky_px= sky_pop=
 ' yaw and pitch: the view's turn off the rail (pitch from the chase pose's rest pitch), degrees;
 ' roll: the scenery view's roll; jump_deg: the largest one-frame change of view direction plus
 ' roll plus FOV, degrees; jump_pos: of the camera position, units; jump_px: of the ship on screen,
@@ -20,7 +21,10 @@
 ' wrong_way: frames with a direction key held past its first 5 frames on which the ship moves the
 ' other way on screen (more than a quarter pixel); wrong_side: frames with a key held past 30
 ' frames and the ship on the other side of where a still ship sits (more than 2 px), both resting
-' while a force other than the keys moves the ship and a second after. Orbit-view
+' while a force other than the keys moves the ship and a second after; sky_px: the largest distance
+' between where a scenery body (the giant, the moons) is drawn and where its direction shows through
+' the scenery's view (CAM_SkyAt; the stars' rule), pixels; sky_pop: times the slingshot's giant
+' vanishes while it still showed on screen, not faded out (CAM_SkyNote). Orbit-view
 ' frames are left out. tests/camcheck/check.sh reads the lines.
 ' Local variable prefix: cm*
 
@@ -87,7 +91,8 @@ Sub CAM_MeasureEnd
         + " jump_deg=" + CM_F$(cmJumpDeg) + " jump_pos=" + CM_F$(cmJumpPos) + " jump_px=" + CM_F$(cmJumpPx) _
         + " hand_deg=" + CM_F$(cmHandDeg) + " hand_pos=" + CM_F$(cmHandPos) + " hand_px=" + CM_F$(cmHandPx) _
         + " off_max=" + CM_F$(cmOffMax) + " off_p95=" + CM_F$(CM_P95!(cmOffHist(), CM_OFF_BINS, 1)) _
-        + " wrong_way=" + LTrim$(Str$(cmWrongWay)) + " wrong_side=" + LTrim$(Str$(cmWrongSide))
+        + " wrong_way=" + LTrim$(Str$(cmWrongWay)) + " wrong_side=" + LTrim$(Str$(cmWrongSide)) _
+        + " sky_px=" + CM_F$(camSkyPx) + " sky_pop=" + LTrim$(Str$(camSkyPop))
 End Sub
 
 ' This frame's view: cam.POS / cam.target, camViewRoll / camViewFov, and the ship through the play
@@ -107,7 +112,7 @@ Sub CAM_Measure
         cmOpen = -1 : cmPhase = cmP : cmLevel = levelNum : cmSeq = seqIdx
         cmFrames = 0 : cmYawMax = 0 : cmPitchMax = 0 : cmRollMax = 0
         cmJumpDeg = 0 : cmJumpPos = 0 : cmJumpPx = 0 : cmHandDeg = 0 : cmHandPos = 0 : cmHandPx = 0
-        cmOffMax = 0 : cmWrongWay = 0 : cmWrongSide = 0
+        cmOffMax = 0 : cmWrongWay = 0 : cmWrongSide = 0 : camSkyPx = 0 : camSkyPop = 0
         For cmI = 0 To CM_YAW_BINS : cmYawHist(cmI) = 0 : Next cmI
         For cmI = 0 To CM_OFF_BINS : cmOffHist(cmI) = 0 : Next cmI
     End If

@@ -20,6 +20,8 @@
 '
 '   ok = CAM_Load%(text$)    parse camera.ini; 0 and camLoadErr on a bad or missing value
 '   t = CAM_TuneFor%         the tuning for this frame's state
+'   CAM_SkyAt vp, dx, dy, dz, x, y, ok   where a body infinitely far along a direction shows (the sky)
+'   tan = CAM_SkyTan!(px)    a screen offset at the rest view as a turn of the sky, for directions
 ' No drawing and no game flow here; the measurement and the dev readout are cammetric.bas.
 ' Local variable prefix: cr*
 
@@ -56,6 +58,7 @@ Dim Shared camArrivalCin As Integer   ' the arrival's frame the cinematic starts
 Const STAGE_WIPE_AT = 30              ' the arrival's frame the planet's defences wipe the enemies (stage.bas)
 Dim Shared camViewRoll As Single, camViewFov As Single   ' this frame's scenery roll (radians) and FOV, set with the view (the readout and the measurement)
 Dim Shared camShiftX As Single, camShiftY As Single, camShiftZ As Single   ' how far REBASE_Ship has moved the frame since the last measurement (cammetric.bas leaves it out of the camera's motion)
+Dim Shared camSkyPx As Single, camSkyPop As Long   ' this phase: the scenery's largest miss off where the sky puts it (px), frames a giant was dropped while on screen (CAM_SkyNote)
 
 Function CAM_TuneName$ (crnT As Integer)
     Select Case crnT
@@ -273,4 +276,29 @@ Sub CAM_Frame
         cam.POS.y = player.py + camF.orbitR * Sin(camF.orbitPhi)
         cam.POS.z = player.pz + camF.orbitR * Cos(camF.orbitPhi) * Sin(camF.orbitTheta)
     End If
+End Sub
+
+' Where a body infinitely far along the direction (dx, dy, dz) shows through vp: where every star
+' straight along it shows (the far stars follow the camera across, so they keep to directions too).
+' Roll and FOV come with vp. ok 0 when the direction is behind the view.
+Sub CAM_SkyAt (crsVp As E3D_Matrix4, crsDX As Single, crsDY As Single, crsDZ As Single, crsX As Single, crsY As Single, crsOk As Integer)
+    Dim crsW As Single
+    crsW = crsDX * crsVp.m(3, 0) + crsDY * crsVp.m(3, 1) + crsDZ * crsVp.m(3, 2)
+    crsOk = (crsW > 0.00001)
+    If crsOk = 0 Then Exit Sub
+    crsX = ((crsDX * crsVp.m(0, 0) + crsDY * crsVp.m(0, 1) + crsDZ * crsVp.m(0, 2)) / crsW + 1) * scrW * 0.5
+    crsY = (1 - (crsDX * crsVp.m(1, 0) + crsDY * crsVp.m(1, 1) + crsDZ * crsVp.m(1, 2)) / crsW) * scrH * 0.5
+End Sub
+
+' px pixels across the screen at the rest view (GAME_FOV, no turn) as the tangent of the sky's turn:
+' a direction (1, tan y, tan z) off (1, 0, 0) shows that far off it there.
+Function CAM_SkyTan! (crtPx As Single)
+    CAM_SkyTan! = crtPx * Tan(GAME_FOV * _Pi / 360) / (scrH / 2)
+End Function
+
+' A scenery body drawn missPx off where the sky puts it, and one vanishing while it still showed (pop): the
+' phase's largest miss and its count of pops (cammetric.bas writes them as sky_px, sky_pop).
+Sub CAM_SkyNote (crnMiss As Single, crnPop As Integer)
+    If crnMiss > camSkyPx Then camSkyPx = crnMiss
+    If crnPop Then camSkyPop = camSkyPop + 1
 End Sub

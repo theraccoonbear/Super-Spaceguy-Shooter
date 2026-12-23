@@ -110,17 +110,11 @@ Sub STAGE_DrawPlanet
 
     If planetTimer = 0 Then Exit Sub
 
-    ' project the same corridor-centre world point used by pre-reveal so
-    ' the planet position is continuous across the handoff
-    Dim stFwdX As Single, stVpX As Single, stVpY As Single, stVpW As Single
-    Dim stCx As Single, stCy As Single
-    stFwdX = cam.POS.x + 5000.0
-    stVpX  = stFwdX * vpMat.m(0,0) + vpMat.m(0,3)
-    stVpY  = stFwdX * vpMat.m(1,0) + vpMat.m(1,3)
-    stVpW  = stFwdX * vpMat.m(3,0) + vpMat.m(3,3)
-    If stVpW < 0.00001 Then Exit Sub
-    stCx = (stVpX / stVpW + 1.0) * (scrW * 0.5)
-    stCy = (1.0 - stVpY / stVpW) * (scrH * 0.5)
+    ' on the sky straight down the rail (CAM_SkyAt), as before the arrival, so the planet stays put
+    ' across the hand-over and turns with the stars
+    Dim stCx As Single, stCy As Single, stOk As Integer
+    CAM_SkyAt vpMat, 1, 0, 0, stCx, stCy, stOk
+    If stOk = 0 Then Exit Sub
     planetBgX = stCx : planetBgY = stCy
     If stageBgBody = SEQ_BG_WAYPOINT Then
         ' the waypoint giant (#356): drawn per pixel, faded by opacity rather than a dark box
@@ -198,17 +192,10 @@ Sub STAGE_DrawPlanetBackground
     planetBgR     = planetBgR     + (stTargetR     - planetBgR)     * 0.03
     planetBgAlpha = planetBgAlpha + (stTargetAlpha - planetBgAlpha) * 0.03
 
-    ' project corridor-centre far-ahead world point to screen
-    Dim stFwdX As Single
-    Dim stVpX As Single, stVpY As Single, stVpW As Single
-    Dim stCx As Single, stCy As Single
-    stFwdX = cam.POS.x + 5000.0
-    stVpX  = stFwdX * vpMat.m(0,0) + vpMat.m(0,3)
-    stVpY  = stFwdX * vpMat.m(1,0) + vpMat.m(1,3)
-    stVpW  = stFwdX * vpMat.m(3,0) + vpMat.m(3,3)
-    If stVpW < 0.00001 Then Exit Sub
-    stCx = (stVpX / stVpW + 1.0) * (scrW * 0.5)
-    stCy = (1.0 - stVpY / stVpW) * (scrH * 0.5)
+    ' the body ahead: on the sky straight down the rail, where the stars along it are (CAM_SkyAt)
+    Dim stCx As Single, stCy As Single, stOk As Integer
+    CAM_SkyAt vpMat, 1, 0, 0, stCx, stCy, stOk
+    If stOk = 0 Then Exit Sub
     planetBgX = stCx : planetBgY = stCy
     If stageBgBody = SEQ_BG_WAYPOINT Then
         ' the waypoint giant (#356): drawn per pixel, faded by opacity rather than a dark box
