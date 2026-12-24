@@ -93,6 +93,7 @@ Sub WAVE_Spawn
     If spawnTimer > WVT_GapTicks!(waveStageN, diffScale, levelNum) And wvOK Then
         spawnTimer = 0
 
+        TELEM_SafePoint  ' a wave spawn is a quiet moment to send pending telemetry (#561)
         If waveStageN = 0 Then ROS_Enter seqRoster, seqPrevRoster
 
         ' each wave is one formation type of the level's roster, never the previous wave's

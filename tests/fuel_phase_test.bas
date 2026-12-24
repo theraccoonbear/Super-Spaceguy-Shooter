@@ -112,6 +112,7 @@ End Function
 
 Sub FP_Reset
     telemOn = -1 : tutorialRun = 0 : telemCsvDir = "mem" : telemCsvBuf = "" : telemSession = ""
+    telemFlushFrames = -1  ' rows are read back from telemCsvBuf, so no mid-session flush (#561) empties it
     telemKills = 0 : fpMlog = "" : gameFrame = 0
     TELEM_PhaseReset
 End Sub
