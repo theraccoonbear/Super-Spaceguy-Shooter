@@ -168,3 +168,18 @@ The workflows in `.github/workflows/` hold no long inline shell: each non-trivia
 - **Pin:** the build calls QBooster's reusable `sss-web.yml` at the full commit SHA in `tools/qbooster.ref`; the workflow's `uses:` line must carry the same SHA (`.github/scripts/check_qbooster_pin.sh` checks it). To bump it, change both in one PR.
 - **No telemetry:** the build gets no `DB_URL`/`DB_KEY`, so previews, master included, send no telemetry or scores.
 - **Setup:** Settings -> Pages -> Source is "Deploy from a branch", `gh-pages`, `/ (root)`.
+
+### Passing flags
+
+- **`?args=`** replaces the page's default arguments. The value is split on spaces, written as `+` or `%20`. There is no quoting, so an argument cannot contain a space. A literal `+` is `%2B` and a literal `&` is `%26`.
+- **Other page params** combine with `&`: `touch=1|0`, `console=1` (shows printed output, e.g. for `--help`), `scale=N`, `wasm=jspi|asyncify`.
+- **Dev flags work.** Previews and the master page are dev builds (QBooster does not set `SSS_RELEASE`): `--scene`, `--god`, `--nerf`, `--difficulty`, `--credits`, `--ships`, `--shields`, `--fuel`, `--pup`, `--seed`, `--frames`, `--crawls`, `--explode` and the `--*-dev` viewers such as `--cam-dev`.
+- **Not useful in the browser:** `--input-script` and `--leaderboard-file` (files under `tests/` are not embedded, only `assets/`), `--screenshot-at` and `--bench` (they write to an in-memory filesystem nobody can reach), and `--settings-dir`.
+- **Persistence:** settings persist per preview path in browser storage. Args persist only in the URL.
+
+Examples:
+
+- Master: `https://theraccoonbear.github.io/Super-Spaceguy-Shooter/?args=--god+--scene+playing4`
+- PR preview: `https://theraccoonbear.github.io/Super-Spaceguy-Shooter/pr-<N>/?args=--cam-dev+--scene+playing4&console=1`
+
+The page parameters come from QBooster's `runtime/backends/browser/page.js` (b165d0f).
