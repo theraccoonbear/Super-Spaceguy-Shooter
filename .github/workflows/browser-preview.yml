@@ -47,7 +47,7 @@ jobs:
       (github.event.action != 'labeled' || github.event.label.name == 'playtest'))
     permissions:
       contents: read
-    uses: theraccoonbear/QBooster/.github/workflows/sss-web.yml@0000000000000000000000000000000000000000
+    uses: theraccoonbear/QBooster/.github/workflows/sss-web.yml@b165d0f9d17edeb1c377d0c7822d5eeb94d99b98
     with:
       sss_ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
@@ -62,7 +62,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: sss-web
+          name: ${{ needs.build.outputs.artifact }}
           path: preview
       - name: Publish preview
         if: github.event_name == 'pull_request'
