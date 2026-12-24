@@ -1,7 +1,7 @@
 ' boss_hp_test.bas -- boss hit points, phases and the phase-change shield (src/gameplay/bosshp.bas, #90)
 '
-' Drives the real module against the real assets/config/bosses.ini and the hp= of each boss
-' fight in the real assets/sequence.txt: loading (and rejecting broken values), per-boss and
+' Drives the real module against the real assets/config/bosses.ini (each boss's <model>_hp, #432)
+' and the model= of each boss fight in the real assets/sequence.txt: loading (and rejecting broken values), per-boss and
 ' --nerf hit points, where phases 2 and 3 start, damage that never carries past a phase's
 ' start (so a hard hitter still fights every phase), no damage while shielded, and how long
 ' the shield lasts for a callout.
@@ -30,6 +30,7 @@ Sub TELEM_RunFlag (trfR As String, trfL As Integer) : End Sub
 '$INCLUDE:'../src/sys/config.bas'
 '$INCLUDE:'../src/gameplay/credits.bas'
 '$INCLUDE:'../src/gameplay/upgrades.bas'
+'$INCLUDE:'../src/gameplay/bosscfg.bas'
 '$INCLUDE:'../src/gameplay/bosshp.bas'
 
 Dim Shared btPassed As Integer, btFailed As Integer
@@ -91,19 +92,20 @@ Print "--- config: the real bosses.ini ---"
 cfgBosses = CFG_Parse$(_EMBEDDED$("CFGBOSSES"))
 btOk = BHP_Load%
 BT_Assert btOk <> 0, "bosses.ini loads " + bhpLoadErr
-BT_Assert bhpDefault = 30 And bhpNerfMin = 3, "default 30 HP, at least 3 under --nerf"
+BT_Assert bhpNerfMin = 3, "at least 3 HP under --nerf"
 BT_Assert bhpPct2 = 66 And bhpPct3 = 33, "phases 2 and 3 at 66% and 33%"
 BT_Assert bhpShieldPad = 30 And bhpShieldMin = 90, "shield: callout + 30 frames, 90 at least"
 BT_Assert BT_LoadWith%("boss_phase", "66") = 0, "one phase value: rejected"
 BT_Assert BT_LoadWith%("boss_phase", "33,66") = 0, "phase 3 before phase 2: rejected"
 BT_Assert BT_LoadWith%("boss_phase", "100,33") = 0, "phase 2 at full HP: rejected"
-BT_Assert BT_LoadWith%("boss_hp_default", "2") = 0, "fewer HP than phases: rejected"
+BT_Assert BT_LoadWith%("bastion_hp", "2") = 0, "fewer HP than phases: rejected"
+BT_Assert BT_LoadWith%("boss_nerf_min", "2") = 0, "a --nerf minimum below 3: rejected"
 BT_Assert BT_LoadWith%("boss_shield_min", "-1") = 0, "a negative shield: rejected"
 cfgBosses = CFG_Parse$(_EMBEDDED$("CFGBOSSES"))
 BT_Assert BHP_Load% <> 0, "the real file loads again"
 
 Print ""
-Print "--- each boss's hit points: hp= in sequence.txt ---"
+Print "--- each boss's hit points: <model>_hp in bosses.ini (#432), no hp= override in sequence.txt ---"
 btSrc = _EMBEDDED$("SEQTXT") + Chr$(10)
 btP = 1
 Do
@@ -113,7 +115,7 @@ Do
     btP = btQ + 1
     If InStr(btLine, "PLAY type=boss") > 0 And Left$(LTrim$(btLine), 1) <> ";" And btN < 8 Then
         btN = btN + 1
-        If InStr(btLine, " hp=") > 0 Then btHp(btN) = Val(Mid$(btLine, InStr(btLine, " hp=") + 4))
+        If InStr(btLine, " hp=") > 0 Then btHp(btN) = -1 Else btHp(btN) = BCF_Get!(btN, BCF_HP, 1)
         If InStr(btLine, " secs=") > 0 Then btSecs(btN) = Val(Mid$(btLine, InStr(btLine, " secs=") + 6))
     End If
 Loop
@@ -122,7 +124,7 @@ BT_Assert btHp(1) = 30, "boss 1 (level 3): 30 HP, as before"
 BT_Assert btHp(2) = 90, "boss 2 (level 5): 90 HP (was 30)"
 BT_Assert btHp(3) = 130, "boss 3 (level 6): 130 HP (was 30)"
 BT_Assert btSecs(1) = 22 And btSecs(2) = 25 And btSecs(3) = 32, "each fight's expected seconds for the fuel estimate (secs=): 22, 25, 32"
-BT_Assert BHP_MaxHP%(btHp(2), 0) = 90 And BHP_MaxHP%(0, 0) = 30, "a fight's hp= is used; none falls back to the default"
+BT_Assert BHP_MaxHP%(btHp(2), 0) = 90 And BHP_MaxHP%(0, 0) = 3, "the boss's hp is used; none at all is the 3-HP floor"
 BT_Assert BHP_MaxHP%(btHp(1), -1) = 3 And BHP_MaxHP%(btHp(2), -1) = 9 And BHP_MaxHP%(btHp(3), -1) = 13, "--nerf: 3, 9, 13"
 BT_Assert BHP_MaxHP%(10, -1) = 3, "--nerf never below 3, one per phase"
 Print ""
@@ -196,7 +198,7 @@ DLV_Use "easy"
 btdOk = BHP_Load% : BT_Assert btdOk <> 0 And BHP_MaxHP%(btHp(1), 0) = 21 And BHP_MaxHP%(btHp(2), 0) = 63 And BHP_MaxHP%(btHp(3), 0) = 91, "easy x0.7: 21, 63, 91"
 BT_Assert BHP_MaxHP%(btHp(3), -1) = 9 And BHP_MaxHP%(btHp(1), -1) = 3, "easy --nerf: 91 -> 9, 21 -> 3 (the minimum)"
 DLV_Use "hard"
-btdOk = BHP_Load% : BT_Assert btdOk <> 0 And BHP_MaxHP%(btHp(1), 0) = 39 And BHP_MaxHP%(btHp(2), 0) = 117 And BHP_MaxHP%(btHp(3), 0) = 169 And BHP_MaxHP%(0, 0) = 39, "hard x1.3: 39, 117, 169 (no hp=: 30 -> 39)"
+btdOk = BHP_Load% : BT_Assert btdOk <> 0 And BHP_MaxHP%(btHp(1), 0) = 39 And BHP_MaxHP%(btHp(2), 0) = 117 And BHP_MaxHP%(btHp(3), 0) = 169 , "hard x1.3: 39, 117, 169"
 BT_Assert BHP_PhaseStart%(117, 2) = 77 And BHP_PhaseStart%(117, 3) = 39, "hard boss 2: phase 2 at 77, phase 3 at 39 (the same 66% / 33%)"
 DLV_Use "normal"
 BT_Assert BHP_Load% <> 0, "back to normal"

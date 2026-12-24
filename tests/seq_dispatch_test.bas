@@ -20,7 +20,7 @@
 '  17.  SEQ_RewindToTitle idempotent from title position
 '  18.  --scene boss3 regression: gameState=GS_PLAYING after cold-start boss dispatch (#187)
 '  19.  PLAY boss mus= CSV: bossMusList$ populated with phase cues
-'  20.  PLAY boss seek=: bossSeekStr parsed from sequence.txt
+'  20.  PLAY boss seek=: bossSeekStr parsed from sequence.txt (none given: -1)
 '  22.  PLAY boss attack=: bossAttackList$ per boss (cumulative attack pool)
 '  23.  stale arrival planetTimer cleared when the next combat/asteroid stage starts (#168)
 '  24.  the stage ends on kills, not score; progress follows kills (#312)
@@ -526,27 +526,27 @@ Next stBossI
 ST_Assert stBossN = 3 And stBossOk, "16.12  every boss PLAY (" + LTrim$(Str$(stBossN)) + ") is followed at once by ARRIVE, so no boss needs a post-boss combat cue"
 
 ' ────────────────────────────────────────────────────────────────────────────
-' 17. PLAY boss seek= populates bossSeekStr
+' 17. PLAY boss seek= populates bossSeekStr; none = -1, the boss's own seek in bosses.ini (#432)
 ' ────────────────────────────────────────────────────────────────────────────
 Print ""
-Print "--- 17. boss seek= parsed into bossSeekStr ---"
-' level:3 boss has seek=0.015
+Print "--- 17. boss seek= parsed into bossSeekStr (none: -1, bosses.ini at spawn) ---"
+' the shipped boss lines give no seek=: each boss's <model>_seek in bosses.ini applies at spawn
 ST_Reset
 ST_GoTo "boss3"
 SEQ_Advance
-ST_Assert bossSeekStr > 0.014 And bossSeekStr < 0.016, "17.01  level3 boss seek=0.015"
-' level:5 boss has seek=0.035
+ST_Assert bossSeekStr = -1, "17.01  level3 boss: no seek= override"
+' level:5 boss
 ST_Reset
 levelNum = 4
 ST_GoTo "boss5"
 SEQ_Advance
-ST_Assert bossSeekStr > 0.034 And bossSeekStr < 0.036, "17.02  level5 boss seek=0.035"
-' level:6 boss has seek=0.055
+ST_Assert bossSeekStr = -1, "17.02  level5 boss: no seek= override"
+' level:6 boss
 ST_Reset
 levelNum = 5
 ST_GoTo "boss6"
 SEQ_Advance
-ST_Assert bossSeekStr > 0.054 And bossSeekStr < 0.056, "17.03  level6 boss seek=0.055"
+ST_Assert bossSeekStr = -1, "17.03  level6 boss: no seek= override"
 
 ' ────────────────────────────────────────────────────────────────────────────
 Print ""

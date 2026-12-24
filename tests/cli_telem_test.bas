@@ -115,9 +115,10 @@ CT_Decide "--input-script tests/--no-telem.txt", -1, "on, with dev flag --input-
 CT_Assert CLI_DevFlags$("") = "", "no dev flags in an empty line"
 CT_Assert CLI_DevFlags$("--debug --difficulty hard --settings-dir a-dev") = "", "no dev flags in a plain run"
 CT_Assert CLI_DevFlags$("--god --boss-dev --frames 60 --god --seed 1") = "god,boss-dev,frames,seed", "all of them, once each (" + CLI_DevFlags$("--god --boss-dev --frames 60 --god --seed 1") + ")"
-CT_Assert CLI_FlagJoin$("god,scene,script", "god,scene,input-script,boss-dev,frames") = "god,scene,script,boss-dev,frames", "flags= adds the dev flags the base does not name"
+CT_Assert CLI_FlagJoin$("god,scene,script", "god,scene,input-script,bench,frames") = "god,scene,script,bench,frames", "flags= adds the dev flags the base does not name"
 CT_Assert CLI_FlagJoin$("pilot", "pilot-dev,bench") = "pilot,bench", "--pilot-dev is already pilot"
-CT_Assert CLI_FlagJoin$("", "boss-dev") = "boss-dev", "an empty base"
+CT_Assert CLI_FlagJoin$("boss", "boss-dev,frames") = "boss,frames", "--boss-dev is already boss"
+CT_Assert CLI_FlagJoin$("", "frames") = "frames", "an empty base"
 CT_Assert CLI_FlagJoin$("", "") = "", "a plain run: empty flags="
 CT_Assert CLI_FlagJoin$("god", "explode,screenshot-at,leaderboard-file,bench,frames") = "god,explode,screenshot-at,leaderboard-file,bench,frames", "the test and capture flags are named"
 

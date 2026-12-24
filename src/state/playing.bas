@@ -670,6 +670,16 @@ Sub GS_PLAYING_Pilot
     If cliPilot = "" Or gameState <> GS_PLAYING Or levelType = LEVEL_SLINGSHOT Or slgLeadF > 0 Then Exit Sub
     If boss.active Then
         gppDY = boss.py - player.py : gppDZ = boss.pz - player.pz : gppHave = -1
+        ' a charge (#432): once the profile has reacted, it dodges instead of aiming (PLAYER_PilotDodge%)
+        If bossAiNew And (bsnChSt = BSN_CH_WIND Or bsnChSt = BSN_CH_LUNGE) Then
+            gppK = PLAYER_PilotDodge%(cliPilot, bsnChF, gppDY)
+            If gppK <> 0 Then
+                held(E3D_KEY_UP) = ((gppK And 1) <> 0) : held(E3D_KEY_DOWN) = ((gppK And 2) <> 0)
+                held(E3D_KEY_LEFT) = 0 : held(E3D_KEY_RIGHT) = 0
+                held(E3D_KEY_W) = 0 : held(E3D_KEY_S) = 0 : held(E3D_KEY_A) = 0 : held(E3D_KEY_D) = 0
+                Exit Sub
+            End If
+        End If
     Else
         gppBest = 1E+30
         For gppI = 1 To MAX_ENEMIES

@@ -76,7 +76,7 @@ Function CLI_TelemDecision% (cliLine As String, why As String)
 End Function
 
 ' session_start's flags=: cfjBase$ (CLI_FlagList$, the flags that changed the run) plus every
-' other dev flag in cfjDev$ (CLI_DevFlags$), so a --boss-dev, --bench or --frames session is named
+' other dev flag in cfjDev$ (CLI_DevFlags$), so a --bench or --frames session is named
 ' too. The flags the base already names under its own word are not repeated.
 Function CLI_FlagJoin$ (cfjBase As String, cfjDev As String)
     Dim cfjOut As String, cfjRest As String, cfjTok As String, cfjPos As Integer
@@ -88,7 +88,7 @@ Function CLI_FlagJoin$ (cfjBase As String, cfjDev As String)
         cfjTok = Left$(cfjRest, cfjPos - 1)
         cfjRest = Mid$(cfjRest, cfjPos + 1)
         Select Case cfjTok
-            Case "god", "nerf", "scene", "credits", "ships", "shields", "fuel", "pup", "pilot-dev", "seed", "input-script"
+            Case "god", "nerf", "scene", "credits", "ships", "shields", "fuel", "pup", "pilot-dev", "boss-dev", "seed", "input-script"
             Case Else
                 If InStr("," + cfjOut + ",", "," + cfjTok + ",") = 0 Then
                     If cfjOut = "" Then cfjOut = cfjTok Else cfjOut = cfjOut + "," + cfjTok

@@ -31,6 +31,7 @@ Sub TELEM_NoteFire (rtnfM As Integer) : End Sub
 Sub TELEM_NoteDodge : End Sub
 Sub TELEM_NoteArmour (rtnaN As Integer) : End Sub
 Sub TELEM_PlayerDamaged : End Sub
+Sub TELEM_BossDamage (tbdD As Integer, tbdL As Integer) : End Sub
 Sub TELEM_PlayerDeath : End Sub
 Sub TELEM_SessionEnd : End Sub
 Sub TELEM_UpgradeBought (rtuItem As String, rtuLevel As Integer, rtuPrice As Long) : End Sub

@@ -41,6 +41,9 @@
 #   fuel [--profiles P,P] [--levels N,N] [--seed N] [--frames N] [--jobs N]  fuel profiles (#539): plays
 #                  each level (--scene playingN) with each scripted pilot (tests/fuel/<profile>.txt: clean,
 #                  average, sloppy), headless and unthrottled, and prints the fuel burnt per level and phase
+#   boss [--bosses N,N] [--profiles P,P] [--ai new,old] [--seeds N,N] [--mortal]  boss fights (#432): plays
+#                  each boss scene (boss3, boss5, boss6) with each --pilot-dev pilot, NEW and OLD boss behaviour,
+#                  headless and unthrottled, and prints fight length, hits and shield taken, hits landed, charges
 #   record [opts] [sss args]  record a scripted run, picture and sound, to an
 #                  MP4, headless (Xvfb + a null PulseAudio sink + ffmpeg).
 #                  Default: the full playthrough to builds/playthrough.mp4.
@@ -79,7 +82,7 @@
 #                              it, without probing the engine or (re)building
 #
 # Limits (every container run except the game window; 0 or "none" turns one off; see docs/container.md):
-#   SSS_DEV_TIMEOUT=SECS       wall-clock limit for build, test, render, bench and fuel (default 3600);
+#   SSS_DEV_TIMEOUT=SECS       wall-clock limit for build, test, render, bench, fuel and boss (default 3600);
 #                              run, headless, shell, record and bake have none
 #   SSS_DEV_MEMORY=SIZE        container RAM limit, also the memory+swap limit (default 4g)
 #   SSS_DEV_CPUS=N             CPUs the container may use (default 3)
@@ -488,6 +491,12 @@ cmd_bench() {
     RUN_TIMEOUT="$LIM_TIMEOUT"
     rebuild_if_stale
     run_in tools/container/in/bench.sh "$@"
+}
+cmd_boss() {
+    pick_engine; acquire_slot; ensure_image
+    RUN_TIMEOUT="$LIM_TIMEOUT"
+    rebuild_if_stale
+    run_in tools/container/in/boss.sh "$@"
 }
 cmd_fuel() {
     pick_engine; acquire_slot; ensure_image

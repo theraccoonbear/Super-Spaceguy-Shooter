@@ -54,6 +54,22 @@ Function PLAYER_PilotKeys% (plpkProf As String, plpkFrame As Long, plpkDY As Sin
     PLAYER_PilotKeys% = plpkK
 End Function
 
+' The --pilot-dev pilot against a boss's charge (#432): the arrow keys (bits as above) that dodge it,
+' held once the pilot has reacted, plpdSince frames after the wind-up began, until the lunge ends:
+' clean reacts after 20 frames, average after 55 (around the launch, so it sometimes is caught),
+' sloppy never. It moves off the boss's line up or down, away from the boss (up when level).
+Function PLAYER_PilotDodge% (plpdProf As String, plpdSince As Long, plpdDY As Single)
+    Dim plpdReact As Long
+    PLAYER_PilotDodge% = 0
+    Select Case plpdProf
+        Case "clean" : plpdReact = 20
+        Case "average" : plpdReact = 55
+        Case Else : Exit Function
+    End Select
+    If plpdSince < plpdReact Then Exit Function
+    If plpdDY > 0.3 Then PLAYER_PilotDodge% = 2 Else PLAYER_PilotDodge% = 1
+End Function
+
 Sub PLAYER_Update(plrUp As Integer, plrDown As Integer, plrLeft As Integer, plrRight As Integer)
     Dim plrTgtVY As Single, plrTgtVZ As Single
     Dim plrTgtRx As Single, plrTgtRy As Single, plrTgtRz As Single
@@ -273,6 +289,7 @@ Sub PLAYER_TakeDamage(ptDmg As Integer, ptShake As Integer, ptFlash As Integer)
     ' --god refills shields once per frame in playing.bas, which a big hit (an asteroid)
     ' or a burst of hits within one frame could still outrun
     If godMode Or tutorialRun Then lives = shieldMax
+    TELEM_BossDamage ptDmg, (lives <= 0)
     If lives <= 0 Then
         shipLives = shipLives - 1
         SND_Death

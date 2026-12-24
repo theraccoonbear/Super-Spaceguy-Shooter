@@ -2,8 +2,8 @@
 '
 ' Tuning comes from assets/config/bosses.ini and each fight's hp= in assets/sequence.txt (see
 ' the comments in bosses.ini). No game state here, so tests drive it directly:
-'   ok = BHP_Load%                     read the tuning (after CFG_Parse$ of bosses.ini); 0 + bhpLoadErr
-'   m = BHP_MaxHP%(hp, nerf)           a fight's hit points from its hp= (0 = none given),
+'   ok = BHP_Load%                     read the shared keys and every boss's block (BCF_Load%) after CFG_Parse$ of bosses.ini; 0 + bhpLoadErr
+'   m = BHP_MaxHP%(hp, nerf)           a fight's hit points from the boss's hp (bosscfg.bas, or the fight's hp=),
 '                                      x the difficulty's boss_hp, then x0.1 under --nerf
 '   t = BHP_PhaseStart%(maxHp, phase)  hit points at which phase 2 or 3 starts
 '   p = BHP_Phase%(hp, maxHp)          the phase (1..3) at hp hit points left
@@ -11,10 +11,9 @@
 '                                      shielded, and never past the next phase's start
 '   f = BHP_ShieldFrames&(samples)     shield frames for a phase callout of that many samples
 '   i = BHP_ModelMesh%(name)           the mesh slot for a fight's model= (bastion, hydra, orbiter; else bastion)
-'   i = BHP_ModelMesh%(name)           the mesh slot for a fight's model= (bastion, hydra, orbiter; else bastion)
 ' Local variable prefix: bhp*
 
-Dim Shared bhpDefault As Integer, bhpNerfMin As Integer
+Dim Shared bhpNerfMin As Integer
 Dim Shared bhpPct2 As Single, bhpPct3 As Single
 Dim Shared bhpShieldPad As Long, bhpShieldMin As Long
 Dim Shared bhpHpMult As Single : bhpHpMult = 1
@@ -24,24 +23,24 @@ Function BHP_Load%
     Dim bhplV(1 To 4) As String, bhplN As Integer
     BHP_Load% = 0
     bhpLoadErr = ""
-    bhpDefault = Val(CFG_Get$(cfgBosses, "boss_hp_default"))
     bhpNerfMin = Val(CFG_Get$(cfgBosses, "boss_nerf_min"))
     bhpShieldPad = Val(CFG_Get$(cfgBosses, "boss_shield_pad"))
     bhpShieldMin = Val(CFG_Get$(cfgBosses, "boss_shield_min"))
     bhpHpMult = DLV_M!("boss_hp")
-    If bhpDefault < 3 Or bhpNerfMin < 3 Then bhpLoadErr = "config/bosses.ini needs boss_hp_default and boss_nerf_min of 3 or more (one per phase)" : Exit Function
+    If bhpNerfMin < 3 Then bhpLoadErr = "config/bosses.ini needs boss_nerf_min of 3 or more (one per phase)" : Exit Function
     If bhpShieldPad < 0 Or bhpShieldMin < 0 Then bhpLoadErr = "config/bosses.ini boss_shield_pad and boss_shield_min can't be negative" : Exit Function
     UPG_Split CFG_Get$(cfgBosses, "boss_phase"), ",", bhplV(), bhplN
     If bhplN <> 2 Then bhpLoadErr = "config/bosses.ini boss_phase needs 2 values (phase 2, phase 3)" : Exit Function
     bhpPct2 = Val(bhplV(1)) : bhpPct3 = Val(bhplV(2))
     If bhpPct2 >= 100 Or bhpPct3 <= 0 Or bhpPct3 >= bhpPct2 Then bhpLoadErr = "config/bosses.ini boss_phase: phase 2 below 100, phase 3 above 0 and below phase 2" : Exit Function
+    If BCF_Load%(cfgBosses) = 0 Then bhpLoadErr = bcfLoadErr : Exit Function
     BHP_Load% = -1
 End Function
 
 Function BHP_MaxHP% (bhpmHp As Integer, bhpmNerf As Integer)
     Dim bhpmM As Integer
     bhpmM = bhpmHp
-    If bhpmM <= 0 Then bhpmM = bhpDefault
+    If bhpmM < 3 Then bhpmM = 3
     If bhpHpMult <> 1 Then
         bhpmM = DLV_Round&(CLng(bhpmM), bhpHpMult)
         If bhpmM < 3 Then bhpmM = 3

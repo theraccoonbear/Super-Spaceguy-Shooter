@@ -37,6 +37,11 @@ Dim Shared telemPhKills0 As Long, telemPhLoops As Long, telemPhDives As Long, te
 Dim Shared telemPhLine As String  ' the last FUEL milestone line (tests read it)
 ' The fuel the dock quoted for the leg being flown: SUP_LegNeed! as the dock was left, or as the run started.
 Dim Shared telemLegQuote As Single
+' The boss fight being flown (#432): opened by TELEM_BossReached, counted each frame by boss.bas and
+' player.bas, closed by TELEM_BossEnd (a kill, or the run ending in it) with one boss_end row.
+Dim Shared telemBossOpen As Integer, telemBossFrames As Long, telemBossHits As Long, telemBossShield As Long
+Dim Shared telemBossLanded As Long, telemBossCharges As Long, telemBossDodged As Long, telemBossChargeHits As Long
+Dim Shared telemBossShips As Long
 
 ' System info (#550): SYS_Info$ (sysinfo.bas) at startup, logged as system_info after every
 ' session_start with the settings of the moment. Empty (a test that never sets it): no row.
@@ -264,6 +269,7 @@ End Sub
 Sub TELEM_SessionBegin (tlsbStart As String)
     If tutorialRun Then Exit Sub
     telemKills = 0 : telemBossReached = 0 : telemBossPhaseLog = 0 : telemDeathCause = ""
+    telemBossOpen = 0
     telemShotsFired = 0 : telemShotsHit = 0 : telemEscapes = 0 : telemBatch = ""
     telemExitReason = "" : telemBatchRows = 0 : telemT0 = gameFrame
     telemCashedOut = 0 : telemCashedLeft = 0
@@ -493,18 +499,66 @@ Sub TELEM_PlayerDamaged()
             + "|laser=" + LTrim$(Str$(Int(laserEnergy))) + "|" + TELEM_At$
 End Sub
 
+' A death in the run. boss= is 1 when it came during a boss fight (#432; it used to stay set for the
+' rest of the run once a boss had been reached, which session_end's boss= still does).
 Sub TELEM_PlayerDeath()
-    Dim tlpdReady As Long
+    Dim tlpdReady As Long, tlpdBoss As Long
     If rollCoolMax > 0 And rollCool <= 0 Then tlpdReady = 1
+    If telemBossOpen Then tlpdBoss = 1
     TELEM_Row "player_death", "score=" + LTrim$(Str$(score)) + "|kills=" + LTrim$(Str$(telemKills)) _
-            + "|wave=" + LTrim$(Str$(waveType)) + "|boss=" + LTrim$(Str$(telemBossReached)) _
+            + "|wave=" + LTrim$(Str$(waveType)) + "|boss=" + TELEM_N$(tlpdBoss) _
             + "|cause=" + telemDeathCause + "|" + TELEM_At$ _
             + "|nova_left=" + TELEM_N$((novaCharges)) + "|roll_ready=" + TELEM_N$(tlpdReady)
 End Sub
 
 Sub TELEM_BossReached()
     telemBossReached = -1
+    telemBossOpen = -1 : telemBossFrames = 0 : telemBossHits = 0 : telemBossShield = 0 : telemBossLanded = 0
+    telemBossCharges = 0 : telemBossDodged = 0 : telemBossChargeHits = 0 : telemBossShips = 0
     TELEM_Row "boss_reached", "score=" + LTrim$(Str$(score)) + "|kills=" + LTrim$(Str$(telemKills)) + "|" + TELEM_At$
+End Sub
+
+' The boss fight's tallies (#432), each a no-op with no fight open: a frame of the fight, a hit on the
+' ship (tlbdDmg shield, after armour) and a ship lost, a player shot that did damage, a charge
+' started, one that hit and one dodged.
+Sub TELEM_BossFrame
+    If telemBossOpen Then telemBossFrames = telemBossFrames + 1
+End Sub
+Sub TELEM_BossDamage (tlbdDmg As Integer, tlbdLost As Integer)
+    If telemBossOpen = 0 Then Exit Sub
+    telemBossHits = telemBossHits + 1 : telemBossShield = telemBossShield + tlbdDmg
+    If tlbdLost Then telemBossShips = telemBossShips + 1
+End Sub
+Sub TELEM_BossLanded
+    If telemBossOpen Then telemBossLanded = telemBossLanded + 1
+End Sub
+Sub TELEM_BossCharge
+    If telemBossOpen Then telemBossCharges = telemBossCharges + 1
+End Sub
+Sub TELEM_BossChargeHit
+    If telemBossOpen Then telemBossChargeHits = telemBossChargeHits + 1
+End Sub
+Sub TELEM_BossChargeDodged
+    If telemBossOpen Then telemBossDodged = telemBossDodged + 1
+End Sub
+
+' The fight ends (#432): kill (the boss beaten), death (the run's last ship lost in it) or quit (the
+' run ended otherwise). One boss_end row: which boss, how long in frames, the hits the ship took and
+' the shield they cost, the ships lost, the player's shots that did damage, the charges, the phase
+' reached and which behaviour flew it (ai=new, or old under --boss-dev).
+Sub TELEM_BossEnd (tlbeResult As String)
+    Dim tlbeName As String, tlbeAi As String
+    If telemBossOpen = 0 Then Exit Sub
+    telemBossOpen = 0
+    tlbeName = LCase$(bossModel)
+    If tlbeName <> "hydra" And tlbeName <> "orbiter" Then tlbeName = "bastion"
+    If bossAiNew Then tlbeAi = "new" Else tlbeAi = "old"
+    TELEM_Row "boss_end", "boss=" + tlbeName + "|result=" + tlbeResult + "|frames=" + TELEM_N$(telemBossFrames) _
+            + "|hits_taken=" + TELEM_N$(telemBossHits) + "|shield_lost=" + TELEM_N$(telemBossShield) _
+            + "|ships_lost=" + TELEM_N$(telemBossShips) + "|hits_landed=" + TELEM_N$(telemBossLanded) _
+            + "|charges=" + TELEM_N$(telemBossCharges) + "|charge_hits=" + TELEM_N$(telemBossChargeHits) _
+            + "|charges_dodged=" + TELEM_N$(telemBossDodged) + "|phase=" + TELEM_N$((boss.phase)) _
+            + "|ai=" + tlbeAi + "|" + TELEM_At$
 End Sub
 
 Sub TELEM_BossPhase(tlPhase As Integer)
@@ -599,6 +653,7 @@ End Sub
 Sub TELEM_SessionEnd()
     If tutorialRun Then Exit Sub
     TELEM_PhaseEnd "run_end"  ' a run that ends in flight logs the phase it ended in (#539)
+    If telemExitReason = "death" Then TELEM_BossEnd "death" Else TELEM_BossEnd "quit"   ' a run that ends in a boss fight closes it (#432)
     If Len(telemSession) = 0 Then Exit Sub  ' idempotent: already ended or never started
     Dim tlLeft As Long
     tlLeft = credits

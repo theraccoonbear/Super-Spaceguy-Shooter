@@ -36,6 +36,7 @@ Dim Shared seqRunActive        As Integer   ' sequence.bas
 
 Dim Shared dtEnds As Integer, dtScorePosts As Integer, dtPostBody As String
 Dim Shared dtBatchN As Integer, dtBatch(1 To 20) As String
+Dim Shared dtSid As String
 
 Sub DBG_MilestoneWrite (dbgMwLine As String) : End Sub
 Sub DBG_Print (msg As String)
@@ -404,6 +405,27 @@ TELEM_RunFlag "wormhole_1up", 5
 DT_Shape "run_flag", "run_flag"
 TC_Assert InStr(DT_Data$("run_flag"), "reason=wormhole_1up|loops=5|score=") = 1, "14.10  run_flag says why and on which wormhole loop (#378: " + DT_Data$("run_flag") + ")"
 TELEM_PlayerDeath
+TC_Assert InStr(DT_Data$("player_death"), "|boss=0|") > 0, "14.14  player_death outside a boss fight says boss=0 (#432)"
+bossModel = "hydra" : boss.phase = 2
+TELEM_BossReached
+TELEM_BossFrame : TELEM_BossFrame : TELEM_BossFrame
+TELEM_BossDamage 5, 0 : TELEM_BossDamage 30, -1
+TELEM_BossLanded : TELEM_BossLanded
+TELEM_BossCharge : TELEM_BossChargeHit : TELEM_BossCharge : TELEM_BossChargeDodged
+TELEM_PlayerDeath
+TC_Assert InStr(DT_Data$("player_death"), "|boss=1|") > 0, "14.15  player_death during a boss fight says boss=1 (#432)"
+TELEM_BossEnd "kill"
+DT_Shape "boss_end", "boss_end"
+TC_Assert InStr(DT_Data$("boss_end"), "boss=hydra|result=kill|frames=3|hits_taken=2|shield_lost=35|ships_lost=1|hits_landed=2|charges=2|charge_hits=1|charges_dodged=1|phase=2|ai=new|") = 1, "14.16  boss_end tallies the fight (" + DT_Data$("boss_end") + ")"
+TELEM_BossFrame : TELEM_BossDamage 5, 0
+TELEM_PlayerDeath
+TC_Assert InStr(DT_Data$("player_death"), "|boss=0|") > 0, "14.17  after the fight boss=0 again: it no longer sticks for the run"
+TELEM_BossReached
+telemExitReason = "quit"
+TELEM_SessionEnd
+TC_Assert InStr(DT_Data$("boss_end"), "boss=hydra|result=quit|frames=0|") = 1, "14.18  a run that ends in a fight closes it once: result=quit"
+DT_Telem
+TELEM_PlayerDeath
 DT_Shape "player_death", "player_death"
 telemExitReason = "death"
 TELEM_SessionEnd
@@ -625,6 +647,26 @@ Function DT_CsvFirst$ (dtcfBuf As String)
     DT_CsvFirst$ = Left$(dtcfLine, InStr(dtcfLine, ",") - 1)
 End Function
 
+' Where the last row of this event starts in everything queued, and that row's session id.
+Function DT_LastAt& (dtlaEvent As String)
+    Dim dtlaAll As String, dtlaP As Long, dtlaLast As Long
+    dtlaAll = DT_AllRows$
+    dtlaP = InStr(dtlaAll, "event:" + dtlaEvent + ",")
+    Do While dtlaP > 0
+        dtlaLast = dtlaP
+        dtlaP = InStr(dtlaP + 1, dtlaAll, "event:" + dtlaEvent + ",")
+    Loop
+    DT_LastAt& = dtlaLast
+End Function
+Function DT_RowSession$ (dtrsEvent As String)
+    Dim dtrsAll As String, dtrsAt As Long, dtrsP As Long
+    dtrsAll = DT_AllRows$
+    dtrsAt = DT_LastAt&(dtrsEvent)
+    If dtrsAt = 0 Then DT_RowSession$ = "(no row)" : Exit Function
+    dtrsP = _InStrRev(dtrsAt, dtrsAll, "{session:") + 9
+    DT_RowSession$ = Mid$(dtrsAll, dtrsP, InStr(dtrsP, dtrsAll, ",") - dtrsP)
+End Function
+
 Print "--- 22. a --scene start and a row with no session both open one first (#548) ---"
 ' the CSV buffer fills only with a launch folder; it is inspected and cleared before any write
 dtBatchN = 0 : dtEnds = 0 : dtScorePosts = 0
@@ -639,11 +681,21 @@ TC_Assert InStr(DT_Data$("session_start"), "|flags=scene,boss|scene=boss6|start=
 TC_Assert DT_Count&(telemBatch, "session:,") = 0, "22.04  no row in the batch has an empty session"
 TC_Assert DT_CsvFirst$(telemCsvBuf) = "session_start" And DT_CsvBlank&(telemCsvBuf) = 0, "22.05  the CSV starts with session_start and no line has an empty session"
 telemCsvBuf = "" : telemCsvDir = ""
+dtSid = telemSession
 TELEM_EndOpen "frames"
 TC_Assert dtEnds = 1 And InStr(DT_Data$("session_end"), "exit=frames|") = 1, "22.06  a --frames exit ends the open session (" + Left$(DT_Data$("session_end"), 20) + ")"
+TC_Assert InStr(DT_Data$("boss_end"), "result=quit|") > 0 And DT_RowSession$("boss_end") = dtSid And DT_LastAt&("boss_end") < DT_LastAt&("session_end"), "22.06b a fight open at a --frames exit logs boss_end in the scene session, before session_end (" + DT_RowSession$("boss_end") + ")"
 TC_Assert dtScorePosts = 0, "22.07  a scene run posts no score"
 TELEM_EndOpen "quit"
 TC_Assert dtEnds = 1 And Len(telemSession) = 0, "22.08  with no session open, TELEM_EndOpen does nothing"
+dtBatchN = 0 : dtEnds = 0
+TELEM_SceneStart
+TELEM_BossReached
+dtSid = telemSession
+telemExitReason = "death" : TELEM_SessionEnd
+TC_Assert dtEnds = 1 And InStr(DT_Data$("boss_end"), "result=death|") > 0 And DT_RowSession$("boss_end") = dtSid And Len(dtSid) = 14, "22.08b a scene run that dies in the fight logs boss_end result=death with its session id (" + DT_RowSession$("boss_end") + ")"
+TC_Assert DT_LastAt&("boss_end") < DT_LastAt&("session_end") And DT_RowSession$("session_end") = dtSid, "22.08c and boss_end comes before that session's session_end"
+TC_Assert DT_Count&(DT_AllRows$, "session:,") = 0, "22.08d no row with an empty session"
 telemFlags = "" : cliScene = ""
 
 dtBatchN = 0 : dtEnds = 0 : telemCsvDir = "unused" : telemCsvBuf = "" : gameFrame = 5000
