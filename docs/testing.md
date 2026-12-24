@@ -47,6 +47,25 @@ The game writes a milestone log when the `SSS_MILESTONE_LOG` env var names a fil
 
 Each subsystem doc listed in the [README's Documentation table](../README.md#documentation) has its own "Testing in isolation" section with more detail.
 
+## Camera checks
+
+The camera (#541, `src/3d/camrig.bas`) is judged by numbers from seeded scripted runs, not by feel. With `SSS_MILESTONE_LOG` set the game writes one `CAM` line per camera phase (combat, boss, asteroid, lead, the slingshot's `slg_fly` / `slg_warp` / `slg_dive` / `slg_exit`, arrival, cinematic, tutorial; `src/3d/cammetric.bas` lists the fields): the view's largest and 95th-percentile yaw off the rail, its largest pitch and roll, the largest one-frame change of view direction (`jump_deg`), camera position (`jump_pos`, with `REBASE_Ship` frame moves left out) and the ship on screen (`jump_px`), the same three on the phase's first frame (`hand_*`, the hand-over from the phase before), the ship's distance from where a still ship sits on screen, and the frames on which a held key moves the ship the other way on screen by more than a quarter pixel (`wrong_way`) or leaves it on the other side of where a still ship sits (`wrong_side`), both resting while the devourer's pull or an evasive roll moves the ship and for a second after. `--cam-dev` shows the same numbers live.
+
+```bash
+tools/dev build
+tools/dev shell tests/camcheck/run.sh             # the scripts in tests/camcheck/*.txt, checked against tests/camcheck/limits.txt
+tools/dev shell tests/camcheck/run.sh --report    # print the table, never fail
+tests/camcheck/check.sh builds/playthrough/milestones.log   # any milestone log, e.g. the playthrough's
+```
+
+The `arrival_*` scripts fly the level 1 arrival held off the lane's centre each way into the cinematic, whose frame move back to the centre (`REBASE_Ship`) must not show as a view jump; render scene `arrival1` shows the same arrival.
+
+`slingshot.txt` flies the moon slingshot from a `--scene` start and `slingshot_lead.txt` from level 2's first combat through the approach beat into it (the giant and moon carried over from combat). Their `sky_px` is the most any scenery body (the giant, the moons) is drawn off where the sky rule (`CAM_SkyAt`) puts its direction, and `sky_pop` counts the times the giant vanishes while it still showed on screen (not faded out); `tests/sky_test.bas` checks the rule itself: a body on the sky shows on the pixel of a far star along its direction, drawn by the real starfield, in rolled and unrolled views at two FOVs and after the camera moves across.
+
+`run.sh` plays each script off screen in its own launch folder under `builds/camcheck/` and hands the logs to `check.sh`, which prints the CAM lines as a table and fails naming every phase and number over its limit (`<phase> <key> <max>` lines; `*` is the default, a phase's own line overrides it). The playthrough and tutorial runners skip `CAM` lines; the determinism check compares them like the rest of the log. CI runs `run.sh` with the playthrough's log in the playthrough job.
+
+Two unit tests check the rig without the game: `tests/camrig_test.bas` (the ini, the rig's pose and follow, and that the `[legacy]` tuning is exactly the camera before #541) and `tests/cam_feel_test.bas`, which flies the real ship and camera at every thrust level in `upgrades.ini` and fails if the view turns past `turn_max` / `pitch_max` (or 8 degrees) or more than 0.3 degrees a frame, if a held key moves the ship the wrong way or leaves it on the wrong side, or if the ship crosses its rest point or fails to settle after the key is let go. Its starfield section checks that a reset at a stage's pose moves no star on screen, that a strafe slides a near star by 1 / depth and a camera-locked star not at all, and that on a long strafe every star wraps off screen and the field keeps at least half its stars on screen (three quarters on average). It prints the `[legacy]` numbers beside the rig's for the before and after.
+
 ## Render tests
 
 Golden-screenshot tests catch rendering regressions (blend state, font alpha, overlays) that the headless tests can't see. Each scene in `tests/render/scenes/` is a short seeded [scripted playtest](cli.md): an input script whose `#!` lines give its seed and `sss` options (read by the game itself, see the input-script header above), the frames to screenshot, and any rectangles to leave out of the comparison. The runner plays each one under Xvfb and compares every screenshot with `tests/render/golden/<scene>-<frame>.png` using `tools/imgdiff.bas`, a small QB64 compare tool. The font compositing rules themselves (glyph holes stay transparent, font calls leave blending on, partial opacity, rich colour codes) are pixel-checked off-screen by `tests/font_render_test.bas` in the regular suite, on every OS.

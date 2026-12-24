@@ -45,6 +45,7 @@ Sub TELEM_PhaseStart(n As String, s As Integer) : End Sub
 
 '$INCLUDE:'../src/audio/speech.bas'
 '$INCLUDE:'../src/sys/config.bas'
+'$INCLUDE:'../src/3d/camrig.bas'
 '$INCLUDE:'../src/sys/gametext.bas'
 '$INCLUDE:'../src/2d/crawllayout.bas'
 '$INCLUDE:'../src/sys/sequence.bas'
