@@ -157,6 +157,20 @@ Sub HUD_Draw
         End If
         hudFlashTimer = hudFlashTimer - 1
     End If
+    ' low shields (#568): a red frame round SH blinks in time with the alarm
+    If alrBlink And gameState = GS_PLAYING Then
+        Dim hdLsX As Integer, hdLsLen As Integer
+        hdLsX = scrW - 6 - UPG_BAR_MAX : hdLsLen = UPG_BarLen%((shieldMax))
+        LINE (hdLsX - 1, 7)-(hdLsX + hdLsLen + 3, 15), HUD_GaugeClr&(1, 0, 1, 0), B
+        LINE (hdLsX - 2, 6)-(hdLsX + hdLsLen + 4, 16), HUD_GaugeClr&(1, 0, 1, 0), B
+    End If
+    ' imminent impact (#568): the screen edge flashes red, fading
+    If alrEdgeT > 0 And gameState = GS_PLAYING And deathTimer = 0 Then
+        Dim hdEdI As Integer
+        For hdEdI = 0 To 5
+            LINE (hdEdI, hdEdI)-(scrW - 1 - hdEdI, scrH - 1 - hdEdI), _RGBA(255, 40, 30, Int(170 * alrEdgeT / ALR_EDGE_FRAMES * (6 - hdEdI) / 6)), B
+        Next hdEdI
+    End If
 
     ' boss HP bar
     If boss.active Then
@@ -305,14 +319,15 @@ Function HUD_TallyFrac! (hdtfE As Integer)
 End Function
 
 ' Gauge colour by kind (1 shield, 2 laser, 3 fuel) and how full it is; hgcHi = the 1px top highlight.
+' The shield's steps are the alerts' (waves.ini alert_step_hi / alert_step_lo, #568).
 Function HUD_GaugeClr& (hgcKind As Integer, hgcVal As Single, hgcCap As Single, hgcHi As Integer)
     Select Case hgcKind
         Case 1
             If hgcHi Then
                 HUD_GaugeClr& = _RGB(180, 255, 190)
-            ElseIf hgcVal * 10 > hgcCap * 6 Then
+            ElseIf hgcVal * 100 > hgcCap * alrStepHi Then
                 HUD_GaugeClr& = _RGB(50, 210, 60)
-            ElseIf hgcVal * 10 > hgcCap * 3 Then
+            ElseIf hgcVal * 100 > hgcCap * alrStepLo Then
                 HUD_GaugeClr& = _RGB(235, 190, 15)
             Else
                 HUD_GaugeClr& = _RGB(240, 50, 35)

@@ -107,6 +107,19 @@ Const SND_CHIME_N = 4
 Const SND_CHIME_NOTES = 4
 ReDim Shared sndChime(0 To 0, 0 To 0) As Single
 
+' HUD and audio alerts (#568, src/gameplay/alerts.bas): their own voice, so a warning never cuts a
+' UI sound or a chime. A retrigger fades the old one out over SND_UI_XFADE samples (see SND_Alert).
+Const SND_ALERT_IMPACT = 0   ' imminent impact: a rising, pulsing sweep
+Const SND_ALERT_STEP1 = 1    ' shields down through the first step: a falling two-note chirp
+Const SND_ALERT_STEP2 = 2    ' through the second step: the same chirp, lower
+Const SND_ALERT_ALARM = 3    ' low-shield alarm beep, repeated by the caller
+Const SND_ALERT_N = 4
+ReDim Shared sndAlert(0 To 0, 0 To 0) As Single
+Dim Shared sndAlertLen(0 To SND_ALERT_N - 1) As Long
+Dim Shared sndAlertCur As Integer, sndAlertPos As Long : sndAlertPos = -1
+Dim Shared sndAlertOld As Integer, sndAlertOldPos As Long : sndAlertOldPos = -1
+Dim Shared sndAlertOldGain As Single
+
 ' one-shot UI voice (#268): the playing sound, plus the one it replaced fading out, so a
 ' retrigger never cuts a waveform off mid-cycle (the click). See SND_UiPlay / SND_UiNext!.
 ReDim Shared sndUiMove(0 To 0) As Single
@@ -132,6 +145,7 @@ Sub SND_Init()
     Dim sndDLK As Single, sndSpI As Integer
     Dim sndNz As _Unsigned Long, sndGenMt As Single, sndPole As Double
     Dim sndChN As Integer, sndChAt As Long
+    Dim sndAlN As Long, sndAlHalf As Long
 
     sndEngineFreq = 80.0 : sndEngineAmp = 0.07
 
@@ -444,6 +458,38 @@ Sub SND_Init()
         Next sndK
     Next sndSpI
 
+    ' HUD and audio alerts (#568). Tonal and above the asteroid whoosh's band, so they never mask
+    ' it. Made last and without noise, so no other buffer or RNG draw moves.
+    sndAlertLen(SND_ALERT_IMPACT) = AUD_N&(9600)
+    sndAlertLen(SND_ALERT_STEP1) = AUD_N&(5760)
+    sndAlertLen(SND_ALERT_STEP2) = AUD_N&(5760)
+    sndAlertLen(SND_ALERT_ALARM) = AUD_N&(7200)
+    ReDim sndAlert(0 To SND_ALERT_N - 1, 0 To AUD_N&(9600) - 1) As Single
+    ' impact: 620 -> 1480 Hz exponential sweep, slightly buzzy, chopped into four 20 Hz pulses
+    sndAlN = sndAlertLen(SND_ALERT_IMPACT) : sndGenPh = 0
+    For sndK = 0 To sndAlN - 1
+        sndF = 620.0 * (1480.0 / 620.0) ^ (sndK / sndAlN)
+        sndGenPh = sndGenPh + 6.2832 * sndF / audTune
+        sndAlert(SND_ALERT_IMPACT, sndK) = (Sin(sndGenPh) + Sin(2 * sndGenPh) * 0.3 + Sin(3 * sndGenPh) * 0.15) * (0.5 - 0.5 * Cos(6.2832 * 20.0 * sndK / audTune)) * SND_UiEnv!(sndK, sndAlN, AUD_N&(44), AUD_N&(1200)) * 0.12
+    Next sndK
+    ' shield steps: two notes a fourth apart, falling; G6 -> D6 for the first step, C6 -> G5 for the second
+    For sndSpI = SND_ALERT_STEP1 To SND_ALERT_STEP2
+        sndAlN = sndAlertLen(sndSpI) : sndAlHalf = sndAlN \ 2
+        For sndK = 0 To sndAlN - 1
+            If sndSpI = SND_ALERT_STEP1 Then sndF = 1568.0 Else sndF = 1046.5
+            sndChAt = sndK
+            If sndK >= sndAlHalf Then sndF = sndF * 0.75 : sndChAt = sndK - sndAlHalf
+            sndGenT = sndChAt / audTune
+            sndAlert(sndSpI, sndK) = (Sin(6.2832 * sndF * sndGenT) + Sin(6.2832 * 2 * sndF * sndGenT) * 0.25) * SND_UiEnv!(sndChAt, sndAlHalf, AUD_N&(44), AUD_N&(900)) * 0.14
+        Next sndK
+    Next sndSpI
+    ' low-shield alarm: a soft-square B-flat 4 beep with a slow attack, so repeats don't grate
+    sndAlN = sndAlertLen(SND_ALERT_ALARM)
+    For sndK = 0 To sndAlN - 1
+        sndGenT = sndK / audTune
+        sndAlert(SND_ALERT_ALARM, sndK) = (Sin(6.2832 * 466.16 * sndGenT) + Sin(6.2832 * 3 * 466.16 * sndGenT) * 0.27 + Sin(6.2832 * 5 * 466.16 * sndGenT) * 0.12) * Exp(-sndK / (9000.0 * audK)) * SND_UiEnv!(sndK, sndAlN, AUD_N&(240), AUD_N&(2400)) * 0.15
+    Next sndK
+
     MUS_Load
 End Sub
 
@@ -623,6 +669,31 @@ Function SND_TinkNext!
         If sndTinkOldGain <= 0 Or sndTinkOldPos >= SND_TINK_LEN Then sndTinkOldPos = -1
     End If
     SND_TinkNext! = tnS
+End Function
+
+' Start alert saId (SND_ALERT_*). One still playing fades out over SND_UI_XFADE samples.
+Sub SND_Alert (saId As Integer)
+    If sndAlertPos > 0 Then
+        sndAlertOld = sndAlertCur : sndAlertOldPos = sndAlertPos : sndAlertOldGain = 1
+    End If
+    sndAlertCur = saId : sndAlertPos = 0
+End Sub
+
+' The alert voice's next output sample (the mixer calls it once per sample while SFX are on).
+Function SND_AlertNext!
+    Dim anS As Single
+    If sndAlertPos >= 0 Then
+        anS = sndAlert(sndAlertCur, sndAlertPos)
+        sndAlertPos = sndAlertPos + 1
+        If sndAlertPos >= sndAlertLen(sndAlertCur) Then sndAlertPos = -1
+    End If
+    If sndAlertOldPos >= 0 Then
+        sndAlertOldGain = sndAlertOldGain - 1 / SND_UI_XFADE
+        If sndAlertOldGain > 0 Then anS = anS + sndAlert(sndAlertOld, sndAlertOldPos) * sndAlertOldGain
+        sndAlertOldPos = sndAlertOldPos + 1
+        If sndAlertOldGain <= 0 Or sndAlertOldPos >= sndAlertLen(sndAlertOld) Then sndAlertOldPos = -1
+    End If
+    SND_AlertNext! = anS
 End Function
 
 Sub SND_Death()
