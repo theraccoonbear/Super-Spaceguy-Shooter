@@ -138,3 +138,14 @@ The workflows in `.github/workflows/` hold no long inline shell: each non-trivia
 | `ci_gate.sh` | The "All checks pass" gate over the needed jobs' results |
 | `detect_server_changes.sh`, `require_secret.sh` | Deploy job: did `server/` change, is the Cloudflare token set |
 | `check_release_assets.sh`, `create_github_release.sh` | Tag-only release steps; `create_github_release.sh --dry-run <tag>` prints the `gh` command without running it |
+| `publish-gh-pages.sh`, `check_qbooster_pin.sh` | Browser preview: publish to or remove from `gh-pages`; fail if the workflow's QBooster pin differs from `tools/qbooster.ref` |
+
+## Browser preview
+
+`.github/workflows/browser-preview.yml` builds the game for the browser with QBooster and publishes it to the `gh-pages` branch. It is separate from `build.yml`, is not part of `gate` and never blocks a PR.
+
+- **Label:** add `playtest` to a PR that needs hand play-testing. Adding the label, or pushing to a labelled PR, builds and deploys; an unlabelled PR gets no build. A bot comment on the PR carries the URL, `https://theraccoonbear.github.io/Super-Spaceguy-Shooter/pr-<N>/`, and is rewritten when the PR closes (the `pr-<N>/` directory is removed). Fork PRs are never published.
+- **Master:** every push to master publishes to the root, `https://theraccoonbear.github.io/Super-Spaceguy-Shooter/`.
+- **Pin:** the build calls QBooster's reusable `sss-web.yml` at the full commit SHA in `tools/qbooster.ref`; the workflow's `uses:` line must carry the same SHA (`.github/scripts/check_qbooster_pin.sh` checks it). To bump it, change both in one PR.
+- **No telemetry:** the build gets no `DB_URL`/`DB_KEY`, so previews, master included, send no telemetry or scores.
+- **Setup:** Settings -> Pages -> Source is "Deploy from a branch", `gh-pages`, `/ (root)`.
