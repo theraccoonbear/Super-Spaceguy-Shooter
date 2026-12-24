@@ -57,6 +57,8 @@ Dim Shared slgsCarry As Single, slgsEnterF As Long
 Dim Shared slgsAnchorY As Single, slgsAnchorZ As Single
 ' the waypoint giant behind the moon (#356): where it starts (screen), its radius and opacity; --slingshot-dev D (last frame held)
 Dim Shared slgsGX0 As Single, slgsGY0 As Single, slgsGR0 As Single, slgsGA0 As Single, slgsGiantKWas As Integer
+Dim Shared slgsGTY As Single, slgsGTZ As Single   ' the giant's direction on the sky at the stage's start: (1, tan up, tan right)
+Dim Shared slgsGiantShownA As Single   ' the giant's opacity last frame if it showed on screen, else 0 (a drop from above 0.05 is a pop)
 ' the frame's two views: rolled for the scenery, unrolled for the play layer (slg_roll_scenery_only)
 Dim Shared slgsVpRoll As E3D_Matrix4, slgsVpLevel As E3D_Matrix4
 ' the trajectory ahead, every SLGS_PATH_STEP units (SLINGSHOT_Path), and each debris rock's rail Y/Z
@@ -85,11 +87,13 @@ Sub SLINGSHOT_Begin
     slgsEnterF = slgEnterFrames
     If slgFromLead Then slgsCarry = slgLeadMoonShow : slgsEnterF = 0
     ' the giant: from where the beat left it, or (a --scene start) where slg_giant_* puts it; none without one
+    ' and its direction on the sky: straight down the rail, where combat draws it, or the --scene spot's
     If slgFromLead Then
-        slgsGA0 = 0
+        slgsGA0 = 0 : slgsGTY = 0 : slgsGTZ = 0 : slgsGiantShownA = 0
         If stageBgBody = SEQ_BG_WAYPOINT Then slgsGX0 = planetBgX : slgsGY0 = planetBgY : slgsGR0 = planetBgR : slgsGA0 = 1 - planetBgAlpha / 255
     Else
         slgsGX0 = slgGiantX * scrW : slgsGY0 = slgGiantY * scrH : slgsGR0 = slgGiantR : slgsGA0 = slgGiantAlpha
+        slgsGTY = -CAM_SkyTan!(slgsGY0 - scrH / 2) : slgsGTZ = CAM_SkyTan!(slgsGX0 - scrW / 2) : slgsGiantShownA = 0
     End If
     slgsPhase = SLGS_FLY
     If pgnStage = 0 Then PGN_Begin slgMoonSeed, slgMoonCraters, SLGS_MOON_TURN
@@ -351,8 +355,17 @@ End Sub
 ' (SLINGSHOT_MoonAt at progress 0, through combat's own view) at the brightness it hands over.
 Sub SLINGSHOT_DrawCombatMoon
     Dim sscmX As Single, sscmY As Single, sscmR As Single, sscmB As Single, sscmW As Single
+    Dim sscmOX As Single, sscmOY As Single, sscmLX As Single, sscmLY As Single, sscmOk As Integer
     If planetTimer > 0 Or planetBgR < 1 Then Exit Sub
-    SLG_CombatMoonAt planetBgX, planetBgY, planetBgR, sscmX, sscmY, sscmR
+    ' on the sky beside the giant (straight down the rail): its offset turned into a direction
+    SLG_CombatMoonAt 0, 0, planetBgR, sscmOX, sscmOY, sscmR
+    CAM_SkyAt vpMat, 1, -CAM_SkyTan!(sscmOY), CAM_SkyTan!(sscmOX), sscmX, sscmY, sscmOk
+    If sscmOk = 0 Then Exit Sub
+    If camLegacy Then
+        SLG_CombatMoonAt planetBgX, planetBgY, planetBgR, sscmLX, sscmLY, sscmR
+        CAM_SkyNote Sqr((sscmLX - sscmX) ^ 2 + (sscmLY - sscmY) ^ 2), 0
+        sscmX = sscmLX : sscmY = sscmLY
+    End If
     sscmB = (1 - planetBgAlpha / 255) * slgsMoonFade
     If slgLeadF > 0 Then
         slgsVpLevel = vpMat : slgsVpRoll = vpMat
@@ -764,6 +777,7 @@ Sub SLINGSHOT_Camera
     slgsRoll = sscRoll
     sscC = cam
     sscC.fov = GAME_FOV + slgFovKick * sscS
+    camViewRoll = sscRoll : camViewFov = sscC.fov
     E3D_MatPerspective sscC, scrW / scrH, sscProj
     ' the play layer: unrolled when slg_roll_scenery_only, else the same rolled view
     If slgRollScenery Then
@@ -789,17 +803,20 @@ End Sub
 Sub SLINGSHOT_MoonAt
     Dim ssmAX As Single, ssmAY As Single, ssmBX As Single, ssmBY As Single, ssmOk As Integer, ssmOk2 As Integer
     Dim ssmL As Single, ssmR As Single, ssmT As Single, ssmA As Single, ssmC As Single, ssmS As Single, ssmDX As Single
-    Dim ssmPY As Single, ssmPZ As Single, ssmRX As Single, ssmRY As Single, ssmRX2 As Single, ssmRY2 As Single
+    Dim ssmPY As Single, ssmPZ As Single, ssmRX As Single, ssmRY As Single, ssmRX2 As Single, ssmRY2 As Single, ssmRoll As Single, ssmOkR As Integer, ssmOkR2 As Integer
     ssmPY = SLG_PocketY!(slgsP) + slgsAnchorY : ssmPZ = SLG_PocketZ!(slgsP) + slgsAnchorZ
     ' placed in the play layer's view (the gates bend toward it there), turned slg_roll_moon of the
-    ' way to where the rolled scenery view puts it
+    ' way to where the rolled scenery view puts it (none in the --cam-dev O A/B: the camera before #541)
+    ssmRoll = slgRollMoon
+    If camLegacy Then ssmRoll = 0
     COMBAT_ProjectM slgsVpLevel, scrW, scrH, player.px + 400, ssmPY, ssmPZ, ssmAX, ssmAY, ssmOk
     COMBAT_ProjectM slgsVpLevel, scrW, scrH, player.px + 400, ssmPY + slgMoonY * 40, ssmPZ + slgMoonZ * 40, ssmBX, ssmBY, ssmOk2
-    If slgRollMoon > 0 And ssmOk And ssmOk2 Then
-        COMBAT_ProjectM slgsVpRoll, scrW, scrH, player.px + 400, ssmPY, ssmPZ, ssmRX, ssmRY, ssmOk
-        COMBAT_ProjectM slgsVpRoll, scrW, scrH, player.px + 400, ssmPY + slgMoonY * 40, ssmPZ + slgMoonZ * 40, ssmRX2, ssmRY2, ssmOk2
-        ssmAX = ssmAX + (ssmRX - ssmAX) * slgRollMoon : ssmAY = ssmAY + (ssmRY - ssmAY) * slgRollMoon
-        ssmBX = ssmBX + (ssmRX2 - ssmBX) * slgRollMoon : ssmBY = ssmBY + (ssmRY2 - ssmBY) * slgRollMoon
+    If ssmOk And ssmOk2 Then
+        COMBAT_ProjectM slgsVpRoll, scrW, scrH, player.px + 400, ssmPY, ssmPZ, ssmRX, ssmRY, ssmOkR
+        COMBAT_ProjectM slgsVpRoll, scrW, scrH, player.px + 400, ssmPY + slgMoonY * 40, ssmPZ + slgMoonZ * 40, ssmRX2, ssmRY2, ssmOkR2
+        If ssmOkR And ssmOkR2 Then ssmAX = ssmAX + (ssmRX - ssmAX) * ssmRoll : ssmAY = ssmAY + (ssmRY - ssmAY) * ssmRoll
+        If ssmOkR And ssmOkR2 Then ssmBX = ssmBX + (ssmRX2 - ssmBX) * ssmRoll : ssmBY = ssmBY + (ssmRY2 - ssmBY) * ssmRoll
+        If ssmOkR Then CAM_SkyNote Sqr((ssmAX - ssmRX) ^ 2 + (ssmAY - ssmRY) ^ 2), 0
     End If
     If ssmOk And ssmOk2 And (Abs(ssmBX - ssmAX) + Abs(ssmBY - ssmAY)) > 0.01 Then
         ssmL = Sqr((ssmBX - ssmAX) ^ 2 + (ssmBY - ssmAY) ^ 2)
@@ -851,16 +868,37 @@ Sub SLINGSHOT_DrawMoon
     PGN_Render backBuffer, slgsMoonX, slgsMoonY, slgsMoonR, slgMoonTintR * ssmB, slgMoonTintG * ssmB, slgMoonTintB * ssmB, 1, -1
 End Sub
 
-' The waypoint giant behind the moon (#356; drawn before it, so the moon always covers it): from where
-' it started, slid off along slg_giant_slide_dx/_dy and looming larger as the stage runs on
-' (SLG_GiantSlide!, SLG_GiantAt), off screen by slg_giant_slide_end and not drawn in the exit.
+' The waypoint giant behind the moon (#356; drawn before it, so the moon always covers it): on the sky
+' where the stage started it (slgsGTY/Z), through the scenery's view, so it rolls and swings with the
+' stars; slid off along slg_giant_slide_dx/_dy (SLG_GiantAt's screen slide at the rest view, turned
+' into a turn of its direction) and looming larger as the stage runs on (SLG_GiantSlide!), fading
+' from slg_giant_fade of the slide (the turning view can hold it on screen to the end), gone by
+' slg_giant_slide_end and not drawn in the exit. The --cam-dev O A/B draws it as before #541, fixed
+' on the screen. A frame it stops being drawn while it showed the frame before counts as a pop.
 Sub SLINGSHOT_DrawGiant
-    Dim ssgS As Single, ssgX As Single, ssgY As Single, ssgR As Single
-    If giantHidden Or slgsGA0 <= 0 Then Exit Sub
+    Dim ssgS As Single, ssgX As Single, ssgY As Single, ssgR As Single, ssgOX As Single, ssgOY As Single
+    Dim ssgSX As Single, ssgSY As Single, ssgOk As Integer, ssgE As Single, ssgA As Single
+    If giantHidden Or slgsGA0 <= 0 Then slgsGiantShownA = 0 : Exit Sub
     ssgS = SLG_GiantSlide!(slgsP, slgsPhase = SLGS_EXIT)
-    If ssgS >= 1 Then Exit Sub
-    SLG_GiantAt slgsP, slgsPhase = SLGS_EXIT, slgsGX0, slgsGY0, slgsGR0, scrW, scrH, ssgX, ssgY, ssgR
-    PGN_RenderGiant backBuffer, ssgX, ssgY, ssgR, slgsGA0, slgGiantRingIn, slgGiantRingOut, slgGiantRingOpen, slgGiantRingTilt, slgGiantRing
+    SLG_GiantAt slgsP, slgsPhase = SLGS_EXIT, 0, 0, slgsGR0, scrW, scrH, ssgOX, ssgOY, ssgR
+    CAM_SkyAt slgsVpRoll, 1, slgsGTY - CAM_SkyTan!(ssgOY), slgsGTZ + CAM_SkyTan!(ssgOX), ssgSX, ssgSY, ssgOk
+    ssgA = slgsGA0
+    If camLegacy Then
+        SLG_GiantAt slgsP, slgsPhase = SLGS_EXIT, slgsGX0, slgsGY0, slgsGR0, scrW, scrH, ssgX, ssgY, ssgR
+        If ssgOk And ssgS < 1 Then CAM_SkyNote Sqr((ssgX - ssgSX) ^ 2 + (ssgY - ssgSY) ^ 2), 0
+        ssgOk = -1
+    Else
+        ssgX = ssgSX : ssgY = ssgSY
+        If slgGiantFade < 1 Then ssgA = slgsGA0 * (1 - SLG_Smooth!(slgGiantFade, 1, ssgS))
+    End If
+    If ssgOk = 0 Or ssgS >= 1 Then
+        CAM_SkyNote 0, (slgsGiantShownA > 0.05)
+        slgsGiantShownA = 0
+        Exit Sub
+    End If
+    ssgE = ssgR * SLG_GiantReach!
+    If ssgX + ssgE > 0 And ssgX - ssgE < scrW And ssgY + ssgE > 0 And ssgY - ssgE < scrH Then slgsGiantShownA = ssgA Else slgsGiantShownA = 0
+    PGN_RenderGiant backBuffer, ssgX, ssgY, ssgR, ssgA, slgGiantRingIn, slgGiantRingOut, slgGiantRingOpen, slgGiantRingTilt, slgGiantRing
 End Sub
 
 ' The wormhole's swirl: each pixel's spiral phase (arms around, twist out) and weight (densest in

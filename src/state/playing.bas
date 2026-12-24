@@ -7,9 +7,8 @@ Sub GS_PLAYING_Update ()
     Dim gspSkipPhysics As Integer
     Dim i As Integer, j As Integer
     Dim gspAstNear As Integer, gspAstI As Integer
-    Dim gspTutState As Integer
+    Dim gspTutState As Integer, gspStars As Integer
     Dim spDmg As Integer
-    Dim gspCX As Single, gspCY As Single, gspCZ As Single, gspTX As Single, gspTY As Single, gspTZ As Single
 
     ' ESC confirm dialog: in play and during the planet arrival / cinematic, which it
     ' pauses the same way (nothing below runs while it's open). Input: src/state/pauselogic.bas
@@ -77,6 +76,7 @@ Sub GS_PLAYING_Update ()
     IF gameState = GS_PLAYING THEN THR_DevFrame
     IF gameState = GS_PLAYING THEN GS_PLAYING_PupDev
     IF gameState = GS_PLAYING THEN EDV_Frame
+    IF gameState = GS_PLAYING THEN CAM_DevFrame
 
     ' --- physics (skipped when camera orbit is active) ---
     IF gspSkipPhysics = 0 THEN
@@ -95,6 +95,8 @@ Sub GS_PLAYING_Update ()
             IF laserEnergy > laserMax THEN laserEnergy = laserMax
         END IF
         STAGE_Update
+        ' the stage just ended behind its fade (SEQ_Advance): this frame stays black, never the old scene
+        IF gameState <> GS_PLAYING AND gameState <> GS_PLANET AND gameState <> GS_CINEMATIC THEN MUS_Fill 0 : EXIT SUB
 
         IF deathTimer > 0 THEN
             deathTimer = deathTimer - 1
@@ -111,7 +113,7 @@ Sub GS_PLAYING_Update ()
             END IF
             FX_Update
             XP_Update
-            E3D_StarfieldUpdate cam.POS.x, cam.POS.y, cam.POS.z
+            gspStars = -1
         ELSE
             SLINGSHOT_Pilot : GS_PLAYING_Pilot
             IF SLINGSHOT_InputOff% THEN
@@ -227,7 +229,7 @@ Sub GS_PLAYING_Update ()
             player.py = player.py + devPullY : player.pz = player.pz + devPullZ
             FX_Update
             XP_Update
-            E3D_StarfieldUpdate cam.POS.x, cam.POS.y, cam.POS.z
+            gspStars = -1
             IF bltActive THEN BELT_Update scrW, scrH
 
             ' gameOver with deathTimer>0 is handled at deathTimer expiry above
@@ -235,7 +237,7 @@ Sub GS_PLAYING_Update ()
                 SEQ_SaveHighScore
                 gameOverDelay = 90
                 gameState = GS_GAMEOVER
-                StarfieldReset -CAM_OFFSET_X, CAM_OFFSET_Y, 0
+                StarfieldReset -CAM_OFFSET_X, CAM_OFFSET_Y, 0 : gspStars = 0
                 MUS_SetCue "gameover"
                 SPK_Say sSpkGameOver
                 gameOver = 0
@@ -249,42 +251,27 @@ Sub GS_PLAYING_Update ()
 
     BENCH_Lap BENCH_SIM
     ' --- render (always runs, even in orbit mode) ---
-    PLAYER_CamUpdate
-    PLAYER_CamPose gspCX, gspCY, gspCZ, gspTX, gspTY, gspTZ
-    cam.POS.x = gspCX : cam.POS.y = gspCY : cam.POS.z = gspCZ
-    cam.target.x = gspTX : cam.target.y = gspTY : cam.target.z = gspTZ
-    IF gameState = GS_CINEMATIC THEN
-        cam.POS.x = cinematicCamX
-        cam.target.x = cinematicCamX + CAM_CHASE_X + CAM_LEAD_X
-        cam.target.y = camF.lagY
-        cam.target.z = camF.lagZ
-    END IF
-    IF (camF.orbitMode OR camF.angleLocked) AND gameState <> GS_CINEMATIC THEN
-        cam.POS.x = player.px + camF.orbitR * COS(camF.orbitPhi) * COS(camF.orbitTheta)
-        cam.POS.y = player.py + camF.orbitR * SIN(camF.orbitPhi)
-        cam.POS.z = player.pz + camF.orbitR * COS(camF.orbitPhi) * SIN(camF.orbitTheta)
-    END IF
+    CAM_Frame
     IF levelType = LEVEL_SLINGSHOT AND gameState = GS_PLAYING THEN
         SLINGSHOT_Camera
     ELSE
         E3D_MatLookAt cam, viewMat
         E3D_MatMul projMat, viewMat, vpMat
     END IF
+    ' the stars move after the camera, so they and the view they are drawn through are the same frame's
+    IF gspStars THEN E3D_StarfieldUpdate cam.POS.x, cam.POS.y, cam.POS.z
+    IF dbgMlogPath <> "" OR cliCamDev THEN CAM_Measure
 
     _DEST backBuffer
     LINE (0, 0)-(scrW - 1, scrH - 1), _RGBA(0, 0, 5, 185), BF
     E3D_StarfieldDraw vpMat, scrW, scrH
     IF levelType = LEVEL_SLINGSHOT THEN SLINGSHOT_DrawBack
     IF bltActive THEN
-        Dim gspBltVpX As Single, gspBltVpY As Single, gspBltVpW As Single, gspBltFwd As Single
-        gspBltFwd = cam.POS.x + 500.0
-        gspBltVpX = gspBltFwd * vpMat.m(0,0) + cam.POS.y * vpMat.m(0,1) + cam.POS.z * vpMat.m(0,2) + vpMat.m(0,3)
-        gspBltVpY = gspBltFwd * vpMat.m(1,0) + cam.POS.y * vpMat.m(1,1) + cam.POS.z * vpMat.m(1,2) + vpMat.m(1,3)
-        gspBltVpW = gspBltFwd * vpMat.m(3,0) + cam.POS.y * vpMat.m(3,1) + cam.POS.z * vpMat.m(3,2) + vpMat.m(3,3)
-        IF gspBltVpW > 0.00001 THEN
-            bltCtrX = (gspBltVpX / gspBltVpW + 1.0) * (scrW * 0.5)
-            bltCtrY = (1.0 - gspBltVpY / gspBltVpW) * (scrH * 0.5)
-        END IF
+        ' the pebbles radiate from where the sky puts the rail's direction, turned with the view's roll
+        Dim gspBltX As Single, gspBltY As Single, gspBltOk As Integer
+        CAM_SkyAt vpMat, 1, 0, 0, gspBltX, gspBltY, gspBltOk
+        IF gspBltOk THEN bltCtrX = gspBltX : bltCtrY = gspBltY
+        bltRoll = camViewRoll
         BELT_Draw scrW, scrH
     END IF
     STAGE_DrawPlanetBackground
@@ -350,6 +337,7 @@ Sub GS_PLAYING_Update ()
     THR_DevDraw
     GS_PLAYING_PupDevDraw
     EDV_Draw
+    CAM_DevDraw
 
     IF camF.orbitMode THEN
         _DEST backBuffer

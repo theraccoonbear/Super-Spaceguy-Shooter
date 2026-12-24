@@ -87,15 +87,12 @@ CONST LEVEL_SLINGSHOT = 3   ' the moon slingshot prototype (#356): src/gameplay/
 ' --- camera ---
 CONST CAM_OFFSET_X  = 6.5
 CONST CAM_OFFSET_Y  = 2.0
-' fresh-settings in-play camera (#311); CAM_OFFSET_X/Y only frame the title, crawl and game-over screens
+CONST CAM_LEAD_X    = 8     ' the title, crawl and game-over pose's aim; in play the camera is src/3d/camrig.bas (assets/config/camera.ini)
+' fresh-settings in-play chase offset (#311); CAM_OFFSET_X/Y and CAM_LEAD_X only frame the title, crawl and game-over screens
 CONST CAM_DEFAULT_PHI = 0.1545
 CONST CAM_DEFAULT_R   = 6.80
 CONST CAM_CHASE_X     = CAM_DEFAULT_R * COS(CAM_DEFAULT_PHI)
 CONST CAM_CHASE_Y     = CAM_DEFAULT_R * SIN(CAM_DEFAULT_PHI)
-CONST CAM_LEAD_X    = 8
-CONST CAM_LAG_RATE  = 0.08
-CONST CAM_FWD_RATE  = 0.04
-CONST CAM_FWD_SCALE = 1.0
 CONST GAME_FOV      = 72
 
 ' --- difficulty ramp (used by sequence.bas before wave.bas is included) ---
@@ -160,6 +157,8 @@ TYPE CamFollow
     orbitTheta  AS SINGLE
     orbitPhi    AS SINGLE
     orbitR      AS SINGLE
+    turnY       AS SINGLE   ' the view's turn toward the look-ahead, pitch and yaw (radians; src/3d/camrig.bas)
+    turnZ       AS SINGLE
 END TYPE
 
 ' --- game objects ---
@@ -394,6 +393,7 @@ DIM SHARED cliPupDev      AS INTEGER  ' --pup-dev (dev): P spawns the selected k
 DIM SHARED pupSfxOld      AS INTEGER  ' -1 while --pup-dev has pickups play the old UI chime
 DIM SHARED pupDevKind     AS INTEGER  ' the kind --pup-dev previews
 DIM SHARED cliEnemyDev AS INTEGER  '--enemy-dev (dev): T picks an enemy type, F a value, - and = nudge it, L reloads assets/config/enemies.ini, in play
+DIM SHARED cliCamDev AS INTEGER    ' --cam-dev (dev): the camera readout in play (view yaw, pitch, roll, FOV, frame jump, the ship's screen offset); L reloads assets/config/camera.ini (#541)
 DIM SHARED cliSpeechDev    AS INTEGER  ' --speech-dev (dev): live A/B toggles for the voice (#236), I G B H M O [ toggle, U says the test line, J cycles the preset
 DIM SHARED cliNarDialogue  AS INTEGER  ' --narrator-dev (dev): crawl paragraphs alternate between the narrator characters (#501)
 DIM SHARED cliExplode      AS STRING   ' --explode name@frame,...: spawn these explosions ahead of the ship on those frames

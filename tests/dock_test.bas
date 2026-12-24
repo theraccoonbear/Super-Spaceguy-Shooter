@@ -56,6 +56,7 @@ End Sub
 '$INCLUDE:'../src/gameplay/credits.bas'
 '$INCLUDE:'../src/gameplay/upgrades.bas'
 '$INCLUDE:'../src/gameplay/supplies.bas'
+'$INCLUDE:'../src/3d/camrig.bas'
 '$INCLUDE:'../src/gameplay/player.bas'
 '$INCLUDE:'../src/sys/menunav.bas'
 '$INCLUDE:'../src/state/pauselogic.bas'

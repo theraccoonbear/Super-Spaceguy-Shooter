@@ -1,0 +1,114 @@
+name: Browser preview
+
+# A browser (WASM) build of the game made with QBooster, published to the
+# gh-pages branch: master at the root, each PR labelled `playtest` at
+# pr-<N>/. Hosting follows theraccoonbear/exprforge (deploy-pr-preview.yml,
+# deploy-pages.yml). It is separate from build.yml and not part of its gate
+# job, so it never blocks a PR. Settings -> Pages -> Source must be
+# "Deploy from a branch" (gh-pages, /root). No telemetry or score
+# credentials are passed to the build.
+
+on:
+  pull_request:
+    branches: [master]
+    types: [opened, synchronize, reopened, labeled, closed]
+  push:
+    branches: [master]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+# One group per PR so a newer push cancels that PR's superseded run. Adding
+# an unrelated label gets its own group, so it cannot cancel a running build.
+# Master pushes queue rather than cancel. The gh-pages push itself is made
+# race-safe by the retried push in publish-gh-pages.sh.
+concurrency:
+  group: >-
+    ${{ github.event_name != 'pull_request' && format('browser-preview-{0}', github.ref)
+    || (github.event.action == 'labeled' && github.event.label.name != 'playtest') && format('browser-preview-noop-{0}', github.run_id)
+    || format('pr-preview-{0}', github.event.pull_request.number) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  pin-check:
+    if: github.event_name != 'pull_request' || github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: .github/scripts/check_qbooster_pin.sh
+
+  build:
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.action != 'closed' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(github.event.pull_request.labels.*.name, 'playtest') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'playtest'))
+    permissions:
+      contents: read
+    uses: theraccoonbear/QBooster/.github/workflows/sss-web.yml@b4bbbae66018333396fea21f9f2bd0d8ce3d4b46
+    with:
+      sss_ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+  deploy:
+    needs: build
+    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.build.outputs.artifact }}
+          path: preview
+      - name: Publish preview
+        if: github.event_name == 'pull_request'
+        run: |
+          .github/scripts/publish-gh-pages.sh publish preview "pr-${PR_NUMBER}" "chore: deploy preview for PR #${PR_NUMBER}"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+      - name: Publish master
+        if: github.event_name != 'pull_request'
+        run: |
+          .github/scripts/publish-gh-pages.sh publish preview . "deploy: ${GITHUB_SHA}"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: marocchino/sticky-pull-request-comment@v2
+        if: github.event_name == 'pull_request'
+        with:
+          header: pr-preview
+          message: |
+            **Browser preview deployed:** https://theraccoonbear.github.io/Super-Spaceguy-Shooter/pr-${{ github.event.pull_request.number }}/
+
+            Built from ${{ github.event.pull_request.head.sha }}. Updates on every push to this PR. No telemetry or scores are sent from previews.
+
+  cleanup:
+    if: >-
+      github.event_name == 'pull_request' && github.event.action == 'closed' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      # The checkout supplies the publish script from the default branch;
+      # the script does nothing when gh-pages or pr-<N>/ does not exist.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - name: Remove preview
+        run: |
+          .github/scripts/publish-gh-pages.sh remove "pr-${PR_NUMBER}" "chore: remove preview for closed PR #${PR_NUMBER}"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+      - uses: marocchino/sticky-pull-request-comment@v2
+        with:
+          header: pr-preview
+          only_update: true
+          message: |
+            Browser preview removed (PR closed).

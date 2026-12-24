@@ -72,3 +72,7 @@ slingshot_test
 fuel_phase_test
 rebase_test
 sysinfo_test
+telem_flush_test
+camrig_test
+cam_feel_test
+sky_test

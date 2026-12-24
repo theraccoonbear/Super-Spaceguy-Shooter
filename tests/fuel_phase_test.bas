@@ -54,6 +54,7 @@ Sub XP_Spawn (xsId As Integer, xsX As Single, xsY As Single, xsZ As Single, xsVX
 '$INCLUDE:'../src/gameplay/slingshot.bas'
 '$INCLUDE:'../src/sys/telemetry.bas'
 '$INCLUDE:'../src/gameplay/credits.bas'
+'$INCLUDE:'../src/3d/camrig.bas'
 '$INCLUDE:'../src/gameplay/player.bas'
 
 Dim Shared tcPass As Integer, tcFail As Integer
@@ -111,6 +112,7 @@ End Function
 
 Sub FP_Reset
     telemOn = -1 : tutorialRun = 0 : telemCsvDir = "mem" : telemCsvBuf = "" : telemSession = ""
+    telemFlushFrames = -1  ' rows are read back from telemCsvBuf, so no mid-session flush (#561) empties it
     telemKills = 0 : fpMlog = "" : gameFrame = 0
     TELEM_PhaseReset
 End Sub

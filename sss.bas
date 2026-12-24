@@ -59,6 +59,7 @@ $EMBED:'assets/config/upgrades.ini':'CFGUPGRADES'
 $EMBED:'assets/config/abilities.ini':'CFGABILITIES'
 $EMBED:'assets/config/powerups.ini':'CFGPOWERUPS'
 $EMBED:'assets/config/slingshot.ini':'CFGSLINGSHOT'
+$EMBED:'assets/config/camera.ini':'CFGCAMERA'
 $EMBED:'assets/config/waves.ini':'CFGWAVES'
 $EMBED:'assets/config/bosses.ini':'CFGBOSSES'
 $EMBED:'assets/config/thruster.ini':'CFGTHRUSTER'
@@ -168,6 +169,7 @@ cfgPowerups  = CFG_Parse$(_EMBEDDED$("CFGPOWERUPS"))
 cfgWaves     = CFG_Parse$(_EMBEDDED$("CFGWAVES"))
 cfgBosses    = CFG_Parse$(_EMBEDDED$("CFGBOSSES"))
 cfgSlingshot = CFG_Parse$(_EMBEDDED$("CFGSLINGSHOT"))
+IF CAM_Load%(_EMBEDDED$("CFGCAMERA")) = 0 THEN GAME_Usage camLoadErr
 cfgThruster  = CFG_Parse$(_EMBEDDED$("CFGTHRUSTER"))
 THR_Load cfgThruster
 IF EAT_Load%(_EMBEDDED$("CFGENEMIES")) = 0 THEN GAME_Usage eatLoadErr
@@ -281,7 +283,7 @@ DO
     BENCH_FrameBegin
     TELEM_PerfFrameStart
     IF _EXIT THEN GAME_Quit
-    IF cliFrames > 0 AND gameFrame >= cliFrames THEN BENCH_Report : TELEM_EndOpen "frames" : DBG_MilestoneWrite LTRIM$(STR$(gameFrame)) + " EXIT" : TELEM_FlushCsv : SYSTEM
+    IF cliFrames > 0 AND gameFrame >= cliFrames THEN BENCH_Report : TELEM_EndOpen "frames" : CAM_MeasureEnd : DBG_MilestoneWrite LTRIM$(STR$(gameFrame)) + " EXIT" : TELEM_FlushCsv : SYSTEM
     ' --- input ---
     KEY_FrameBegin
     IF iscActive THEN
@@ -377,6 +379,7 @@ DO
             httpLastTag = ""
         End If
     End If
+    TELEM_Tick httpQCount - (httpEasyH <> 0)  ' mid-session flushes and the page-hide check (#561)
     TELEM_PerfFrameWorked
     IF iscActive = 0 OR cliRealtime THEN _LIMIT 60  ' scripted runs go flat out unless --realtime: gameplay steps per frame, not per second
     _DISPLAY

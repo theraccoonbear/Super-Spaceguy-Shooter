@@ -8,6 +8,8 @@
 #   3. the first row is session_start, with a version, scene=<the scene> and start=scene, and the
 #      second is system_info with the OS, build and machine fields (#550);
 #   4. the last row is session_end with exit=frames, after the session's perf row (#550).
+#   5. a playing1 run killed with SIGKILL mid-level keeps the rows of its mid-session flushes (#561;
+#      TELEM_CSV_KILL=0 skips it).
 #
 # Usage (needs an X display, or xvfb-run when DISPLAY is unset; in the container:
 #   tools/dev shell tests/telem_csv/run.sh [scene ...]     (default: boss3 dock2 playing1)
@@ -83,4 +85,40 @@ for scene in "${SCENES[@]}"; do
     echo "    $(cut -d, -f3- <<< "$second")"
     echo "    $(cut -d, -f3- <<< "$perf")"
 done
+
+# A run killed mid-level (#561): the mid-session flushes have already written the rows up to the
+# last flush. playing1 runs flat out (an input script with no keys) and is killed with SIGKILL once
+# the CSV has been written twice (the phase start, then a wave spawn or the periodic flush), so
+# no exit path runs. The CSV must hold session_start first, one session id and no session_end.
+if [ "${TELEM_CSV_KILL:-1}" != 0 ]; then
+    dir="$OUT/killed"
+    mkdir -p "$dir"
+    cd "$dir" || fail "can't enter $dir"
+    echo "# no keys: fly straight, flat out" > idle.txt
+    KILL_FRAMES=900000
+    timeout -s KILL "$TIME_LIMIT" "${XVFB[@]}" "$BIN" --settings-dir . --scene playing1 --telem --seed 1 \
+        --input-script idle.txt --frames "$KILL_FRAMES" < /dev/null > game.out 2>&1 &
+    runner=$!
+    sizes=0 last_size=0 waited=0
+    while [ "$waited" -lt $((TIME_LIMIT * 5)) ] && kill -0 "$runner" 2> /dev/null; do
+        size=$(stat -c %s sss_telemetry.csv 2> /dev/null || echo 0)
+        if [ "$size" -gt "$last_size" ]; then sizes=$((sizes + 1)); last_size=$size; fi
+        [ "$sizes" -ge 2 ] && break
+        sleep 0.2
+        waited=$((waited + 1))
+    done
+    # the game itself only (not timeout or xvfb-run), so xvfb-run still tears its X server down
+    pkill -KILL -f -- "^$BIN --settings-dir [.] --scene playing1 .*--frames $KILL_FRAMES" 2> /dev/null
+    wait "$runner" 2> /dev/null
+    if grep -q -E 'Runtime error|Continue\?' game.out; then fail "killed: runtime error, see $dir/game.out"; fi
+    [ "$sizes" -ge 2 ] || fail "killed: the CSV was written $sizes time(s) before the kill, expected 2 (phase start, then a mid-session flush)"
+    mapfile -t rows < <(tr -d '\r' < sss_telemetry.csv | tail -n +2)
+    [ ${#rows[@]} -ge 2 ] || fail "killed: ${#rows[@]} rows"
+    ids=$(printf '%s\n' "${rows[@]}" | cut -d, -f2 | sort -u | wc -l)
+    [ "$ids" -eq 1 ] || fail "killed: $ids session ids, expected 1"
+    [ "$(cut -d, -f3 <<< "${rows[0]}")" = session_start ] || fail "killed: the first row is not session_start: ${rows[0]:0:120}"
+    if printf '%s\n' "${rows[@]}" | cut -d, -f3 | grep -qx session_end; then fail "killed: a session_end row, but the run was killed"; fi
+    echo "  killed: ${#rows[@]} rows kept from $sizes mid-session flushes, one session, no session_end"
+    echo "    events: $(printf '%s\n' "${rows[@]}" | cut -d, -f3 | sort | uniq -c | tr -s ' ' | tr '\n' ',')"
+fi
 echo "TELEMETRY CSV CHECK PASSED: ${SCENES[*]}"

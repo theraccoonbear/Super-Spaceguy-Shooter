@@ -71,6 +71,8 @@ Function GTEXT_Get$ (k As String) : GTEXT_Get$ = "" : End Function
 '$INCLUDE:'../src/sys/sequence.bas'
 '$INCLUDE:'../src/sys/telemetry.bas'
 '$INCLUDE:'../src/gameplay/credits.bas'
+'$INCLUDE:'../src/sys/config.bas'
+'$INCLUDE:'../src/3d/camrig.bas'
 '$INCLUDE:'../src/gameplay/player.bas'
 
 Dim Shared rePass As Integer, reFail As Integer
@@ -143,6 +145,7 @@ End Sub
 
 DB_URL = "https://example.test/rest/v1" : DB_KEY = "key" : telemConsent = -1
 telemOn = -1 : telemCsvDir = "/nonexistent-csv-dir"
+telemFlushFrames = -1  ' rows are read back from telemCsvBuf, so no mid-session flush (#561) empties it
 
 Print "=== tutorial_run_test ==="
 Print ""

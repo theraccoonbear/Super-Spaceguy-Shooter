@@ -141,9 +141,10 @@ normalize() {
     done
 }
 
-# QB64-PE writes CRLF line ends. NARR lines (narration paragraph starts) and FUEL lines (a phase's
-# fuel, #539) stay in milestones.log for the capped-vs-uncapped comparison but aren't milestones here.
-mapfile -t raw < <(tr -d "\r" < milestones.log | grep -v -E '^[0-9]* (NARR|FUEL) ')
+# QB64-PE writes CRLF line ends. NARR lines (narration paragraph starts), FUEL lines (a phase's
+# fuel, #539) and CAM lines (a camera phase's numbers, #541; tests/camcheck/check.sh reads them) stay in
+# milestones.log for the capped-vs-uncapped comparison but aren't milestones here.
+mapfile -t raw < <(tr -d "\r" < milestones.log | grep -v -E '^[0-9]* (NARR|FUEL|CAM) ')
 mapfile -t got < <(printf "%s\n" "${raw[@]}" | normalize)
 mapfile -t want < <(grep -v '^#' "$HERE/expected.txt" | grep -v '^$')
 printf "%s\n" "${got[@]}" > milestones.actual.txt

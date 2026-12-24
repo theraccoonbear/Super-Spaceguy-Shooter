@@ -1,0 +1,13 @@
+# Camera check (#541): level 1 combat, each direction held long enough for the follow camera
+# to settle, released, then a reversal; firing throughout. tests/camcheck/run.sh plays it with
+# the milestone log on and checks its CAM lines against limits.txt.
+#! seed: 1
+#! args: --god --no-telem --scene playing1
+#! frames: 1300
+0 1300 FIRE
+100 220 RIGHT
+310 430 LEFT
+520 610 UP
+700 790 DOWN
+880 1000 RIGHT
+1001 1120 LEFT

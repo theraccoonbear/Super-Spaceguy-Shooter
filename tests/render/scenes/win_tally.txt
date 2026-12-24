@@ -4,7 +4,7 @@
 #! group: gameplay
 #! seed: 1
 #! args: --god --nerf --no-telem --scene boss6 --credits 300 --ships 2
-#! shots: 2035,2100
+#! shots: 1975,2040
 # the version string (bottom right) changes with every commit
 #! mask: 120,224,200,16
 @GS_PLAYING +0 * FIRE
