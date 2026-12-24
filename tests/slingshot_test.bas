@@ -13,7 +13,7 @@
 ' The atmospheric heating's curve (SLG_Heat!): none off the rounding, a shimmer building to its
 ' peak at the closest pass, the moon-side boost, the cut at the release, and bad values rejected;
 ' the moon's fade from the dark (SLG_MoonShow!) and the wormhole tendrils' ini checks; the play
-' layer's ghost prediction (SLG_Predict), debris crossings (SLG_CrossFrames!, SLG_Hits%) and switches.
+' layer's ghost prediction (SLG_Predict), debris crossings (intercept.bas: ICPT_CrossFrames!, ICPT_Hits%) and switches.
 ' The launch: one envelope (SLG_Boost!) from the build through the exit with a single peak, its redshift,
 ' the plaid's window and switch. The exit after the slingshot: its progress, the whip, the eases (all done by the
 ' hand-over), the moon swinging off, the card after the HUD, the crosshair fade, bad values; PGN_Free.
@@ -31,6 +31,7 @@ $CONSOLE:ONLY
 $EMBED:'assets/config/slingshot.ini':'CFGSLINGSHOT'
 
 '$INCLUDE:'../src/sys/config.bas'
+'$INCLUDE:'../src/gameplay/intercept.bas'
 '$INCLUDE:'../src/gameplay/slingshot.bas'
 '$INCLUDE:'../src/2d/planetgen.bas'
 
@@ -501,10 +502,10 @@ ST_Assert Sqr(stGY ^ 2 + stGZ ^ 2) < 1, "  past the end of the stage the pull st
 stY = SLG_PocketY!(0.55) : stZ = SLG_PocketZ!(0.55)
 SLG_Predict 0.55, 60, 0, stA, stY, stZ, 0, 0, stGY, stGZ
 ST_Assert SLG_Inside%(stGY, stGZ, 0.55 + 60 / (36 * 60)) = 0, "a ship coasting from the pocket centre mid-rounding is out of the gate a second on"
-ST_Assert ST_Near%(SLG_CrossFrames!(30, -0.6), 50, 0.0001), "debris 30 ahead closing at 0.6 a frame crosses in 50 frames"
-ST_Assert SLG_CrossFrames!(-1, -0.6) = -1 And SLG_CrossFrames!(30, 0) = -1 And SLG_CrossFrames!(30, 0.2) = -1, "  never, if it has passed or is not closing"
-ST_Assert SLG_Hits%(1, 1, 1.5, 2, 1.2) And SLG_Hits%(1, 1, 2, 2, 1.2) = 0, "a crossing within range hits, one further off misses"
-ST_Assert SLG_Hits%(0, 0, 1.8, 0, 1.8), "  the edge of the range counts"
+ST_Assert ST_Near%(ICPT_CrossFrames!(30, -0.6), 50, 0.0001), "debris 30 ahead closing at 0.6 a frame crosses in 50 frames"
+ST_Assert ICPT_CrossFrames!(-1, -0.6) = -1 And ICPT_CrossFrames!(30, 0) = -1 And ICPT_CrossFrames!(30, 0.2) = -1, "  never, if it has passed or is not closing"
+ST_Assert ICPT_Hits%(1, 1, 1.5, 2, 1.2) And ICPT_Hits%(1, 1, 2, 2, 1.2) = 0, "a crossing within range hits, one further off misses"
+ST_Assert ICPT_Hits%(0, 0, 1.8, 0, 1.8), "  the edge of the range counts"
 ST_Assert ST_LoadWith%("slg_ghosts", "2") = 0, "rejects a switch that is not 0 or 1"
 ST_Assert ST_LoadWith%("slg_ghost_count", "0") = 0, "rejects slg_ghost_count=0"
 ST_Assert ST_LoadWith%("slg_roll_moon", "1.5") = 0, "rejects slg_roll_moon above 1"

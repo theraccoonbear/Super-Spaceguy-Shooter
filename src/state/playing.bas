@@ -319,6 +319,7 @@ Sub GS_PLAYING_Update ()
     BENCH_Lap BENCH_PARTICLES
 
     COMBAT_OverlayDraw
+    ASTEROIDS_DrawIntercepts
     IF levelType = LEVEL_SLINGSHOT THEN SLINGSHOT_DrawPocket
     GS_PLAYING_PupFrames
     GS_PLAYING_PupGlyphs

@@ -61,6 +61,7 @@ Sub GAME_LoadTuning
     If SUP_Load% = 0 Then GAME_Usage supLoadErr
     If PUP_Load% = 0 Then GAME_Usage pupLoadErr
     If WVT_Load% = 0 Then GAME_Usage wvtLoadErr
+    If ICPT_Load% = 0 Then GAME_Usage icptLoadErr
     If BHP_Load% = 0 Then GAME_Usage bhpLoadErr
     If SLG_Load% = 0 Then GAME_Usage slgLoadErr
     PGN_GiantSetup slgGiantSeed, slgGiantBands, slgGiantC1, slgGiantC2, slgGiantC3

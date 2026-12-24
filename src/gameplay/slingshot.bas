@@ -33,7 +33,6 @@
 '   h = SLG_Heat!(p, side)         0..1: atmospheric heating while skimming the limb (side: SLG_Side!)
 '   f = SLG_MoonShow!(p)           0..1: the moon emerging from the dark over the early approach
 '   SLG_Predict p, n, nerf, accel, y, z, vy, vz, oy, oz   the ship n frames on with no input (ghosts)
-'   t = SLG_CrossFrames!(dx, vx)  k = SLG_Hits%(ay, az, sy, sz, r)   debris crossing the ship's plane
 ' The exit after the slingshot (SLGS_EXIT in the state file), u = SLG_ExitU!(frame) running 0..1:
 '   c = SLG_LaunchC!(p, exiting, u)  the launch's one axis: progress p on the stage, then 1 + u in the exit
 '   b = SLG_Boost!(c)              the launch: one envelope (no second pulse) that builds from slg_boost_start,
@@ -716,18 +715,6 @@ Sub SLG_Predict (slgqP As Single, slgqFrames As Long, slgqNerf As Integer, slgqA
         slgqOutY = slgqOutY + slgqG * slgMoonY : slgqOutZ = slgqOutZ + slgqG * slgMoonZ
     Next slgqK
 End Sub
-
-' Frames until something dx world units ahead, closing at vx a frame (negative: toward the ship),
-' crosses the ship's plane; -1 if it never will.
-Function SLG_CrossFrames! (slgxDX As Single, slgxVX As Single)
-    If slgxDX < 0 Or slgxVX >= 0 Then SLG_CrossFrames! = -1 : Exit Function
-    SLG_CrossFrames! = slgxDX / -slgxVX
-End Function
-
-' -1 when a crossing at (ay, az) passes within r of the ship at (sy, sz).
-Function SLG_Hits% (slghAY As Single, slghAZ As Single, slghSY As Single, slghSZ As Single, slghR As Single)
-    SLG_Hits% = ((slghAY - slghSY) ^ 2 + (slghAZ - slghSZ) ^ 2 <= slghR * slghR)
-End Function
 
 ' The exit's progress, 0..1, at frame f of it (slg_exit_frames).
 Function SLG_ExitU! (slgeF As Long)

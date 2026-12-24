@@ -5,8 +5,8 @@
 '   IMP_SeekStep sy,sz, vy,vz, targetY,targetZ, seek, framesLeft   one frame of homing
 '   IMP_Predict sx,sy,sz, vx,vy,vz, playerX,playerY,playerZ, seek, frames, crossY, crossZ
 '       frames = frames until the shot reaches playerX (-1 if it never will)
-'   IMP_Threat%(crossY, crossZ, playerY, playerZ)   crosses close enough to need a ring
-'   IMP_RingFrac!(frames, window)                   1 = ring wide open, 0 = impact now
+'   the ring itself: ICPT_Hits%(crossY, crossZ, playerY, playerZ, IMP_THREAT_R) (close enough
+'   to need one), ICPT_RingFrac!(frames, IMP_RING_FRAMES) and ICPT_Soonest% (intercept.bas)
 '
 ' IMP_Predict flies the shot forward with the same IMP_SeekStep the game uses, against a
 ' player who stays put, so a ring only moves when the player does.
@@ -82,19 +82,3 @@ Sub IMP_Predict(impSX As Single, impSY As Single, impSZ As Single, impVX As Sing
     If impX > impPX Then Exit Sub
     impFrames = impN : impCY = impY : impCZ = impZ
 End Sub
-
-Function IMP_Threat%(impTY As Single, impTZ As Single, impTPY As Single, impTPZ As Single)
-    Dim impDY As Single, impDZ As Single
-    impDY = impTY - impTPY : impDZ = impTZ - impTPZ
-    IMP_Threat% = (impDY * impDY + impDZ * impDZ <= IMP_THREAT_R * IMP_THREAT_R)
-End Function
-
-Function IMP_RingFrac!(impRF As Single, impRW As Single)
-    If impRF <= 0 Then
-        IMP_RingFrac! = 0
-    ElseIf impRF >= impRW Then
-        IMP_RingFrac! = 1
-    Else
-        IMP_RingFrac! = impRF / impRW
-    End If
-End Function

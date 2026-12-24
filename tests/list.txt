@@ -74,3 +74,4 @@ sysinfo_test
 camrig_test
 cam_feel_test
 sky_test
+intercept_test

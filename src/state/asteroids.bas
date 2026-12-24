@@ -1,3 +1,8 @@
+' AST_PULL / AST_PULL_X mirror the combat-level bend toward the ship in ASTEROIDS_Update, so the
+' intercept prediction (ASTEROIDS_Intercept) bends the same way.
+Const AST_PULL = 0.004
+Const AST_PULL_X = 25
+
 Sub ASTEROIDS_Update()
     Dim astUI As Integer, astUJ As Integer, astUHit As Integer, astUNmPts As Long
 
@@ -121,4 +126,56 @@ Sub ASTEROIDS_Draw()
             End If
         End If
     Next astDJ
+End Sub
+
+' Intercepts (#433, intercept.bas; tuning waves.ini icpt_* for the stage, levelNum).
+
+' Rock i's crossing of the ship's plane within the stage's icpt_secs (ICPT_Rock): frames until it
+' (-1: none), where it crosses (cy, cz), and -1 in hit when it is on course to hit. Reads only.
+Sub ASTEROIDS_Intercept (asiI As Integer, asiFr As Single, asiCY As Single, asiCZ As Single, asiHit As Integer)
+    Dim asiPull As Single
+    asiFr = -1 : asiHit = 0
+    If asteroids(asiI).active = 0 Then Exit Sub
+    If levelType = LEVEL_COMBAT Then asiPull = AST_PULL
+    ICPT_Rock asteroids(asiI).px - player.px, asteroids(asiI).vx, asteroids(asiI).py, asteroids(asiI).pz, asteroids(asiI).vy, asteroids(asiI).vz, _
+              asteroids(asiI).scl, (asteroids(asiI).strafeCool >= 10), player.py, player.pz, playerVY, playerVZ, PLAYER_ACCEL, asiPull, AST_PULL_X, _
+              ICPT_Get!(ICPT_K_SECS, levelNum) * 60, ICPT_Get!(ICPT_K_SHIPR, levelNum), ICPT_Get!(ICPT_K_HIT, levelNum), asiFr, asiCY, asiCZ, asiHit
+End Sub
+
+' The impact warning's query: frames until the soonest rock on course to hit the ship arrives,
+' within the stage's icpt_secs; -1 when none is. Reads only, whether or not the rings are drawn.
+Function ASTEROIDS_ImpactFrames!
+    Dim asfI As Integer, asfFr As Single, asfY As Single, asfZ As Single, asfHit As Integer, asfBest As Single
+    asfBest = -1
+    For asfI = 1 To MAX_ASTEROIDS
+        ASTEROIDS_Intercept asfI, asfFr, asfY, asfZ, asfHit
+        If asfHit Then
+            If asfBest < 0 Or asfFr < asfBest Then asfBest = asfFr
+        End If
+    Next asfI
+    ASTEROIDS_ImpactFrames! = asfBest
+End Function
+
+' The rings, on the play layer after the overlay, on every level but the slingshot (it rings its own
+' debris): at most icpt_max, the soonest hits first, then the soonest misses crossing within
+' icpt_miss_r of the ship. Reads only.
+Sub ASTEROIDS_DrawIntercepts
+    Dim asdI As Integer, asdK As Integer, asdW As Single, asdF As Single, asdRN As Single, asdRF As Single
+    Dim asdKey(1 To MAX_ASTEROIDS) As Single, asdFr(1 To MAX_ASTEROIDS) As Single, asdY(1 To MAX_ASTEROIDS) As Single, asdZ(1 To MAX_ASTEROIDS) As Single, asdHit(1 To MAX_ASTEROIDS) As Integer
+    If gameState <> GS_PLAYING Or levelType = LEVEL_SLINGSHOT Then Exit Sub
+    If ICPT_Get!(ICPT_K_ON, levelNum) = 0 Then Exit Sub
+    asdW = ICPT_Get!(ICPT_K_SECS, levelNum) * 60
+    For asdI = 1 To MAX_ASTEROIDS
+        ASTEROIDS_Intercept asdI, asdFr(asdI), asdY(asdI), asdZ(asdI), asdHit(asdI)
+        asdKey(asdI) = ICPT_RankKey!(asdFr(asdI), asdHit(asdI), ICPT_Hits%(asdY(asdI), asdZ(asdI), player.py, player.pz, ICPT_Get!(ICPT_K_MISSR, levelNum)), asdW)
+    Next asdI
+    _Dest backBuffer
+    asdRN = ICPT_Get!(ICPT_K_RNEAR, levelNum) : asdRF = ICPT_Get!(ICPT_K_RFAR, levelNum)
+    For asdK = 1 To ICPT_Get!(ICPT_K_MAX, levelNum)
+        asdI = ICPT_Soonest%(asdKey(), MAX_ASTEROIDS)
+        If asdI = 0 Then Exit For
+        asdF = ICPT_RingFrac!(asdFr(asdI), asdW)
+        COMBAT_InterceptRing player.px, asdY(asdI), asdZ(asdI), (asdRN + (asdRF - asdRN) * asdF) * asteroids(asdI).scl, asdF, asdHit(asdI)
+        asdKey(asdI) = -1
+    Next asdK
 End Sub

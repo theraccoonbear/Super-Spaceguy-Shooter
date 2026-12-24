@@ -116,6 +116,15 @@ Sub COMBAT_ImpactRing(irX As Single, irY As Single, irZ As Single, irR As Single
     Circle (irSX, irSY), irPx + 1, _RGBA(irCR, irG, irB, irA \ 2)
 End Sub
 
+' An intercept ring (intercept.bas): red when on course to hit, cyan (and fainter) when it will miss.
+Sub COMBAT_InterceptRing(icrX As Single, icrY As Single, icrZ As Single, icrR As Single, icrFrac As Single, icrHit As Integer)
+    If icrHit Then
+        COMBAT_ImpactRing icrX, icrY, icrZ, icrR, icrFrac, 255, 90, 60
+    Else
+        COMBAT_ImpactRing icrX, icrY, icrZ, icrR, 0.6 + 0.4 * icrFrac, 120, 220, 255
+    End If
+End Sub
+
 ' One ">" chevron pointing along screen direction (chUX, chUY) from (chX, chY), its back
 ' chD pixels out; DEV_CHEV_SIZE deep and half-wide.
 Sub COMBAT_Chevron(chX As Single, chY As Single, chUX As Single, chUY As Single, chD As Single, chClr As Long)
@@ -283,7 +292,7 @@ Sub COMBAT_OverlayDraw()
                         player.px, player.py, player.pz, cbtEbSeek, cbtEbFr, cbtEbCY, cbtEbCZ
             cbtRgFr(cbtOJ) = -1
             If cbtEbFr >= 0 And cbtEbFr <= IMP_RING_FRAMES Then
-                If IMP_Threat%(cbtEbCY, cbtEbCZ, player.py, player.pz) Then
+                If ICPT_Hits%(cbtEbCY, cbtEbCZ, player.py, player.pz, IMP_THREAT_R) Then
                     cbtRgFr(cbtOJ) = cbtEbFr : cbtRgY(cbtOJ) = cbtEbCY : cbtRgZ(cbtOJ) = cbtEbCZ
                 End If
             End If
@@ -294,18 +303,9 @@ Sub COMBAT_OverlayDraw()
 
     ' rings for the IMP_RING_MAX_N soonest impacts only
     For cbtRgN = 1 To IMP_RING_MAX_N
-        cbtRgBest = 0
-        For cbtOJ = 1 To MAX_EBULLETS
-            If cbtRgFr(cbtOJ) >= 0 Then
-                If cbtRgBest = 0 Then
-                    cbtRgBest = cbtOJ
-                ElseIf cbtRgFr(cbtOJ) < cbtRgFr(cbtRgBest) Then
-                    cbtRgBest = cbtOJ
-                End If
-            End If
-        Next cbtOJ
+        cbtRgBest = ICPT_Soonest%(cbtRgFr(), MAX_EBULLETS)
         If cbtRgBest = 0 Then Exit For
-        cbtEbRF = IMP_RingFrac!(cbtRgFr(cbtRgBest), IMP_RING_FRAMES)
+        cbtEbRF = ICPT_RingFrac!(cbtRgFr(cbtRgBest), IMP_RING_FRAMES)
         COMBAT_ImpactRing player.px, cbtRgY(cbtRgBest), cbtRgZ(cbtRgBest), IMP_RING_R_MIN + (IMP_RING_R_MAX - IMP_RING_R_MIN) * cbtEbRF, cbtEbRF, 255, 120, 30
         cbtRgFr(cbtRgBest) = -1
     Next cbtRgN
@@ -315,7 +315,7 @@ Sub COMBAT_OverlayDraw()
         If sporeActive(cbtOJ) Then
             ' landing ring: where the cloud will settle, closing as it arrives
             If sporeAge(cbtOJ) < SPORE_DRIFT_FRAMES Then
-                cbtEbRF = IMP_RingFrac!(SPORE_DRIFT_FRAMES - sporeAge(cbtOJ), SPORE_DRIFT_FRAMES)
+                cbtEbRF = ICPT_RingFrac!(SPORE_DRIFT_FRAMES - sporeAge(cbtOJ), SPORE_DRIFT_FRAMES)
                 COMBAT_ImpactRing sporeX1(cbtOJ), sporeY1(cbtOJ), sporeZ1(cbtOJ), SPORE_R_MAX * (1 + cbtEbRF), cbtEbRF, 110, 230, 80
             End If
             cbtOPjX = sporeX(cbtOJ) * vpMat.m(0,0) + sporeY(cbtOJ) * vpMat.m(0,1) + sporeZ(cbtOJ) * vpMat.m(0,2) + vpMat.m(0,3)

@@ -1,4 +1,4 @@
-# Level 4 asteroid field: asteroids inside the 80-unit mesh range, their silhouettes and tints (#436).
+# Level 4 asteroid field: asteroids inside the 80-unit mesh range, their silhouettes and tints (#436), and their intercept rings (#433).
 #! group: gameplay
 #! seed: 1
 #! args: --god --no-telem --scene playing4
