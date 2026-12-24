@@ -129,6 +129,7 @@ End Function
 
 Function ICPT_Get! (icpgK As Integer, icpgSt As Integer)
     Dim icpgI As Integer
+    If icptN(icpgK) = 0 Then ICPT_Get! = 0 : Exit Function
     icpgI = icpgSt
     If icpgI < 1 Then icpgI = 1
     If icpgI > icptN(icpgK) Then icpgI = icptN(icpgK)
