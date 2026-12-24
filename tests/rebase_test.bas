@@ -20,6 +20,7 @@ Option _Explicit
 $CONSOLE:ONLY
 '$INCLUDE:'../src/sys/failfast.bi'
 $EMBED:'assets/config/slingshot.ini':'CFGSLINGSHOT'
+$EMBED:'assets/config/camera.ini':'CFGCAMERA'
 $EMBED:'assets/config/economy.ini':'CFGECONOMY'
 $EMBED:'assets/config/upgrades.ini':'CFGUPGRADES'
 $EMBED:'assets/config/difficulty.ini':'CFGDIFFICULTY'
@@ -52,6 +53,7 @@ Dim Shared seqRunActive As Integer
 '$INCLUDE:'../src/2d/effects.bas'
 '$INCLUDE:'../src/2d/backdrop.bas'
 '$INCLUDE:'../src/2d/explosion.bas'
+'$INCLUDE:'../src/3d/camrig.bas'
 '$INCLUDE:'../src/gameplay/player.bas'
 '$INCLUDE:'../src/gameplay/rebase.bas'
 '$INCLUDE:'../src/gameplay/slingshot.bas'
@@ -152,6 +154,7 @@ Sub RT_Scene (rcY As Single, rcZ As Single, rcVY As Single, rcVZ As Single, rcDY
     player.px = 0 : player.py = rcY : player.pz = rcZ
     playerVY = rcVY : playerVZ = rcVZ
     camF.lagY = rcY - rcDY : camF.lagZ = rcZ - rcDZ : camF.fwdY = rcFY : camF.fwdZ = rcFZ
+    camF.turnY = rcFY * camTune(CAM_T_COMBAT).pitchMax : camF.turnZ = rcFZ * camTune(CAM_T_COMBAT).turnMax
     camF.orbitMode = 0 : camF.angleLocked = 0
     E3D_StarfieldInit camF.lagY + CAM_CHASE_Y, camF.lagZ
     E3D_StarfieldAddLayer -CAM_CHASE_X, camF.lagY + CAM_CHASE_Y, camF.lagZ, 60, 60, 30, 30, 0.02, 0.06, 1
@@ -169,14 +172,16 @@ Sub RT_Scene (rcY As Single, rcZ As Single, rcVY As Single, rcVZ As Single, rcDY
     cam.POS.x = 0 : cam.POS.y = 0 : cam.POS.z = 0
 End Sub
 
-' One frame as playing.bas runs it: the stars follow last frame's camera, the ship flies, the
-' particles move, then the camera follows and the view is taken.
-Sub RT_Frame (rfUp As Integer, rfDown As Integer, rfLeft As Integer, rfRight As Integer)
-    E3D_StarfieldUpdate cam.POS.x, cam.POS.y, cam.POS.z
+' One frame as playing.bas runs it: the ship flies, the particles move, the frame is rebased onto
+' (rfY, rfZ) when rfRb (the hand-over, in the simulation as SLINGSHOT_Begin does it), then the
+' camera follows, the view is taken, and the stars move with this frame's camera.
+Sub RT_Frame (rfUp As Integer, rfDown As Integer, rfLeft As Integer, rfRight As Integer, rfRb As Integer, rfY As Single, rfZ As Single)
     PLAYER_Update rfUp, rfDown, rfLeft, rfRight
     FX_Update
+    If rfRb Then REBASE_Ship player.px, rfY, rfZ, -1
     PLAYER_CamUpdate
     RT_View
+    E3D_StarfieldUpdate cam.POS.x, cam.POS.y, cam.POS.z
 End Sub
 
 ' --- one flight, frame by frame: nF frames of input (key k on frames k0..k1: 1 up, 2 down, 3 left,
@@ -189,11 +194,10 @@ Dim Shared rtAllX(0 To RT_MAXF, 1 To 80) As Single, rtAllY(0 To RT_MAXF, 1 To 80
 Sub RT_Fly (rlF As Integer, rlKey As Integer, rlK0 As Integer, rlK1 As Integer, rlRb As Integer, rlR As Integer, rlRbY As Single, rlRbZ As Single)
     Dim rlI As Integer, rlJ As Integer, rlOn As Integer
     rtYawF(0) = 0 : rtOZF(0) = 0 : rtOYF(0) = CAM_CHASE_Y
-    rtPitchF(0) = _Atan2(-CAM_CHASE_Y, CAM_CHASE_X + CAM_LEAD_X)
+    rtPitchF(0) = _Atan2(-CAM_CHASE_Y, CAM_CHASE_X + camTune(CAM_T_COMBAT).leadX)
     For rlI = 1 To rlF
         rlOn = (rlI >= rlK0 And rlI <= rlK1)
-        RT_Frame rlOn And rlKey = 1, rlOn And rlKey = 2, rlOn And rlKey = 3, rlOn And rlKey = 4
-        If rlRb And rlI = rlR Then REBASE_Ship player.px, rlRbY, rlRbZ, -1 : RT_View
+        RT_Frame rlOn And rlKey = 1, rlOn And rlKey = 2, rlOn And rlKey = 3, rlOn And rlKey = 4, rlRb And rlI = rlR, rlRbY, rlRbZ
         rtYawF(rlI) = rtYaw : rtPitchF(rlI) = rtPitch : rtOYF(rlI) = rtOffY : rtOZF(rlI) = rtOffZ
         RT_Snap
         rtShipX(rlI) = rtPX(1) : rtShipY(rlI) = rtPY(1)
@@ -204,7 +208,8 @@ Sub RT_Fly (rlF As Integer, rlKey As Integer, rlK0 As Integer, rlK1 As Integer, 
 End Sub
 
 ' The view never swings over frames w0..w1: the look and the camera's offset from the ship each keep
-' one side (no left-then-right; within eps of centre counts as either), move at most maxD a frame,
+' one side (no left-then-right; within eps of centre counts as either), the look turns at most the
+' rig's turn_rate a frame and the offset moves a bounded step,
 ' and the ship stays inside the screen's middle 80%.
 Dim Shared rtWhy As String
 Function RT_NoSwing% (rnW0 As Integer, rnW1 As Integer)
@@ -226,7 +231,7 @@ Function RT_NoSwing% (rnW0 As Integer, rnW1 As Integer)
             If rnS <> 0 And rnSide <> 0 And rnS <> rnSide Then RT_NoSwing% = 0 : rtWhy = rtWhy + " crosses(" + LTrim$(Str$(rnK)) + "@" + LTrim$(Str$(rnI)) + ")"
             If rnS <> 0 Then rnSide = rnS
             If rnI > rnW0 Then
-                If rnK <= 2 And Abs(rnV - rnPrev) > 0.025 Then RT_NoSwing% = 0 : rtWhy = rtWhy + " turn(" + LTrim$(Str$(rnK)) + "@" + LTrim$(Str$(rnI)) + "=" + RT_F$(rnV - rnPrev) + ")"
+                If rnK <= 2 And Abs(rnV - rnPrev) > camTune(CAM_T_COMBAT).turnRate + 0.0005 Then RT_NoSwing% = 0 : rtWhy = rtWhy + " turn(" + LTrim$(Str$(rnK)) + "@" + LTrim$(Str$(rnI)) + "=" + RT_F$(rnV - rnPrev) + ")"
                 If rnK > 2 And Abs(rnV - rnPrev) > 0.13 Then RT_NoSwing% = 0 : rtWhy = rtWhy + " step(" + LTrim$(Str$(rnK)) + "@" + LTrim$(Str$(rnI)) + ")"
             End If
             rnPrev = rnV
@@ -248,6 +253,7 @@ cfgSlingshot = CFG_Parse$(_EMBEDDED$("CFGSLINGSHOT"))
 Dim Shared rtOk0 As Integer
 rtOk0 = SLG_Load%
 RT_Assert rtOk0, "slingshot.ini loads"
+RT_Assert CAM_Load%(_EMBEDDED$("CFGCAMERA")), "camera.ini loads " + camLoadErr
 
 Print ""
 Print "--- the primitive: the frame moves, nothing on screen does ---"
