@@ -41,7 +41,11 @@ Function JSON_S$   (k As String, v As String) : JSON_S$ = k + ":" + v : End Func
 Function JSON_N$   (k As String, v As String) : JSON_N$ = k + ":" + v : End Function
 
 '$INCLUDE:'../src/gameplay/difficulty.bas'
+'$INCLUDE:'../src/sys/config.bas'
 '$INCLUDE:'../src/sys/telemetry.bas'
+'$INCLUDE:'../src/gameplay/credits.bas'
+'$INCLUDE:'../src/gameplay/upgrades.bas'
+'$INCLUDE:'../src/sys/storylogic.bas'
 '$INCLUDE:'../src/sys/settingslogic.bas'
 '$INCLUDE:'../src/sys/settingsio.bas'
 '$INCLUDE:'../src/sys/settingsprobe.bas'
