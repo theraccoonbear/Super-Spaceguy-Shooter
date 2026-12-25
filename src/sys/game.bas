@@ -1,7 +1,7 @@
 ' game.bas — new-game initialization
 '
-' GAME_NewGame : call when the player presses SPACE on the title screen.
-'                Resets all game state and transitions to the intro crawl.
+' GAME_NewGame  : an Arcade run from the title: resets all game state, then level 1.
+' GAME_NewStory : a Story attempt (#559): level 1 or the furthest saved dock.
 '
 ' All persistent state is DIM SHARED in sss.bas.
 ' Local variable prefix: gr*
@@ -68,8 +68,14 @@ End Sub
 
 Sub GAME_NewGame
     TELEM_EndOpen "restart"   ' a session still open (a --scene run back at the title, #548) ends before the new one
+    runMode = MODE_ARCADE : runAttempt = 0 : runResumedFrom = 0 : runDeaths = 0 : dlvRunLevel = ""
     GAME_ResetState
     TELEM_SessionStart
+    GAME_FromTitle
+End Sub
+
+' From the title waypoint into level 1 (the sequence reloaded when it isn't parked there).
+Sub GAME_FromTitle
     If seqIdx >= 0 And seqIdx < seqCount And seqKind(seqIdx) = SEQ_TITLE Then
         SEQ_Advance
     Else
@@ -79,11 +85,74 @@ Sub GAME_NewGame
     TELEM_SetQuote SUP_LegNeed!   ' the first leg has no dock: what a dock would quote for it (#539)
 End Sub
 
+' A Story attempt (#559), from the title, the first-play gate or the Story game-over card: a new
+' story when there is none, then the attempt counted and saved, the run reset at the story's locked
+' difficulty, and either level 1 (no dock saved) or the furthest saved dock with its snapshot (the
+' loadout on arriving there) and 3 fresh ships. The dock's news plays as on arrival.
+Sub GAME_NewStory
+    Dim gnsLvl As Integer
+    TELEM_EndOpen "restart"
+    If storyActive = 0 Then STORY_New DLV_Chosen$
+    STORY_BeginAttempt
+    storyLastMode = MODE_STORY
+    SETTINGS_Save
+    runMode = MODE_STORY : runAttempt = storyAttempts : runDeaths = 0 : dlvRunLevel = storyDifficulty
+    GAME_ResetState
+    If seqCount = 0 Then SEQ_Load _EMBEDDED$("SEQTXT")
+    gnsLvl = STORY_Furthest%
+    If gnsLvl > 0 Then
+        If STORY_Apply%(gnsLvl) = 0 Or SEQ_JumpToScene%("dock" + LTrim$(Str$(gnsLvl))) < 0 Then gnsLvl = 0 : GAME_ResetState
+    End If
+    runResumedFrom = gnsLvl
+    TELEM_SessionStart
+    If gnsLvl = 0 Then
+        SEQ_RewindToTitle
+        GAME_FromTitle
+        Exit Sub
+    End If
+    ' seeded as a played run has it at this dock (sss.bas's --scene dockN); a run is in progress, so a
+    ' window close here still ends the session and saves
+    levelNum = gnsLvl : planetCurrent = gnsLvl : planetNameIdx = gnsLvl
+    seqRunActive = -1
+    SEQ_Advance
+End Sub
+
+' The title's choice, after the first-play tutorial gate when it runs.
+Sub GAME_StartMode (gsmMode As Integer)
+    If gsmMode = MODE_STORY Then GAME_NewStory Else GAME_NewGame
+End Sub
+
+' A Story attempt's save points other than a dock launch: its end (death, stranded, quit, window
+' close) and a win, which completes the story. Adds the ships lost to story_deaths and saves.
+' Nothing in Arcade or the tutorial.
+Sub GAME_StoryRunEnd (gseWin As Integer)
+    If runMode <> MODE_STORY Or tutorialRun Then Exit Sub
+    Do While runDeaths > 0
+        STORY_AddDeath
+        runDeaths = runDeaths - 1
+    Loop
+    If gseWin Then STORY_MarkDone
+    SETTINGS_Save
+End Sub
+
+' Leaving a Story dock by LAUNCH: the arrival snapshot becomes that dock's save.
+Sub GAME_StoryDockLaunch
+    If runMode <> MODE_STORY Or tutorialRun Then Exit Sub
+    If STORY_Commit% = 0 Then Exit Sub
+    Do While runDeaths > 0
+        STORY_AddDeath
+        runDeaths = runDeaths - 1
+    Loop
+    SETTINGS_Save
+    TELEM_StorySaved levelNum, storyCredits(levelNum), storyScore(levelNum), storyFuel(levelNum), storyShields(levelNum), STORY_UpgStr$(levelNum)
+End Sub
+
 ' The isolated tutorial run: a normal run's reset, then the tutorial block, with tutorialRun
 ' set so nothing it does is recorded and it cannot be failed. No TELEM_SessionStart. Returns 0
 ' (seqLastError set) when sequence.txt has no tutorial block. Ended by SEQ_RewindToTitle.
 Function GAME_StartTutorial%
     TELEM_EndOpen "restart"
+    runMode = MODE_ARCADE : runAttempt = 0 : runResumedFrom = 0 : runDeaths = 0 : dlvRunLevel = ""
     GAME_ResetState
     If seqCount = 0 Then SEQ_Load _EMBEDDED$("SEQTXT")
     If SEQ_JumpToLabel%(SEQ_TUTORIAL_LABEL) < 0 Then GAME_StartTutorial% = 0 : Exit Function

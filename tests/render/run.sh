@@ -16,6 +16,8 @@
 #   #! args: --god --no-telem --scene boss3
 #   #! shots: 360,440             frames to screenshot; the run stops after the last
 #   #! mask: x,y,w,h              rectangle left out of the comparison (repeatable)
+#   #! settings: story_dock2.ini  copied from tests/render/fixtures/ into the launch folder as sss_settings.ini
+#                                 before the run (a scene that starts with saved settings, e.g. a Story save)
 # Every screenshot is compared with tests/render/golden/<scene>-<frame>.png by tools/imgdiff.bas.
 # The actual screenshots go to tests/render/out/<scene>/, plus diff-<frame>.png for each
 # mismatch (red = differs, yellow = differs within the tolerance, blue = masked).
@@ -103,6 +105,10 @@ for scene in "${SCENES[@]}"; do
     for ((run = 1; run <= REPEAT; run++)); do
         rd="$OUT/$scene/run$run"
         mkdir -p "$rd"
+        settings="$(directive "$sf" settings)"
+        if [ -n "$settings" ]; then
+            cp "$RDIR/fixtures/$settings" "$rd/sss_settings.ini" || { fail "no settings fixture tests/render/fixtures/$settings" "$scene"; ok=0; break; }
+        fi
         # its own launch folder: screenshots and a fresh sss_settings.ini land there
         if ! (cd "$rd" && xvfb-run -a -s "-screen 0 1280x720x24" "$REPO/builds/sss" \
                 --frames "$((last + 1))" --screenshot-at "$shots" --settings-dir . --no-telem --input-script "$sf" > sss.log 2>&1); then

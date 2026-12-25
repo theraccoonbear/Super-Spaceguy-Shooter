@@ -1,7 +1,7 @@
 # Expected telemetry payload shapes: the data= keys of each event, in order, as the game builds them.
 # One line per shape: <event>[/<variant>] <key> <key> ... Lines starting with # are comments.
 # Read by tests/death_telem_test.bas; the Worker stores data as free-form key=value text.
-session_start player_id version build nerf difficulty flags scene start tv
+session_start player_id version build nerf difficulty flags scene start mode attempt resumed_from tv
 system_info os bits arm container ci commit cc net desk scr snd_rate devices pad pad_layout fs vol_music vol_sfx vol_speech narr narr_speed
 system_info/build os bits arm arch container ci commit cc target net desk scr snd_rate devices pad pad_layout fs vol_music vol_sfx vol_speech narr narr_speed
 perf frames fps busy_avg busy_p95 busy_max over gap_max late paced
@@ -18,3 +18,4 @@ run_flag reason loops score
 fuel_exhausted score shield wave chapter stage_kills stage_target phase frames_into_phase boost_frames
 phase_end chapter phase seq end fuel_start fuel_end fuel_used frames boost_frames kills
 phase_end/slingshot chapter phase seq end fuel_start fuel_end fuel_used frames boost_frames kills loops dives steer_frames outcome
+story_saved chapter credits score fuel shields lv

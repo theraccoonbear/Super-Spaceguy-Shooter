@@ -138,7 +138,7 @@ IM_Assert NAV_TitleGo%(0, -1, -1) = 0, "ENTER or A while it is up don't re-open 
 
 Print ""
 Print "--- LAUNCH NOW? ---"
-launchOpen = 0 : launchSel = LAUNCH_ROW_YES : pWas = 0
+launchOpen = 0 : launchSel = LAUNCH_ROW_ARCADE : pWas = 0
 IM_Script "2 2 ENTER/5 5 ENTER"
 IM_Frame 0 : IM_Frame 1
 imF = LAUNCH_Input%(NAV_TitleGo%(0, KEY_Confirm%, launchOpen))
@@ -149,8 +149,8 @@ IM_Assert imF = LAUNCH_NONE And launchOpen <> 0, "ENTER on the title opens LAUNC
 IM_Frame 3 : IM_Frame 4
 IM_Assert LAUNCH_Input%(NAV_TitleGo%(0, KEY_Confirm%, launchOpen)) = LAUNCH_NONE, "still open"
 IM_Frame 5
-IM_Assert LAUNCH_Input%(NAV_TitleGo%(0, KEY_Confirm%, launchOpen)) = LAUNCH_YES, "a second ENTER, on YES, launches"
-launchOpen = 0 : launchSel = LAUNCH_ROW_YES : pWas = 0
+IM_Assert LAUNCH_Input%(NAV_TitleGo%(0, KEY_Confirm%, launchOpen)) = LAUNCH_ARCADE, "a second ENTER, on ARCADE, launches"
+launchOpen = 0 : launchSel = LAUNCH_ROW_ARCADE : pWas = 0
 IM_Script "2 2 PAD_A/5 5 PAD_B"
 IM_Frame 2
 imF = LAUNCH_Input%(NAV_TitleGo%(0, KEY_Confirm%, launchOpen))

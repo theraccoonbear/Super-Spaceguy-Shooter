@@ -303,6 +303,27 @@ STORY_Capture 0
 TC_Assert STORY_Commit% = 0, "9.08  an out-of-range dock is never held"
 Print ""
 
+Print "--- 10. labels: the level the player flies next (#559 PR B) ---"
+SS_Reset
+TC_Assert STORY_LaunchLabel$ = "STORY" And STORY_NextLevel% = 1, "10.01  no story: STORY, level 1 next"
+STORY_New "normal"
+TC_Assert STORY_LaunchLabel$ = "STORY - LEVEL 1" And STORY_ContinueLabel$ = "CONTINUE - LEVEL 1", "10.02  a story with no dock yet: LEVEL 1 (" + STORY_LaunchLabel$ + ")"
+STORY_BeginAttempt : STORY_BeginAttempt
+TC_Assert STORY_ContinueLabel$ = "CONTINUE - LEVEL 1" And STORY_AttemptLine$ = "ATTEMPT 2", "10.03  attempts but no dock: still CONTINUE - LEVEL 1; ATTEMPT 2"
+SS_Loadout 500, 1000, 80, 100, 0
+STORY_Capture 2
+ssOk = STORY_Commit%
+TC_Assert STORY_LaunchLabel$ = "STORY - LEVEL 3" And STORY_ContinueLabel$ = "CONTINUE - LEVEL 3", "10.04  dock 2 saved: LEVEL 3 next"
+STORY_SetDockExists 2, 0
+TC_Assert STORY_LaunchLabel$ = "STORY - LEVEL 1", "10.05  a saved dock the sequence no longer has falls back (" + STORY_LaunchLabel$ + ")"
+STORY_SetDockExists 2, -1
+STORY_MarkDone
+TC_Assert STORY_LaunchLabel$ = "STORY - COMPLETE", "10.06  a won story: STORY - COMPLETE"
+STORY_Capture 2
+ssOk = STORY_Commit%
+TC_Assert Len(STORY_UpgStr$(2)) = UPG_COUNT * 2 - 1 And Left$(STORY_UpgStr$(2), 2) = "0,", "10.07  STORY_UpgStr$ lists the dock's upgrade levels (" + STORY_UpgStr$(2) + ")"
+Print ""
+
 Print "Passed:" + Str$(tcPass) + "   Failed:" + Str$(tcFail)
 If tcFail > 0 Then System 1
 System 0

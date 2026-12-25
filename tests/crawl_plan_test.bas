@@ -30,6 +30,7 @@ Sub DBG_Print(cptDbgMsg As String) : End Sub
 Sub MUS_SetCue(c As String)         : End Sub
 Sub CRAWL_Prep(k As String, h As Single) : End Sub
 Sub SETTINGS_Save()                 : End Sub
+Sub GAME_StoryRunEnd(w As Integer)  : End Sub
 Sub CR_StageClear()                 : End Sub
 Sub CR_CashOutWin()                 : End Sub
 Sub CR_ShipBonusWin()               : End Sub

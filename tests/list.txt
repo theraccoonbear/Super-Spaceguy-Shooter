@@ -76,3 +76,4 @@ telem_flush_test
 camrig_test
 cam_feel_test
 sky_test
+launch_test

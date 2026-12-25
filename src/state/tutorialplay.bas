@@ -7,7 +7,7 @@
 '   TUT_NotePickup    a canister was caught (GS_PLAYING_PupGrab)
 '   TUT_Finish        leave the tutorial: record tutorial_done, then New Game (gated) or the title
 '   TUT_Abandon       leave through the pause menu's retreat: counts as skipped
-'   TUT_StartFromTitle  the title's start: the tutorial first on a fresh install, else a New Game
+'   TUT_StartFromTitle  the title's start: the tutorial first on a fresh install, else the chosen mode
 ' The instructor speaks through SPK_Say and shows the same text on screen; the narration skip
 ' key (ENTER, pad nova button) taps to skip a line and held 2 seconds files a waiver and leaves;
 ' N (pad roll button) skips to the next lesson.
@@ -319,7 +319,7 @@ Sub TUT_Frame
     End If
 End Sub
 
-' The tutorial ends: tutorial_done is saved. Gated, the player goes straight on to a New Game;
+' The tutorial ends: tutorial_done is saved. Gated, the player goes straight on to the run the title chose;
 ' otherwise back to the title. SEQ_RewindToTitle first, so the New Game starts from the title
 ' waypoint (stage 1) and not from the top of the sequence.
 Sub TUT_Finish
@@ -331,7 +331,7 @@ Sub TUT_Finish
     TUT_Flush
     SEQ_RewindToTitle
     If tgGated Then
-        GAME_NewGame
+        GAME_StartMode pendingMode
     Else
         gameState = GS_TITLE
         MUS_SetCue "title"
@@ -343,9 +343,11 @@ Sub TUT_Abandon
     tutGated = 0 : tutActive = 0 : tutLeaving = 0
 End Sub
 
-' The title's start (LAUNCH NOW? confirmed): the tutorial first on a fresh install, else a New Game.
+' The title's start (LAUNCH NOW? confirmed) in mode tsfMode: the tutorial first on a fresh install, which
+' then starts that mode (pendingMode), else the run at once.
 ' --gate-tutorial (dev builds) keeps the gate on under --input-script and --scene, so a script can play it.
-Sub TUT_StartFromTitle
+Sub TUT_StartFromTitle (tsfMode As Integer)
+    pendingMode = tsfMode
     Dim tgScripted As Integer, tgScene As String
     tgScripted = (iscActive <> 0) : tgScene = cliScene
     If cliGateTutorial Then tgScripted = 0 : tgScene = ""
@@ -354,7 +356,7 @@ Sub TUT_StartFromTitle
         If GAME_StartTutorial% Then Exit Sub
         tutGated = 0
     End If
-    GAME_NewGame
+    GAME_StartMode tsfMode
 End Sub
 
 ' --- drawing ---

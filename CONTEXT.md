@@ -92,7 +92,7 @@ A cinematic rail-shooter written entirely in QB64-PE (QBasic). No game framework
 | `DLV_` | `src/gameplay/difficulty.bas` | Difficulty levels (`assets/config/difficulty.ini`): the ordered level list, each level's name, leaderboard tag and knob multipliers; scales the other loaders' values (re-run per run by `GAME_LoadTuning`) and, through `dlvF*` factors, hard-coded constants at their use sites. Chosen in Settings (`settingDifficulty`) or by dev `--difficulty` (`cliDifficulty`), locked per run in `runDifficulty` at `GAME_ResetState` |
 | `RMP_` | `src/state/remaplogic.bas`, `src/state/remap.bas` | Controls remap page (Settings > Controls, pause dialog K) and the pad setup wizard; the binding table itself (`keyBind` / `padBind`, `E3D_ACT_*`, built-in pad layouts, saved per pad name in `sss_settings.ini`) lives in `src/3d/input.bas` |
 | `PAUSE_` | `src/state/pauselogic.bas` | The in-run ABORT MISSION dialog's input (flight, the dock, crawls in a run; `PAUSE_Draw` paints it). Which input proceeds, backs out or opens it per screen: `KEY_Proceed%` / `KEY_Back%` / `KEY_Menu%` and the `NAV_*` helpers in `menunav.bas`, tested by `tests/input_map_test.bas` |
-| `LAUNCH_` | `src/state/launchlogic.bas` | The title's LAUNCH NOW? confirm: the first start press opens it, a second press, ENTER or pad A on YES starts the run; nothing starts (or logs) until then |
+| `LAUNCH_` | `src/state/launchlogic.bas` | The title's launch dialogs (#559): LAUNCH NOW? (ARCADE / STORY / NO, opening on the last mode launched), STORY (CONTINUE / NEW STORY / BACK; a won story only NEW STORY / BACK) and ERASE STORY PROGRESS? (NO by default). The first start press opens it, a later press, ENTER or pad A takes the highlighted row, ESC / pad B step back one layer; nothing starts (or logs) until a run is picked |
 
 ---
 
@@ -118,6 +118,7 @@ A cinematic rail-shooter written entirely in QB64-PE (QBasic). No game framework
 | **telemBatch** | In-memory buffer of JSON event objects, POSTed as one array at session end. |
 | **difficulty level** | A run-long setting from `assets/config/difficulty.ini` (Easy / Normal / Hard today; any number of levels), `DLV_` / `runDifficulty`. Picked in Settings, applied at the next run's start. Normal has no multipliers. |
 | **difficulty ramp** *(diffScale)* | The in-run 0..1 ramp (`diffTime` / `diffScale`, `DIFF_*` in `dims.bas`) that tightens wave cadence, enemy speed and AI over a run at every level. Unrelated to the difficulty level, which scales on top of it. |
+| **Arcade / Story** *(run mode)* | `runMode` (`MODE_ARCADE` / `MODE_STORY`, `dims.bas`), picked in the title's LAUNCH NOW? (#559). Arcade is the one-sitting, leaderboard run. Story keeps progress in `sss_settings.ini` (`STORY_`): each dock launched saves the loadout the player arrived there with, and an attempt (`GAME_NewStory`) resumes at the furthest saved dock with that loadout and 3 ships, at the difficulty locked when the story began. A Story attempt never posts a score or sets BEST; its game-over card offers CONTINUE straight back to the saved dock; a win completes the story, after which only NEW STORY is offered. Menus name the level flown next (`STORY - LEVEL 3` after dock 2), derived from `sequence.txt`. |
 
 ---
 
