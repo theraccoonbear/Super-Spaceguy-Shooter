@@ -238,8 +238,12 @@ Sub DBG_Overlay()
         For dbgBi = 1 To MAX_ENEMIES
             If enemies(dbgBi).active Then DBG_DrawBox enemies(dbgBi).px, enemies(dbgBi).py, enemies(dbgBi).pz, boxLib(enemies(dbgBi).meshIdx), _RGB(0, 255, 120)
         Next dbgBi
+        Dim dbgAstBox As E3D_AABB   ' the box around each rock's hit sphere (#569)
         For dbgBi = 1 To MAX_ASTEROIDS
-            If asteroids(dbgBi).active Then DBG_DrawBox asteroids(dbgBi).px, asteroids(dbgBi).py, asteroids(dbgBi).pz, boxLib(MESH_ASTEROID), _RGB(255, 140, 0)
+            If asteroids(dbgBi).active Then
+                dbgAstBox.hx = ASTEROIDS_HitR!(dbgBi) : dbgAstBox.hy = dbgAstBox.hx : dbgAstBox.hz = dbgAstBox.hx
+                DBG_DrawBox asteroids(dbgBi).px, asteroids(dbgBi).py, asteroids(dbgBi).pz, dbgAstBox, _RGB(255, 140, 0)
+            End If
         Next dbgBi
         DBG_DrawBox player.px, player.py, player.pz, boxLib(MESH_PLAYER), _RGB(0, 220, 255)
     End If
