@@ -7,7 +7,8 @@
 '   assets/config/upgrades.ini    the dock's upgrade table and descriptions (cfgUpgrades)
 '   assets/config/abilities.ini   nova / roll behaviour and their launch hints (cfgAbilities)
 '   assets/config/powerups.ini    power-up odds, amounts, spawn lane and grab size (cfgPowerups)
-'   assets/config/waves.ini       combat waves: timing, size, spawn distance, enemy fire, the clear-out (cfgWaves)
+'   assets/config/waves.ini       combat waves: timing, size, spawn distance, enemy fire, the clear-out (cfgWaves);
+'                                 the asteroid intercept rings (intercept.bas)
 '   assets/config/bosses.ini      boss hit points, phases and the phase-change shield (cfgBosses)
 '   assets/config/enemies.ini     how each enemy type attacks: volley, speed, cooldown, lead, homing (enemyatk.bas)
 '   assets/config/speech.ini       the voice's phrase intonation knobs (speechcfg.bas)

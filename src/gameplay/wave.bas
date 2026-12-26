@@ -70,11 +70,7 @@ Sub WAVE_Spawn
             End If
         Else
             ' main progressive density
-            Dim wvAstMainStart As Single
-            If settingNerf Then wvAstMainStart = 0.9 Else wvAstMainStart = 12.0
-            wvAstProg = (wvAstElapsed - wvAstMainStart) / (wvAstDur - wvAstMainStart)
-            If wvAstProg < 0.0 Then wvAstProg = 0.0
-            If wvAstProg > 1.0 Then wvAstProg = 1.0
+            wvAstProg = WAVE_AstProg!
             wvAstInterval = 3.0
             If wvAstProg > 0.67 And wvAstProg <= 0.82 Then
                 wvAstInterval = 3.0 - ((wvAstProg - 0.67) / 0.15) * 2.0
@@ -267,6 +263,21 @@ Function WAVE_PupKind% (wvpkMesh As Integer)
     End Select
 End Function
 
+' The asteroid field's progress through its main phase, 0 to 1: drives the spawn-rate ramp and the
+' share of aimed rocks (#578).
+Function WAVE_AstProg!
+    Dim wvapDur As Single, wvapStart As Single, wvapP As Single
+    If settingNerf Then
+        wvapDur = ASTFIELD_DURATION * NERF_FACTOR : wvapStart = 0.9
+    Else
+        wvapDur = ASTFIELD_DURATION : wvapStart = 12.0
+    End If
+    wvapP = (tt - astFieldStart - wvapStart) / (wvapDur - wvapStart)
+    If wvapP < 0.0 Then wvapP = 0.0
+    If wvapP > 1.0 Then wvapP = 1.0
+    WAVE_AstProg! = wvapP
+End Function
+
 ' Spawn one asteroid field pattern (called every ASTFIELD_INTERVAL seconds).
 ' Cycles through 4 patterns: dense cloud, Y-corridor, staggered wave, cluster pack.
 ' Local prefix: wvaf* (names must be unique across the compilation unit)
@@ -277,6 +288,9 @@ Sub WAVE_SpawnAsteroidField
     Dim wvafGap As Single
     Dim wvafXO(0 To 7) As Single, wvafYO(0 To 7) As Single, wvafZO(0 To 7) As Single
     Dim wvafVY As Single, wvafVZ As Single, wvafScl As Single, wvafTint As Integer, wvafErratic As Integer
+    Dim wvafAim As Single, wvafAimPct As Single
+
+    wvafAimPct = ICPT_AimPct!(WAVE_AstProg!)
 
     wvafCX = player.px + 150 + RNG!(RNG_GAME) * 30 + astSpawnXBias
     If astForceTarget Then
@@ -361,6 +375,7 @@ Sub WAVE_SpawnAsteroidField
             wvafScl = 0.5 + RNG!(RNG_GAME) * 1.6
         End If
         wvafTint = Int(RNG!(RNG_GAME) * 6)
+        wvafAim = RNG!(RNG_AIM)   ' one draw per rock, aimed or not
         For wvafI = 1 To MAX_ASTEROIDS
             If asteroids(wvafI).active = 0 Then
                 asteroids(wvafI).active     = -1
@@ -387,6 +402,7 @@ Sub WAVE_SpawnAsteroidField
                 Else
                     asteroids(wvafI).strafeCool = wvafTint
                 End If
+                If wvafErratic = 0 And wvafAim * 100 < wvafAimPct Then ASTEROIDS_Aim wvafI
                 Exit For
             End If
         Next wvafI

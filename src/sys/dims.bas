@@ -68,7 +68,7 @@ CONST MESH_AST_CRATER  = 20
 CONST MESH_AST_SPLIT   = 21
 CONST MESH_COUNT        = 21
 CONST MESH_PUP_ONEUP    = 0    ' the 1UP power-up (#378) has no model: playing.bas draws a ship icon (UI_ShipIcon) in its frame
-CONST AST_SHAPES        = 4    ' shapes; MESH_ASTEROID (the old one) stays loaded, unspawned, and its box is still the hit box (#433)
+CONST AST_SHAPES        = 4    ' shapes; MESH_ASTEROID (the old one) stays loaded, unspawned; each rock's hit sphere comes from its own shape (#569)
 
 ' --- boss / stage globals ---
 CONST NERF_FACTOR       = 0.1                        ' all nerf-mode quantities are this fraction of normal
