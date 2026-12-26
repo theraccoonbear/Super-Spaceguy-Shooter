@@ -2,8 +2,8 @@
 
 ```bash
 # full suite, in parallel -- the same script CI runs on Linux, macOS, and Windows
+tools/dev test              # in the container (how the owner runs it)
 tools/test                  # native (uses the qb64pe on your PATH)
-tools/dev test              # in the container
 QB64_TEST_JOBS=4 tools/test # pick the worker count (default: half your logical CPUs, at least 2; tools/dev test uses 3, SSS_DEV_JOBS)
 
 # a subset by name: shell globs over the names in tests/list.txt (quote them)
@@ -91,7 +91,7 @@ tools/dev render boss5 title    # just these scenes
 tools/dev render --no-build     # reuse builds/sss
 tools/dev render --update       # re-bless: run each scene 3 times, check the runs are byte-identical, save as goldens
 tools/dev render --update ui    # re-bless one group only (ui, gameplay or all)
-tests/render/run.sh             # natively on Linux (needs qb64pe on PATH and xvfb-run)
+tests/render/run.sh             # natively on Linux (needs qb64pe on PATH and xvfb-run); tools/dev render is the usual way
 ```
 
 The comparison is exact by default (`RENDER_TOL=N` allows a per-channel difference of N, `RENDER_MAX_FRAC=F` lets a fraction F of pixels differ beyond it). Seeded scripted runs are byte-repeatable and the container matches CI's Linux runner, so nothing needs a tolerance today. On a mismatch the actual screenshots and a `diff-<frame>.png` (red = differs, yellow = within tolerance, blue = masked) are left in `tests/render/out/<scene>/`; CI uploads that folder as the `render-test-results` artifact. CI runs the suite on the Linux job only.
