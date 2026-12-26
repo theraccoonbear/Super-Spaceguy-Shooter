@@ -77,3 +77,4 @@ cam_feel_test
 sky_test
 intercept_test
 asteroid_hit_agree_test
+asteroid_aim_test
