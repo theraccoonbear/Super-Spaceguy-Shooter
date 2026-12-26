@@ -138,7 +138,7 @@ Each run quits by itself after the arrival (it gives up the run at the dock, the
 
 **Real playtests.** For the fuel economy the scripted figures are the floor and the spread; real runs give the combat lengths and how players fly. Protocol for a level (level 2 first, as it has the slingshot):
 
-1. Play the level at least 5 times, as a player would, with telemetry on. A plain run keeps it on; any dev flag (`--scene`, `--god`, `--seed`, ...) turns it off unless `--telem` is added, e.g. `sss --scene playing2 --telem`. `--god` keeps the tank full but still counts the burn, so a run that would run dry still measures the whole leg.
+1. Play the level at least 5 times, as a player would, with telemetry on. A plain run keeps it on; any dev flag (`--scene`, `--god`, `--seed`, ...) turns it off unless `--telem` is added, e.g. `tools/dev run --scene playing2 --telem`. `--god` keeps the tank full but still counts the burn, so a run that would run dry still measures the whole leg.
 2. Each run appends to `sss_telemetry.csv` in the launch folder at each planet arrival and dock, so a run quit afterwards keeps its rows. Collect the `phase_end` rows (fuel, frames and manoeuvring per phase), the `stage_clear` rows (the leg's fuel and the quote) and any `fuel_exhausted` rows (which phase ran dry, and how far in), e.g. `grep -E ',(phase_end|stage_clear|fuel_exhausted),' sss_telemetry.csv`.
 3. Run `tools/dev fuel --levels 2` on the same commit for the scripted floor and spread.
 

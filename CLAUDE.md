@@ -51,7 +51,7 @@ A compiled QB64-PE program that hits an unhandled runtime error prints `Continue
 - Every PR body must include `Closes #N` (or `Fixes #N`) for each GitHub issue the PR resolves. Without it the issue will not auto-close on merge.
 - After every commit on a PR branch, push immediately. The user tests from a separate working copy and cannot see local commits.
 - When a PR asks the owner to play-test by hand, add the `playtest` label so a browser preview is built (see [`docs/testing.md`](docs/testing.md) "Browser preview").
-- Each step in "How to test (by hand)" gives an exact copy-paste command, e.g. `builds/sss --scene playing4 --god`. When the PR has the `playtest` label, the step also links the PR preview with the same flags, e.g. `https://theraccoonbear.github.io/Super-Spaceguy-Shooter/pr-<N>/?args=--scene+playing4+--god`.
+- Each step in "How to test (by hand)" gives a copy-paste `tools/dev run <flags>` command, e.g. `tools/dev run --scene playing4 --god`, never a bare `builds/sss`: the owner plays through the container, and `tools/dev run` rebuilds if stale. The steps start with `git fetch origin && git checkout <branch>`. When the PR has the `playtest` label, the step also links the PR preview with the same flags, e.g. `https://theraccoonbear.github.io/Super-Spaceguy-Shooter/pr-<N>/?args=--scene+playing4+--god`.
 
 ## Commit hygiene
 - No AI attribution trailers in commit messages or PR bodies -- no `Co-Authored-By: Claude ...`, no `Claude-Session:`, nothing similar. `.claude/settings.json`'s `attribution` block disables these at the source; `tools/git-hooks/commit-msg` is a backstop that rejects a commit containing one.
