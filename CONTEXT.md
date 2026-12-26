@@ -192,7 +192,7 @@ Unheard scripted runs (`--input-script` without `--realtime`) keep `AUTHOR_RATE`
 
 - No GPU — the 3D renderer is 100% CPU (software rasterizer in `src/3d/poly.bas`)
 - No audio files — all sound is synthesized in `snd.bas` / `music.bas` / `speech.bas`
-- No Makefile and no CMake — the build is `./tools/buildqb sss.bas`. It needs no Node, npm or Python; only `server/` uses Node
+- No Makefile and no CMake — the build is `tools/dev build` (natively `./tools/buildqb sss.bas`). It needs no Node, npm or Python; only `server/` uses Node
 - No general JSON decoder — `json.bas` encodes only; all response parsing is hand-rolled per consumer
 - No texture mapping — faces are flat-colored with optional directional lighting
 - No unit test framework — tests are self-contained `.bas` programs in `tests/` that exit 0 on pass
@@ -220,16 +220,16 @@ These cause incorrect code in this codebase:
 ## Build and test quick reference
 
 ```bash
-# Full build (from repo root 3d/)
-tools/buildqb sss.bas
+# Full build, in the container (natively: tools/buildqb sss.bas)
+tools/dev build
 
 # Smoke test
-builds/sss --version                      # must print version and exit 0
+# (tools/dev build runs the --version smoke test itself; natively: builds/sss --version)
 
 # Jump straight to a named scene (fastest manual test)
-builds/sss --scene boss3                  # stage 3 boss fight
-builds/sss --scene playing2               # stage 2 combat
-builds/sss --scene tutorial               # the tutorial: one guided flight, no record, cannot be failed (#240)
+tools/dev run --scene boss3                  # stage 3 boss fight
+tools/dev run --scene playing2               # stage 2 combat
+tools/dev run --scene tutorial               # the tutorial: one guided flight, no record, cannot be failed (#240)
 tests/tutorial/run.sh                      # scripted run of the whole tutorial (in the container: tools/dev shell tests/tutorial/run.sh) (also: waiver, gated)
 
 # Full test suite (same as CI)

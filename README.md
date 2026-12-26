@@ -60,17 +60,15 @@ The first New Game on a fresh install starts a short tutorial (the Orientation U
 
 ## Building from source
 
-You need [QB64-PE](https://github.com/QB64-Phoenix-Edition/QB64pe) on your `PATH` as `qb64pe`. Nothing else: the build and the tests need no Node, npm or Python.
+You need a container engine (Podman or Docker) for the usual route, which needs no QB64-PE install:
 
 ```bash
 # from the repo root
-tools/buildqb sss.bas
-
-# smoke test
-builds/sss --version
+tools/dev build           # builds builds/sss and runs the --version smoke test
+tools/dev run --scene title   # play it, with display, audio and pads passed through
 ```
 
-The binary lands in `builds/sss` (`builds/sss.exe` on Windows). If you'd rather not install QB64-PE, `tools/dev build` does the same build in a Podman or Docker container. See [docs/building.md](docs/building.md) for what the script does and release builds, and [docs/container.md](docs/container.md) for the container workflow.
+The binary lands in `builds/sss` (`builds/sss.exe` on Windows). To build natively instead, put [QB64-PE](https://github.com/QB64-Phoenix-Edition/QB64pe) on your `PATH` as `qb64pe` and run `tools/buildqb sss.bas`, then `builds/sss --version` as the smoke test. Nothing else is needed: the build and the tests need no Node, npm or Python. See [docs/building.md](docs/building.md) for what the script does and release builds, and [docs/container.md](docs/container.md) for the container workflow.
 
 ## Documentation
 

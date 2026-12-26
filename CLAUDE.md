@@ -8,11 +8,14 @@
 - Before writing any plan or code: run `git branch` and confirm the current branch has an issue number in the name.
 
 ## Build requirement
+The owner builds, tests and plays only through `tools/dev` (Podman/Docker container; see [`docs/container.md`](docs/container.md)). Any command written for a person uses `tools/dev`, never a bare `builds/sss` or `./tools/buildqb`.
+- Play: `tools/dev run <game flags>` (rebuilds if stale; display, audio and pads passed through).
+- Build: `tools/dev build` (build plus the `--version` smoke test). Must complete with no errors.
+- Test: `tools/dev test` (full suite) and `tools/dev render <scenes>` (golden screenshots).
+- Browser: https://theraccoonbear.github.io/Super-Spaceguy-Shooter/ and `/pr-N/?args=...` for `playtest` PRs.
 - Always do a test build after any code change. Fix all errors before reporting back.
-- Build command: from the repo root, run `./tools/buildqb sss.bas`  (script auto-creates `qb64pe-dir/assets → repo/assets` symlink so `$EMBED:'assets/...'` resolves correctly from QB64-PE's binary dir)
 - Speech synth changes: iterate with `tools/dev voicerender` / `tools/dev critic render|eval` (seconds, speech-only build); run the full game build only for the PR checklist below.
-- After building, always smoke-test: run `builds/sss --version` and confirm it prints the version and exits cleanly. This catches launch crashes without needing a display.
-- No native QB64-PE? `tools/dev build` / `tools/dev test` run the same build, smoke test, and full suite in a Podman/Docker container (see [`docs/container.md`](docs/container.md)).
+- Hosts with QB64-PE installed can build natively instead: `./tools/buildqb sss.bas` (auto-creates the `qb64pe-dir/assets → repo/assets` symlink so `$EMBED:'assets/...'` resolves), then `builds/sss --version` as the smoke test. This is a note for agents on such hosts, not an instruction for the owner.
 - After any change to `assets/gametext.txt` or `assets/gamevalues.ini`: run `bash tools/bake_speech_dict` from the repo root and commit the updated `assets/speech_dict.txt`. CI will fail otherwise.
 
 ## QB64-PE gotchas
@@ -51,7 +54,7 @@ A compiled QB64-PE program that hits an unhandled runtime error prints `Continue
 - Every PR body must include `Closes #N` (or `Fixes #N`) for each GitHub issue the PR resolves. Without it the issue will not auto-close on merge.
 - After every commit on a PR branch, push immediately. The user tests from a separate working copy and cannot see local commits.
 - When a PR asks the owner to play-test by hand, add the `playtest` label so a browser preview is built (see [`docs/testing.md`](docs/testing.md) "Browser preview").
-- Each step in "How to test (by hand)" gives an exact copy-paste command, e.g. `builds/sss --scene playing4 --god`. When the PR has the `playtest` label, the step also links the PR preview with the same flags, e.g. `https://theraccoonbear.github.io/Super-Spaceguy-Shooter/pr-<N>/?args=--scene+playing4+--god`.
+- Each step in "How to test (by hand)" gives a copy-paste `tools/dev run <flags>` command, e.g. `tools/dev run --scene playing4 --god`, never a bare `builds/sss`: the owner plays through the container, and `tools/dev run` rebuilds if stale. The steps start with `git fetch origin && git checkout <branch>`. When the PR has the `playtest` label, the step also links the PR preview with the same flags, e.g. `https://theraccoonbear.github.io/Super-Spaceguy-Shooter/pr-<N>/?args=--scene+playing4+--god`.
 
 ## Commit hygiene
 - No AI attribution trailers in commit messages or PR bodies -- no `Co-Authored-By: Claude ...`, no `Claude-Session:`, nothing similar. `.claude/settings.json`'s `attribution` block disables these at the source; `tools/git-hooks/commit-msg` is a backstop that rejects a commit containing one.
@@ -60,14 +63,14 @@ A compiled QB64-PE program that hits an unhandled runtime error prints `Continue
 ## Checklist and PR order
 The branch goes up as a draft PR as soon as it builds, so it can be pulled and played while CI runs the full suite on all platforms. Before each push the full local test suite and the affected render scenes must pass.
 
-1. **Build**: `./tools/buildqb sss.bas` (or `tools/dev build`) — must complete with no errors
-2. **Smoke test**: `builds/sss --version` — must print the version and exit 0
+1. **Build**: `tools/dev build` (natively: `./tools/buildqb sss.bas`) — must complete with no errors
+2. **Smoke test**: `tools/dev build` runs `builds/sss --version` itself (natively: run it by hand) — must print the version and exit 0
    - Steps 1 and 2 must pass before every push. Then commit, push, and open the PR as a **draft** (`gh pr create --draft`) with `Closes #N` and its "How to test (by hand)" section.
    - Steps 3 and 4 must pass locally before every push (below): the full test suite plus the affected render scenes. CI then runs steps 3 to 6 on all platforms on every push. Fix what it finds and push again. Mark the PR ready (`gh pr ready`) as soon as CI is green.
-3. **All automated tests (required before every push)**: `tools/dev test` (or `tools/test` natively), with no arguments, must pass locally before every push. It builds and runs every test in `tests/` in parallel, exactly as CI does on Linux, macOS and Windows (`.github/scripts/qb64test.sh`), then prints each test's output and a pass/fail summary. Filtered runs (`tools/dev test <names>`) are for fast iteration while developing; they do not replace the full run before a push. CI still runs the suite on all platforms.
+3. **All automated tests (required before every push)**: `tools/dev test` (natively: `tools/test`), with no arguments, must pass locally before every push. It builds and runs every test in `tests/` in parallel, exactly as CI does on Linux, macOS and Windows (`.github/scripts/qb64test.sh`), then prints each test's output and a pass/fail summary. Filtered runs (`tools/dev test <names>`) are for fast iteration while developing; they do not replace the full run before a push. CI still runs the suite on all platforms.
    - **Adding a test:** add its name on a new line in `tests/list.txt` (`merge=union`, so parallel PRs adding tests do not conflict; a duplicate line fails `tools/dev test`) and make it print `=== <name> ===` first. The runner rejects a binary that doesn't print its own banner, which is how it catches parallel-build mix-ups.
    - **Never run two native QB64-PE builds at once on one install** (e.g. two agents, or `tools/buildqb` in two terminals). On Linux and macOS qb64pe claims its temp folder without a lock, so concurrent compiles can silently produce each other's binaries (#239). `qb64test.sh` gives each worker its own QB64-PE copy; parallel agents should build through `tools/dev`, which runs each build in its own container.
-4. **Render tests (affected scenes required before every push)**: `tools/dev render <scenes>` (or `tests/render/run.sh` natively on Linux) for the scenes the change can affect, plus any scene whose golden is added or re-blessed, must pass before every push. Without arguments it replays all seeded scenes in `tests/render/scenes/` and compares their screenshots with the goldens in `tests/render/golden/`; the full render run is optional locally. CI runs everything on the Linux job.
+4. **Render tests (affected scenes required before every push)**: `tools/dev render <scenes>` (natively on Linux: `tests/render/run.sh`) for the scenes the change can affect, plus any scene whose golden is added or re-blessed, must pass before every push. Without arguments it replays all seeded scenes in `tests/render/scenes/` and compares their screenshots with the goldens in `tests/render/golden/`; the full render run is optional locally. CI runs everything on the Linux job.
    - **Golden changes are deliberate.** If your change is meant to alter what's on screen, re-bless with `tools/dev render --update`, look at every changed golden PNG before the PR is marked ready, and list the changed goldens and why in the PR. If a golden fails and you didn't mean to change rendering, fix the code, never the golden. Bless from the container so goldens match CI. See [`docs/testing.md`](docs/testing.md) "Render tests".
 5. **Speech dict**: if `assets/gametext.txt` or `assets/gamevalues.ini` changed, run `bash tools/bake_speech_dict` and commit `assets/speech_dict.txt`.
 6. **Full playthrough**: runs in CI as its own non-blocking job (`playthrough`); it doesn't gate PRs, a failure shows as its own red check. Don't run it locally before committing. Run it locally (`tools/dev build && tools/dev shell tests/playthrough/run.sh`, needs an empty `assets/.env`) only to debug a playthrough failure. If the game flow changes on purpose (`assets/sequence.txt`, game states, stages, bosses, crawls, input, the boot screens), update `tests/playthrough/expected.txt` (see [`docs/testing.md`](docs/testing.md)).
