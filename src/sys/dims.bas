@@ -341,6 +341,15 @@ DIM SHARED telemStart        AS STRING  ' how the open session began: "new" (New
 DIM SHARED telemLegFuel      AS SINGLE  ' fuel burned this leg (stage_clear telemetry, #277)
 DIM SHARED telemLegFrames    AS LONG    ' frames flown this leg
 
+' --- run mode (#559): Arcade or Story; Story progress itself is in src/sys/storylogic.bas ---
+CONST MODE_ARCADE = 0
+CONST MODE_STORY = 1
+DIM SHARED runMode           AS INTEGER ' the mode of the run in progress (or the last one): MODE_ARCADE / MODE_STORY
+DIM SHARED pendingMode       AS INTEGER ' the mode the title chose, held while the first-play tutorial gate runs
+DIM SHARED runAttempt        AS LONG    ' Story: this attempt's number (story_attempts after it began); 0 in Arcade
+DIM SHARED runResumedFrom    AS INTEGER ' Story: the dock this attempt resumed from, 0 = level 1 (and Arcade)
+DIM SHARED runDeaths         AS LONG    ' Story: ships lost this attempt not yet added to story_deaths
+
 ' --- HTTP response (populated by HTTP_Pump after each transfer) ---
 DIM SHARED httpLastResp    AS HttpResponse
 DIM SHARED httpLastBody    AS STRING

@@ -86,6 +86,8 @@ SEQ_LevelOf%(i)           ' N for a task in block "levelN", else 0
 SEQ_KillTarget&(i)        ' a combat PLAY's kill target (trigger=, x NERF_FACTOR under --nerf, at least 1)
 SEQ_StageProgress!        ' 0..1: this combat's kills over its target (the body ahead's size; each combat from 0)
 SEQ_BgBodyOf%(v$)         ' a combat PLAY's bg= value: SEQ_BG_PLANET ("" or planet), SEQ_BG_WAYPOINT (waypoint), else -1
+SEQ_HasDock%(n)           ' -1 when block "levelN" has a DOCK task (Story saves one snapshot per dock, #559); no jump
+SEQ_LevelName$(n)         ' level N's destination, planetN in gamevalues.ini; "" when there is no block "levelN"
 SEQ_PrintScenes fh        ' print all valid --scene names, for --help
 ```
 
@@ -94,6 +96,10 @@ SEQ_PrintScenes fh        ' print all valid --scene names, for --help
 ### The title screen is a waypoint, not a mode
 
 This is the sequencer's central design choice: `GS_TITLE` isn't a state the game falls back to and later leaves via a special "start game" transition, it's just another `SEQ_TITLE` task in the table. `SEQ_RewindToTitle` always parks at the *first* title waypoint (right after the intro crawl/card), so "New Game" from the title is really just "advance from here," which naturally lands on chapter 1's crawl. The prologue crawl and emperor card, at the very front of the table, are only ever visited once per process lifetime: the game boots directly into them and nothing ever rewinds `seqIdx` that far back.
+
+### Story resume (#559)
+
+A Story attempt (`GAME_NewStory`, `src/sys/game.bas`) starts like a New Game when the story has no dock saved: `SEQ_RewindToTitle`, then `SEQ_Advance` from the title waypoint into level 1. With a saved dock N (`STORY_Furthest%`, which skips docks `SEQ_HasDock%` says `sequence.txt` no longer has) it resolves `dockN` with `SEQ_JumpToScene%`, seeds `levelNum`, `planetCurrent` and `planetNameIdx` to N as `--scene dockN` does, sets `seqRunActive` (the run is in progress, though no `PLAY` has run yet, so a window close at that dock still ends the session), and calls `SEQ_Advance`, which runs that `DOCK` task. Leaving the dock advances into level N+1 as in a played run. `SEQ_EndRunWin`, `SEQ_QuitRun` and `SEQ_QuitProcess` call `GAME_StoryRunEnd`, which writes the attempt's deaths (and on a win marks the story complete) to `sss_settings.ini`; `SEQ_SaveHighScore` skips Story. Level numbers and names for the Story menus come from the sequence (`SEQ_HasDock%`, `SEQ_LevelName$`), not fixed counts.
 
 ### `--scene` resolution (`SEQ_JumpToScene%`)
 
@@ -188,7 +194,7 @@ Ember and briefing lines for the slingshot are #518's. The credits already thank
 
 - **`SEQ_MAX = 64` tasks and `SEQ_BLK_MAX = 32` blocks are fixed caps.** Going past either sets `seqLoadErr` (the extra entry is dropped) and `SEQ_Validate$` reports it; `tests/seq_graph_test.bas` asserts the shipped file loads clean with headroom.
 - **`SEQ_GetKV$` is a linear string scan, not a real parser.** Values can't contain spaces (a space always ends the value), and there's no escaping.
-- **Single global `seqIdx`, no history, no conditional branching.** Each block has exactly one successor. There is no "go back" and no choosing between successors based on player choices (#315, #271); `SEQ_RewindToTitle` and `--scene` (`seqJumpTo`, so a jump may land on any block's first task whatever precedes it) are the only jumps.
+- **Single global `seqIdx`, no history, no conditional branching.** Each block has exactly one successor. There is no "go back" and no choosing between successors based on player choices (#315, #271); `SEQ_RewindToTitle`, `--scene` and a Story resume (`seqJumpTo`, so a jump may land on any block's first task whatever precedes it) are the only jumps.
 - **`--scene playingN`/`bossN`'s `levelNum` seeding is convention-based**, parsed from the scene name's digits rather than derived from the sequence table itself. If the `levelN` label-naming convention in `sequence.txt` ever changes, this logic (in `sss.bas`'s startup block, not in `sequence.bas` itself) needs to change with it.
 
 ## Testing in isolation

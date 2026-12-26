@@ -1,0 +1,13 @@
+# Story mode (#559): NEW STORY over a saved story (fixtures/story_dock2.ini) asks ERASE STORY
+# PROGRESS? with NO highlighted (frame 140).
+#! group: ui
+#! seed: 1
+#! args: --god --no-telem --scene title
+#! settings: story_dock2.ini
+#! shots: 140
+# the version string (bottom right) changes with every commit
+#! mask: 120,224,200,16
+80 80 P
+100 100 P
+110 110 DOWN
+120 120 ENTER

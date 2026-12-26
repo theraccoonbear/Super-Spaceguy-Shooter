@@ -280,7 +280,7 @@ Function ISC_ParseEvent%(iscELine As String)
 End Function
 
 ' A "#!" header line: seed N, frames N or args <flags>; a colon after the key is optional.
-' group, shots and mask are tests/render/run.sh's, so the game skips them.
+' group, shots, mask and settings are tests/render/run.sh's, so the game skips them.
 Function ISC_ParseHeader%(iscHBody As String, iscHWhole As String)
     Dim iscHP As Integer, iscHKey As String, iscHRest As String, iscHArgs As String
     ISC_ParseHeader% = 0
@@ -301,7 +301,7 @@ Function ISC_ParseHeader%(iscHBody As String, iscHWhole As String)
     Case "args"
         If ISC_CheckArgs%(iscHRest, iscHArgs) = 0 Then iscError = iscError + " in: " + iscHWhole : Exit Function
         iscHdrArgs = LTrim$(iscHdrArgs + " " + iscHArgs)
-    Case "group", "shots", "mask"
+    Case "group", "shots", "mask", "settings"
     Case Else
         iscError = "unknown header key '" + iscHKey + "' (seed, args or frames) in: " + iscHWhole : Exit Function
     End Select

@@ -256,6 +256,7 @@ Sub HUD_RunTally
     Dim hdtE As Integer, hdtCr As Long, hdtSh As Long, hdtA As Integer
     Dim hdtRows As Integer, hdtY As Integer, hdtShStart As Integer, hdtK As Integer
     Dim hdtTxt As String, hdtX As Integer, hdtHW As Integer, hdtEgg As String
+    Dim hdtStory As String
     If crTallyTimer <= 0 Then Exit Sub
     crTallyTimer = crTallyTimer - 1
     hdtE = crTallyLen - crTallyTimer
@@ -271,6 +272,9 @@ Sub HUD_RunTally
     ' an easter-egg run (#378): one more line, under the score, and a panel wide enough for it
     hdtEgg = CR_EggLine$ : hdtHW = 90
     If Len(hdtEgg) > 0 Then hdtRows = hdtRows + 1 : hdtHW = 98
+    ' a won Story (#559): the attempts and ships lost it took, on one more line under the score
+    If runMode = MODE_STORY Then hdtStory = "ATTEMPTS " + LTrim$(Str$(storyAttempts)) + "   DEATHS " + LTrim$(Str$(storyDeaths))
+    If Len(hdtStory) > 0 Then hdtRows = hdtRows + 1 : hdtHW = 98
     hdtA = 255
     If crTallyTimer < 40 Then hdtA = Int(255 * crTallyTimer / 40)
     _Dest backBuffer
@@ -293,7 +297,8 @@ Sub HUD_RunTally
         UI_Text 14, hdtTxt + LTrim$(Str$(hdtSh)), hdtX + crShipCount * UI_SHIP_STEP - 1, hdtY, hdtA
     End If
     UI_TextCentered 9, "FINAL SCORE " + LTrim$(Str$(score - crBonusPts - crShipPts + hdtCr + hdtSh)), hdtY + 17, hdtA
-    If Len(hdtEgg) > 0 Then UI_TextCentered 12, hdtEgg, hdtY + 34, hdtA
+    If Len(hdtEgg) > 0 Then UI_TextCentered 12, hdtEgg, hdtY + 34, hdtA : hdtY = hdtY + 17
+    If Len(hdtStory) > 0 Then UI_TextCentered 8, hdtStory, hdtY + 34, hdtA
 End Sub
 
 ' How far a tally line has counted up, hdtfE frames after it started: 0 to 1 over CR_TALLY_STEP.

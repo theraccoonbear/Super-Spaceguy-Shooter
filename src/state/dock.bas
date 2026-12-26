@@ -60,6 +60,7 @@ End Sub
 ' On arrival the dock reads the news once (#277): gametext.txt's dock_news<chapter>, the
 ' Emperor's blockade of the refinery world and the fuel price it drives up.
 Sub DOCK_Enter
+    If runMode = MODE_STORY Then STORY_Capture levelNum   ' the arrival loadout: saved for this dock at LAUNCH (#559)
     DOCK_Open
     dockNews = DOCK_NewsLine$(levelNum)
     dockNewsTick = 0
@@ -115,6 +116,7 @@ Sub DOCK_Update
     If dkdRes = DOCK_PAUSED Then PAUSE_Draw
     If dkdRes = DOCK_LEAVE Then
         DOCK_LogVisit "launch"
+        GAME_StoryDockLaunch
         _Dest backBuffer
         Line (0, 0)-(scrW - 1, scrH - 1), _RGB(0, 0, 5), BF
         SEQ_Advance
@@ -140,6 +142,7 @@ Sub DOCK_Strand
     TELEM_SessionEnd
     seqRunActive = 0
     runStranded = -1
+    GAME_StoryRunEnd 0
     crawlNextState = GS_GAMEOVER
     CRAWL_Prep SEQ_CRAWL_STRANDED, scrH
     gameState = GS_CRAWL

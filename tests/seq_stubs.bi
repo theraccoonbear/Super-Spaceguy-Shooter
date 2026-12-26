@@ -17,3 +17,4 @@ Sub DBG_Print(s As String)          : End Sub
 Sub TELEM_SessionEnd()              : End Sub
 Sub TELEM_PhaseEnd(e As String)      : End Sub
 Sub TELEM_PhaseStart(n As String, s As Integer) : End Sub
+Sub GAME_StoryRunEnd(w As Integer)  : End Sub
