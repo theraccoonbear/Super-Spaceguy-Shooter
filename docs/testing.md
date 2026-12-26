@@ -2,8 +2,8 @@
 
 ```bash
 # full suite, in parallel -- the same script CI runs on Linux, macOS, and Windows
+tools/dev test              # in the container (how the owner runs it)
 tools/test                  # native (uses the qb64pe on your PATH)
-tools/dev test              # in the container
 QB64_TEST_JOBS=4 tools/test # pick the worker count (default: half your logical CPUs, at least 2; tools/dev test uses 3, SSS_DEV_JOBS)
 
 # a subset by name: shell globs over the names in tests/list.txt (quote them)
@@ -91,7 +91,7 @@ tools/dev render boss5 title    # just these scenes
 tools/dev render --no-build     # reuse builds/sss
 tools/dev render --update       # re-bless: run each scene 3 times, check the runs are byte-identical, save as goldens
 tools/dev render --update ui    # re-bless one group only (ui, gameplay or all)
-tests/render/run.sh             # natively on Linux (needs qb64pe on PATH and xvfb-run)
+tests/render/run.sh             # natively on Linux (needs qb64pe on PATH and xvfb-run); tools/dev render is the usual way
 ```
 
 The comparison is exact by default (`RENDER_TOL=N` allows a per-channel difference of N, `RENDER_MAX_FRAC=F` lets a fraction F of pixels differ beyond it). Seeded scripted runs are byte-repeatable and the container matches CI's Linux runner, so nothing needs a tolerance today. On a mismatch the actual screenshots and a `diff-<frame>.png` (red = differs, yellow = within tolerance, blue = masked) are left in `tests/render/out/<scene>/`; CI uploads that folder as the `render-test-results` artifact. CI runs the suite on the Linux job only.
@@ -138,7 +138,7 @@ Each run quits by itself after the arrival (it gives up the run at the dock, the
 
 **Real playtests.** For the fuel economy the scripted figures are the floor and the spread; real runs give the combat lengths and how players fly. Protocol for a level (level 2 first, as it has the slingshot):
 
-1. Play the level at least 5 times, as a player would, with telemetry on. A plain run keeps it on; any dev flag (`--scene`, `--god`, `--seed`, ...) turns it off unless `--telem` is added, e.g. `sss --scene playing2 --telem`. `--god` keeps the tank full but still counts the burn, so a run that would run dry still measures the whole leg.
+1. Play the level at least 5 times, as a player would, with telemetry on. A plain run keeps it on; any dev flag (`--scene`, `--god`, `--seed`, ...) turns it off unless `--telem` is added, e.g. `tools/dev run --scene playing2 --telem`. `--god` keeps the tank full but still counts the burn, so a run that would run dry still measures the whole leg.
 2. Each run appends to `sss_telemetry.csv` in the launch folder at each planet arrival and dock, so a run quit afterwards keeps its rows. Collect the `phase_end` rows (fuel, frames and manoeuvring per phase), the `stage_clear` rows (the leg's fuel and the quote) and any `fuel_exhausted` rows (which phase ran dry, and how far in), e.g. `grep -E ',(phase_end|stage_clear|fuel_exhausted),' sss_telemetry.csv`.
 3. Run `tools/dev fuel --levels 2` on the same commit for the scripted floor and spread.
 
