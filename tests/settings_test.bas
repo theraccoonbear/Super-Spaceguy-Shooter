@@ -24,6 +24,7 @@ Dim Shared DB_URL As String
 Dim Shared DB_KEY As String
 Function DBG_StateName$ (s As Integer) : DBG_StateName$ = "GS_TEST" : End Function
 
+Sub DBG_MilestoneWrite (dbgMwLine As String) : End Sub
 Sub DBG_Print (msg As String) : End Sub
 Sub HTTP_Post (u As String, k As String, b As String, t As String) : End Sub
 Sub HTTP_Get  (u As String, k As String, t As String) : End Sub
@@ -33,6 +34,10 @@ Function JSON_N$   (k As String, v As String) : JSON_N$ = k + ":" + v : End Func
 
 '$INCLUDE:'../src/gameplay/difficulty.bas'
 '$INCLUDE:'../src/sys/config.bas'
+'$INCLUDE:'../src/sys/telemetry.bas'
+'$INCLUDE:'../src/gameplay/credits.bas'
+'$INCLUDE:'../src/gameplay/upgrades.bas'
+'$INCLUDE:'../src/sys/storylogic.bas'
 '$INCLUDE:'../src/sys/settingslogic.bas'
 
 Dim Shared tcPass As Integer, tcFail As Integer
