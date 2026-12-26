@@ -1370,16 +1370,12 @@ Sub SLINGSHOT_DrawIntercepts
     If slgIntercepts = 0 Or gameState <> GS_PLAYING Or slgsPhase <> SLGS_FLY Then Exit Sub
     For ssiI = 1 To MAX_ASTEROIDS
         If asteroids(ssiI).active Then
-            ssiT = SLG_CrossFrames!(asteroids(ssiI).px - player.px, asteroids(ssiI).vx)
+            ssiT = ICPT_CrossFrames!(asteroids(ssiI).px - player.px, asteroids(ssiI).vx)
             If ssiT >= 0 And ssiT <= slgInterceptSecs * 60 Then
                 ssiF = ssiT / (slgInterceptSecs * 60)
                 ssiR = slgInterceptRNear + (slgInterceptRFar - slgInterceptRNear) * ssiF
                 SLG_Predict slgsP, CLng(ssiT), settingNerf, PLAYER_ACCEL, player.py, player.pz, playerVY, playerVZ, ssiY, ssiZ
-                If SLG_Hits%(slgsAstY(ssiI), slgsAstZ(ssiI), ssiY, ssiZ, slgInterceptHit) Then
-                    COMBAT_ImpactRing player.px, slgsAstY(ssiI), slgsAstZ(ssiI), ssiR, ssiF, 255, 90, 60
-                Else
-                    COMBAT_ImpactRing player.px, slgsAstY(ssiI), slgsAstZ(ssiI), ssiR, 0.6 + 0.4 * ssiF, 120, 220, 255
-                End If
+                COMBAT_InterceptRing player.px, slgsAstY(ssiI), slgsAstZ(ssiI), ssiR, ssiF, ICPT_Hits%(slgsAstY(ssiI), slgsAstZ(ssiI), ssiY, ssiZ, slgInterceptHit)
             End If
         End If
     Next ssiI
