@@ -909,6 +909,7 @@ Sub MUS_Fill(musFdoSfx As Integer)
                 If sndHitPos >= SND_HIT_LEN Then sndHitPos = -1
             End If
             musFefx = musFefx + SND_TinkNext!   ' shield deflection tink (#492, snd.bas)
+            musFefx = musFefx + SND_AlertNext!   ' impact and shield alerts (#568, snd.bas)
             If sndWhooshPos >= 0 Then
                 musFefx = musFefx + sndWhoosh(sndWhooshPos)
                 sndWhooshPos = sndWhooshPos + 1

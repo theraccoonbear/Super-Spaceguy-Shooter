@@ -136,30 +136,27 @@ Function ASTEROIDS_HitR! (ashrI As Integer)
 End Function
 
 ' Rock i's crossing of the ship's plane within the stage's icpt_secs (ICPT_Rock): frames until it
-' (-1: none), where it crosses (cy, cz), and -1 in hit when, with no further input, it will touch
-' the ship (the test ASTEROIDS_Update makes). Reads only.
-Sub ASTEROIDS_Intercept (asiI As Integer, asiFr As Single, asiCY As Single, asiCZ As Single, asiHit As Integer)
+' (-1: none), where it crosses (cy, cz), -1 in hit when, with no further input, it will touch the
+' ship (the test ASTEROIDS_Update makes), and frames until it first does (touch, -1: never). Reads only.
+Sub ASTEROIDS_Intercept (asiI As Integer, asiFr As Single, asiCY As Single, asiCZ As Single, asiHit As Integer, asiTouch As Single)
     Dim asiPull As Single
-    asiFr = -1 : asiHit = 0
+    asiFr = -1 : asiHit = 0 : asiTouch = -1
     If asteroids(asiI).active = 0 Then Exit Sub
     If levelType = LEVEL_COMBAT Then asiPull = AST_PULL
     ICPT_Rock asteroids(asiI).px - player.px, asteroids(asiI).vx, asteroids(asiI).py, asteroids(asiI).pz, asteroids(asiI).vy, asteroids(asiI).vz, _
               ASTEROIDS_HitR!(asiI), (asteroids(asiI).strafeCool >= 10), player.py, player.pz, playerVY, playerVZ, PLAYER_ACCEL, asiPull, AST_PULL_X, _
-              ICPT_Get!(ICPT_K_SECS, levelNum) * 60, boxLib(MESH_PLAYER).hx, boxLib(MESH_PLAYER).hy, boxLib(MESH_PLAYER).hz, asiFr, asiCY, asiCZ, asiHit
+              ICPT_Get!(ICPT_K_SECS, levelNum) * 60, boxLib(MESH_PLAYER).hx, boxLib(MESH_PLAYER).hy, boxLib(MESH_PLAYER).hz, asiFr, asiCY, asiCZ, asiHit, asiTouch
 End Sub
 
-' The impact warning's query: frames until the soonest rock on course to hit the ship arrives,
-' within the stage's icpt_secs; -1 when none is. Reads only, whether or not the rings are drawn.
-Function ASTEROIDS_ImpactFrames!
-    Dim asfI As Integer, asfFr As Single, asfY As Single, asfZ As Single, asfHit As Integer, asfBest As Single
-    asfBest = -1
-    For asfI = 1 To MAX_ASTEROIDS
-        ASTEROIDS_Intercept asfI, asfFr, asfY, asfZ, asfHit
-        If asfHit Then
-            If asfBest < 0 Or asfFr < asfBest Then asfBest = asfFr
-        End If
-    Next asfI
-    ASTEROIDS_ImpactFrames! = asfBest
+' The impact warning's query: how many rocks, with no further input, will touch the ship within
+' asnW frames (crossing within the stage's icpt_secs). Reads only, whether or not the rings are drawn.
+Function ASTEROIDS_ImpactCount% (asnW As Single)
+    Dim asnI As Integer, asnFr As Single, asnY As Single, asnZ As Single, asnHit As Integer, asnT As Single, asnN As Integer
+    For asnI = 1 To MAX_ASTEROIDS
+        ASTEROIDS_Intercept asnI, asnFr, asnY, asnZ, asnHit, asnT
+        If asnHit And asnT <= asnW Then asnN = asnN + 1
+    Next asnI
+    ASTEROIDS_ImpactCount% = asnN
 End Function
 
 ' The rings, on the play layer after the overlay, on every level but the slingshot (it rings its own
@@ -167,12 +164,12 @@ End Function
 ' icpt_miss_r of the ship while there are fewer than icpt_max rings. Reads only.
 Sub ASTEROIDS_DrawIntercepts
     Dim asdI As Integer, asdK As Integer, asdW As Single, asdF As Single, asdRN As Single, asdRF As Single
-    Dim asdKey(1 To MAX_ASTEROIDS) As Single, asdFr(1 To MAX_ASTEROIDS) As Single, asdY(1 To MAX_ASTEROIDS) As Single, asdZ(1 To MAX_ASTEROIDS) As Single, asdHit(1 To MAX_ASTEROIDS) As Integer
+    Dim asdKey(1 To MAX_ASTEROIDS) As Single, asdFr(1 To MAX_ASTEROIDS) As Single, asdY(1 To MAX_ASTEROIDS) As Single, asdZ(1 To MAX_ASTEROIDS) As Single, asdHit(1 To MAX_ASTEROIDS) As Integer, asdT As Single
     If gameState <> GS_PLAYING Or levelType = LEVEL_SLINGSHOT Then Exit Sub
     If ICPT_Get!(ICPT_K_ON, levelNum) = 0 Then Exit Sub
     asdW = ICPT_Get!(ICPT_K_SECS, levelNum) * 60
     For asdI = 1 To MAX_ASTEROIDS
-        ASTEROIDS_Intercept asdI, asdFr(asdI), asdY(asdI), asdZ(asdI), asdHit(asdI)
+        ASTEROIDS_Intercept asdI, asdFr(asdI), asdY(asdI), asdZ(asdI), asdHit(asdI), asdT
         asdKey(asdI) = ICPT_RankKey!(asdFr(asdI), asdHit(asdI), ICPT_Hits%(asdY(asdI), asdZ(asdI), player.py, player.pz, ICPT_Get!(ICPT_K_MISSR, levelNum)), asdW)
     Next asdI
     _Dest backBuffer

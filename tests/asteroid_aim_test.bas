@@ -203,7 +203,7 @@ Sub AA_Pilot (aapP As Integer, aapF As Long, aapU As Integer, aapD As Integer, a
             aaDodgeT = aaDodgeT - 1
         Else
             aaDodgeY = 0 : aaDodgeZ = 0
-            If ASTEROIDS_ImpactFrames! >= 0 Then
+            If ASTEROIDS_ImpactCount%(1E+6) > 0 Then   ' any rock on course to hit
                 aapBest = AA_Hits%(0, 0)
                 For aapDY = -1 To 1
                     For aapDZ = -1 To 1
@@ -225,7 +225,7 @@ End Sub
 
 ' One run of the field's 80 s for pilot aarP from seed aarSeed; results in aaRedE..aaGameEnd.
 Sub AA_Run (aarP As Integer, aarSeed As Long)
-    Dim aarF As Long, aarI As Integer, aarFr As Single, aarY As Single, aarZ As Single, aarHit As Integer
+    Dim aarF As Long, aarI As Integer, aarFr As Single, aarY As Single, aarZ As Single, aarHit As Integer, aarT As Single
     Dim aarU As Integer, aarD As Integer, aarL As Integer, aarR As Integer, aarB As Long
     Dim aarPrevB As Integer
     Dim aarSeen(1 To MAX_ASTEROIDS) As Integer, aarPX(1 To MAX_ASTEROIDS) As Single, aarWas(1 To MAX_ASTEROIDS) As Integer
@@ -237,7 +237,7 @@ Sub AA_Run (aarP As Integer, aarSeed As Long)
         For aarI = 1 To MAX_ASTEROIDS
             If asteroids(aarI).active Then
                 If aarWas(aarI) = 0 Or asteroids(aarI).px > aarPX(aarI) Then aarSeen(aarI) = 0   ' a new rock in this slot
-                ASTEROIDS_Intercept aarI, aarFr, aarY, aarZ, aarHit
+                ASTEROIDS_Intercept aarI, aarFr, aarY, aarZ, aarHit, aarT
                 If aarHit And aarSeen(aarI) = 0 Then
                     aarSeen(aarI) = -1
                     If aarF >= AA_EARLY_LO And aarF < AA_EARLY_HI Then aaRedE = aaRedE + 1
@@ -276,7 +276,7 @@ End Function
 Dim aaP As Integer, aaS As Long, aaName As String
 Dim aaTRedE(1 To 3) As Long, aaTRedL(1 To 3) As Long, aaTHitE(1 To 3) As Long, aaTHitL(1 To 3) As Long
 Dim aaR1E As Long, aaR1L As Long, aaH1E As Long, aaH1L As Long, aaG1 As _Unsigned Long
-Dim aaFr As Single, aaY As Single, aaZ As Single, aaHit As Integer, aaN As Single, aaOk As Integer
+Dim aaFr As Single, aaY As Single, aaZ As Single, aaHit As Integer, aaN As Single, aaOk As Integer, aaT As Single
 Dim aaRate As Single, aaK As Integer
 
 Print "=== asteroid_aim_test ==="
@@ -324,7 +324,7 @@ For aaK = 1 To 4
     If aaN < ICPT_Get!(ICPT_K_SECS, levelNum) * 60 Then aaOk = 0
     ' fly it, the ship with no input, until its ring shows: red, and shown at the full horizon
     Do
-        ASTEROIDS_Intercept 1, aaFr, aaY, aaZ, aaHit
+        ASTEROIDS_Intercept 1, aaFr, aaY, aaZ, aaHit, aaT
         If aaFr >= 0 Then Exit Do
         PLAYER_Update 0, 0, 0, 0
         asteroids(1).px = asteroids(1).px + asteroids(1).vx

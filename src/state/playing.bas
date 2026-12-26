@@ -223,6 +223,7 @@ Sub GS_PLAYING_Update ()
                 gameOver = 0
             END IF
         END IF
+        GS_PLAYING_Alerts
     END IF
 
     gspTutState = gameState
@@ -340,6 +341,27 @@ Sub GS_PLAYING_Update ()
         SND_GameFill
     ELSE
         MUS_Fill 0
+    END IF
+End Sub
+
+' The impact and shield alerts (#568, src/gameplay/alerts.bas): silent while the ship is down or
+' respawning, in the tutorial (it cannot be failed) and while the stage fades out. --god keeps the
+' shields full, so only the impact warning sounds under it. The slingshot has no impact query of its
+' own (its debris rings are drawn inline), so it gets no impact warning. Reads game state, never RNG.
+Sub GS_PLAYING_Alerts
+    Dim gpaOn As Integer, gpaImp As Integer, gpaFire As Integer, gpaChirp As Integer, gpaAlarm As Integer, gpaN As Integer
+    gpaOn = (gameState = GS_PLAYING AND deathTimer = 0 AND tutorialRun = 0 AND planetTransitionTimer = 0)
+    IF gpaOn AND levelType <> LEVEL_SLINGSHOT THEN gpaImp = -1 : gpaN = ASTEROIDS_ImpactCount%(alrImpactSecs * 60)
+    ALR_ImpactFrame gpaN, gpaImp, gpaFire
+    ALR_ShieldFrame (lives), (shieldMax), gpaOn, gpaChirp, gpaAlarm
+    IF gpaFire THEN
+        SND_Alert SND_ALERT_IMPACT
+    ELSEIF gpaChirp = 2 THEN
+        SND_Alert SND_ALERT_STEP2
+    ELSEIF gpaChirp = 1 THEN
+        SND_Alert SND_ALERT_STEP1
+    ELSEIF gpaAlarm THEN
+        SND_Alert SND_ALERT_ALARM
     END IF
 End Sub
 
