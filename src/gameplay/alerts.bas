@@ -3,24 +3,27 @@
 ' state/playing.bas), so tests drive it directly. Tuning: waves.ini alert_*.
 '   b = ALR_Below%(v, cap, pct)        -1 when v is at or under pct % of cap (the gauge's own steps)
 '   ALR_Step cond, rep, period, armed, cool, fire
-'       the one trigger every alert uses, called once a frame. Once (rep 0): fires when cond holds,
+'       the shield alerts' trigger, called once a frame. Once (rep 0): fires when cond holds,
 '       it is armed and its cooldown has run out, then disarms until cond clears; cooldown is period
 '       frames. Repeating (rep -1): fires every period frames while cond holds, the first a full
 '       period after cond starts; a shorter period takes effect at once.
 '   b = ALR_Blink%(cool, period)       a repeating alert's light: on for the first half of its period
-'   ALR_ImpactFrame fr, active, fire   fr = frames until the soonest rock on course to hit (-1: none)
+'   ALR_ImpactFrame n, active, fire    n = rocks that will touch the ship within alert_impact_secs
+'       (no further input). Fires when n rises, so each rock is warned alert_impact_secs before
+'       contact; a rock that joins inside alert_impact_cool of the last warning shares it
 '   ALR_ShieldFrame v, cap, active, chirp, alarm
 '       chirp 1 / 2 when v crosses down through alert_step_hi / alert_step_lo (one chirp a frame, the
 '       lower step's); alarm -1 on each low-shield alarm, faster at or under alert_crit
 '   ok = ALR_Load%                     read waves.ini alert_*; 0 + alrLoadErr
-' Inactive frames (death, the tutorial, the stage's fade-out) never fire: the impact trigger
-' re-arms, the shield steps keep their state and the alarm waits a full period again.
+' Inactive frames (death, the tutorial, the stage's fade-out) never fire: the impact count
+' resets (a rock still coming warns again), the shield steps keep their state and the alarm waits a
+' full period again.
 ' Local variable prefix: alr*
 
 Const ALR_EDGE_FRAMES = 30   ' the screen-edge flash after an impact warning
 
-Dim Shared alrImpactSecs As Single : alrImpactSecs = 0.6
-Dim Shared alrImpactCool As Single : alrImpactCool = 1.5
+Dim Shared alrImpactSecs As Single : alrImpactSecs = 1.2
+Dim Shared alrImpactCool As Single : alrImpactCool = 0.25
 Dim Shared alrStepHi As Single : alrStepHi = 60
 Dim Shared alrStepLo As Single : alrStepLo = 30
 Dim Shared alrCrit As Single : alrCrit = 15
@@ -28,7 +31,7 @@ Dim Shared alrAlarmSecs As Single : alrAlarmSecs = 1.2
 Dim Shared alrCritSecs As Single : alrCritSecs = 0.5
 Dim Shared alrLoadErr As String
 
-Dim Shared alrImpArmed As Integer, alrImpCool As Single, alrEdgeT As Integer
+Dim Shared alrImpN As Integer, alrImpCool As Single, alrEdgeT As Integer
 Dim Shared alrHiArmed As Integer, alrHiCool As Single, alrLoArmed As Integer, alrLoCool As Single
 Dim Shared alrAlmArmed As Integer, alrAlmCool As Single, alrBlink As Integer
 
@@ -56,10 +59,15 @@ Function ALR_Blink% (alrkCool As Single, alrkPeriod As Single)
     ALR_Blink% = (alrkCool * 2 > alrkPeriod)
 End Function
 
-Sub ALR_ImpactFrame (alriFr As Single, alriActive As Integer, alriFire As Integer)
-    Dim alriCond As Integer
-    If alriActive And alrImpactSecs > 0 And alriFr >= 0 Then alriCond = (alriFr <= alrImpactSecs * 60)
-    ALR_Step alriCond, 0, alrImpactCool * 60, alrImpArmed, alrImpCool, alriFire
+Sub ALR_ImpactFrame (alriN As Integer, alriActive As Integer, alriFire As Integer)
+    alriFire = 0
+    If alrImpCool > 0 Then alrImpCool = alrImpCool - 1
+    If alriActive = 0 Or alrImpactSecs <= 0 Then
+        alrImpN = 0
+    Else
+        If alriN > alrImpN And alrImpCool <= 0 Then alriFire = -1 : alrImpCool = alrImpactCool * 60
+        alrImpN = alriN
+    End If
     If alriActive = 0 Then
         alrEdgeT = 0
     ElseIf alriFire Then

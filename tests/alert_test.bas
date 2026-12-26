@@ -1,8 +1,9 @@
 ' alert_test.bas -- the impact and shield alerts' pure logic (src/gameplay/alerts.bas, #568)
 '
 ' Drives the real module against the real assets/config/waves.ini (alert_*): loading and rejecting
-' broken values, the shared trigger (once per threat, cooldown, re-arm; repeating at a period that
-' can shorten), the impact window, the shield steps (a chirp only on the way down, the lower step's
+' broken values, the shield alerts' trigger (once per threat, cooldown, re-arm; repeating at a period that
+' can shorten), the impact warning (once per rock entering the window; one joining inside the
+' cooldown shares it), the shield steps (a chirp only on the way down, the lower step's
 ' when one hit crosses both, re-armed by a refill without a chirp on the way up), the low-shield
 ' alarm (first one a period after the drop, faster when critical) and its blink, and silence while
 ' inactive.
@@ -46,7 +47,7 @@ End Function
 
 ' Clears every alert's state, as at the start of a run.
 Sub AT_Clear
-    alrImpArmed = 0 : alrImpCool = 0 : alrEdgeT = 0
+    alrImpN = 0 : alrImpCool = 0 : alrEdgeT = 0
     alrHiArmed = 0 : alrHiCool = 0 : alrLoArmed = 0 : alrLoCool = 0
     alrAlmArmed = 0 : alrAlmCool = 0 : alrBlink = 0
 End Sub
@@ -62,10 +63,10 @@ cfgWaves = CFG_Parse$(_EMBEDDED$("CFGWAVES"))
 AT_Assert ALR_Load% <> 0, "waves.ini's alert keys load " + alrLoadErr
 AT_Assert alrStepHi = 60 And alrStepLo = 30, "the shield steps are the gauge's 60% and 30%"
 AT_Assert alrCrit > 0 And alrCrit < alrStepLo, "critical sits under the low step"
-AT_Assert alrImpactSecs > 0 And alrImpactSecs <= 1, "the impact warning is on, under a second ahead"
+AT_Assert alrImpactSecs >= 1 And alrImpactSecs <= 1.5, "the impact warning is on, 1 to 1.5 s before contact"
 AT_Assert alrCritSecs < alrAlarmSecs, "the critical alarm repeats faster than the low one"
 AT_Assert AT_LoadWith%("alert_impact_secs", "0") <> 0, "alert_impact_secs=0 is allowed (warning off)"
-AT_Assert AT_LoadWith%("alert_impact_secs", "-1") = 0, "rejects a negative impact threshold"
+AT_Assert AT_LoadWith%("alert_impact_secs", "-1") = 0, "rejects a negative impact lead"
 AT_Assert AT_LoadWith%("alert_impact_cool", "") = 0, "rejects a missing key"
 AT_Assert AT_LoadWith%("alert_step_lo", "70") = 0, "rejects a low step above the high one"
 AT_Assert AT_LoadWith%("alert_step_hi", "100") = 0, "rejects a step at 100%"
@@ -142,34 +143,49 @@ Print ""
 cfgWaves = CFG_Parse$(_EMBEDDED$("CFGWAVES"))
 atCnt = ALR_Load%
 
-Print "--- ALR_ImpactFrame ---"
+Print "--- ALR_ImpactFrame: a warning per rock entering the window ---"
 AT_Clear
-ALR_ImpactFrame -1, -1, atFire
-AT_Assert atFire = 0 And alrEdgeT = 0, "no rock on course: quiet"
-ALR_ImpactFrame alrImpactSecs * 60 + 1, -1, atFire
-AT_Assert atFire = 0, "a rock on course just beyond the threshold: quiet"
-ALR_ImpactFrame alrImpactSecs * 60, -1, atFire
-AT_Assert atFire And alrEdgeT = ALR_EDGE_FRAMES, "at the threshold it fires and starts the edge flash"
-ALR_ImpactFrame alrImpactSecs * 60 - 1, -1, atFire
-AT_Assert atFire = 0 And alrEdgeT = ALR_EDGE_FRAMES - 1, "the same threat closing: no second warning, the flash fades"
 ALR_ImpactFrame 0, -1, atFire
-AT_Assert atFire = 0, "  still none at impact"
+AT_Assert atFire = 0 And alrEdgeT = 0, "no rock within alert_impact_secs of contact: quiet"
+ALR_ImpactFrame 1, -1, atFire
+AT_Assert atFire And alrEdgeT = ALR_EDGE_FRAMES, "a rock enters the window: it fires and starts the edge flash"
+ALR_ImpactFrame 1, -1, atFire
+AT_Assert atFire = 0 And alrEdgeT = ALR_EDGE_FRAMES - 1, "the same rock closing: no second warning, the flash fades"
+' a second rock enters well after the cooldown, while the first is still coming
+For atI = 1 To CInt(alrImpactCool * 60) : ALR_ImpactFrame 1, -1, atFire : Next atI
+ALR_ImpactFrame 2, -1, atFire
+AT_Assert atFire, "a second rock entering while the first is still in the window gets its own warning"
+ALR_ImpactFrame 1, -1, atFire
+ALR_ImpactFrame 0, -1, atFire
+AT_Assert atFire = 0, "  rocks leaving (hit or dodged): quiet"
+' a rock entering inside the cooldown shares the last warning, never fires late
+AT_Clear : atAt = ""
+For atI = 1 To 60
+    If atI >= 10 Then atCnt = 1 Else atCnt = 0
+    If atI >= 10 + CInt(alrImpactCool * 60) - 2 Then atCnt = 2
+    ALR_ImpactFrame atCnt, -1, atFire
+    If atFire Then atAt = atAt + Str$(atI)
+Next atI
+AT_Assert atAt = " 10", "a rock joining inside the cooldown shares the warning, none late for it (fired at" + atAt + ")"
 ALR_ImpactFrame 5, 0, atFire
 AT_Assert atFire = 0 And alrEdgeT = 0, "inactive (death, tutorial): quiet, the flash cleared"
+For atI = 1 To CInt(alrImpactCool * 60) : ALR_ImpactFrame 0, 0, atFire : Next atI
+ALR_ImpactFrame 1, -1, atFire
+AT_Assert atFire, "  active again with a rock still coming: it warns again"
 AT_Clear
 alrImpactSecs = 0
-ALR_ImpactFrame -1, -1, atFire
+ALR_ImpactFrame 0, -1, atFire
 ALR_ImpactFrame 1, -1, atFire
 AT_Assert atFire = 0, "alert_impact_secs=0: never fires"
 atCnt = ALR_Load%
-' dense field: a new on-course rock every 30 frames, each inside the threshold for 20 frames, for 10 s
+' dense field: a new on-course rock every 30 frames, each in the window for 20 frames, for 10 s
 AT_Clear : atCnt = 0
 For atI = 0 To 599
-    If (atI Mod 30) < 20 Then atV = 20 - (atI Mod 30) Else atV = -1
+    If (atI Mod 30) < 20 Then atV = 1 Else atV = 0
     ALR_ImpactFrame atV, -1, atFire
     If atFire Then atCnt = atCnt + 1
 Next atI
-AT_Assert atCnt > 0 And atCnt <= Int(10 / alrImpactCool) + 1, "a dense field: at most one warning per cooldown (" + LTrim$(Str$(atCnt)) + " in 10 s)"
+AT_Assert atCnt = 20, "a dense field, a rock every half second: each one warned (" + LTrim$(Str$(atCnt)) + " in 10 s)"
 Print ""
 
 Print "--- ALR_ShieldFrame: steps, alarm, blink ---"

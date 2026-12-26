@@ -18,10 +18,11 @@
 '   ICPT_Ahead n, accel, sy, sz, svy, svz, dx, vx, ay, az, avy, avz, pull, pullDX, oSY, oSZ, oAY, oAZ
 '       the ship and a rock n frames on (n ICPT_Steps)
 '   ICPT_Rock dx, vx, ay, az, avy, avz, rockR, erratic, sy, sz, svy, svz, accel, pull, pullDX,
-'             horizon, shipHX, shipHY, shipHZ, fr, cy, cz, hit
+'             horizon, shipHX, shipHY, shipHZ, fr, cy, cz, hit, touch
 '       one asteroid's crossing within horizon frames (fr -1: none), where, and whether it hits:
 '       whether, flown frame by frame until it is past the ship, the rock (a sphere of radius
-'       rockR) ever touches the ship's box (half-extents shipHX..) per ICPT_Touch%
+'       rockR) ever touches the ship's box (half-extents shipHX..) per ICPT_Touch%, and touch: frames
+'       until it first does (-1: never), the moment ASTEROIDS_Update registers the hit
 '   k = ICPT_RankKey!(fr, hit, shown, window)  ring order for ICPT_Soonest%: hits first, then misses
 '   ok = ICPT_Load%                   read the asteroid ring tuning (waves.ini icpt_*); 0 + icptLoadErr
 '   v = ICPT_Get!(k, st)              key k (ICPT_K_*) for stage st: a stage past the list's end uses
@@ -157,11 +158,11 @@ End Function
 ' One rock: frames until it crosses (-1: erratic rocks are harmless, or it has passed, is not
 ' closing, or crosses after horizon frames) and where (cy, cz) per ICPT_Ahead. hit is -1 when,
 ' flown frame by frame (ICPT_Step) from now until it is past the ship, it touches the ship's box
-' (ICPT_Touch%): the test ASTEROIDS_Update makes each frame.
-Sub ICPT_Rock (icpkDX As Single, icpkVX As Single, icpkAY As Single, icpkAZ As Single, icpkAVY As Single, icpkAVZ As Single, icpkRockR As Single, icpkErratic As Integer, icpkSY As Single, icpkSZ As Single, icpkSVY As Single, icpkSVZ As Single, icpkAcc As Single, icpkPull As Single, icpkPullDX As Single, icpkHorizon As Single, icpkHX As Single, icpkHY As Single, icpkHZ As Single, icpkFr As Single, icpkCY As Single, icpkCZ As Single, icpkHit As Integer)
+' (ICPT_Touch%): the test ASTEROIDS_Update makes each frame; touch is the frame it first does.
+Sub ICPT_Rock (icpkDX As Single, icpkVX As Single, icpkAY As Single, icpkAZ As Single, icpkAVY As Single, icpkAVZ As Single, icpkRockR As Single, icpkErratic As Integer, icpkSY As Single, icpkSZ As Single, icpkSVY As Single, icpkSVZ As Single, icpkAcc As Single, icpkPull As Single, icpkPullDX As Single, icpkHorizon As Single, icpkHX As Single, icpkHY As Single, icpkHZ As Single, icpkFr As Single, icpkCY As Single, icpkCZ As Single, icpkHit As Integer, icpkTouch As Single)
     Dim icpkK As Long, icpkN As Long, icpkSY2 As Single, icpkSZ2 As Single, icpkVY As Single, icpkVZ As Single
     Dim icpkX As Single, icpkAY2 As Single, icpkAZ2 As Single
-    icpkFr = -1 : icpkHit = 0 : icpkCY = icpkAY : icpkCZ = icpkAZ
+    icpkFr = -1 : icpkHit = 0 : icpkTouch = -1 : icpkCY = icpkAY : icpkCZ = icpkAZ
     If icpkErratic Then Exit Sub
     icpkFr = ICPT_CrossFrames!(icpkDX, icpkVX)
     If icpkFr < 0 Or icpkFr > icpkHorizon Then icpkFr = -1 : Exit Sub
@@ -172,7 +173,10 @@ Sub ICPT_Rock (icpkDX As Single, icpkVX As Single, icpkAY As Single, icpkAZ As S
         icpkK = icpkK + 1
         ICPT_Step icpkAcc, icpkSY2, icpkSZ2, icpkVY, icpkVZ, icpkX, icpkVX, icpkAY2, icpkAZ2, icpkAVY, icpkAVZ, icpkPull, icpkPullDX
         If icpkK = icpkN Then icpkCY = icpkAY2 : icpkCZ = icpkAZ2
-        If icpkHit = 0 Then icpkHit = ICPT_Touch%(icpkX, icpkAY2 - icpkSY2, icpkAZ2 - icpkSZ2, icpkRockR, icpkHX, icpkHY, icpkHZ)
+        If icpkHit = 0 Then
+            icpkHit = ICPT_Touch%(icpkX, icpkAY2 - icpkSY2, icpkAZ2 - icpkSZ2, icpkRockR, icpkHX, icpkHY, icpkHZ)
+            If icpkHit Then icpkTouch = icpkK
+        End If
     Loop Until icpkK >= icpkN And (icpkHit Or icpkX < -(icpkHX + icpkRockR))
 End Sub
 

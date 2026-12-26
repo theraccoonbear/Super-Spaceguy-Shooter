@@ -465,12 +465,13 @@ Sub SND_Init()
     sndAlertLen(SND_ALERT_STEP2) = AUD_N&(5760)
     sndAlertLen(SND_ALERT_ALARM) = AUD_N&(7200)
     ReDim sndAlert(0 To SND_ALERT_N - 1, 0 To AUD_N&(9600) - 1) As Single
-    ' impact: 620 -> 1480 Hz exponential sweep, slightly buzzy, chopped into four 20 Hz pulses
+    ' impact: 620 -> 1480 Hz exponential sweep, slightly buzzy, chopped into four 20 Hz pulses, the
+    ' first at full strength from the start (a pulse peak at onset, no fade-in)
     sndAlN = sndAlertLen(SND_ALERT_IMPACT) : sndGenPh = 0
     For sndK = 0 To sndAlN - 1
         sndF = 620.0 * (1480.0 / 620.0) ^ (sndK / sndAlN)
         sndGenPh = sndGenPh + 6.2832 * sndF / audTune
-        sndAlert(SND_ALERT_IMPACT, sndK) = (Sin(sndGenPh) + Sin(2 * sndGenPh) * 0.3 + Sin(3 * sndGenPh) * 0.15) * (0.5 - 0.5 * Cos(6.2832 * 20.0 * sndK / audTune)) * SND_UiEnv!(sndK, sndAlN, AUD_N&(44), AUD_N&(1200)) * 0.12
+        sndAlert(SND_ALERT_IMPACT, sndK) = (Sin(sndGenPh) + Sin(2 * sndGenPh) * 0.3 + Sin(3 * sndGenPh) * 0.15) * (0.5 + 0.5 * Cos(6.2832 * 20.0 * sndK / audTune)) * SND_UiEnv!(sndK, sndAlN, AUD_N&(44), AUD_N&(1200)) * 0.12
     Next sndK
     ' shield steps: two notes a fourth apart, falling; G6 -> D6 for the first step, C6 -> G5 for the second
     For sndSpI = SND_ALERT_STEP1 To SND_ALERT_STEP2

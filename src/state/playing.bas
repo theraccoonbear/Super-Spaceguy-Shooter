@@ -369,11 +369,10 @@ End Sub
 ' shields full, so only the impact warning sounds under it. The slingshot has no impact query of its
 ' own (its debris rings are drawn inline), so it gets no impact warning. Reads game state, never RNG.
 Sub GS_PLAYING_Alerts
-    Dim gpaOn As Integer, gpaImp As Integer, gpaFire As Integer, gpaChirp As Integer, gpaAlarm As Integer, gpaFr As Single
+    Dim gpaOn As Integer, gpaImp As Integer, gpaFire As Integer, gpaChirp As Integer, gpaAlarm As Integer, gpaN As Integer
     gpaOn = (gameState = GS_PLAYING AND deathTimer = 0 AND tutorialRun = 0 AND planetTransitionTimer = 0)
-    gpaFr = -1
-    IF gpaOn AND levelType <> LEVEL_SLINGSHOT THEN gpaImp = -1 : gpaFr = ASTEROIDS_ImpactFrames!
-    ALR_ImpactFrame gpaFr, gpaImp, gpaFire
+    IF gpaOn AND levelType <> LEVEL_SLINGSHOT THEN gpaImp = -1 : gpaN = ASTEROIDS_ImpactCount%(alrImpactSecs * 60)
+    ALR_ImpactFrame gpaN, gpaImp, gpaFire
     ALR_ShieldFrame (lives), (shieldMax), gpaOn, gpaChirp, gpaAlarm
     IF gpaFire THEN
         SND_Alert SND_ALERT_IMPACT
