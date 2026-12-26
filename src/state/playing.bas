@@ -6,7 +6,6 @@ Const SCORE_ASTEROID = 50      ' points per asteroid kill
 Sub GS_PLAYING_Update ()
     Dim gspSkipPhysics As Integer
     Dim i As Integer, j As Integer
-    Dim gspAstNear As Integer, gspAstI As Integer
     Dim gspTutState As Integer, gspStars As Integer
     Dim spDmg As Integer
 
@@ -157,26 +156,7 @@ Sub GS_PLAYING_Update ()
                 FX_SpawnTrail player.px - 1.1, player.py, player.pz, 2, 0.005, 24, 10, _RGB(80, 140, 255), -0.035, playerVY * 0.3 - 0.008, playerVZ * 0.3
             END IF
 
-            IF levelType = LEVEL_ASTEROID THEN
-                IF isManeuver THEN
-                    astIdleTimer = 0
-                ELSEIF astIdleTimer < 9999 THEN
-                    astIdleTimer = astIdleTimer + 1
-                END IF
-                IF astIdleTimer > 40 THEN
-                    gspAstNear = 0
-                    FOR gspAstI = 1 TO MAX_ASTEROIDS
-                        IF asteroids(gspAstI).active THEN
-                            IF asteroids(gspAstI).px > player.px AND asteroids(gspAstI).px < player.px + 35 THEN
-                                IF Abs(asteroids(gspAstI).py - player.py) < 5 AND Abs(asteroids(gspAstI).pz - player.pz) < 5 THEN
-                                    gspAstNear = -1
-                                END IF
-                            END IF
-                        END IF
-                    NEXT gspAstI
-                    IF gspAstNear = 0 THEN astForceTarget = -1
-                END IF
-            END IF
+            IF levelType = LEVEL_ASTEROID THEN ASTEROIDS_IdleWatch
             IF levelType = LEVEL_SLINGSHOT AND gameState = GS_PLAYING THEN SLINGSHOT_Update
             IF slgLeadF > 0 AND levelType = LEVEL_COMBAT AND gameState = GS_PLAYING THEN SLINGSHOT_Lead
             IF slgLeadF = 0 AND stageBgBody = SEQ_BG_WAYPOINT AND levelType = LEVEL_COMBAT AND gameState = GS_PLAYING THEN SLINGSHOT_MoonPrep

@@ -183,3 +183,38 @@ Sub ASTEROIDS_DrawIntercepts
         asdKey(asdI) = -1
     Next asdK
 End Sub
+
+' The asteroid field's idle watch, once a frame: a ship that has not manoeuvred for 40 frames, with
+' no rock close ahead of it, gets the next pattern centred on it (astForceTarget, WAVE_SpawnAsteroidField).
+Sub ASTEROIDS_IdleWatch
+    Dim asiwI As Integer, asiwNear As Integer
+    If isManeuver Then
+        astIdleTimer = 0
+    ElseIf astIdleTimer < 9999 Then
+        astIdleTimer = astIdleTimer + 1
+    End If
+    If astIdleTimer > 40 Then
+        For asiwI = 1 To MAX_ASTEROIDS
+            If asteroids(asiwI).active Then
+                If asteroids(asiwI).px > player.px And asteroids(asiwI).px < player.px + 35 Then
+                    If Abs(asteroids(asiwI).py - player.py) < 5 And Abs(asteroids(asiwI).pz - player.pz) < 5 Then asiwNear = -1
+                End If
+            End If
+        Next asiwI
+        If asiwNear = 0 Then astForceTarget = -1
+    End If
+End Sub
+
+' Aims rock i, just spawned, at the ship (#578): its drift is set so that it crosses the ship's plane
+' where the ship, with no further input, will be then (ICPT_Aim). A rock that would cross sooner
+' than icpt_secs is moved back so it does not, so its red ring always shows for the full horizon.
+Sub ASTEROIDS_Aim (asaI As Integer)
+    Dim asaN As Single, asaMin As Single
+    asaMin = ICPT_Get!(ICPT_K_SECS, levelNum) * 60 + 1
+    asaN = ICPT_CrossFrames!(asteroids(asaI).px - player.px, asteroids(asaI).vx)
+    If asaN < asaMin Then
+        asteroids(asaI).px = player.px - asteroids(asaI).vx * asaMin
+        asaN = asaMin
+    End If
+    ICPT_Aim CLng(asaN), PLAYER_ACCEL, player.py, player.pz, playerVY, playerVZ, asteroids(asaI).py, asteroids(asaI).pz, asteroids(asaI).vy, asteroids(asaI).vz
+End Sub

@@ -23,6 +23,11 @@
 '       whether, flown frame by frame until it is past the ship, the rock (a sphere of radius
 '       rockR) ever touches the ship's box (half-extents shipHX..) per ICPT_Touch%, and touch: frames
 '       until it first does (-1: never), the moment ASTEROIDS_Update registers the hit
+'   ICPT_Aim n, accel, sy, sz, svy, svz, ay, az, oVY, oVZ
+'       the drift (oVY, oVZ) that brings a rock at (ay, az) to where the ship will be n frames on,
+'       with no further input (ICPT_Ahead, no bend): the asteroid field's aimed rocks (#578)
+'   p = ICPT_AimPct!(prog)            % of field rocks aimed at the ship at level progress prog (0..1):
+'                                     waves.ini ast_aim_pct, from its first value to its second
 '   k = ICPT_RankKey!(fr, hit, shown, window)  ring order for ICPT_Soonest%: hits first, then misses
 '   ok = ICPT_Load%                   read the asteroid ring tuning (waves.ini icpt_*); 0 + icptLoadErr
 '   v = ICPT_Get!(k, st)              key k (ICPT_K_*) for stage st: a stage past the list's end uses
@@ -40,6 +45,7 @@ Const ICPT_K_N = 6
 
 Dim Shared icptV(1 To ICPT_K_N, 1 To ICPT_MAX_ST) As Single, icptN(1 To ICPT_K_N) As Integer
 Dim Shared icptLoadErr As String
+Dim Shared icptAimLo As Single, icptAimHi As Single
 
 Function ICPT_CrossFrames! (icpxDX As Single, icpxVX As Single)
     If icpxDX < 0 Or icpxVX >= 0 Then ICPT_CrossFrames! = -1 : Exit Function
@@ -140,6 +146,7 @@ Function ICPT_Load%
     For icpdI = 1 To icptN(ICPT_K_ON)
         If icptV(ICPT_K_ON, icpdI) <> 0 And icptV(ICPT_K_ON, icpdI) <> 1 Then icptLoadErr = "config/waves.ini icpt_on: 0 (off) or 1 (on) for each stage" : Exit Function
     Next icpdI
+    If ICPT_LoadAim% = 0 Then icptLoadErr = "config/waves.ini ast_aim_pct: two values (start, end of the field), each 0 to 100" : Exit Function
     For icpdI = 1 To ICPT_MAX_ST
         If ICPT_Get!(ICPT_K_RFAR, icpdI) < ICPT_Get!(ICPT_K_RNEAR, icpdI) Then icptLoadErr = "config/waves.ini icpt_r_far at least icpt_r_near for each stage" : Exit Function
     Next icpdI
@@ -191,3 +198,30 @@ Function ICPT_RankKey! (icprkFr As Single, icprkHit As Integer, icprkShown As In
         ICPT_RankKey! = icprkFr + icprkW + 1
     End If
 End Function
+
+' ast_aim_pct: exactly two values, each 0 to 100, into icptAimLo / icptAimHi. Returns 0 when bad.
+Function ICPT_LoadAim%
+    Dim icpmS As String, icpmQ As Integer
+    ICPT_LoadAim% = 0
+    icpmS = CFG_Get$(cfgWaves, "ast_aim_pct")
+    icpmQ = InStr(icpmS, ",")
+    If icpmQ = 0 Or InStr(icpmQ + 1, icpmS, ",") > 0 Then Exit Function
+    icptAimLo = Val(Left$(icpmS, icpmQ - 1)) : icptAimHi = Val(Mid$(icpmS, icpmQ + 1))
+    If icptAimLo < 0 Or icptAimLo > 100 Or icptAimHi < 0 Or icptAimHi > 100 Then Exit Function
+    ICPT_LoadAim% = -1
+End Function
+
+Function ICPT_AimPct! (icpqProg As Single)
+    Dim icpqP As Single
+    icpqP = icpqProg
+    If icpqP < 0 Then icpqP = 0
+    If icpqP > 1 Then icpqP = 1
+    ICPT_AimPct! = icptAimLo + (icptAimHi - icptAimLo) * icpqP
+End Function
+
+Sub ICPT_Aim (icpiN As Long, icpiAcc As Single, icpiSY As Single, icpiSZ As Single, icpiSVY As Single, icpiSVZ As Single, icpiAY As Single, icpiAZ As Single, icpiOVY As Single, icpiOVZ As Single)
+    Dim icpiTY As Single, icpiTZ As Single, icpiRY As Single, icpiRZ As Single
+    ICPT_Ahead icpiN, icpiAcc, icpiSY, icpiSZ, icpiSVY, icpiSVZ, 0, 0, icpiAY, icpiAZ, 0, 0, 0, 0, icpiTY, icpiTZ, icpiRY, icpiRZ
+    icpiOVY = (icpiTY - icpiAY) / icpiN
+    icpiOVZ = (icpiTZ - icpiAZ) / icpiN
+End Sub
