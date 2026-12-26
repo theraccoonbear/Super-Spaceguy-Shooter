@@ -8,6 +8,13 @@
 - Before writing any plan or code: run `git branch` and confirm the current branch has an issue number in the name.
 
 ## Build requirement
+
+How the game is run (this is how the owner runs it; any command written for a person uses `tools/dev`):
+- Play: `tools/dev run <game flags>` (rebuilds if stale; display, audio and pads passed through).
+- Build: `tools/dev build`.
+- Test: `tools/dev test` and `tools/dev render <scenes>`.
+- Browser: https://theraccoonbear.github.io/Super-Spaceguy-Shooter/ and `/pr-N/?args=...` for `playtest` PRs.
+
 - Always do a test build after any code change. Fix all errors before reporting back.
 - Build command: from the repo root, run `./tools/buildqb sss.bas`  (script auto-creates `qb64pe-dir/assets → repo/assets` symlink so `$EMBED:'assets/...'` resolves correctly from QB64-PE's binary dir)
 - Speech synth changes: iterate with `tools/dev voicerender` / `tools/dev critic render|eval` (seconds, speech-only build); run the full game build only for the PR checklist below.
