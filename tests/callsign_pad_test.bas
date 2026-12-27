@@ -1,9 +1,11 @@
 ' callsign_pad_test.bas -- the callsign screen's input (src/state/usernamelogic.bas) driven by
 ' scripted input through the real input path (ISC_Apply -> E3D_PadMap -> held() / KEY_Hit&):
-' spelling a name on the pad's letter spinner, wrap-around both ways, hold-to-repeat, B
-' delete, Y color (one character only, ~X tokens zero width), Start done, Back skip, cursor
-' moves stepping over ~X tokens, the length cap, and switching between keyboard and pad
-' mid-entry on the same string, and the UI sound (uiSfx) each action asks for.
+' spelling a name on the pad's letter spinner, wrap-around both ways, hold-to-repeat (with its
+' 3 s cap and a fresh press after A / B), B delete, Y color (one character only, ~X tokens
+' zero width), Start done, Back skip, cursor moves stepping over ~X tokens, the length cap,
+' switching between keyboard and pad mid-entry on the same string, the UI sound (uiSfx) each
+' action asks for, and the first-run confirm step (UN_ConfInput%). The repeat logic alone is
+' in tests/callsign_repeat_test.bas.
 '
 ' Build: ./tools/buildqb tests/callsign_pad_test.bas
 ' Run:   builds/callsign_pad_test    (exit 0 = pass, exit 1 = any failure)
@@ -43,7 +45,7 @@ Sub CP_Script (cpsLines As String)
     For cpsP = 1 To E3D_PAD_MAX_BTNS : inpPadBtnWas(cpsP) = 0 : Next cpsP
     For cpsP = 1 To 4 : inpPadAxWas(cpsP) = 0 : Next cpsP
     inpLastDev = INP_DEV_KEYS : inpKeysWas = 0
-    unRepDir = 0 : unRepN = 0
+    UN_RepReset 0, 0
     cpsP = 1
     Do While cpsP <= Len(cpsLines)
         cpsQ = InStr(cpsP, cpsLines, "/")
@@ -74,6 +76,24 @@ Function CP_Run% (cprName As String, cprCur As Integer, cprScript As String, cpr
         If uiSfx Then cpSfx = cpSfx + CP_I$(uiSfx) : uiSfx = 0
         If cprR = UN_DONE Or cprR = UN_SKIP Then CP_Run% = cprR : Exit Function
     Next cprF
+End Function
+
+' The confirm step opened on frame 0 with cpcScript; the first pick (UN_DONE = OK, UN_BACK =
+' EDIT) and its frame in cpConfF, or UN_NONE after cpcLast frames. cpSfx as in CP_Run%.
+Dim Shared cpConfF As Long
+Function CP_Conf% (cpcScript As String, cpcLast As Long)
+    Dim cpcF As Long, cpcR As Integer
+    cpSfx = "" : uiSfx = 0
+    CP_Script cpcScript
+    CP_Conf% = UN_NONE : cpConfF = -1
+    For cpcF = 0 To cpcLast
+        KEY_FrameBegin
+        ISC_Apply cpcF, held()
+        If cpcF = 0 Then UN_ConfOpen
+        cpcR = UN_ConfInput%
+        If uiSfx Then cpSfx = cpSfx + CP_I$(uiSfx) : uiSfx = 0
+        If cpcR <> UN_NONE Then CP_Conf% = cpcR : cpConfF = cpcF : Exit Function
+    Next cpcF
 End Function
 
 Print "=== callsign_pad_test ==="
@@ -244,6 +264,52 @@ CP_Assert cpS = "~3" And cpSfx = CP_I$(SND_UI_COLOR), "typing the digit that com
 cpR = CP_Run%("AB", 2, "2 2 RIGHT/4 4 LEFT", 6)
 CP_Assert cpSfx = "", "keyboard cursor keys: silent"
 
+
+Print ""
+Print "--- runaway guards (#557) ---"
+cpR = CP_Run%("A", 0, "2 400 PAD_DPAD_UP", 400)
+CP_Assert cpS = "8", "up held 400 frames: repeats stop at 3 s (A + 34 steps = 8), not on and on"
+cpR = CP_Run%("A", 0, "2 400 PAD_DPAD_UP/402 402 PAD_DPAD_UP", 404)
+CP_Assert cpS = "9", "after the 3 s cap, a release and a fresh press steps again"
+cpR = CP_Run%("A", 0, "2 60 PAD_DPAD_UP/10 10 PAD_A", 60)
+CP_Assert cpS = "BA" And cpC = 1, "pad A while up is held: the hold stops repeating (no spin of the new A)"
+cpR = CP_Run%("A", 0, "2 60 PAD_DPAD_DOWN/10 10 PAD_B", 60)
+CP_Assert cpS = "", "pad B while down is held: deleted, and nothing spins back in"
+Dim cpRepPre As Integer
+cpS = "A" : cpC = 0 : cpSfx = "" : uiSfx = 0
+CP_Script "0 200 PAD_DPAD_DOWN"
+KEY_FrameBegin : ISC_Apply 0, held()
+UN_RepReset held(E3D_KEY_UP), held(E3D_KEY_DOWN)
+For cpRepPre = 1 To 200
+    KEY_FrameBegin : ISC_Apply cpRepPre, held()
+    cpR = UN_Input%(cpS, cpC, UN_MAX_LEN)
+Next cpRepPre
+CP_Assert cpS = "A", "down held when the screen opens (UN_RepReset at entry): never steps or repeats"
+
+Print ""
+Print "--- first-run confirm step (#557) ---"
+cpR = CP_Conf%("4 4 ENTER", 10)
+CP_Assert cpR = UN_DONE And cpConfF = 4 And unConfirm = 0 And cpSfx = CP_I$(SND_UI_OK), "ENTER on the default selection: OK"
+cpR = CP_Conf%("4 4 ESC", 10)
+CP_Assert cpR = UN_BACK And cpSfx = CP_I$(SND_UI_BACK), "ESC: EDIT"
+cpR = CP_Conf%("4 4 RIGHT/6 6 ENTER", 10)
+CP_Assert cpR = UN_BACK And cpSfx = CP_I$(SND_UI_MOVE) + CP_I$(SND_UI_BACK), "right, then ENTER: EDIT"
+cpR = CP_Conf%("4 4 PAD_DPAD_DOWN/6 6 PAD_DPAD_UP/8 8 PAD_A", 10)
+CP_Assert cpR = UN_DONE, "pad down, up, A: back on OK"
+cpR = CP_Conf%("4 4 PAD_START", 10)
+CP_Assert cpR = UN_DONE, "pad Start: OK"
+cpR = CP_Conf%("4 4 PAD_B", 10)
+CP_Assert cpR = UN_BACK, "pad B: EDIT"
+cpR = CP_Conf%("4 4 PAD_SELECT", 10)
+CP_Assert cpR = UN_BACK, "pad Back: EDIT"
+cpR = CP_Conf%("0 30 PAD_START", 40)
+CP_Assert cpR = UN_NONE, "Start still held from the entry: picks nothing, held or released"
+cpR = CP_Conf%("0 30 ENTER", 40)
+CP_Assert cpR = UN_NONE, "ENTER still held from the entry (key repeat): picks nothing"
+cpR = CP_Conf%("0 3 PAD_A/6 6 PAD_A", 10)
+CP_Assert cpR = UN_DONE And cpConfF = 6, "A held from the entry, released, then pressed: OK on the fresh press"
+cpR = CP_Conf%("0 400 PAD_DPAD_DOWN", 400)
+CP_Assert cpR = UN_NONE And unConfSel = 0, "a direction stuck from the entry: no toggling, no pick"
 Print ""
 Print "=== " + LTrim$(Str$(cpPassed + cpFailed)) + " tests: " + LTrim$(Str$(cpPassed)) + " passed, " + LTrim$(Str$(cpFailed)) + " failed ==="
 If cpFailed > 0 Then System 1

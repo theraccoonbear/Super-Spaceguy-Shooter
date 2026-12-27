@@ -160,3 +160,8 @@ Sub COMBAT_Project(cpX As Single, cpY As Single, cpZ As Single, cpSX As Single, 
     cpSY = cpY
     cpOk = 0
 End Sub
+
+' stub: the overlay sizes each rock's box by its hit radius from state/asteroids.bas, which this test doesn't include
+Function ASTEROIDS_HitR! (dbgStubI As Integer)
+    ASTEROIDS_HitR! = 1
+End Function

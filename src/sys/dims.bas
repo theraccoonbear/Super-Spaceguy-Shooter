@@ -68,7 +68,7 @@ CONST MESH_AST_CRATER  = 20
 CONST MESH_AST_SPLIT   = 21
 CONST MESH_COUNT        = 21
 CONST MESH_PUP_ONEUP    = 0    ' the 1UP power-up (#378) has no model: playing.bas draws a ship icon (UI_ShipIcon) in its frame
-CONST AST_SHAPES        = 4    ' shapes; MESH_ASTEROID (the old one) stays loaded, unspawned, and its box is still the hit box (#433)
+CONST AST_SHAPES        = 4    ' shapes; MESH_ASTEROID (the old one) stays loaded, unspawned; each rock's hit sphere comes from its own shape (#569)
 
 ' --- boss / stage globals ---
 CONST NERF_FACTOR       = 0.1                        ' all nerf-mode quantities are this fraction of normal
@@ -87,15 +87,12 @@ CONST LEVEL_SLINGSHOT = 3   ' the moon slingshot prototype (#356): src/gameplay/
 ' --- camera ---
 CONST CAM_OFFSET_X  = 6.5
 CONST CAM_OFFSET_Y  = 2.0
-' fresh-settings in-play camera (#311); CAM_OFFSET_X/Y only frame the title, crawl and game-over screens
+CONST CAM_LEAD_X    = 8     ' the title, crawl and game-over pose's aim; in play the camera is src/3d/camrig.bas (assets/config/camera.ini)
+' fresh-settings in-play chase offset (#311); CAM_OFFSET_X/Y and CAM_LEAD_X only frame the title, crawl and game-over screens
 CONST CAM_DEFAULT_PHI = 0.1545
 CONST CAM_DEFAULT_R   = 6.80
 CONST CAM_CHASE_X     = CAM_DEFAULT_R * COS(CAM_DEFAULT_PHI)
 CONST CAM_CHASE_Y     = CAM_DEFAULT_R * SIN(CAM_DEFAULT_PHI)
-CONST CAM_LEAD_X    = 8
-CONST CAM_LAG_RATE  = 0.08
-CONST CAM_FWD_RATE  = 0.04
-CONST CAM_FWD_SCALE = 1.0
 CONST GAME_FOV      = 72
 
 ' --- difficulty ramp (used by sequence.bas before wave.bas is included) ---
@@ -160,6 +157,8 @@ TYPE CamFollow
     orbitTheta  AS SINGLE
     orbitPhi    AS SINGLE
     orbitR      AS SINGLE
+    turnY       AS SINGLE   ' the view's turn toward the look-ahead, pitch and yaw (radians; src/3d/camrig.bas)
+    turnZ       AS SINGLE
 END TYPE
 
 ' --- game objects ---
@@ -344,6 +343,15 @@ DIM SHARED telemStart        AS STRING  ' how the open session began: "new" (New
 DIM SHARED telemLegFuel      AS SINGLE  ' fuel burned this leg (stage_clear telemetry, #277)
 DIM SHARED telemLegFrames    AS LONG    ' frames flown this leg
 
+' --- run mode (#559): Arcade or Story; Story progress itself is in src/sys/storylogic.bas ---
+CONST MODE_ARCADE = 0
+CONST MODE_STORY = 1
+DIM SHARED runMode           AS INTEGER ' the mode of the run in progress (or the last one): MODE_ARCADE / MODE_STORY
+DIM SHARED pendingMode       AS INTEGER ' the mode the title chose, held while the first-play tutorial gate runs
+DIM SHARED runAttempt        AS LONG    ' Story: this attempt's number (story_attempts after it began); 0 in Arcade
+DIM SHARED runResumedFrom    AS INTEGER ' Story: the dock this attempt resumed from, 0 = level 1 (and Arcade)
+DIM SHARED runDeaths         AS LONG    ' Story: ships lost this attempt not yet added to story_deaths
+
 ' --- HTTP response (populated by HTTP_Pump after each transfer) ---
 DIM SHARED httpLastResp    AS HttpResponse
 DIM SHARED httpLastBody    AS STRING
@@ -397,6 +405,7 @@ DIM SHARED pupSfxOld      AS INTEGER  ' -1 while --pup-dev has pickups play the 
 DIM SHARED pupDevKind     AS INTEGER  ' the kind --pup-dev previews
 DIM SHARED cliEnemyDev AS INTEGER  '--enemy-dev (dev): T picks an enemy type, F a value, - and = nudge it, L reloads assets/config/enemies.ini, in play
 DIM SHARED cliBossDev AS INTEGER  ' --boss-dev [old] (dev): in a boss fight B switches the NEW/OLD boss behaviour, R reloads assets/config/bosses.ini (#432)
+DIM SHARED cliCamDev AS INTEGER    ' --cam-dev (dev): the camera readout in play (view yaw, pitch, roll, FOV, frame jump, the ship's screen offset); L reloads assets/config/camera.ini (#541)
 DIM SHARED cliSpeechDev    AS INTEGER  ' --speech-dev (dev): live A/B toggles for the voice (#236), I G B H M O [ toggle, U says the test line, J cycles the preset
 DIM SHARED cliNarDialogue  AS INTEGER  ' --narrator-dev (dev): crawl paragraphs alternate between the narrator characters (#501)
 DIM SHARED cliExplode      AS STRING   ' --explode name@frame,...: spawn these explosions ahead of the ship on those frames

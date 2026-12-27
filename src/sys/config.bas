@@ -7,14 +7,16 @@
 '   assets/config/upgrades.ini    the dock's upgrade table and descriptions (cfgUpgrades)
 '   assets/config/abilities.ini   nova / roll behaviour and their launch hints (cfgAbilities)
 '   assets/config/powerups.ini    power-up odds, amounts, spawn lane and grab size (cfgPowerups)
-'   assets/config/waves.ini       combat waves: timing, size, spawn distance, enemy fire, the clear-out (cfgWaves)
 '   assets/config/bosses.ini      boss phases and the phase-change shield, and each boss's block of knobs (cfgBosses; bosshp.bas, bosscfg.bas)
+'   assets/config/waves.ini       combat waves: timing, size, spawn distance, enemy fire, the clear-out (cfgWaves);
+'                                 the asteroid intercept rings (intercept.bas), the HUD and audio alerts (alerts.bas)
 '   assets/config/enemies.ini     how each enemy type attacks: volley, speed, cooldown, lead, homing (enemyatk.bas)
 '   assets/config/speech.ini       the voice's phrase intonation knobs (speechcfg.bas)
 '   assets/config/speech_formants.ini  the voice's formant, duration and level tables (speech.bas, SPK_FmRead%)
 '   assets/config/difficulty.ini  difficulty levels and their multipliers (cfgDifficulty, in difficulty.bas)
 '   assets/config/narrator.ini    the narrator faces' scale, corner, margin and listener (NAR_Config in narratorlogic.bas)
 '   assets/config/slingshot.ini   the moon slingshot prototype: pocket, gauge, gravity, fuel, camera (cfgSlingshot, in slingshot.bas)
+'   assets/config/camera.ini      the camera rig's tunings, one [section] per camera state (src/3d/camrig.bas, CAM_Load%)
 ' sss.bas parses each embedded file once at startup:
 '   store$ = CFG_Parse$(text$)     parsed lookup: key + Chr$(1) + value + Chr$(2) + ...
 '   v$ = CFG_Get$(store$, key$)    the value, or "" when the key is missing

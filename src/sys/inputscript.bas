@@ -280,7 +280,7 @@ Function ISC_ParseEvent%(iscELine As String)
 End Function
 
 ' A "#!" header line: seed N, frames N or args <flags>; a colon after the key is optional.
-' group, shots and mask are tests/render/run.sh's, so the game skips them.
+' group, shots, mask and settings are tests/render/run.sh's, so the game skips them.
 Function ISC_ParseHeader%(iscHBody As String, iscHWhole As String)
     Dim iscHP As Integer, iscHKey As String, iscHRest As String, iscHArgs As String
     ISC_ParseHeader% = 0
@@ -301,7 +301,7 @@ Function ISC_ParseHeader%(iscHBody As String, iscHWhole As String)
     Case "args"
         If ISC_CheckArgs%(iscHRest, iscHArgs) = 0 Then iscError = iscError + " in: " + iscHWhole : Exit Function
         iscHdrArgs = LTrim$(iscHdrArgs + " " + iscHArgs)
-    Case "group", "shots", "mask"
+    Case "group", "shots", "mask", "settings"
     Case Else
         iscError = "unknown header key '" + iscHKey + "' (seed, args or frames) in: " + iscHWhole : Exit Function
     End Select
@@ -311,7 +311,7 @@ End Function
 ' A launch flag in "#! args": 1 = takes no value, 2 = takes one, 0 = not allowed there.
 Function ISC_ArgKind%(iscAK As String)
     Select Case iscAK
-    Case "--god", "--nerf", "--crawls", "--debug", "--no-telem", "--telem", "--gate-tutorial", "--backdrop-dev", "--explosion-dev", "--enemy-dev", "--thruster-dev", "--pup-dev", "--slingshot-dev", "--speech-dev", "--narrator-dev"
+    Case "--god", "--nerf", "--crawls", "--debug", "--no-telem", "--telem", "--gate-tutorial", "--backdrop-dev", "--explosion-dev", "--enemy-dev", "--cam-dev", "--thruster-dev", "--pup-dev", "--slingshot-dev", "--speech-dev", "--narrator-dev"
         ISC_ArgKind% = 1
     Case "--scene", "--difficulty", "--credits", "--ships", "--shields", "--fuel", "--pup", "--screenshot-at", "--leaderboard-file", "--seed", "--frames", "--explode", "--pilot-dev"
         ISC_ArgKind% = 2

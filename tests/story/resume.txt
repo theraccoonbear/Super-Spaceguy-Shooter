@@ -1,0 +1,15 @@
+# Story run, case "resume" (tests/story/run.sh, #559): the launch folder holds dock2.ini as its
+# sss_settings.ini, a story with dock 2 saved (1 shield point, 777 credits) and the last mode on
+# STORY. P opens LAUNCH NOW? on STORY, P opens the STORY dialog on CONTINUE, P continues: the run
+# lands in dock 2 with the saved loadout. L launches level 3, where the one ship (--ships 1) with
+# its one shield point flies without firing until it is shot down. After the death crawl, ENTER on
+# the Story game-over card's CONTINUE row goes straight back to dock 2.
+#! seed 1
+#! args --nerf --ships 1 --scene title --telem
+#! frames 1000
+@GS_TITLE#1 +0 P
+@GS_TITLE#1 +5 P
+@GS_TITLE#1 +10 P
+@GS_DOCK#1 +2 L
+@GS_CRAWL +60 FIRE ENTER
+@GS_GAMEOVER#1 +100 ENTER

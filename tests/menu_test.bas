@@ -100,7 +100,8 @@ End Function
 Function MT_Launch% (mtlScript As String, mtlLast As Long)
     Dim mtlF As Long, mtlR As Integer, mtlFirst As Integer
     MT_Script mtlScript
-    launchOpen = 0 : launchSel = LAUNCH_ROW_YES : pWas = 0
+    launchOpen = 0 : launchSel = LAUNCH_ROW_ARCADE : launchLayer = LAUNCH_LAYER_MODE : pWas = 0
+    launchHasStory = 0 : launchStoryDone = 0 : launchLast = MODE_ARCADE
     mtSfx = "" : uiSfx = 0 : mtNoCount = 0
     mtlFirst = LAUNCH_NONE
     For mtlF = 0 To mtlLast
@@ -109,7 +110,7 @@ Function MT_Launch% (mtlScript As String, mtlLast As Long)
         If uiSfx Then mtSfx = mtSfx + MT_I$(uiSfx) : uiSfx = 0
         If mtlR <> LAUNCH_NONE And mtlFirst = LAUNCH_NONE Then mtlFirst = mtlR
         If mtlR = LAUNCH_NO Then mtNoCount = mtNoCount + 1
-        If mtlR = LAUNCH_YES Then Exit For
+        If mtlR = LAUNCH_ARCADE Or mtlR = LAUNCH_STORY_NEW Or mtlR = LAUNCH_STORY_CONTINUE Then Exit For
     Next mtlF
     MT_Launch% = mtlFirst
 End Function
@@ -290,7 +291,7 @@ MT_Assert mtSfx = MT_I$(SND_UI_BACK), "consent: pad B is back"
 Print ""
 Print "--- title launch confirm ---"
 mtR = MT_Launch%("2 2 P", 10)
-MT_Assert mtR = LAUNCH_NONE And launchOpen <> 0 And launchSel = LAUNCH_ROW_YES, "P opens the dialog on YES; nothing launches"
+MT_Assert mtR = LAUNCH_NONE And launchOpen <> 0 And launchSel = LAUNCH_ROW_ARCADE, "P opens the dialog on ARCADE; nothing launches"
 MT_Assert mtSfx = MT_I$(SND_UI_MOVE), "opening it plays the move sound"
 mtR = MT_Launch%("2 2 PAD_START", 10)
 MT_Assert mtR = LAUNCH_NONE And launchOpen <> 0, "pad Start opens it too"
@@ -299,26 +300,26 @@ MT_Assert mtR = LAUNCH_NONE And launchOpen <> 0, "P held through the dialog neve
 mtR = MT_Launch%("2 12 PAD_START", 20)
 MT_Assert mtR = LAUNCH_NONE And launchOpen <> 0, "pad Start held through the dialog never confirms (its ESC doesn't cancel either)"
 mtR = MT_Launch%("2 2 P/5 5 P", 8)
-MT_Assert mtR = LAUNCH_YES And launchOpen = 0, "a second P press launches"
+MT_Assert mtR = LAUNCH_ARCADE And launchOpen = 0, "a second P press launches"
 MT_Assert mtSfx = MT_I$(SND_UI_MOVE) + MT_I$(SND_UI_OK), "double press: open (move) then confirm sounds"
 mtR = MT_Launch%("2 2 PAD_START/5 5 PAD_START", 8)
-MT_Assert mtR = LAUNCH_YES, "a second pad Start press launches"
+MT_Assert mtR = LAUNCH_ARCADE, "a second pad Start press launches"
 mtR = MT_Launch%("2 2 P/5 5 ENTER", 8)
-MT_Assert mtR = LAUNCH_YES, "ENTER on YES launches"
+MT_Assert mtR = LAUNCH_ARCADE, "ENTER on ARCADE launches"
 mtR = MT_Launch%("2 2 P/5 5 PAD_A", 8)
-MT_Assert mtR = LAUNCH_YES, "pad A on YES launches"
+MT_Assert mtR = LAUNCH_ARCADE, "pad A on ARCADE launches"
 mtR = MT_Launch%("2 2 P ENTER", 8)
 MT_Assert mtR = LAUNCH_NONE And launchOpen <> 0, "an ENTER pressed with the opening P doesn't confirm"
 mtR = MT_Launch%("2 2 P/5 5 DOWN", 8)
-MT_Assert mtR = LAUNCH_NONE And launchSel = LAUNCH_ROW_NO, "DOWN moves the cursor to NO"
+MT_Assert mtR = LAUNCH_NONE And launchSel = LAUNCH_ROW_STORY, "DOWN moves the cursor to STORY"
 MT_Assert mtSfx = MT_I$(SND_UI_MOVE) + MT_I$(SND_UI_MOVE), "cursor move plays the move sound"
-mtR = MT_Launch%("2 2 P/5 5 PAD_DPAD_DOWN/8 8 PAD_A", 12)
-MT_Assert mtR = LAUNCH_NO And launchOpen = 0, "d-pad down then pad A on NO cancels"
+mtR = MT_Launch%("2 2 P/5 5 PAD_DPAD_DOWN/7 7 PAD_DPAD_DOWN/9 9 PAD_A", 12)
+MT_Assert mtR = LAUNCH_NO And launchOpen = 0, "d-pad down twice then pad A on NO cancels"
 MT_Assert Right$(mtSfx, Len(MT_I$(SND_UI_BACK))) = MT_I$(SND_UI_BACK), "cancel plays the back sound"
-mtR = MT_Launch%("2 2 P/5 5 DOWN/8 8 ENTER", 12)
+mtR = MT_Launch%("2 2 P/5 5 DOWN/7 7 DOWN/9 9 ENTER", 12)
 MT_Assert mtR = LAUNCH_NO And launchOpen = 0, "ENTER on NO cancels"
 mtR = MT_Launch%("2 2 P/5 5 DOWN/8 8 UP/10 10 ENTER", 14)
-MT_Assert mtR = LAUNCH_YES, "UP returns the cursor to YES"
+MT_Assert mtR = LAUNCH_ARCADE, "UP returns the cursor to ARCADE"
 mtR = MT_Launch%("2 2 P/5 5 ESC", 8)
 MT_Assert mtR = LAUNCH_NO And launchOpen = 0, "ESC cancels"
 mtR = MT_Launch%("2 2 P/5 5 PAD_B", 8)
@@ -328,7 +329,9 @@ MT_Assert mtR = LAUNCH_NO And mtNoCount = 1 And launchOpen = 0, "after a cancel,
 mtR = MT_Launch%("2 2 P/5 5 ESC/8 8 P", 12)
 MT_Assert mtR = LAUNCH_NO And mtNoCount = 1 And launchOpen <> 0, "after a cancel, P opens it again (and still has not launched)"
 mtR = MT_Launch%("2 2 P/5 5 DOWN/6 6 PAD_START", 8)
-MT_Assert mtR = LAUNCH_YES, "a second start press launches whatever row the cursor is on"
+MT_Assert mtR = LAUNCH_STORY_NEW, "a second start press takes the highlighted row: STORY with no story starts one"
+mtR = MT_Launch%("2 2 P/5 5 DOWN/7 7 DOWN/9 9 P", 12)
+MT_Assert mtR = LAUNCH_NO And launchOpen = 0, "a second start press on NO closes the dialog, launching nothing"
 
 ' ---- last-used device (prompts show only its buttons) ----
 Print ""

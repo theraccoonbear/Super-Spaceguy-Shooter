@@ -1,0 +1,9 @@
+# Camera check (#541): the level 1 arrival flown off the lane's centre (left, the arrival's keys
+# held until the cinematic starts), into the cinematic and its fade. The cinematic puts the ship
+# back on the centre by a frame move (REBASE_Ship), so no frame's view change may exceed the
+# limits and the cinematic's hand-over must not snap. tests/camcheck/run.sh plays it.
+#! seed: 1
+#! args: --god --nerf --no-telem --scene playing1
+#! frames: 1100
+@GS_PLAYING +0 * FIRE
+@GS_PLANET +0 60 LEFT

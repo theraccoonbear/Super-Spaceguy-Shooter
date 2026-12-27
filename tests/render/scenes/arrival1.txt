@@ -1,0 +1,11 @@
+# The level 1 planet arrival and cinematic (#541): the ship held right through the arrival (the
+# player keeps the keys until the cinematic), the planet's defences wiping the enemies, the
+# cinematic's first frame (the ship put back on the lane's centre by a frame move nothing on
+# screen shows), the ship rocketing toward the planet, the fade, and the frame the stage ends on,
+# which stays black.
+#! group: gameplay
+#! seed: 1
+#! args: --god --nerf --no-telem --scene playing1
+#! shots: 665,689,690,760,840,861,862,863
+@GS_PLAYING +0 * FIRE
+@GS_PLANET +0 60 RIGHT

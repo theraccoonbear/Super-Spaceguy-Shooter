@@ -35,6 +35,7 @@ Sub DBG_Print(cstDbgMsg As String) : End Sub
 Sub MUS_SetCue(c As String)         : End Sub
 Sub CRAWL_Prep(k As String, h As Single) : End Sub
 Sub SETTINGS_Save()                 : End Sub
+Sub GAME_StoryRunEnd(w As Integer)  : End Sub
 Sub CR_StageClear()                 : End Sub
 Sub CR_CashOutWin()                 : End Sub
 Sub CR_ShipBonusWin()               : End Sub
@@ -45,6 +46,7 @@ Sub TELEM_PhaseStart(n As String, s As Integer) : End Sub
 
 '$INCLUDE:'../src/audio/speech.bas'
 '$INCLUDE:'../src/sys/config.bas'
+'$INCLUDE:'../src/3d/camrig.bas'
 '$INCLUDE:'../src/sys/gametext.bas'
 '$INCLUDE:'../src/2d/crawllayout.bas'
 '$INCLUDE:'../src/sys/sequence.bas'

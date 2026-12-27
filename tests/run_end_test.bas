@@ -64,6 +64,7 @@ Sub XP_Spawn (xsId As Integer, xsX As Single, xsY As Single, xsZ As Single, xsVX
 Sub MUS_SetCue (c As String) : reLastCue = c : End Sub
 Sub CRAWL_Prep (k As String, h As Single) : End Sub
 Sub SETTINGS_Save () : reSaves = reSaves + 1 : End Sub
+Sub GAME_StoryRunEnd (w As Integer) : End Sub
 Sub DOCK_Enter () : gameState = GS_DOCK : End Sub
 Sub SPK_Say (s As String) : End Sub
 Function GTEXT_Get$ (k As String) : GTEXT_Get$ = "" : End Function
@@ -72,6 +73,8 @@ Function GTEXT_Get$ (k As String) : GTEXT_Get$ = "" : End Function
 '$INCLUDE:'../src/sys/sequence.bas'
 '$INCLUDE:'../src/sys/telemetry.bas'
 '$INCLUDE:'../src/gameplay/credits.bas'
+'$INCLUDE:'../src/sys/config.bas'
+'$INCLUDE:'../src/3d/camrig.bas'
 '$INCLUDE:'../src/gameplay/player.bas'
 
 Dim Shared rePass As Integer, reFail As Integer

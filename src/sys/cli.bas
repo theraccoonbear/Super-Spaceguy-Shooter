@@ -63,6 +63,7 @@ Sub CLI_Parse()
     cliEnemyDev = (InStr(cliLine, "--enemy-dev") > 0)
     cliBossDev = (InStr(cliLine, "--boss-dev") > 0)
     If cliBossDev And CLI_Value$(cliLine, "--boss-dev ") = "old" Then bossAiNew = 0
+    cliCamDev = (InStr(cliLine, "--cam-dev") > 0)
     cliSpeechDev = (InStr(cliLine, "--speech-dev") > 0)
     cliNarDialogue = (InStr(cliLine, "--narrator-dev") > 0)
     cliVal = CLI_Value$(cliLine, "--explode ")

@@ -1,0 +1,19 @@
+# Story run, case "new" (tests/story/run.sh, #559): a fresh launch folder. The title's start (P),
+# DOWN to STORY and P again starts a new story (no second dialog: there is none yet). Level 1 is
+# flown with --god --nerf, the dock is left by LAUNCH (L), which saves dock 1, then the pause
+# menu's RETREAT (ESC, Y) ends the attempt early in level 2.
+#! seed 1
+#! args --god --nerf --scene title --telem
+#! frames 1000
+@GS_TITLE#1 +0 P
+@GS_TITLE#1 +5 DOWN
+@GS_TITLE#1 +10 P
+@GS_CRAWL +60 FIRE ENTER
+@GS_PLAYING +0 * FIRE
+@GS_PLAYING +0 60 every 240 LEFT
+@GS_PLAYING +60 60 every 240 UP
+@GS_PLAYING +120 60 every 240 RIGHT
+@GS_PLAYING +180 60 every 240 DOWN
+@GS_DOCK +2 L
+@GS_PLAYING#2 +30 ESC
+@GS_PLAYING#2 +40 Y

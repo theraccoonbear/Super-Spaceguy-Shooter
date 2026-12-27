@@ -61,7 +61,7 @@ The tutorial leaves no record (no score, high score or telemetry) and cannot be 
 
 On the data notice, X is "don't ask again" (S on the keyboard).
 
-**Callsign entry.** On the keyboard, type the name, then ENTER (or SPACE) when done or ESC to skip. On a gamepad it's an arcade letter spinner: up / down spin the character under the cursor (A-Z, 0-9, space, `-`, `.`; hold to repeat), left / right move, A goes to the next character (adding one at the end), B deletes, Y cycles that character's colour, Start is done and Back skips. Both edit the same name, so you can switch device mid-entry.
+**Callsign entry.** On the keyboard, type the name, then ENTER (or SPACE) when done or ESC to skip. On a gamepad it's an arcade letter spinner: up / down spin the character under the cursor (A-Z, 0-9, space, `-`, `.`; hold to repeat, for up to 3 seconds before it needs a release), left / right move, A goes to the next character (adding one at the end), B deletes, Y cycles that character's colour, Start is done and Back skips. Both edit the same name, so you can switch device mid-entry. On the first run, done or skip shows the name to be saved with OK / EDIT before it is kept; it can be changed later under Settings > CALLSIGN.
 
 ## Upgrade dock
 
@@ -77,5 +77,5 @@ On the data notice, X is "don't ask again" (S on the keyboard).
 
 | Key | Action |
 |---|---|
-| `` ` `` | Toggle the debug HUD overlay. It starts on with `--debug`, but the key works in any build. In play it also draws hit boxes: enemies green, asteroids orange (the box the hit test uses: one fixed, unscaled size, whatever the rock looks like), your ship cyan |
+| `` ` `` | Toggle the debug HUD overlay. It starts on with `--debug`, but the key works in any build. In play it also draws hit boxes: enemies green, asteroids orange (the box around the sphere the hit test uses: its shape's size times its scale), your ship cyan |
 | F9 | Toggle asteroid trajectory lines in play (light grey): each rock's straight path from where it is, along its velocity, to the despawn line 20 units behind the ship (200 frames of motion for a rock not moving toward it). The late drift toward the ship in combat levels is not drawn. Off by default; works in any build, with or without `--debug` |

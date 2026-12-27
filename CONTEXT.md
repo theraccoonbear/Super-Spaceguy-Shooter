@@ -46,6 +46,7 @@ A cinematic rail-shooter written entirely in QB64-PE (QBasic). No game framework
 | *(main loop)* | `sss.bas` | Entry point, CLI parsing, main game loop, HTTP_Pump dispatch |
 | `SEQ_` | `src/sys/sequence.bas` | Data-driven scene sequencer (`assets/sequence.txt`); see `src/sys/README-sequence.md` |
 | `SETTINGS_` | `src/sys/settingslogic.bas`, `src/sys/settingsio.bas`, `src/sys/settingsprobe.bas` | Persistent INI settings (volumes, consent, callsign) in the per-user dir (#284); `SETTINGS_Parse` / `SETTINGS_Serialize$` convert the file's text to and from the settings variables, `settingsio.bas` adds the file calls; the options screen is `src/state/options.bas` |
+| `STORY_` | `src/sys/storylogic.bas` | Story mode progress (#559): one loadout snapshot per cleared dock (credits, score, fuel, shields, upgrade levels), the locked difficulty, attempt and death counts and the launch dialog's last mode, kept as `story_*` keys in `sss_settings.ini` (`SETTINGS_Parse` hands them over, `SETTINGS_Serialize$` appends `STORY_Lines$`, which is empty with no story). Pure: clamps on load, a snapshot is held at dock entry and committed at launch, `STORY_Furthest%` skips docks `sequence.txt` no longer has |
 | `TUT_` | `src/sys/tutorial.bas`, `src/state/tutorialplay.bas` | The tutorial: a step runner for the linear script `assets/tutorial.txt` (grammar in the file's header; no game dependencies, so tests drive it with plain numbers) and its link to the game (spawns, speech, HUD outline, the instructor panel, the skip keys, ending in a New Game or the title); see `src/sys/README-sequence.md` |
 | `BD_` / `BACKDROP_` | `src/2d/backdrop.bas`, `src/2d/backdropdraw.bas` | Dynamic matte paintings: `assets/backdrops.txt` gives the title, emperor card and dock a few independent looping effects (`BLINK` lights, also in Morse, `SPARK` bursts, `SPRITE` images on a path, `LASER` bolts through a per-painting `CAMERA`). `backdrop.bas` is the file parser, the frame-number timing, the hash and the 1024-spark pool (no game dependencies, so `tests/backdrop_test.bas` drives it with plain numbers); `backdropdraw.bas` draws them (`BACKDROP_Draw` right after each painting, before the UI) and holds dev `--backdrop-dev` (mouse coordinates, R reload). Time is a per-screen frame counter and randomness a hash of frame and effect, never the clock or `RNG_*`; see [docs/backdrops.md](docs/backdrops.md) |
 | `XP_` / `XPD_` | `src/2d/explosion.bas`, `src/2d/explosiondraw.bas` | Data-defined 3D particle explosions (#198): `assets/explosions.txt` gives each explosion layered `BURST` lines plus a `SHAKE`. `explosion.bas` is headless: the parser, validator, 768-particle pool, pending queue for delayed layers, the world-space simulation (drag, gravity, inherited velocity), the depth-scale maths and the `--explode` parser, with randomness from `BD_Hash!` and never an `RNG_*` stream, so `tests/explosion_test.bas` drives it with plain numbers. `explosiondraw.bas` projects every particle through the frame's `vpMat`, sizes it by depth, tests it against `E3D_zBuf` and holds the dev tooling (`--explosion-dev` keys Z X C V, `--explode`). `XPD_Draw` runs after `E3D_SceneFlush`, before the bolts; see [docs/explosions.md](docs/explosions.md) |
@@ -64,6 +65,7 @@ A cinematic rail-shooter written entirely in QB64-PE (QBasic). No game framework
 | `MUSIC_` | `src/audio/music.bas` | Pattern-based music engine (pseudo-MIDI, no files) |
 | `BEH_` | `src/gameplay/behavior.bas` | Enemy AI update functions |
 | `STAGE_` | `src/gameplay/stage.bas` | Level layout and enemy-wave scheduling |
+| `CAM_` | `src/3d/camrig.bas`, `src/3d/cammetric.bas` | The camera rig (#541): the follow state (`camF`) eased toward the ship and the pose it gives (a `rig` tuning moves the camera with the ship and turns the view at most `turn_max` / `pitch_max`; `[legacy]` is the camera before #541, the `--cam-dev` O A/B); `CAM_StarsReset` seeds the starfield from the chase pose at a stage's start and `[stars]` sets which star layers slide when the camera strafes, and `[arrival] cinematic_at` how long the planet arrival (keys on) lasts before the cinematic, per camera state (combat, boss, asteroid, slingshot, arrival, cinematic, tutorial) from `assets/config/camera.ini` (`[section]`s, a missing key from `[combat]`); `CAM_Frame` sets `cam` in play. `CAM_SkyAt` is the sky rule: the planet ahead, the waypoint giant and its moons are placed at a direction and shown through the scenery view, where the far stars along it are, so they turn and roll with the stars (`CAM_SkyTan!` turns a screen offset at the rest view into a direction). `cammetric.bas` measures it: a `CAM` line per camera phase in the milestone log and the `--cam-dev` readout; `tests/camcheck/` checks the lines against limits (see "Camera checks" in [docs/testing.md](docs/testing.md)) |
 | `REBASE_` | `src/gameplay/rebase.bas` | Moving the ship: `REBASE_Ship` puts it somewhere new by moving the frame (see "Repositioning the ship" below) |
 | `BOSS_` | `src/gameplay/boss.bas`, `src/gameplay/behavior.bas` | Boss fight logic and phase management. The NEW behaviour (#432, `bossAiNew`): a station orbiting the ship that sweeps on after each volley, a telegraphed line-up (amber ring, tone) before an aimed burst, and from phase 2 the charge (a red-ring wind-up, a lunge along a line fixed at launch, a stall after a dodge); the OLD hunt and darts stay in `behavior.bas` for the `--boss-dev` A/B (B switches, R reloads `bosses.ini`) |
 | `BCF_` / `BMV_` | `src/gameplay/bosscfg.bas`, `src/gameplay/bossmove.bas` | Per-boss tuning (#432): `bosscfg.bas` loads and checks each boss's block in `assets/config/bosses.ini` (`<boss>_<knob>`: hit points, homing, fire periods, bullet speeds, the old hunt and darts, the orbit, line-up, burst and charge; one value, a pair or one per phase), called from `BHP_Load%`. `bossmove.bas` is the NEW movement and charge as pure steps (`BMV_OrbitStep`, `BMV_ChargeT!`, ...), driven by `tests/boss_ai_test.bas`. `tools/dev boss` compares NEW and OLD with the `--pilot-dev` pilots |
@@ -91,7 +93,7 @@ A cinematic rail-shooter written entirely in QB64-PE (QBasic). No game framework
 | `DLV_` | `src/gameplay/difficulty.bas` | Difficulty levels (`assets/config/difficulty.ini`): the ordered level list, each level's name, leaderboard tag and knob multipliers; scales the other loaders' values (re-run per run by `GAME_LoadTuning`) and, through `dlvF*` factors, hard-coded constants at their use sites. Chosen in Settings (`settingDifficulty`) or by dev `--difficulty` (`cliDifficulty`), locked per run in `runDifficulty` at `GAME_ResetState` |
 | `RMP_` | `src/state/remaplogic.bas`, `src/state/remap.bas` | Controls remap page (Settings > Controls, pause dialog K) and the pad setup wizard; the binding table itself (`keyBind` / `padBind`, `E3D_ACT_*`, built-in pad layouts, saved per pad name in `sss_settings.ini`) lives in `src/3d/input.bas` |
 | `PAUSE_` | `src/state/pauselogic.bas` | The in-run ABORT MISSION dialog's input (flight, the dock, crawls in a run; `PAUSE_Draw` paints it). Which input proceeds, backs out or opens it per screen: `KEY_Proceed%` / `KEY_Back%` / `KEY_Menu%` and the `NAV_*` helpers in `menunav.bas`, tested by `tests/input_map_test.bas` |
-| `LAUNCH_` | `src/state/launchlogic.bas` | The title's LAUNCH NOW? confirm: the first start press opens it, a second press, ENTER or pad A on YES starts the run; nothing starts (or logs) until then |
+| `LAUNCH_` | `src/state/launchlogic.bas` | The title's launch dialogs (#559): LAUNCH NOW? (ARCADE / STORY / NO, opening on the last mode launched), STORY (CONTINUE / NEW STORY / BACK; a won story only NEW STORY / BACK) and ERASE STORY PROGRESS? (NO by default). The first start press opens it, a later press, ENTER or pad A takes the highlighted row, ESC / pad B step back one layer; nothing starts (or logs) until a run is picked |
 
 ---
 
@@ -117,6 +119,7 @@ A cinematic rail-shooter written entirely in QB64-PE (QBasic). No game framework
 | **telemBatch** | In-memory buffer of JSON event objects, POSTed as one array at session end. |
 | **difficulty level** | A run-long setting from `assets/config/difficulty.ini` (Easy / Normal / Hard today; any number of levels), `DLV_` / `runDifficulty`. Picked in Settings, applied at the next run's start. Normal has no multipliers. |
 | **difficulty ramp** *(diffScale)* | The in-run 0..1 ramp (`diffTime` / `diffScale`, `DIFF_*` in `dims.bas`) that tightens wave cadence, enemy speed and AI over a run at every level. Unrelated to the difficulty level, which scales on top of it. |
+| **Arcade / Story** *(run mode)* | `runMode` (`MODE_ARCADE` / `MODE_STORY`, `dims.bas`), picked in the title's LAUNCH NOW? (#559). Arcade is the one-sitting, leaderboard run. Story keeps progress in `sss_settings.ini` (`STORY_`): each dock launched saves the loadout the player arrived there with, and an attempt (`GAME_NewStory`) resumes at the furthest saved dock with that loadout and 3 ships, at the difficulty locked when the story began. A Story attempt never posts a score or sets BEST; its game-over card offers CONTINUE straight back to the saved dock; a win completes the story, after which only NEW STORY is offered. Menus name the level flown next (`STORY - LEVEL 3` after dock 2), derived from `sequence.txt`. |
 
 ---
 
@@ -145,6 +148,16 @@ Camera trails behind (-X) and above (+Y) the player. All `.e3d` mesh data uses t
 ## Repositioning the ship
 
 `REBASE_Ship newX, newY, newZ, keepVel` (`src/gameplay/rebase.bas`) is the one way to say "the ship is here now". It moves the frame rather than the ship: the same delta goes, in the same frame, to the ship, the follow camera (`camF`'s lag and this frame's `cam.POS`/`cam.target`; the look-ahead `camF.fwd*` is an offset from the ship and stays), the stars (`E3D_StarfieldShift`), the particles and thruster trail (`FX_Shift`), the explosions (`XP_Shift`), and the bolts, rocks and power-ups in flight. The frames before and after render the same apart from normal motion, so nothing slides, swings or kinks. Velocity is kept unless `keepVel` is 0. Enemies, the boss, spores and boss cuts hold their own world-space anchors and are not moved: rebase only with no fight running. Screen-space scenery (planets, the moon, the HUD) needs nothing. Never drag the ship into place through its velocity, and never snap the camera after it. The chase camera's pose is `PLAYER_CamPose`; `tests/rebase_test.bas` checks the primitive and the slingshot's hand-overs with it.
+
+## Camera rig
+
+One follow model drives the camera in play (`src/3d/camrig.bas`, #541); every camera state is a tuning of it in `assets/config/camera.ini`, and no caller special-cases the camera.
+
+- **The pose** (`CAM_Pose`) is a function of the ship and the follow state `camF`: the lagged ship position, the look-ahead and the view's turn. A `rig` tuning moves the camera with the ship rather than turning it. Position and aim trail the ship by the same lag and shift together toward the look-ahead. The view turns at most `turn_max` / `pitch_max`, by at most `turn_rate` a frame. A held key moves the ship on screen the way it is steered.
+- **States.** Combat, boss, asteroid, slingshot, arrival, cinematic and tutorial each have a tuning. The cinematic holds the camera along the rail and lets its aim ease back. The locked angle (TAB, saved as `cam_phi` / `cam_r`) is the chase pose at that offset. The orbit view is an instant debug view; closing it eases back (`[lock] exit_keep`). `[legacy]` is the camera before #541, reached with the `--cam-dev` **O** A/B.
+- **The sky.** Stars follow the camera across by layer (`[stars]`): the far layer keeps to directions and the near layer slides. Scenery bodies (the planet ahead, the waypoint giant, the moons) are placed at directions through `CAM_SkyAt`, so they turn and roll with the stars. Belt pebbles radiate from the rail's direction and turn with the roll. In the slingshot only the scenery rolls; the play layer stays level.
+- **Hand-overs never snap.** Moving the ship goes through `REBASE_Ship` (above). Stage starts seed the stars from the real pose (`CAM_StarsReset`), and the arrival keeps the keys until `[arrival] cinematic_at`.
+- **Measured, not judged.** `cammetric.bas` writes a `CAM` line per camera phase. `tests/camcheck/limits.txt` bounds them (see "Camera checks" in [docs/testing.md](docs/testing.md)). `camrig_test`, `cam_feel_test`, `sky_test` and `rebase_test` check the rig without the game.
 
 ---
 
@@ -181,7 +194,7 @@ Unheard scripted runs (`--input-script` without `--realtime`) keep `AUTHOR_RATE`
 
 - No GPU — the 3D renderer is 100% CPU (software rasterizer in `src/3d/poly.bas`)
 - No audio files — all sound is synthesized in `snd.bas` / `music.bas` / `speech.bas`
-- No Makefile and no CMake — the build is `./tools/buildqb sss.bas`. It needs no Node, npm or Python; only `server/` uses Node
+- No Makefile and no CMake — the build is `tools/dev build` (natively `./tools/buildqb sss.bas`). It needs no Node, npm or Python; only `server/` uses Node
 - No general JSON decoder — `json.bas` encodes only; all response parsing is hand-rolled per consumer
 - No texture mapping — faces are flat-colored with optional directional lighting
 - No unit test framework — tests are self-contained `.bas` programs in `tests/` that exit 0 on pass
@@ -209,16 +222,16 @@ These cause incorrect code in this codebase:
 ## Build and test quick reference
 
 ```bash
-# Full build (from repo root 3d/)
-tools/buildqb sss.bas
+# Full build, in the container (natively: tools/buildqb sss.bas)
+tools/dev build
 
 # Smoke test
-builds/sss --version                      # must print version and exit 0
+# (tools/dev build runs the --version smoke test itself; natively: builds/sss --version)
 
 # Jump straight to a named scene (fastest manual test)
-builds/sss --scene boss3                  # stage 3 boss fight
-builds/sss --scene playing2               # stage 2 combat
-builds/sss --scene tutorial               # the tutorial: one guided flight, no record, cannot be failed (#240)
+tools/dev run --scene boss3                  # stage 3 boss fight
+tools/dev run --scene playing2               # stage 2 combat
+tools/dev run --scene tutorial               # the tutorial: one guided flight, no record, cannot be failed (#240)
 tests/tutorial/run.sh                      # scripted run of the whole tutorial (in the container: tools/dev shell tests/tutorial/run.sh) (also: waiver, gated)
 
 # Full test suite (same as CI)

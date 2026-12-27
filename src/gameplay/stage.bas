@@ -31,8 +31,8 @@ Sub STAGE_Update
     End If
     If planetR < 70.0 Then planetR = planetR + (70.0 - planetR) * 0.006
 
-    ' planetary defenses: wipe remaining enemies at timer 30, no score
-    If planetTimer = 30 And planetDefDone = 0 Then
+    ' planetary defenses: wipe remaining enemies at timer STAGE_WIPE_AT, no score
+    If planetTimer = STAGE_WIPE_AT And planetDefDone = 0 Then
         planetDefDone = -1
         For stI = 1 To MAX_ENEMIES
             If enemies(stI).active Then
@@ -42,26 +42,11 @@ Sub STAGE_Update
         Next stI
     End If
 
-    ' glide ship back to lane center before cinematic starts; velocity decays naturally
-    ' camera lag and asteroids shift by the same delta so nothing slides relative to the camera
-    If gameState = GS_PLANET Then
-        Dim stDY As Single, stDZ As Single
-        stDY = (0 - player.py) * 0.04
-        stDZ = (0 - player.pz) * 0.04
-        player.py  = player.py  + stDY
-        player.pz  = player.pz  + stDZ
-        camF.lagY  = camF.lagY  + stDY
-        camF.lagZ  = camF.lagZ  + stDZ
-        For stI = 1 To MAX_ASTEROIDS
-            If asteroids(stI).active Then
-                asteroids(stI).py = asteroids(stI).py + stDY
-                asteroids(stI).pz = asteroids(stI).pz + stDZ
-            End If
-        Next stI
-    End If
-
-    ' cinematic transition: camera freezes, ship rockets toward planet
-    If planetTimer = 120 And gameState = GS_PLANET Then
+    ' cinematic transition: the ship, in the player's hands until now, goes back on the lane's
+    ' centre by moving the world's frame (REBASE_Ship: nothing on screen moves; the enemies are gone
+    ' since STAGE_WIPE_AT), then the camera stops and the ship rockets toward the planet
+    If planetTimer = camArrivalCin And gameState = GS_PLANET Then
+        REBASE_Ship player.px, 0, 0, 0
         gameState    = GS_CINEMATIC
         cinematicCamX = player.px - CAM_CHASE_X
         shipCinVX    = 0.06
@@ -94,8 +79,9 @@ Sub STAGE_Update
             fuelStranded = 0
             TELEM_StageClear levelNum, telemLegFuel, telemLegFrames / 60, fuelLevel
             telemLegFuel = 0 : telemLegFrames = 0
-            player.py = player.py * 0.25 : player.pz = player.pz * 0.25
-            camF.lagY = 0 : camF.lagZ = 0 : camF.fwdY = 0 : camF.fwdZ = 0
+            ' the next stage starts at rest: the ship on the lane's centre, the camera settled behind it
+            player.py = 0 : player.pz = 0
+            camF.lagY = 0 : camF.lagZ = 0 : camF.fwdY = 0 : camF.fwdZ = 0 : camF.turnY = 0 : camF.turnZ = 0
             playerVY = 0 : playerVZ = 0
             For stI = 1 To MAX_ENEMIES   : enemies(stI).active = 0 : enemyFireTimer(stI) = 0 : Next stI
             For stI = 1 To MAX_BULLETS   : bullets(stI).active = 0  : Next stI
@@ -120,21 +106,15 @@ End Sub
 
 Sub STAGE_DrawPlanet
     Dim stSeqX As Integer, stSeqY As Integer
-    Dim stRi As Integer, stMsgAlpha As Integer
+    Dim stRi As Integer, stMsgAlpha As Integer, stMsgT As Integer
 
     If planetTimer = 0 Then Exit Sub
 
-    ' project the same corridor-centre world point used by pre-reveal so
-    ' the planet position is continuous across the handoff
-    Dim stFwdX As Single, stVpX As Single, stVpY As Single, stVpW As Single
-    Dim stCx As Single, stCy As Single
-    stFwdX = cam.POS.x + 5000.0
-    stVpX  = stFwdX * vpMat.m(0,0) + vpMat.m(0,3)
-    stVpY  = stFwdX * vpMat.m(1,0) + vpMat.m(1,3)
-    stVpW  = stFwdX * vpMat.m(3,0) + vpMat.m(3,3)
-    If stVpW < 0.00001 Then Exit Sub
-    stCx = (stVpX / stVpW + 1.0) * (scrW * 0.5)
-    stCy = (1.0 - stVpY / stVpW) * (scrH * 0.5)
+    ' on the sky straight down the rail (CAM_SkyAt), as before the arrival, so the planet stays put
+    ' across the hand-over and turns with the stars
+    Dim stCx As Single, stCy As Single, stOk As Integer
+    CAM_SkyAt vpMat, 1, 0, 0, stCx, stCy, stOk
+    If stOk = 0 Then Exit Sub
     planetBgX = stCx : planetBgY = stCy
     If stageBgBody = SEQ_BG_WAYPOINT Then
         ' the waypoint giant (#356): drawn per pixel, faded by opacity rather than a dark box
@@ -160,12 +140,13 @@ Sub STAGE_DrawPlanet
         End If
     End If
 
-    ' "Entering [Planet] Airspace" — fades in, holds, fades out
-    If planetTimer >= 80 And planetTimer <= 380 Then
-        If planetTimer < 120 Then
-            stMsgAlpha = Int((planetTimer - 80) / 40.0 * 255)
-        ElseIf planetTimer > 320 Then
-            stMsgAlpha = Int((380 - planetTimer) / 60.0 * 255)
+    ' "Entering [Planet] Airspace" — fades in over the 40 frames before the cinematic, holds, fades out
+    stMsgT = planetTimer - camArrivalCin + 120
+    If stMsgT >= 80 And stMsgT <= 380 Then
+        If stMsgT < 120 Then
+            stMsgAlpha = Int((stMsgT - 80) / 40.0 * 255)
+        ElseIf stMsgT > 320 Then
+            stMsgAlpha = Int((380 - stMsgT) / 60.0 * 255)
         Else
             stMsgAlpha = 255
         End If
@@ -211,17 +192,10 @@ Sub STAGE_DrawPlanetBackground
     planetBgR     = planetBgR     + (stTargetR     - planetBgR)     * 0.03
     planetBgAlpha = planetBgAlpha + (stTargetAlpha - planetBgAlpha) * 0.03
 
-    ' project corridor-centre far-ahead world point to screen
-    Dim stFwdX As Single
-    Dim stVpX As Single, stVpY As Single, stVpW As Single
-    Dim stCx As Single, stCy As Single
-    stFwdX = cam.POS.x + 5000.0
-    stVpX  = stFwdX * vpMat.m(0,0) + vpMat.m(0,3)
-    stVpY  = stFwdX * vpMat.m(1,0) + vpMat.m(1,3)
-    stVpW  = stFwdX * vpMat.m(3,0) + vpMat.m(3,3)
-    If stVpW < 0.00001 Then Exit Sub
-    stCx = (stVpX / stVpW + 1.0) * (scrW * 0.5)
-    stCy = (1.0 - stVpY / stVpW) * (scrH * 0.5)
+    ' the body ahead: on the sky straight down the rail, where the stars along it are (CAM_SkyAt)
+    Dim stCx As Single, stCy As Single, stOk As Integer
+    CAM_SkyAt vpMat, 1, 0, 0, stCx, stCy, stOk
+    If stOk = 0 Then Exit Sub
     planetBgX = stCx : planetBgY = stCy
     If stageBgBody = SEQ_BG_WAYPOINT Then
         ' the waypoint giant (#356): drawn per pixel, faded by opacity rather than a dark box

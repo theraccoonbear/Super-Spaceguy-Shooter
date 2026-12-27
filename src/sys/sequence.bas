@@ -264,6 +264,25 @@ Function SEQ_CountsLevel% (seqclAt As Integer)
     SEQ_CountsLevel% = (SEQ_BlockPlay$(seqclAt, -1) = "")
 End Function
 
+' -1 when block "levelN" has a DOCK task (Story saves one snapshot per dock, #559). No jump.
+Function SEQ_HasDock% (seqhdLvl As Integer)
+    Dim seqhdI As Integer, seqhdLbl As String
+    SEQ_HasDock% = 0
+    seqhdLbl = "level" + LTrim$(Str$(seqhdLvl))
+    For seqhdI = 0 To seqCount - 1
+        If seqKind(seqhdI) = SEQ_DOCK And seqLabel$(seqhdI) = seqhdLbl Then SEQ_HasDock% = -1 : Exit Function
+    Next seqhdI
+End Function
+
+' The destination of level N, the planet its ARRIVE reaches (planetN in gamevalues.ini); "" when
+' sequence.txt has no block "levelN".
+Function SEQ_LevelName$ (seqlnLvl As Integer)
+    SEQ_LevelName$ = ""
+    If seqlnLvl < 1 Or seqlnLvl > PLANET_COUNT Then Exit Function
+    If SEQ_FindBlock%("level" + LTrim$(Str$(seqlnLvl))) < 0 Then Exit Function
+    SEQ_LevelName$ = planetNames(seqlnLvl)
+End Function
+
 ' N for a task in block "levelN", else 0.
 Function SEQ_LevelOf% (seqloAt As Integer)
     SEQ_LevelOf% = 0
@@ -740,12 +759,14 @@ Sub SEQ_EndRunWin()
     SEQ_SaveHighScore
     telemExitReason = "win"
     TELEM_SessionEnd
+    GAME_StoryRunEnd -1   ' a Story win completes the story (#559)
 End Sub
 
 ' Quit from the pause menu: the run ends without a cash-out, and the game parks at the title.
 Sub SEQ_QuitRun()
     telemExitReason = "quit"
     TELEM_SessionEnd
+    GAME_StoryRunEnd 0
     seqRunActive = 0
     SEQ_RewindToTitle
     gameState = GS_TITLE
@@ -759,6 +780,7 @@ Sub SEQ_QuitProcess()
     seqRunActive = 0
     telemExitReason = "quit"
     TELEM_SessionEnd
+    GAME_StoryRunEnd 0
 End Sub
 
 ' Advance to the next sequence step and execute it.
@@ -815,7 +837,7 @@ Sub SEQ_Advance()
                     If diffScale > 1.0 Then diffScale = 1.0
                     MUS_SetCue seqaMus
                     ' after a slingshot the stars have already eased back from its streaks: no reset
-                    If seqaSlg = 0 Then StarfieldReset player.px - CAM_OFFSET_X, CAM_OFFSET_Y, 0
+                    If seqaSlg = 0 Then CAM_StarsReset
                     gameState = GS_PLAYING
                 Case "boss"
                     ' stageKillTarget set to max so combat trigger won't re-fire during boss
@@ -849,7 +871,7 @@ Sub SEQ_Advance()
                     diffScale = diffTime / DIFF_RAMP_DURATION
                     If diffScale > 1.0 Then diffScale = 1.0
                     MUS_SetCue seqaMus
-                    If slgFromLead = 0 Then StarfieldReset player.px - CAM_OFFSET_X, CAM_OFFSET_Y, 0
+                    If slgFromLead = 0 Then CAM_StarsReset
                     gameState = GS_PLAYING
                 Case "asteroid"
                     If SEQ_CountsLevel%(seqIdx) Then levelNum = levelNum + 1
@@ -870,7 +892,7 @@ Sub SEQ_Advance()
                     diffScale = diffTime / DIFF_RAMP_DURATION
                     If diffScale > 1.0 Then diffScale = 1.0
                     MUS_SetCue seqaMus
-                    StarfieldReset player.px - CAM_OFFSET_X, CAM_OFFSET_Y, 0
+                    CAM_StarsReset
                     gameState = GS_PLAYING
             End Select
             TELEM_PhaseStart seqaType, seqIdx
@@ -899,8 +921,9 @@ Sub SEQ_Advance()
 End Sub
 
 ' The end of a run (a win, a death, stranded): a new local high score is saved, except in the
-' tutorial and in an easter-egg run (runEgg, #378: a 1UP was collected).
+' tutorial and in an easter-egg run (runEgg, #378: a 1UP was collected) and in Story (#559: BEST
+' stays an Arcade figure).
 Sub SEQ_SaveHighScore
-    If tutorialRun Or runEgg Then Exit Sub
+    If tutorialRun Or runEgg Or runMode = MODE_STORY Then Exit Sub
     If score > highScore Then highScore = score : SETTINGS_Save
 End Sub

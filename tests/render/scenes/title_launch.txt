@@ -1,5 +1,5 @@
 # The title with the LAUNCH NOW? dialog open after P, keyboard prompts (ENTER GO, ESC BACK),
-# then with the cursor moved down to NO.
+# then with the cursor moved down to STORY (#559: ARCADE, STORY, NO).
 #! group: ui
 #! seed: 1
 #! args: --god --no-telem --scene title

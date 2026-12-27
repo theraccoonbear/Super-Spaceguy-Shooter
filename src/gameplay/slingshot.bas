@@ -33,7 +33,6 @@
 '   h = SLG_Heat!(p, side)         0..1: atmospheric heating while skimming the limb (side: SLG_Side!)
 '   f = SLG_MoonShow!(p)           0..1: the moon emerging from the dark over the early approach
 '   SLG_Predict p, n, nerf, accel, y, z, vy, vz, oy, oz   the ship n frames on with no input (ghosts)
-'   t = SLG_CrossFrames!(dx, vx)  k = SLG_Hits%(ay, az, sy, sz, r)   debris crossing the ship's plane
 ' The exit after the slingshot (SLGS_EXIT in the state file), u = SLG_ExitU!(frame) running 0..1:
 '   c = SLG_LaunchC!(p, exiting, u)  the launch's one axis: progress p on the stage, then 1 + u in the exit
 '   b = SLG_Boost!(c)              the launch: one envelope (no second pulse) that builds from slg_boost_start,
@@ -101,7 +100,7 @@ Dim Shared slgEnterFrames As Integer
 Dim Shared slgGiantSeed As Long, slgGiantBands As Single, slgGiantC1 As _Unsigned Long, slgGiantC2 As _Unsigned Long, slgGiantC3 As _Unsigned Long
 Dim Shared slgGiantRing As Single, slgGiantRingIn As Single, slgGiantRingOut As Single, slgGiantRingOpen As Single, slgGiantRingTilt As Single
 Dim Shared slgGiantX As Single, slgGiantY As Single, slgGiantR As Single, slgGiantAlpha As Single, slgGiantLoom As Single
-Dim Shared slgGiantSlideA As Single, slgGiantSlideB As Single, slgGiantCurve As Single, slgGiantDX As Single, slgGiantDY As Single
+Dim Shared slgGiantSlideA As Single, slgGiantSlideB As Single, slgGiantCurve As Single, slgGiantDX As Single, slgGiantDY As Single, slgGiantFade As Single
 Dim Shared slgMoonTintR As Single, slgMoonTintG As Single, slgMoonTintB As Single
 Dim Shared slgNeulaR0 As Single, slgNeulaR1 As Single, slgNeulaDX As Single, slgNeulaDY As Single, slgLeadRockStart As Single, slgLeadRockEnd As Single
 Dim Shared slgWarpTint As Single, slgWarpTwist As Single, slgWarpArms As Integer, slgWarpStreaks As Integer
@@ -231,6 +230,7 @@ Function SLG_Load%
     slgGiantSlideA = SLG_Num!("slg_giant_slide_start")
     slgGiantSlideB = SLG_Num!("slg_giant_slide_end")
     slgGiantCurve = SLG_Num!("slg_giant_slide_curve")
+    slgGiantFade = SLG_Num!("slg_giant_fade")
     slgGiantDX = SLG_Num!("slg_giant_slide_dx")
     slgGiantDY = SLG_Num!("slg_giant_slide_dy")
     slgGiantLoom = SLG_Num!("slg_giant_loom")
@@ -379,6 +379,7 @@ Function SLG_Load%
     If slgGiantBands <= 0 Or slgGiantRing < 0 Or slgGiantRing > 1 Or slgGiantRingIn < 1 Or slgGiantRingOut <= slgGiantRingIn Or SLG_Frac%(slgGiantRingOpen) = 0 Then slgLoadErr = "config/slingshot.ini: slg_giant_bands above 0, slg_giant_ring 0..1, 1 <= slg_giant_ring_in < slg_giant_ring_out, slg_giant_ring_open above 0 up to 1" : Exit Function
     If slgGiantX < 0 Or slgGiantX > 1 Or slgGiantY < 0 Or slgGiantY > 1 Or slgGiantR < 1 Or slgGiantAlpha < 0 Or slgGiantAlpha > 1 Or slgGiantLoom < 1 Then slgLoadErr = "config/slingshot.ini: slg_giant_x and _y 0..1, slg_giant_r at least 1, slg_giant_alpha 0..1, slg_giant_loom at least 1" : Exit Function
     If slgGiantSlideA < 0 Or slgGiantSlideB <= slgGiantSlideA Or slgGiantSlideB > 1 Or slgGiantCurve <= 0 Or (slgGiantDX = 0 And slgGiantDY = 0) Then slgLoadErr = "config/slingshot.ini: 0 <= slg_giant_slide_start < slg_giant_slide_end <= 1, slg_giant_slide_curve above 0, slg_giant_slide_dx and _dy not both 0" : Exit Function
+    If slgGiantFade < 0 Or slgGiantFade > 1 Then slgLoadErr = "config/slingshot.ini: slg_giant_fade 0..1" : Exit Function
     If slgMoonTintR < 0 Or slgMoonTintR > 1 Or slgMoonTintG < 0 Or slgMoonTintG > 1 Or slgMoonTintB < 0 Or slgMoonTintB > 1 Then slgLoadErr = "config/slingshot.ini: slg_moon_tint_r, _g and _b 0..1" : Exit Function
     If slgNeulaR0 <= 0 Or slgNeulaR1 < slgNeulaR0 Or slgNeulaR1 > 1 Then slgLoadErr = "config/slingshot.ini: 0 < slg_neula_r_start <= slg_neula_r_end <= 1" : Exit Function
     If slgLeadRockStart < 0 Or slgLeadRockEnd <= slgLeadRockStart Or slgLeadRockEnd >= 1 Then slgLoadErr = "config/slingshot.ini: 0 <= slg_lead_rock_start < slg_lead_rock_end < 1 (no rock left at the hand-over)" : Exit Function
@@ -714,18 +715,6 @@ Sub SLG_Predict (slgqP As Single, slgqFrames As Long, slgqNerf As Integer, slgqA
         slgqOutY = slgqOutY + slgqG * slgMoonY : slgqOutZ = slgqOutZ + slgqG * slgMoonZ
     Next slgqK
 End Sub
-
-' Frames until something dx world units ahead, closing at vx a frame (negative: toward the ship),
-' crosses the ship's plane; -1 if it never will.
-Function SLG_CrossFrames! (slgxDX As Single, slgxVX As Single)
-    If slgxDX < 0 Or slgxVX >= 0 Then SLG_CrossFrames! = -1 : Exit Function
-    SLG_CrossFrames! = slgxDX / -slgxVX
-End Function
-
-' -1 when a crossing at (ay, az) passes within r of the ship at (sy, sz).
-Function SLG_Hits% (slghAY As Single, slghAZ As Single, slghSY As Single, slghSZ As Single, slghR As Single)
-    SLG_Hits% = ((slghAY - slghSY) ^ 2 + (slghAZ - slghSZ) ^ 2 <= slghR * slghR)
-End Function
 
 ' The exit's progress, 0..1, at frame f of it (slg_exit_frames).
 Function SLG_ExitU! (slgeF As Long)

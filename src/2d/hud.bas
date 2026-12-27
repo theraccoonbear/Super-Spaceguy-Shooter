@@ -157,6 +157,20 @@ Sub HUD_Draw
         End If
         hudFlashTimer = hudFlashTimer - 1
     End If
+    ' low shields (#568): a red frame round SH blinks in time with the alarm
+    If alrBlink And gameState = GS_PLAYING Then
+        Dim hdLsX As Integer, hdLsLen As Integer
+        hdLsX = scrW - 6 - UPG_BAR_MAX : hdLsLen = UPG_BarLen%((shieldMax))
+        LINE (hdLsX - 1, 7)-(hdLsX + hdLsLen + 3, 15), HUD_GaugeClr&(1, 0, 1, 0), B
+        LINE (hdLsX - 2, 6)-(hdLsX + hdLsLen + 4, 16), HUD_GaugeClr&(1, 0, 1, 0), B
+    End If
+    ' imminent impact (#568): the screen edge flashes red, fading
+    If alrEdgeT > 0 And gameState = GS_PLAYING And deathTimer = 0 Then
+        Dim hdEdI As Integer
+        For hdEdI = 0 To 5
+            LINE (hdEdI, hdEdI)-(scrW - 1 - hdEdI, scrH - 1 - hdEdI), _RGBA(255, 40, 30, Int(170 * alrEdgeT / ALR_EDGE_FRAMES * (6 - hdEdI) / 6)), B
+        Next hdEdI
+    End If
 
     ' boss HP bar
     If boss.active Then
@@ -256,6 +270,7 @@ Sub HUD_RunTally
     Dim hdtE As Integer, hdtCr As Long, hdtSh As Long, hdtA As Integer
     Dim hdtRows As Integer, hdtY As Integer, hdtShStart As Integer, hdtK As Integer
     Dim hdtTxt As String, hdtX As Integer, hdtHW As Integer, hdtEgg As String
+    Dim hdtStory As String
     If crTallyTimer <= 0 Then Exit Sub
     crTallyTimer = crTallyTimer - 1
     hdtE = crTallyLen - crTallyTimer
@@ -271,6 +286,9 @@ Sub HUD_RunTally
     ' an easter-egg run (#378): one more line, under the score, and a panel wide enough for it
     hdtEgg = CR_EggLine$ : hdtHW = 90
     If Len(hdtEgg) > 0 Then hdtRows = hdtRows + 1 : hdtHW = 98
+    ' a won Story (#559): the attempts and ships lost it took, on one more line under the score
+    If runMode = MODE_STORY Then hdtStory = "ATTEMPTS " + LTrim$(Str$(storyAttempts)) + "   DEATHS " + LTrim$(Str$(storyDeaths))
+    If Len(hdtStory) > 0 Then hdtRows = hdtRows + 1 : hdtHW = 98
     hdtA = 255
     If crTallyTimer < 40 Then hdtA = Int(255 * crTallyTimer / 40)
     _Dest backBuffer
@@ -293,7 +311,8 @@ Sub HUD_RunTally
         UI_Text 14, hdtTxt + LTrim$(Str$(hdtSh)), hdtX + crShipCount * UI_SHIP_STEP - 1, hdtY, hdtA
     End If
     UI_TextCentered 9, "FINAL SCORE " + LTrim$(Str$(score - crBonusPts - crShipPts + hdtCr + hdtSh)), hdtY + 17, hdtA
-    If Len(hdtEgg) > 0 Then UI_TextCentered 12, hdtEgg, hdtY + 34, hdtA
+    If Len(hdtEgg) > 0 Then UI_TextCentered 12, hdtEgg, hdtY + 34, hdtA : hdtY = hdtY + 17
+    If Len(hdtStory) > 0 Then UI_TextCentered 8, hdtStory, hdtY + 34, hdtA
 End Sub
 
 ' How far a tally line has counted up, hdtfE frames after it started: 0 to 1 over CR_TALLY_STEP.
@@ -305,14 +324,15 @@ Function HUD_TallyFrac! (hdtfE As Integer)
 End Function
 
 ' Gauge colour by kind (1 shield, 2 laser, 3 fuel) and how full it is; hgcHi = the 1px top highlight.
+' The shield's steps are the alerts' (waves.ini alert_step_hi / alert_step_lo, #568).
 Function HUD_GaugeClr& (hgcKind As Integer, hgcVal As Single, hgcCap As Single, hgcHi As Integer)
     Select Case hgcKind
         Case 1
             If hgcHi Then
                 HUD_GaugeClr& = _RGB(180, 255, 190)
-            ElseIf hgcVal * 10 > hgcCap * 6 Then
+            ElseIf hgcVal * 100 > hgcCap * alrStepHi Then
                 HUD_GaugeClr& = _RGB(50, 210, 60)
-            ElseIf hgcVal * 10 > hgcCap * 3 Then
+            ElseIf hgcVal * 100 > hgcCap * alrStepLo Then
                 HUD_GaugeClr& = _RGB(235, 190, 15)
             Else
                 HUD_GaugeClr& = _RGB(240, 50, 35)

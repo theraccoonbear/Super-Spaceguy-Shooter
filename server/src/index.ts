@@ -3,6 +3,8 @@ export interface Env {
   API_KEY: string;
   SCORES_LIMITER?: RateLimit;
   TELEMETRY_LIMITER?: RateLimit;
+  // Comma-separated browser origins allowed cross-origin (#552); wrangler.toml [vars].
+  CORS_ORIGINS?: string;
 }
 
 type Row = Record<string, string | number>;
@@ -68,16 +70,60 @@ class HttpError extends Error {
   }
 }
 
+// The game's headers (src/sys/curl_qb64.h). Accept is CORS-safelisted; it is listed anyway.
+const CORS_ALLOW_HEADERS = "apikey, Authorization, Content-Type, Prefer, Accept";
+const CORS_ALLOW_METHODS = "GET, POST, OPTIONS";
+// Chromium caps preflight caching at 2 hours.
+const CORS_MAX_AGE = "7200";
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    try {
-      return await route(request, env);
-    } catch (err) {
-      if (err instanceof HttpError) return json({ message: err.message }, err.status);
-      throw err;
+    // CORS only restricts browsers; the key check, validation and rate limits below are the guard.
+    const origin = allowedOrigin(request, env);
+    if (origin && request.method === "OPTIONS") {
+      return withCors(
+        new Response(null, {
+          status: 204,
+          headers: {
+            "Access-Control-Allow-Methods": CORS_ALLOW_METHODS,
+            "Access-Control-Allow-Headers": CORS_ALLOW_HEADERS,
+            "Access-Control-Max-Age": CORS_MAX_AGE,
+          },
+        }),
+        origin,
+      );
     }
+    let res: Response;
+    try {
+      res = await route(request, env);
+    } catch (err) {
+      if (err instanceof HttpError) {
+        res = json({ message: err.message }, err.status);
+      } else if (origin) {
+        // Without CORS headers the page could not even see that it failed.
+        console.error(err);
+        res = json({ message: "internal error" }, 500);
+      } else {
+        throw err;
+      }
+    }
+    return origin ? withCors(res, origin) : res;
   },
 } satisfies ExportedHandler<Env>;
+
+function allowedOrigin(request: Request, env: Env): string | null {
+  const origin = request.headers.get("Origin");
+  if (!origin) return null;
+  const allowed = (env.CORS_ORIGINS ?? "").split(",").map((o) => o.trim());
+  return allowed.includes(origin) ? origin : null;
+}
+
+function withCors(res: Response, origin: string): Response {
+  const out = new Response(res.body, res);
+  out.headers.set("Access-Control-Allow-Origin", origin);
+  out.headers.append("Vary", "Origin");
+  return out;
+}
 
 async function route(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);

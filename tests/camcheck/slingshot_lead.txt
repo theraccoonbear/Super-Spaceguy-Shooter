@@ -1,0 +1,52 @@
+# Camera check (#541): level 2's first combat into the approach beat and the moon slingshot it
+# hands over to (the giant and the moon carried over from combat), through the launch and the exit
+# into the next combat: the slingshot2_lead render scene's run (--nerf: one kill clears the combat;
+# firing and weaving), longer.
+#! seed: 1
+#! args: --god --nerf --no-telem --scene playing2
+#! frames: 2000
+0 2500 FIRE
+0 60 LEFT
+60 120 UP
+120 180 RIGHT
+180 240 DOWN
+240 300 LEFT
+300 360 UP
+360 420 RIGHT
+420 480 DOWN
+480 540 LEFT
+540 600 UP
+600 660 RIGHT
+660 720 DOWN
+720 780 LEFT
+780 840 UP
+840 900 RIGHT
+900 960 DOWN
+960 1020 LEFT
+1020 1080 UP
+1080 1140 RIGHT
+1140 1200 DOWN
+1200 1260 LEFT
+1260 1320 UP
+1320 1380 RIGHT
+1380 1440 DOWN
+1440 1500 LEFT
+1500 1560 UP
+1560 1620 RIGHT
+1620 1680 DOWN
+1680 1740 LEFT
+1740 1800 UP
+1800 1860 RIGHT
+1860 1920 DOWN
+1920 1980 LEFT
+1980 2040 UP
+2040 2100 RIGHT
+2100 2160 DOWN
+2160 2220 LEFT
+2220 2280 UP
+2280 2340 RIGHT
+2340 2400 DOWN
+2400 2460 LEFT
+2460 2520 UP
+2520 2580 RIGHT
+2580 2640 DOWN

@@ -2,8 +2,8 @@
 
 ```bash
 # full suite, in parallel -- the same script CI runs on Linux, macOS, and Windows
+tools/dev test              # in the container (how the owner runs it)
 tools/test                  # native (uses the qb64pe on your PATH)
-tools/dev test              # in the container
 QB64_TEST_JOBS=4 tools/test # pick the worker count (default: half your logical CPUs, at least 2; tools/dev test uses 3, SSS_DEV_JOBS)
 
 # a subset by name: shell globs over the names in tests/list.txt (quote them)
@@ -43,9 +43,30 @@ The game writes a milestone log when the `SSS_MILESTONE_LOG` env var names a fil
 
 **Tutorial run (#240).** `tests/tutorial/run.sh` plays the real tutorial through `sss --scene tutorial` (so through `GAME_StartTutorial%`) with `tests/tutorial/tutorial.txt`, a pilot that never presses a skip key, flies, holds fire and toggles camera mode, so every WAIT in `assets/tutorial.txt` is met by doing what it asks. It checks the milestone log (the tutorial block, each of the five lessons, the end of the script, the title), that the script finishes by `DONE_FRAME_MAX`, and that nothing was recorded; a script that stalls names the step it stopped at. `run.sh waiver` plays `tests/tutorial/waiver.txt`: a tap of the skip key skips a line, N skips a lesson, holding the key 2 seconds files the waiver. `run.sh gated` plays `tests/tutorial/gated.txt` with `--gate-tutorial`, which keeps the first-play gate on under a script: the title's start runs the tutorial on the fresh launch folder, and its end flows into a normal New Game (stage 1's crawl and PLAY, one `session_start` in the telemetry CSV). Run it in the container (`tools/dev shell tests/tutorial/run.sh`); CI runs all three in the playthrough job. When the tutorial gets longer on purpose, raise `DONE_FRAME_MAX` and the `#! frames` of `tutorial.txt`, and say so in the PR. The runner and the script are unit-tested in `tests/tutorial_script_test.bas`, the first-play gate in `tests/tutorial_gate_test.bas`, the run's isolation in `tests/tutorial_run_test.bas`.
 
-**Telemetry CSV of scene runs (#548).** `tests/telem_csv/run.sh [scene ...]` starts the game in each scene (default `boss3 dock2 playing1`) with `--telem --seed 1 --frames 600`, each in its own launch folder under `builds/telem_csv/`, and checks the `sss_telemetry.csv` it leaves: no row with an empty session column, one session id, `session_start` first with `scene=<scene>|start=scene`, and `session_end exit=frames` last. Run it in the container (`tools/dev shell tests/telem_csv/run.sh`); CI runs it in the playthrough job. `death_telem_test` section 22 checks the same rules on the batch and the CSV buffer, plus the lazy start.
+**Story runs (#559).** `tests/story/run.sh` plays two Story attempts through the real title: `new` starts a story on a fresh launch folder, launches dock 1 and retreats from the pause menu (checks `story_dock1`, `story_attempts=1`, `story_last_mode=story`, `session_start`'s `mode=story|attempt=1|resumed_from=0`, a `story_saved` row); `resume` copies `tests/story/dock2.ini` in as `sss_settings.ini`, continues into dock 2, dies in level 3 and takes the game-over card's CONTINUE back to dock 2 (two dock 2 arrivals, `story_attempts=3`, `story_deaths=1`, highscore kept, the saved credits at the resumed dock). Run it in the container (`tools/dev shell tests/story/run.sh [new|resume]`); CI runs it in the playthrough job. The dialogs are unit-tested in `tests/launch_test.bas`, the labels in `tests/story_save_test.bas`.
+
+**Telemetry CSV of scene runs (#548).** `tests/telem_csv/run.sh [scene ...]` starts the game in each scene (default `boss3 dock2 playing1`) with `--telem --seed 1 --frames 600`, each in its own launch folder under `builds/telem_csv/`, and checks the `sss_telemetry.csv` it leaves: no row with an empty session column, one session id, `session_start` first with `scene=<scene>|start=scene`, and `session_end exit=frames` last. It then runs `playing1` flat out and kills it with SIGKILL once the CSV has been written twice (the phase start, then a mid-session flush, #561): the file must hold `session_start` first, one session id and no `session_end` (`TELEM_CSV_KILL=0` skips this). Run it in the container (`tools/dev shell tests/telem_csv/run.sh`); CI runs it in the playthrough job. `death_telem_test` section 22 checks the same rules on the batch and the CSV buffer, plus the lazy start.
 
 Each subsystem doc listed in the [README's Documentation table](../README.md#documentation) has its own "Testing in isolation" section with more detail.
+
+## Camera checks
+
+The camera (#541, `src/3d/camrig.bas`) is judged by numbers from seeded scripted runs, not by feel. With `SSS_MILESTONE_LOG` set the game writes one `CAM` line per camera phase (combat, boss, asteroid, lead, the slingshot's `slg_fly` / `slg_warp` / `slg_dive` / `slg_exit`, arrival, cinematic, tutorial; `src/3d/cammetric.bas` lists the fields): the view's largest and 95th-percentile yaw off the rail, its largest pitch and roll, the largest one-frame change of view direction (`jump_deg`), camera position (`jump_pos`, with `REBASE_Ship` frame moves left out) and the ship on screen (`jump_px`), the same three on the phase's first frame (`hand_*`, the hand-over from the phase before), the ship's distance from where a still ship sits on screen, and the frames on which a held key moves the ship the other way on screen by more than a quarter pixel (`wrong_way`) or leaves it on the other side of where a still ship sits (`wrong_side`), both resting while the devourer's pull or an evasive roll moves the ship and for a second after. `--cam-dev` shows the same numbers live.
+
+```bash
+tools/dev build
+tools/dev shell tests/camcheck/run.sh             # the scripts in tests/camcheck/*.txt, checked against tests/camcheck/limits.txt
+tools/dev shell tests/camcheck/run.sh --report    # print the table, never fail
+tests/camcheck/check.sh builds/playthrough/milestones.log   # any milestone log, e.g. the playthrough's
+```
+
+The `arrival_*` scripts fly the level 1 arrival held off the lane's centre each way into the cinematic, whose frame move back to the centre (`REBASE_Ship`) must not show as a view jump; render scene `arrival1` shows the same arrival.
+
+`slingshot.txt` flies the moon slingshot from a `--scene` start and `slingshot_lead.txt` from level 2's first combat through the approach beat into it (the giant and moon carried over from combat). Their `sky_px` is the most any scenery body (the giant, the moons) is drawn off where the sky rule (`CAM_SkyAt`) puts its direction, and `sky_pop` counts the times the giant vanishes while it still showed on screen (not faded out); `tests/sky_test.bas` checks the rule itself: a body on the sky shows on the pixel of a far star along its direction, drawn by the real starfield, in rolled and unrolled views at two FOVs and after the camera moves across.
+
+`run.sh` plays each script off screen in its own launch folder under `builds/camcheck/` and hands the logs to `check.sh`, which prints the CAM lines as a table and fails naming every phase and number over its limit (`<phase> <key> <max>` lines; `*` is the default, a phase's own line overrides it). The playthrough and tutorial runners skip `CAM` lines; the determinism check compares them like the rest of the log. CI runs `run.sh` with the playthrough's log in the playthrough job.
+
+Two unit tests check the rig without the game: `tests/camrig_test.bas` (the ini, the rig's pose and follow, and that the `[legacy]` tuning is exactly the camera before #541) and `tests/cam_feel_test.bas`, which flies the real ship and camera at every thrust level in `upgrades.ini` and fails if the view turns past `turn_max` / `pitch_max` (or 8 degrees) or more than 0.3 degrees a frame, if a held key moves the ship the wrong way or leaves it on the wrong side, or if the ship crosses its rest point or fails to settle after the key is let go. Its starfield section checks that a reset at a stage's pose moves no star on screen, that a strafe slides a near star by 1 / depth and a camera-locked star not at all, and that on a long strafe every star wraps off screen and the field keeps at least half its stars on screen (three quarters on average). It prints the `[legacy]` numbers beside the rig's for the before and after.
 
 ## Render tests
 
@@ -61,8 +82,12 @@ Golden-screenshot tests catch rendering regressions (blend state, font alpha, ov
 | `boss5` | a cut's warning lines, then its beam |
 | `boss6` | devour's pull streaks and chevrons |
 | `win_tally` | the last boss beaten under `--god --nerf` with `--credits 300 --ships 2`, the outro and credits skipped, then the title's win tally: credits bonus, a ship icon per ship left lighting up as `x 2000` counts up, final score (the version string is masked; gameplay group: the boss fight sets the frame the title comes up) |
+| `title_story`, `title_story_erase` | a saved Story (`#! settings: story_dock2.ini`): LAUNCH NOW? on `STORY - LEVEL 3`, the STORY dialog (CONTINUE - LEVEL 3, NEW STORY, BACK, the next level's destination), and the ERASE STORY PROGRESS? confirm on NO (#559) |
+| `gameover_story`, `win_tally_story` | the Story game-over card (attempt and deaths in place of BEST and RANK, CONTINUE - LEVEL 3 over TITLE) after a resume and a death, and the win tally of a Story won from a saved dock 5 with ATTEMPTS and DEATHS (gameplay group) |
 | `crawl` | the chapter 1 crawl as shipped, with no narrator face (they ship off; the faces are covered by `narrator_dialogue`), the text scrolling (gameplay group: the speech timing moves it) |
 | `narrator_dialogue` | the same crawl with `--narrator-dev`: the pilot (bottom left) reads a paragraph, then crossfades to the narrator (bottom right) for the next: a speaker switch (gameplay group) |
+
+A scene can start from saved settings: `#! settings: <file>` copies `tests/render/fixtures/<file>` into its launch folder as `sss_settings.ini` before the run (the Story scenes use a saved story).
 
 Each scene is in one of two groups, set by a `#! group:` line in its file (`ui` if there is none). **ui** scenes (title, About, consent, callsign, dock) gate: a mismatch fails the run and CI. **gameplay** scenes (bosses, `playing2`, `pickups`, and the pause dialogs over live play) move with every tuning tweak before v0.1 (#319), so for now a mismatch is reported (per-group summary, a CI `::warning::` per scene, diffs uploaded) but doesn't fail the run. A PR that intentionally changes what's on screen still re-blesses the gameplay goldens it affects and lists them in the PR: they are a review record that shows the visual change, not a gate, until v0.1. A mismatch in a gameplay scene the PR did not intend to change is investigated, not blindly re-blessed. The switch is `GAMEPLAY_GATING=0` near the top of `tests/render/run.sh`. **At v0.1** (release checklist): re-bless the gameplay goldens once from the final build (`tools/dev render --update gameplay`), then flip it to `1`.
 
@@ -72,7 +97,7 @@ tools/dev render boss5 title    # just these scenes
 tools/dev render --no-build     # reuse builds/sss
 tools/dev render --update       # re-bless: run each scene 3 times, check the runs are byte-identical, save as goldens
 tools/dev render --update ui    # re-bless one group only (ui, gameplay or all)
-tests/render/run.sh             # natively on Linux (needs qb64pe on PATH and xvfb-run)
+tests/render/run.sh             # natively on Linux (needs qb64pe on PATH and xvfb-run); tools/dev render is the usual way
 ```
 
 The comparison is exact by default (`RENDER_TOL=N` allows a per-channel difference of N, `RENDER_MAX_FRAC=F` lets a fraction F of pixels differ beyond it). Seeded scripted runs are byte-repeatable and the container matches CI's Linux runner, so nothing needs a tolerance today. On a mismatch the actual screenshots and a `diff-<frame>.png` (red = differs, yellow = within tolerance, blue = masked) are left in `tests/render/out/<scene>/`; CI uploads that folder as the `render-test-results` artifact. CI runs the suite on the Linux job only.
@@ -119,7 +144,7 @@ Each run quits by itself after the arrival (it gives up the run at the dock, the
 
 **Real playtests.** For the fuel economy the scripted figures are the floor and the spread; real runs give the combat lengths and how players fly. Protocol for a level (level 2 first, as it has the slingshot):
 
-1. Play the level at least 5 times, as a player would, with telemetry on. A plain run keeps it on; any dev flag (`--scene`, `--god`, `--seed`, ...) turns it off unless `--telem` is added, e.g. `sss --scene playing2 --telem`. `--god` keeps the tank full but still counts the burn, so a run that would run dry still measures the whole leg.
+1. Play the level at least 5 times, as a player would, with telemetry on. A plain run keeps it on; any dev flag (`--scene`, `--god`, `--seed`, ...) turns it off unless `--telem` is added, e.g. `tools/dev run --scene playing2 --telem`. `--god` keeps the tank full but still counts the burn, so a run that would run dry still measures the whole leg.
 2. Each run appends to `sss_telemetry.csv` in the launch folder at each planet arrival and dock, so a run quit afterwards keeps its rows. Collect the `phase_end` rows (fuel, frames and manoeuvring per phase), the `stage_clear` rows (the leg's fuel and the quote) and any `fuel_exhausted` rows (which phase ran dry, and how far in), e.g. `grep -E ',(phase_end|stage_clear|fuel_exhausted),' sss_telemetry.csv`.
 3. Run `tools/dev fuel --levels 2` on the same commit for the scripted floor and spread.
 
@@ -150,3 +175,29 @@ The workflows in `.github/workflows/` hold no long inline shell: each non-trivia
 | `ci_gate.sh` | The "All checks pass" gate over the needed jobs' results |
 | `detect_server_changes.sh`, `require_secret.sh` | Deploy job: did `server/` change, is the Cloudflare token set |
 | `check_release_assets.sh`, `create_github_release.sh` | Tag-only release steps; `create_github_release.sh --dry-run <tag>` prints the `gh` command without running it |
+| `publish-gh-pages.sh` | Browser preview: publish to or remove from `gh-pages` |
+
+## Browser preview
+
+`.github/workflows/browser-preview.yml` builds the game for the browser with QBooster and publishes it to the `gh-pages` branch. It is separate from `build.yml`, is not part of `gate` and never blocks a PR.
+
+- **Label:** add `playtest` to a PR that needs hand play-testing. Adding the label, or pushing to a labelled PR, builds and deploys; an unlabelled PR gets no build. A bot comment on the PR carries the URL, `https://theraccoonbear.github.io/Super-Spaceguy-Shooter/pr-<N>/`, and is rewritten when the PR closes (the `pr-<N>/` directory is removed). Fork PRs are never published.
+- **Master:** every push to master publishes to the root, `https://theraccoonbear.github.io/Super-Spaceguy-Shooter/`.
+- **Pin:** the QBooster commit lives only in the `uses: theraccoonbear/QBooster/.github/workflows/sss-web.yml@<sha>` line of `.github/workflows/browser-preview.yml`. To bump it, change that SHA. Anything else that needs the pin reads it from that line: `grep -o 'sss-web.yml@[0-9a-f]*' .github/workflows/browser-preview.yml | cut -d@ -f2`.
+- **No telemetry:** the build gets no `DB_URL`/`DB_KEY`, so previews, master included, send no telemetry or scores.
+- **Setup:** Settings -> Pages -> Source is "Deploy from a branch", `gh-pages`, `/ (root)`.
+
+### Passing flags
+
+- **`?args=`** replaces the page's default arguments. The value is split on spaces, written as `+` or `%20`. There is no quoting, so an argument cannot contain a space. A literal `+` is `%2B` and a literal `&` is `%26`.
+- **Other page params** combine with `&`: `touch=1|0`, `console=1` (shows printed output, e.g. for `--help`), `scale=N`, `wasm=jspi|asyncify`.
+- **Dev flags work.** Previews and the master page are dev builds (QBooster does not set `SSS_RELEASE`): `--scene`, `--god`, `--nerf`, `--difficulty`, `--credits`, `--ships`, `--shields`, `--fuel`, `--pup`, `--seed`, `--frames`, `--crawls`, `--explode` and the `--*-dev` viewers such as `--cam-dev`.
+- **Not useful in the browser:** `--input-script` and `--leaderboard-file` (files under `tests/` are not embedded, only `assets/`), `--screenshot-at` and `--bench` (they write to an in-memory filesystem nobody can reach), and `--settings-dir`.
+- **Persistence:** settings persist per preview path in browser storage. Args persist only in the URL.
+
+Examples:
+
+- Master: `https://theraccoonbear.github.io/Super-Spaceguy-Shooter/?args=--god+--scene+playing4`
+- PR preview: `https://theraccoonbear.github.io/Super-Spaceguy-Shooter/pr-<N>/?args=--cam-dev+--scene+playing4&console=1`
+
+The page parameters come from QBooster's `runtime/backends/browser/page.js` (b165d0f).

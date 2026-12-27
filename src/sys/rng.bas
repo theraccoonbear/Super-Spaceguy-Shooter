@@ -7,11 +7,13 @@
 '   RNG_FX      particles, screen shake, VCR effect
 '   RNG_STARS   starfield respawns (so particle counts can't move the stars)
 '   RNG_BELT    asteroid belt pebbles
+'   RNG_AIM     which asteroid-field rocks are aimed at the ship (#578), so the share can be
+'               tuned without moving the field's layout or later waves
 '   RNG_AUDIO   sound tables, speech, blips
 '   RNG_UNIQUE  telemetry session ids, auto pilot names: always clock-seeded, even with
 '               --seed, so two seeded runs never share an id
 '
-'   RNG_Seed master     seed GAME/FX/AUDIO/STARS/BELT from master (UNIQUE from the clock)
+'   RNG_Seed master     seed GAME/FX/AUDIO/STARS/BELT/AIM from master (UNIQUE from the clock)
 '   x = RNG!(stream)    next value in [0, 1), like Rnd
 '
 ' A stream that was never seeded starts from a fixed default, so a test that includes a
@@ -25,7 +27,8 @@ Const RNG_AUDIO  = 3
 Const RNG_UNIQUE = 4
 Const RNG_STARS  = 5
 Const RNG_BELT   = 6
-Const RNG_COUNT  = 6
+Const RNG_AIM    = 7
+Const RNG_COUNT  = 7
 
 Dim Shared rngState(1 To RNG_COUNT) As _Unsigned Long
 
@@ -67,6 +70,7 @@ Sub RNG_Seed(rngSeed As _Unsigned Long)
     Next rngK
     rngState(RNG_STARS) = RNG_StreamState~&(rngSeed, RNG_STARS)
     rngState(RNG_BELT) = RNG_StreamState~&(rngSeed, RNG_BELT)
+    rngState(RNG_AIM) = RNG_StreamState~&(rngSeed, RNG_AIM)
     rngState(RNG_UNIQUE) = RNG_StreamState~&(RNG_ClockSeed~&, RNG_UNIQUE)
 End Sub
 

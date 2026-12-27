@@ -17,6 +17,8 @@ Option _Explicit
 $CONSOLE:ONLY
 '$INCLUDE:'../src/sys/failfast.bi'
 
+'$INCLUDE:'../src/sys/config.bas'
+'$INCLUDE:'../src/gameplay/intercept.bas'
 '$INCLUDE:'../src/gameplay/impact.bas'
 '$INCLUDE:'../src/gameplay/attacks.bas'
 '$INCLUDE:'../src/gameplay/cuts.bas'
@@ -114,11 +116,11 @@ For atK = 1 To 3
         AT_Assert AT_LeadHit%(atSpd(atK), atSeek(atK), 15, atOff) = 0, "phase" + Str$(atK) + ", boss" + Str$(atOff) + " to the side: reversing after 15 frames dodges"
     Next atOff
 Next atK
-AT_Assert IMP_Threat%(0.5, 0.5, 0, 0), "crossing near the player is a threat"
-AT_Assert IMP_Threat%(IMP_THREAT_R + 0.1, 0, 0, 0) = 0, "crossing outside IMP_THREAT_R is not"
-AT_Assert AT_Near%(IMP_RingFrac!(IMP_RING_FRAMES * 2, IMP_RING_FRAMES), 1), "ring wide open while far off"
-AT_Assert AT_Near%(IMP_RingFrac!(IMP_RING_FRAMES / 2, IMP_RING_FRAMES), 0.5), "ring half closed halfway in"
-AT_Assert AT_Near%(IMP_RingFrac!(0, IMP_RING_FRAMES), 0), "ring closed at impact"
+AT_Assert ICPT_Hits%(0.5, 0.5, 0, 0, IMP_THREAT_R), "crossing near the player is a threat"
+AT_Assert ICPT_Hits%(IMP_THREAT_R + 0.1, 0, 0, 0, IMP_THREAT_R) = 0, "crossing outside IMP_THREAT_R is not"
+AT_Assert AT_Near%(ICPT_RingFrac!(IMP_RING_FRAMES * 2, IMP_RING_FRAMES), 1), "ring wide open while far off"
+AT_Assert AT_Near%(ICPT_RingFrac!(IMP_RING_FRAMES / 2, IMP_RING_FRAMES), 0.5), "ring half closed halfway in"
+AT_Assert AT_Near%(ICPT_RingFrac!(0, IMP_RING_FRAMES), 0), "ring closed at impact"
 
 Print "--- attacks.bas: one attack per volley from the pool ---"
 Dim atPool(0 To 7) As String, atI As Integer, atC As Integer, atOk As Integer

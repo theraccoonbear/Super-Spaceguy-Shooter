@@ -22,7 +22,8 @@
 '   l$ = DLV_Chosen$             the level the next run plays: --difficulty, else the setting
 '   DLV_Use l$                   play level l$ (an unknown one plays the default): runDifficulty
 '                                and the dlvF* factors. The loaders must be re-run after it.
-'   DLV_Begin                    DLV_Use DLV_Chosen$ (GAME_ResetState)
+'   DLV_Begin                    DLV_Use the level in play (GAME_ResetState): --difficulty, else dlvRunLevel
+'                                (a Story attempt's locked level), else DLV_Chosen$
 '   m = DLV_M!(knob$)            the multiplier on a knob for the level in use
 '   n = DLV_Round&(n, m)         n x m to the nearest whole number; exactly n when m is 1
 '   d = DLV_Dmg%(d)              damage d at the level's dmg_taken, at least 1 when d > 0
@@ -36,6 +37,7 @@ Const DLV_HALF  = 0.501   ' rounds x.5 up even when single precision stores x.49
 
 Dim Shared cfgDifficulty As String
 Dim Shared runDifficulty As String, settingDifficulty As String, cliDifficulty As String
+Dim Shared dlvRunLevel As String   ' a run-level override below --difficulty: a Story attempt's locked level (#559); "" = none
 Dim Shared dlvLevel(1 To DLV_MAX) As String, dlvName(1 To DLV_MAX) As String, dlvTag(1 To DLV_MAX) As String
 Dim Shared dlvMult(1 To DLV_MAX, 1 To DLV_KNOBS) As Single
 Dim Shared dlvKnob(1 To DLV_KNOBS) As String
@@ -229,7 +231,7 @@ Sub DLV_Use (dlvuL As String)
 End Sub
 
 Sub DLV_Begin
-    DLV_Use DLV_Chosen$
+    If Len(cliDifficulty) = 0 And Len(dlvRunLevel) > 0 Then DLV_Use dlvRunLevel Else DLV_Use DLV_Chosen$
 End Sub
 
 Function DLV_M! (dlvmKnob As String)

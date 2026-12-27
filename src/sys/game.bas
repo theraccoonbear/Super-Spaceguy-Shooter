@@ -1,7 +1,7 @@
 ' game.bas — new-game initialization
 '
-' GAME_NewGame : call when the player presses SPACE on the title screen.
-'                Resets all game state and transitions to the intro crawl.
+' GAME_NewGame  : an Arcade run from the title: resets all game state, then level 1.
+' GAME_NewStory : a Story attempt (#559): level 1 or the furthest saved dock.
 '
 ' All persistent state is DIM SHARED in sss.bas.
 ' Local variable prefix: gr*
@@ -30,8 +30,8 @@ Sub GAME_ResetState
     pupPopTimer = 0 : hudFlashTimer = 0
     thrusterScale = 0.30 : invTimer = 120 : deathTimer = 0 : escConfirm = 0 : titleEscConfirm = 0 : launchOpen = 0
     lbrdPollDone = 0
-    camF.lagY = 0 : camF.lagZ = 0 : camF.fwdY = 0 : camF.fwdZ = 0
-    camF.orbitMode = 0
+    camF.lagY = 0 : camF.lagZ = 0 : camF.fwdY = 0 : camF.fwdZ = 0 : camF.turnY = 0 : camF.turnZ = 0
+    camF.orbitMode = 0 : camOrbitWas = 0 : CAM_BlendClear
     playerVY = 0 : playerVZ = 0
     boss.active = 0 : boss.hp = 0 : boss.warnTimer = 0 : boss.moveTimer = 0 : boss.state = 0
     planetTimer = 0 : planetSeq = 0 : planetTick = 0 : planetR = 3.0 : planetDefDone = 0 : planetCurrent = PLANET_COUNT : planetNameIdx = PLANET_COUNT : stageBgBody = SEQ_BG_PLANET
@@ -61,6 +61,8 @@ Sub GAME_LoadTuning
     If SUP_Load% = 0 Then GAME_Usage supLoadErr
     If PUP_Load% = 0 Then GAME_Usage pupLoadErr
     If WVT_Load% = 0 Then GAME_Usage wvtLoadErr
+    If ICPT_Load% = 0 Then GAME_Usage icptLoadErr
+    If ALR_Load% = 0 Then GAME_Usage alrLoadErr
     If BHP_Load% = 0 Then GAME_Usage bhpLoadErr
     If SLG_Load% = 0 Then GAME_Usage slgLoadErr
     PGN_GiantSetup slgGiantSeed, slgGiantBands, slgGiantC1, slgGiantC2, slgGiantC3
@@ -68,8 +70,14 @@ End Sub
 
 Sub GAME_NewGame
     TELEM_EndOpen "restart"   ' a session still open (a --scene run back at the title, #548) ends before the new one
+    runMode = MODE_ARCADE : runAttempt = 0 : runResumedFrom = 0 : runDeaths = 0 : dlvRunLevel = ""
     GAME_ResetState
     TELEM_SessionStart
+    GAME_FromTitle
+End Sub
+
+' From the title waypoint into level 1 (the sequence reloaded when it isn't parked there).
+Sub GAME_FromTitle
     If seqIdx >= 0 And seqIdx < seqCount And seqKind(seqIdx) = SEQ_TITLE Then
         SEQ_Advance
     Else
@@ -79,11 +87,74 @@ Sub GAME_NewGame
     TELEM_SetQuote SUP_LegNeed!   ' the first leg has no dock: what a dock would quote for it (#539)
 End Sub
 
+' A Story attempt (#559), from the title, the first-play gate or the Story game-over card: a new
+' story when there is none, then the attempt counted and saved, the run reset at the story's locked
+' difficulty, and either level 1 (no dock saved) or the furthest saved dock with its snapshot (the
+' loadout on arriving there) and 3 fresh ships. The dock's news plays as on arrival.
+Sub GAME_NewStory
+    Dim gnsLvl As Integer
+    TELEM_EndOpen "restart"
+    If storyActive = 0 Then STORY_New DLV_Chosen$
+    STORY_BeginAttempt
+    storyLastMode = MODE_STORY
+    SETTINGS_Save
+    runMode = MODE_STORY : runAttempt = storyAttempts : runDeaths = 0 : dlvRunLevel = storyDifficulty
+    GAME_ResetState
+    If seqCount = 0 Then SEQ_Load _EMBEDDED$("SEQTXT")
+    gnsLvl = STORY_Furthest%
+    If gnsLvl > 0 Then
+        If STORY_Apply%(gnsLvl) = 0 Or SEQ_JumpToScene%("dock" + LTrim$(Str$(gnsLvl))) < 0 Then gnsLvl = 0 : GAME_ResetState
+    End If
+    runResumedFrom = gnsLvl
+    TELEM_SessionStart
+    If gnsLvl = 0 Then
+        SEQ_RewindToTitle
+        GAME_FromTitle
+        Exit Sub
+    End If
+    ' seeded as a played run has it at this dock (sss.bas's --scene dockN); a run is in progress, so a
+    ' window close here still ends the session and saves
+    levelNum = gnsLvl : planetCurrent = gnsLvl : planetNameIdx = gnsLvl
+    seqRunActive = -1
+    SEQ_Advance
+End Sub
+
+' The title's choice, after the first-play tutorial gate when it runs.
+Sub GAME_StartMode (gsmMode As Integer)
+    If gsmMode = MODE_STORY Then GAME_NewStory Else GAME_NewGame
+End Sub
+
+' A Story attempt's save points other than a dock launch: its end (death, stranded, quit, window
+' close) and a win, which completes the story. Adds the ships lost to story_deaths and saves.
+' Nothing in Arcade or the tutorial.
+Sub GAME_StoryRunEnd (gseWin As Integer)
+    If runMode <> MODE_STORY Or tutorialRun Then Exit Sub
+    Do While runDeaths > 0
+        STORY_AddDeath
+        runDeaths = runDeaths - 1
+    Loop
+    If gseWin Then STORY_MarkDone
+    SETTINGS_Save
+End Sub
+
+' Leaving a Story dock by LAUNCH: the arrival snapshot becomes that dock's save.
+Sub GAME_StoryDockLaunch
+    If runMode <> MODE_STORY Or tutorialRun Then Exit Sub
+    If STORY_Commit% = 0 Then Exit Sub
+    Do While runDeaths > 0
+        STORY_AddDeath
+        runDeaths = runDeaths - 1
+    Loop
+    SETTINGS_Save
+    TELEM_StorySaved levelNum, storyCredits(levelNum), storyScore(levelNum), storyFuel(levelNum), storyShields(levelNum), STORY_UpgStr$(levelNum)
+End Sub
+
 ' The isolated tutorial run: a normal run's reset, then the tutorial block, with tutorialRun
 ' set so nothing it does is recorded and it cannot be failed. No TELEM_SessionStart. Returns 0
 ' (seqLastError set) when sequence.txt has no tutorial block. Ended by SEQ_RewindToTitle.
 Function GAME_StartTutorial%
     TELEM_EndOpen "restart"
+    runMode = MODE_ARCADE : runAttempt = 0 : runResumedFrom = 0 : runDeaths = 0 : dlvRunLevel = ""
     GAME_ResetState
     If seqCount = 0 Then SEQ_Load _EMBEDDED$("SEQTXT")
     If SEQ_JumpToLabel%(SEQ_TUTORIAL_LABEL) < 0 Then GAME_StartTutorial% = 0 : Exit Function
@@ -119,7 +190,7 @@ Sub GAME_InitMeshes
     E3D_LoadMesh gmiNew, "S2_BOSS_BASTION", meshLib(MESH_BOSS),   boxLib(MESH_BOSS)
     E3D_LoadMesh gmiNew, "S2_BOSS_HYDRA",   meshLib(MESH_BOSS2),  boxLib(MESH_BOSS2)
     E3D_LoadMesh gmiNew, "S2_BOSS_ORBITER", meshLib(MESH_BOSS3),  boxLib(MESH_BOSS3)
-    ' asteroid shapes (#436): spawned by AST_ShapeFor%; the hit box stays the old ASTEROID box until the hit test is reworked (#433)
+    ' asteroid shapes (#436): spawned by AST_ShapeFor%; each shape's box sizes its rocks' hit sphere (AST_HitR!, #569)
     gmiNew = _EMBEDDED$("ASTMODELS")
     E3D_LoadMesh gmiNew, "A2_CHUNK",  meshLib(MESH_AST_CHUNK),  boxLib(MESH_AST_CHUNK)
     E3D_LoadMesh gmiNew, "A2_SHARD",  meshLib(MESH_AST_SHARD),  boxLib(MESH_AST_SHARD)
@@ -195,6 +266,7 @@ Sub GAME_Usage(guErr As String)
     CLI_Emit guFH, "  --slingshot-dev        Moon slingshot sound A/B (with --scene slingshot): K switches between the new sound (wind, roar, release crack) and the old (the whooshes alone), a label shows which; L sets the loops to one short of the next 1UP; D hides and shows the waypoint giant behind the moon (see docs/cli.md)"
     CLI_Emit guFH, "  --pup-dev              Power-ups in play: P puts one of the selected kind in the ship's path, Y picks the next kind, the 1UP included (and plays its sound), K A/B the pickup sound, new chime or old UI chime (see docs/cli.md)"
     CLI_Emit guFH, "  --enemy-dev            Enemy attacks in play: T picks an enemy type, F a value, - and = nudge it, L re-reads assets/config/enemies.ini from disk (see docs/cli.md)"
+    CLI_Emit guFH, "  --cam-dev              Camera readout in play: view yaw, pitch, roll and FOV, the largest frame jump, the ship's offset from where it rests; O switches to the camera before #541 and back, L re-reads assets/config/camera.ini from disk (see docs/cli.md)"
     CLI_Emit guFH, "  --speech-dev           Voice A/B: I G B H M O toggle each clarity feature, [ all of them, U says the test line, J cycles the narration preset, ; ' pick an intonation knob, , . nudge it, / re-reads assets/config/speech.ini (see docs/cli.md)"
     CLI_Emit guFH, "  --narrator-dev         Crawls alternate the speaking narrator face paragraph by paragraph (narrator, pilot, ...), to see a speaker switch (see docs/narrator.md)"
     CLI_Emit guFH, "  --pilot-dev P          Fuel profiles: the scripted pilot P (clean, average or sloppy) aims in open flight and flies the moon slingshot in place of the arrow keys (see tools/dev fuel)"

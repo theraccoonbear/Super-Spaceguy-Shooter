@@ -26,6 +26,7 @@
 '  24.  the stage ends on kills, not score; progress follows kills (#312)
 '  25.  the moon slingshot (#356): mid-level 2 between its two combats; a block's first PLAY alone counts
 '       the level; --scene slingshot[2]; the approach beat's hand-over; each combat's own body ahead (bg=); fuel
+'  26.  Story mode (#559): SEQ_SaveHighScore skips it; SEQ_HasDock% and SEQ_LevelName$ from sequence.txt
 '
 ' Build: from repo root:
 '   ./tools/buildqb tests/seq_dispatch_test.bas
@@ -711,6 +712,20 @@ SEQ_Advance
 ST_Assert stageBgBody = SEQ_BG_PLANET And SEQ_StageProgress! = 0,    "25.31  the next combat: the planet, progress from 0 again"
 SEQ_Load "level:1" + Chr$(10) + "    PLAY type=combat mus=x bg=moon" + Chr$(10) + "    NEXT end" + Chr$(10)
 ST_Assert InStr(seqLoadErr, "unknown bg='moon'") > 0,              "25.32  an unknown bg= fails the load"
+' ────────────────────────────────────────────────────────────────────────────
+Print ""
+Print "--- 26. Story mode (#559): no local best; docks and level names from sequence.txt ---"
+SEQ_Load _EMBEDDED$("SEQTXT")
+runMode = MODE_STORY : tutorialRun = 0 : runEgg = 0 : score = 99999 : highScore = 10
+SEQ_SaveHighScore
+ST_Assert highScore = 10,                                            "26.01  a Story run never sets BEST"
+runMode = MODE_ARCADE
+SEQ_SaveHighScore
+ST_Assert highScore = 99999,                                         "26.02  an Arcade run still does"
+ST_Assert SEQ_HasDock%(1) And SEQ_HasDock%(2) And SEQ_HasDock%(5),   "26.03  levels 1, 2 and 5 have a dock"
+ST_Assert SEQ_HasDock%(6) = 0 And SEQ_HasDock%(7) = 0 And SEQ_HasDock%(0) = 0, "26.04  the last level (6) has none, nor do levels sequence.txt lacks"
+planetNames(3) = "Draventhos"
+ST_Assert SEQ_LevelName$(3) = "Draventhos" And SEQ_LevelName$(7) = "" And SEQ_LevelName$(0) = "", "26.05  SEQ_LevelName$: level 3's planet; none for a level sequence.txt lacks"
 ' ────────────────────────────────────────────────────────────────────────────
 Print ""
 Print "=== " + LTrim$(Str$(stPassed + stFailed)) + " tests: " + LTrim$(Str$(stPassed)) + " passed, " + LTrim$(Str$(stFailed)) + " failed ==="

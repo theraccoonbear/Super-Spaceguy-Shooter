@@ -32,3 +32,4 @@
 --telem
 --pilot-dev
 --boss-dev
+--cam-dev

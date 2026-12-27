@@ -37,6 +37,9 @@ Function JSON_N$   (k As String, v As String) : JSON_N$ = k + ":" + v : End Func
 '$INCLUDE:'../src/gameplay/difficulty.bas'
 '$INCLUDE:'../src/sys/config.bas'
 '$INCLUDE:'../src/sys/telemetry.bas'
+'$INCLUDE:'../src/gameplay/credits.bas'
+'$INCLUDE:'../src/gameplay/upgrades.bas'
+'$INCLUDE:'../src/sys/storylogic.bas'
 '$INCLUDE:'../src/sys/settingslogic.bas'
 '$INCLUDE:'../src/sys/settingsio.bas'
 
