@@ -96,7 +96,7 @@ End Function
 ' from the ship, with motion ahrM. Flies until it hits or has passed. Returns, by reference,
 ' whether it hit, whether its ring ever showed, was ever red, and was red when it first showed.
 Sub AH_Fly (ahrSh As Integer, ahrScl As Single, ahrOY As Single, ahrOZ As Single, ahrM As Integer, ahrHit As Integer, ahrShown As Integer, ahrEverRed As Integer, ahrFirstRed As Integer)
-    Dim ahrK As Integer, ahrFr As Single, ahrCY As Single, ahrCZ As Single, ahrRed As Integer
+    Dim ahrK As Integer, ahrFr As Single, ahrCY As Single, ahrCZ As Single, ahrRed As Integer, ahrT As Single
     For ahrK = 1 To MAX_ASTEROIDS : asteroids(ahrK).active = 0 : Next ahrK
     For ahrK = 1 To MAX_BULLETS : bullets(ahrK).active = 0 : Next ahrK
     player.px = 0 : player.py = 0 : player.pz = 0
@@ -115,7 +115,7 @@ Sub AH_Fly (ahrSh As Integer, ahrScl As Single, ahrOY As Single, ahrOZ As Single
     ahrK = 0
     Do
         If ahrK Mod 3 = 0 Then   ' every third frame keeps the run short; a ring red only in between counts as never red
-            ASTEROIDS_Intercept 1, ahrFr, ahrCY, ahrCZ, ahrRed
+            ASTEROIDS_Intercept 1, ahrFr, ahrCY, ahrCZ, ahrRed, ahrT
             If ahrFr >= 0 Then
                 If ahrShown = 0 Then ahrFirstRed = ahrRed
                 ahrShown = -1

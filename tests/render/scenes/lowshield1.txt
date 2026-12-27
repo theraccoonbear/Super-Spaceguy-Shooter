@@ -1,0 +1,6 @@
+# Level 1 at critical shields (#568): the red frame round the SH gauge blinks in time with the
+# low-shield alarm, lit in one shot and off in the other.
+#! group: gameplay
+#! seed: 1
+#! args: --no-telem --scene playing1 --shields 10
+#! shots: 40,50

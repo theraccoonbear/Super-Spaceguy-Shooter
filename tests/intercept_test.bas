@@ -49,7 +49,7 @@ Function IT_LoadWith% (itlKey As String, itlVal As String)
     IT_LoadWith% = ICPT_Load%
 End Function
 
-Dim itOk As Integer, itFr As Single, itCY As Single, itCZ As Single, itHit As Integer
+Dim itOk As Integer, itFr As Single, itCY As Single, itCZ As Single, itHit As Integer, itTouch As Single
 Dim itSY As Single, itSZ As Single, itAY As Single, itAZ As Single, itGY As Single, itGZ As Single, itGY2 As Single, itGZ2 As Single
 Dim itKey(1 To 6) As Single, itI As Integer, itK As Integer, itOrder As String
 
@@ -96,28 +96,28 @@ Print ""
 
 Print "--- a rock's crossing (ICPT_Rock) ---"
 ' a still ship's box 0.84 x 0.3 x 0.75 half-extents; rocks 30 ahead closing at 0.6 a frame
-ICPT_Rock 30, -0.6, 1.2, 0, 0, 0, 0.6, 0, 0, 0, 0, 0, 0.14, 0, 25, 120, 0.84, 0.3, 0.75, itFr, itCY, itCZ, itHit
-IT_Assert IT_Near%(itFr, 50, 0.0001) And IT_Near%(itCY, 1.2, 0.0001) And itHit = 0, "a radius-0.6 rock crossing 1.2 above misses (0.9 from the box)"
-ICPT_Rock 30, -0.6, 1.2, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0.14, 0, 25, 120, 0.84, 0.3, 0.75, itFr, itCY, itCZ, itHit
-IT_Assert itHit, "  a radius-1 rock on the same line hits"
-ICPT_Rock 30, -0.6, 0, 1.2, 0, 0, 0.6, 0, 0, 0, 0, 0, 0.14, 0, 25, 120, 0.84, 0.3, 0.75, itFr, itCY, itCZ, itHit
+ICPT_Rock 30, -0.6, 1.2, 0, 0, 0, 0.6, 0, 0, 0, 0, 0, 0.14, 0, 25, 120, 0.84, 0.3, 0.75, itFr, itCY, itCZ, itHit, itTouch
+IT_Assert IT_Near%(itFr, 50, 0.0001) And IT_Near%(itCY, 1.2, 0.0001) And itHit = 0 And itTouch = -1, "a radius-0.6 rock crossing 1.2 above misses (0.9 from the box): no touch"
+ICPT_Rock 30, -0.6, 1.2, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0.14, 0, 25, 120, 0.84, 0.3, 0.75, itFr, itCY, itCZ, itHit, itTouch
+IT_Assert itHit And itTouch = 48, "  a radius-1 rock on the same line hits, touching on frame 48 of its 50 (within 1.276 ahead)"
+ICPT_Rock 30, -0.6, 0, 1.2, 0, 0, 0.6, 0, 0, 0, 0, 0, 0.14, 0, 25, 120, 0.84, 0.3, 0.75, itFr, itCY, itCZ, itHit, itTouch
 IT_Assert itHit, "  and the radius-0.6 one crossing 1.2 beside it hits (the ship is wider than it is tall)"
-ICPT_Rock 30, -0.6, 0.8, 1.2, 0, 0, 0.6, 0, 0, 0, 0, 0, 0.14, 0, 25, 120, 0.84, 0.3, 0.75, itFr, itCY, itCZ, itHit
+ICPT_Rock 30, -0.6, 0.8, 1.2, 0, 0, 0.6, 0, 0, 0, 0, 0, 0.14, 0, 25, 120, 0.84, 0.3, 0.75, itFr, itCY, itCZ, itHit, itTouch
 IT_Assert itHit = 0, "  past a corner by 0.67 it misses"
-ICPT_Rock 30, -0.6, 0, 0, 0, 0, 1, -1, 0, 0, 0, 0, 0.14, 0, 25, 120, 0.84, 0.3, 0.75, itFr, itCY, itCZ, itHit
+ICPT_Rock 30, -0.6, 0, 0, 0, 0, 1, -1, 0, 0, 0, 0, 0.14, 0, 25, 120, 0.84, 0.3, 0.75, itFr, itCY, itCZ, itHit, itTouch
 IT_Assert itFr = -1 And itHit = 0, "an erratic rock dead ahead gets nothing (harmless)"
-ICPT_Rock -2, -0.6, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0.14, 0, 25, 120, 0.84, 0.3, 0.75, itFr, itCY, itCZ, itHit
+ICPT_Rock -2, -0.6, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0.14, 0, 25, 120, 0.84, 0.3, 0.75, itFr, itCY, itCZ, itHit, itTouch
 IT_Assert itFr = -1 And itHit = 0, "a rock that has passed gets nothing"
-ICPT_Rock 30, 0.1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0.14, 0, 25, 120, 0.84, 0.3, 0.75, itFr, itCY, itCZ, itHit
+ICPT_Rock 30, 0.1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0.14, 0, 25, 120, 0.84, 0.3, 0.75, itFr, itCY, itCZ, itHit, itTouch
 IT_Assert itFr = -1, "  nor one moving away"
-ICPT_Rock 100, -0.6, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0.14, 0, 25, 120, 0.84, 0.3, 0.75, itFr, itCY, itCZ, itHit
+ICPT_Rock 100, -0.6, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0.14, 0, 25, 120, 0.84, 0.3, 0.75, itFr, itCY, itCZ, itHit, itTouch
 IT_Assert itFr = -1, "  nor one crossing past the horizon (166 frames of 120)"
-ICPT_Rock 30, -0.6, 0, 0, 0.016, -0.006, 0.6, 0, 0, 0, 0, 0, 0.14, 0, 25, 120, 0.84, 0.3, 0.75, itFr, itCY, itCZ, itHit
+ICPT_Rock 30, -0.6, 0, 0, 0.016, -0.006, 0.6, 0, 0, 0, 0, 0, 0.14, 0, 25, 120, 0.84, 0.3, 0.75, itFr, itCY, itCZ, itHit, itTouch
 IT_Assert IT_Near%(itCY, 0.8, 0.0001) And IT_Near%(itCZ, -0.3, 0.0001) And itHit, "a drifting rock crosses where its drift takes it (0.8, -0.3), and hits"
 ' a gliding ship moves out of a rock's way: 0.12 a frame upward eases off to about 0.74 units
-ICPT_Rock 30, -0.6, 0, 0, 0, 0, 0.6, 0, 0, 0, 0.12, 0, 0.14, 0, 25, 120, 0.84, 0.3, 0.75, itFr, itCY, itCZ, itHit
+ICPT_Rock 30, -0.6, 0, 0, 0, 0, 0.6, 0, 0, 0, 0.12, 0, 0.14, 0, 25, 120, 0.84, 0.3, 0.75, itFr, itCY, itCZ, itHit, itTouch
 IT_Assert itHit, "a rock dead ahead of a ship gliding up still hits (it eases to a stop 0.74 up)"
-ICPT_Rock 30, -0.6, -0.8, 0, 0, 0, 0.6, 0, 0, 0, 0.12, 0, 0.14, 0, 25, 120, 0.84, 0.3, 0.75, itFr, itCY, itCZ, itHit
+ICPT_Rock 30, -0.6, -0.8, 0, 0, 0, 0.6, 0, 0, 0, 0.12, 0, 0.14, 0, 25, 120, 0.84, 0.3, 0.75, itFr, itCY, itCZ, itHit, itTouch
 IT_Assert itHit = 0, "  one 0.8 below it misses: the glide carries the ship 1.54 clear"
 Print ""
 

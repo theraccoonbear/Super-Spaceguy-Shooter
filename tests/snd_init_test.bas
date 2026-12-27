@@ -408,6 +408,63 @@ For stChK = 1 To SND_CHIME_N
 Next stChK
 sndUiCurPos = -1 : sndUiOldPos = -1
 
+' ── HUD and audio alerts (#568): their own voice; short, clean at both ends, under the explosion
+' and the asteroid whoosh, distinct in pitch, and no click on a retrigger ──
+Print ""
+Print "--- impact and shield alerts (#568) ---"
+Dim stAlI As Integer, stAlLen As Long, stAlPk As Single, stAlWhPk As Single, stAlEdge As Integer, stAlFit As Integer
+Dim stAlZc(0 To SND_ALERT_N - 1, 0 To 1) As Long, stAlH As Long, stAlDC As Single
+stAlEdge = -1 : stAlFit = -1
+ST_Assert sndAlertPos = -1 And sndAlertOldPos = -1, "the alert voice is idle after SND_Init"
+For sndTK = 0 To SND_WHOOSH_LEN - 1
+    If Abs(sndWhoosh(sndTK)) > stAlWhPk Then stAlWhPk = Abs(sndWhoosh(sndTK))
+Next sndTK
+For stAlI = 0 To SND_ALERT_N - 1
+    stAlLen = sndAlertLen(stAlI)
+    If stAlLen < 1 Or stAlLen > SND_INT_MAX Or stAlLen > UBound(sndAlert, 2) + 1 Or stAlLen > SAMPLE_RATE \ 4 Then stAlFit = 0
+    If sndAlert(stAlI, 0) <> 0 Or sndAlert(stAlI, stAlLen - 1) <> 0 Then stAlEdge = 0
+    stAlPk = 0 : stAlDC = 0 : stAlH = stAlLen \ 2
+    For sndTK = 0 To stAlLen - 1
+        If Abs(sndAlert(stAlI, sndTK)) > stAlPk Then stAlPk = Abs(sndAlert(stAlI, sndTK))
+        If sndTK > 0 Then
+            If (sndAlert(stAlI, sndTK) >= 0) <> (sndAlert(stAlI, sndTK - 1) >= 0) Then stAlZc(stAlI, -(sndTK >= stAlH)) = stAlZc(stAlI, -(sndTK >= stAlH)) + 1
+        End If
+    Next sndTK
+    For sndTK = stAlLen - 64 To stAlLen - 1 : stAlDC = stAlDC + sndAlert(stAlI, sndTK) : Next sndTK
+    ST_Assert stAlPk > 0.05 And stAlPk < stChBoomPk And stAlPk < stAlWhPk, "alert" + Str$(stAlI) + ": audible, under the explosion and the whoosh (peak" + Str$(stAlPk) + ", boom" + Str$(stChBoomPk) + ", whoosh" + Str$(stAlWhPk) + ")"
+    ST_Assert Abs(stAlDC / 64) < 0.005, "alert" + Str$(stAlI) + ": no DC offset over the last 64 samples"
+    Print "      alert" + Str$(stAlI) + ":" + Str$(stAlLen) + " samples, zero crossings" + Str$(stAlZc(stAlI, 0)) + " then" + Str$(stAlZc(stAlI, 1))
+Next stAlI
+ST_Assert stAlFit, "every alert's length fits its buffer and an Integer, and is under a quarter second"
+ST_Assert stAlEdge, "every alert's first and last samples are exactly 0"
+ST_Assert stAlZc(SND_ALERT_IMPACT, 1) > stAlZc(SND_ALERT_IMPACT, 0) * 1.4, "the impact warning rises in pitch"
+ST_Assert stAlZc(SND_ALERT_STEP1, 1) < stAlZc(SND_ALERT_STEP1, 0) And stAlZc(SND_ALERT_STEP2, 1) < stAlZc(SND_ALERT_STEP2, 0), "each shield chirp falls"
+ST_Assert stAlZc(SND_ALERT_STEP2, 0) < stAlZc(SND_ALERT_STEP1, 0), "the second step's chirp is lower than the first's"
+ST_Assert stAlZc(SND_ALERT_ALARM, 0) < stAlZc(SND_ALERT_STEP2, 1), "the alarm sits below both chirps"
+' the voice: plays to silence, leaves the UI voice alone, and a retrigger adds no step
+For stAlI = 0 To SND_ALERT_N - 1
+    sndAlertPos = -1 : sndAlertOldPos = -1 : sndUiCurPos = -1 : sndTPrev = 0 : sndTBase = 0
+    SND_Alert stAlI
+    ST_Assert sndAlertCur = stAlI And sndAlertPos = 0 And sndUiCurPos = -1, "SND_Alert" + Str$(stAlI) + " starts the alert voice, not the UI voice"
+    For sndTK = 0 To sndAlertLen(stAlI) + 10
+        sndTCur = SND_AlertNext!
+        If Abs(sndTCur - sndTPrev) > sndTBase Then sndTBase = Abs(sndTCur - sndTPrev)
+        sndTPrev = sndTCur
+    Next sndTK
+    ST_Assert sndAlertPos = -1 And sndAlertOldPos = -1 And sndTCur = 0, "alert" + Str$(stAlI) + " plays out to silence"
+    sndTPrev = 0 : sndTStep = 0
+    For sndTN = 1 To 12
+        SND_Alert stAlI
+        For sndTK = 1 To 197 + sndTN * 61
+            sndTCur = SND_AlertNext!
+            If Abs(sndTCur - sndTPrev) > sndTStep Then sndTStep = Abs(sndTCur - sndTPrev)
+            sndTPrev = sndTCur
+        Next sndTK
+    Next sndTN
+    ST_Assert sndTStep <= sndTBase * 1.5 + 0.01, "alert" + Str$(stAlI) + ": retriggering mid-sound adds no step (worst" + Str$(sndTStep) + " vs own" + Str$(sndTBase) + ")"
+Next stAlI
+sndAlertPos = -1 : sndAlertOldPos = -1
+
 ' ── music data (#268): SND_Init above ran the real MUS_Load on assets/music.mus ──
 Print ""
 Print "--- music.mus loads whole; the dock cue (#268) ---"
