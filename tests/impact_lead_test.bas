@@ -152,7 +152,6 @@ cfgWaves = CFG_Parse$(_EMBEDDED$("CFGWAVES"))
 IL_Assert ICPT_Load% <> 0, "waves.ini icpt_* load " + icptLoadErr
 IL_Assert ALR_Load% <> 0, "waves.ini alert_* load " + alrLoadErr
 
-E3D_LoadMesh _EMBEDDED$("MODELS"), "ASTEROID", meshLib(MESH_ASTEROID), boxLib(MESH_ASTEROID)
 E3D_LoadMesh _EMBEDDED$("MODELS"), "BULLET", meshLib(MESH_BULLET), boxLib(MESH_BULLET)
 E3D_LoadMesh _EMBEDDED$("SHIPMODELS"), "S2_PLAYER", meshLib(MESH_PLAYER), boxLib(MESH_PLAYER)
 E3D_LoadMesh _EMBEDDED$("ASTMODELS"), "A2_CHUNK", meshLib(MESH_AST_CHUNK), boxLib(MESH_AST_CHUNK)
