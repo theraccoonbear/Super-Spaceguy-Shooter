@@ -21,31 +21,30 @@ $EMBED:'assets/models_asteroids_v2.e3d':'ASTMODELS'
 
 CONST SCR_W      = 640
 CONST SCR_H      = 480
-CONST MESH_COUNT = 21
+CONST MESH_COUNT = 20
 CONST MESH_MAX   = 32
 
 DIM SHARED meshNames(1 TO MESH_MAX) AS STRING
 meshNames(1)  = "S2_PLAYER"
 meshNames(2)  = "E2_SOLO"
-meshNames(3)  = "ASTEROID"
-meshNames(4)  = "BULLET"
-meshNames(5)  = "PUP_SHIELD"
-meshNames(6)  = "E2_ARROW"
-meshNames(7)  = "E2_HLINE"
-meshNames(8)  = "E2_VCOL"
-meshNames(9)  = "E2_PINCER"
-meshNames(10) = "E2_VWEDGE"
-meshNames(11) = "THRUSTER"
-meshNames(12) = "EBULLET"
-meshNames(13) = "S2_BOSS_BASTION"
-meshNames(14) = "S2_BOSS_HYDRA"
-meshNames(15) = "S2_BOSS_ORBITER"
-meshNames(16) = "PUP_FUEL"
-meshNames(17) = "PUP_POINTS"
-meshNames(18) = "A2_CHUNK"
-meshNames(19) = "A2_SHARD"
-meshNames(20) = "A2_CRATER"
-meshNames(21) = "A2_SPLIT"
+meshNames(3)  = "BULLET"
+meshNames(4)  = "PUP_SHIELD"
+meshNames(5)  = "E2_ARROW"
+meshNames(6)  = "E2_HLINE"
+meshNames(7)  = "E2_VCOL"
+meshNames(8)  = "E2_PINCER"
+meshNames(9)  = "E2_VWEDGE"
+meshNames(10) = "THRUSTER"
+meshNames(11) = "EBULLET"
+meshNames(12) = "S2_BOSS_BASTION"
+meshNames(13) = "S2_BOSS_HYDRA"
+meshNames(14) = "S2_BOSS_ORBITER"
+meshNames(15) = "PUP_FUEL"
+meshNames(16) = "PUP_POINTS"
+meshNames(17) = "A2_CHUNK"
+meshNames(18) = "A2_SHARD"
+meshNames(19) = "A2_CRATER"
+meshNames(20) = "A2_SPLIT"
 
 DIM SHARED meshLib(1 TO MESH_MAX) AS E3D_Mesh
 DIM SHARED boxLib(1 TO MESH_MAX)  AS E3D_AABB
@@ -107,11 +106,11 @@ IF LEN(sheetDir) > 0 THEN
     CONST SH_DIM_AMB = 0.22
     DIM shKey(1 TO 6) AS STRING, shMesh(1 TO 6) AS INTEGER
     shKey(1) = "solo"   : shMesh(1) = 2
-    shKey(2) = "arrow"  : shMesh(2) = 6
-    shKey(3) = "hline"  : shMesh(3) = 7
-    shKey(4) = "vcol"   : shMesh(4) = 8
-    shKey(5) = "pincer" : shMesh(5) = 9
-    shKey(6) = "vwedge" : shMesh(6) = 10
+    shKey(2) = "arrow"  : shMesh(2) = 5
+    shKey(3) = "hline"  : shMesh(3) = 6
+    shKey(4) = "vcol"   : shMesh(4) = 7
+    shKey(5) = "pincer" : shMesh(5) = 8
+    shKey(6) = "vwedge" : shMesh(6) = 9
     ' a relative path is taken against the launch directory, since QB64-PE starts in the executable's directory
     IF LEFT$(sheetDir, 1) <> "/" AND MID$(sheetDir, 2, 1) <> ":" THEN sheetDir = _STARTDIR$ + "/" + sheetDir
     DO WHILE LEN(sheetDir) > 1 AND (RIGHT$(sheetDir, 1) = "/" OR RIGHT$(sheetDir, 1) = "\")
@@ -177,14 +176,13 @@ IF LEN(sheetDir) > 0 THEN
         NEXT shTy
     NEXT shSet
     SHEET_Ship 1, "new", "player", 0
-    SHEET_Ship 13, "new", "boss_bastion", -1
-    SHEET_Ship 14, "new", "boss_hydra", -1
-    SHEET_Ship 15, "new", "boss_orbiter", -1
-    SHEET_Asteroid 3, "old"
-    SHEET_Asteroid 18, "chunk"
-    SHEET_Asteroid 19, "shard"
-    SHEET_Asteroid 20, "crater"
-    SHEET_Asteroid 21, "split"
+    SHEET_Ship 12, "new", "boss_bastion", -1
+    SHEET_Ship 13, "new", "boss_hydra", -1
+    SHEET_Ship 14, "new", "boss_orbiter", -1
+    SHEET_Asteroid 17, "chunk"
+    SHEET_Asteroid 18, "shard"
+    SHEET_Asteroid 19, "crater"
+    SHEET_Asteroid 20, "split"
     PRINT "wrote sheets to " + sheetDir
     SYSTEM 0
 END IF
