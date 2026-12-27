@@ -302,6 +302,16 @@ Function SEQ_KillTarget& (seqktAt As Integer)
     SEQ_KillTarget& = seqktT
 End Function
 
+' The in-run difficulty ramp: the least diffTime (tt-ticks) level seqdfLvl opens at, and diffScale
+' (0..1) at diffTime seqdsT. Used by SEQ_Advance, WAVE_Spawn and the level cost calculator.
+Function SEQ_DiffFloor! (seqdfLvl As Integer)
+    SEQ_DiffFloor! = (seqdfLvl - 1) * (DIFF_RAMP_DURATION / DIFF_STAGE_COUNT)
+End Function
+
+Function SEQ_DiffScale! (seqdsT As Single)
+    If seqdsT / DIFF_RAMP_DURATION > 1.0 Then SEQ_DiffScale! = 1.0 Else SEQ_DiffScale! = seqdsT / DIFF_RAMP_DURATION
+End Function
+
 ' A combat stage ends on enemy kills, not score (#312): power-ups and bonuses only add points.
 ' stageKills counts ships shot down or caught in a Nova; asteroids and the boss's spores don't count.
 Function SEQ_StageCleared%
@@ -830,11 +840,8 @@ Sub SEQ_Advance()
                     stageBgBody     = SEQ_BgBodyOf%(SEQ_GetKV$(seqSval$(seqIdx), "bg"))
                     planetBgR       = 3.0
                     planetBgAlpha   = 245.0
-                    If diffTime < (levelNum - 1) * (DIFF_RAMP_DURATION / DIFF_STAGE_COUNT) Then
-                        diffTime = (levelNum - 1) * (DIFF_RAMP_DURATION / DIFF_STAGE_COUNT)
-                    End If
-                    diffScale = diffTime / DIFF_RAMP_DURATION
-                    If diffScale > 1.0 Then diffScale = 1.0
+                    If diffTime < SEQ_DiffFloor!(levelNum) Then diffTime = SEQ_DiffFloor!(levelNum)
+                    diffScale = SEQ_DiffScale!(diffTime)
                     MUS_SetCue seqaMus
                     ' after a slingshot the stars have already eased back from its streaks: no reset
                     If seqaSlg = 0 Then CAM_StarsReset
@@ -864,11 +871,8 @@ Sub SEQ_Advance()
                     ' from the beat, the body ahead is left as it was: the slingshot draws the waypoint giant from there
                     If slgFromLead = 0 Then planetBgR = 3.0 : planetBgAlpha = 245.0
                     slgStartReq    = -1
-                    If diffTime < (levelNum - 1) * (DIFF_RAMP_DURATION / DIFF_STAGE_COUNT) Then
-                        diffTime = (levelNum - 1) * (DIFF_RAMP_DURATION / DIFF_STAGE_COUNT)
-                    End If
-                    diffScale = diffTime / DIFF_RAMP_DURATION
-                    If diffScale > 1.0 Then diffScale = 1.0
+                    If diffTime < SEQ_DiffFloor!(levelNum) Then diffTime = SEQ_DiffFloor!(levelNum)
+                    diffScale = SEQ_DiffScale!(diffTime)
                     MUS_SetCue seqaMus
                     If slgFromLead = 0 Then CAM_StarsReset
                     gameState = GS_PLAYING
@@ -885,11 +889,8 @@ Sub SEQ_Advance()
                     astParsecs    = Val(SEQ_GetKV$(seqSval$(seqIdx), "trigger"))
                     If astParsecs = 0 Then astParsecs = 340
                     BELT_Init scrW, scrH
-                    If diffTime < (levelNum - 1) * (DIFF_RAMP_DURATION / DIFF_STAGE_COUNT) Then
-                        diffTime = (levelNum - 1) * (DIFF_RAMP_DURATION / DIFF_STAGE_COUNT)
-                    End If
-                    diffScale = diffTime / DIFF_RAMP_DURATION
-                    If diffScale > 1.0 Then diffScale = 1.0
+                    If diffTime < SEQ_DiffFloor!(levelNum) Then diffTime = SEQ_DiffFloor!(levelNum)
+                    diffScale = SEQ_DiffScale!(diffTime)
                     MUS_SetCue seqaMus
                     CAM_StarsReset
                     gameState = GS_PLAYING

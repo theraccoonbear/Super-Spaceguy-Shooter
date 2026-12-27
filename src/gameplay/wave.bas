@@ -24,20 +24,16 @@ Sub WAVE_Spawn
     Dim wvDX(0 To 4) As Single, wvDY(0 To 4) As Single, wvDZ(0 To 4) As Single
     Dim wvI As Integer
     Dim wvPK As Integer, wvPX As Single, wvPY As Single, wvPZ As Single
-    Dim wvTypeName As String
     Dim wvAstProg As Single, wvAstInterval As Single, wvAstElapsed As Single
 
     diffTime  = diffTime + 0.025
-    diffScale = diffTime / DIFF_RAMP_DURATION
-    If diffScale > 1.0 Then diffScale = 1.0
+    diffScale = SEQ_DiffScale!(diffTime)
 
     If levelType = LEVEL_SLINGSHOT Then SLINGSHOT_Spawn : Exit Sub   ' the moon slingshot: its own debris, no enemies (#356)
 
     ' --- asteroid field level: pattern-based spawning, no enemies ---
     If levelType = LEVEL_ASTEROID Then
-        Dim wvAstDur As Single
-        If settingNerf Then wvAstDur = ASTFIELD_DURATION * NERF_FACTOR Else wvAstDur = ASTFIELD_DURATION
-        If tt - astFieldStart >= wvAstDur And gameState = GS_PLAYING Then
+        If tt - astFieldStart >= WVT_AstTicks!(settingNerf) And gameState = GS_PLAYING Then
             Dim wvFuelBonus As Long
             wvFuelBonus = INT(fuelLevel * 5)
             If wvFuelBonus > 0 Then
@@ -108,17 +104,8 @@ Sub WAVE_Spawn
         wvType    = waveType
         waveCount = waveCount - 1
 
-        ' per-type size and level threshold for 3rd member
-        Select Case wvType
-        Case 0 : wvCount = 1 : wvTypeName = "solo"
-        Case 1 : wvCount = 2 : wvTypeName = "arrow"  : If levelNum >= 3 Then wvCount = 3
-        Case 2 : wvCount = 2 : wvTypeName = "hline"  : If levelNum >= 2 Then wvCount = 3
-        Case 3 : wvCount = 2 : wvTypeName = "vcol"   : If levelNum >= 3 Then wvCount = 3
-        Case 4 : wvCount = 2 : wvTypeName = "pincer" : If levelNum >= 5 Then wvCount = 3 : wvDX(2) = 0 : wvDY(2) = 0 : wvDZ(2) = 0
-        Case Else : wvCount = 2 : wvTypeName = "vwedge" : If levelNum >= 4 Then wvCount = 3
-        End Select
-        wvCount = WVT_WaveSize%(waveStageN, levelNum, wvCount)
-        If debugMode Then DBG_Print "[wave] " + wvTypeName + "  n=" + LTrim$(Str$(wvCount)) + "  score=" + LTrim$(Str$(score))
+        wvCount = WVT_WaveSize%(waveStageN, levelNum, WVT_FormationSize%(wvType, levelNum))
+        If debugMode Then DBG_Print "[wave] " + EAT_TypeName$(wvType) + "  n=" + LTrim$(Str$(wvCount)) + "  score=" + LTrim$(Str$(score))
 
         wvCX = player.px + WVT_DistMin!(waveStageN) + RNG!(RNG_GAME) * WVT_DistVar!(waveStageN)
         waveStageN = waveStageN + 1
@@ -155,6 +142,7 @@ Sub WAVE_Spawn
         Case 4  ' pincer — cross paths from opposite corners
             wvDX(0) = 0 : wvDY(0) =  12 : wvDZ(0) = -16
             wvDX(1) = 0 : wvDY(1) = -12 : wvDZ(1) =  16
+            wvDX(2) = 0 : wvDY(2) =   0 : wvDZ(2) =   0
         Case 5  ' V-wedge — tip arrives first, wings stagger back
             wvDX(0) = 0 : wvDY(0) =  0 : wvDZ(0) =   0
             wvDX(1) = 6 : wvDY(1) =  5 : wvDZ(1) =   9
@@ -268,10 +256,11 @@ End Function
 Function WAVE_AstProg!
     Dim wvapDur As Single, wvapStart As Single, wvapP As Single
     If settingNerf Then
-        wvapDur = ASTFIELD_DURATION * NERF_FACTOR : wvapStart = 0.9
+        wvapStart = 0.9
     Else
-        wvapDur = ASTFIELD_DURATION : wvapStart = 12.0
+        wvapStart = 12.0
     End If
+    wvapDur = WVT_AstTicks!(settingNerf)
     wvapP = (tt - astFieldStart - wvapStart) / (wvapDur - wvapStart)
     If wvapP < 0.0 Then wvapP = 0.0
     If wvapP > 1.0 Then wvapP = 1.0

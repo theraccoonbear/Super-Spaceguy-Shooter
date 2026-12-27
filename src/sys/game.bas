@@ -65,6 +65,7 @@ Sub GAME_LoadTuning
     If ALR_Load% = 0 Then GAME_Usage alrLoadErr
     If BHP_Load% = 0 Then GAME_Usage bhpLoadErr
     If SLG_Load% = 0 Then GAME_Usage slgLoadErr
+    If LVC_Load% = 0 Then GAME_Usage lvcLoadErr
     PGN_GiantSetup slgGiantSeed, slgGiantBands, slgGiantC1, slgGiantC2, slgGiantC3
 End Sub
 
