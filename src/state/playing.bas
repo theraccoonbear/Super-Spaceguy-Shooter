@@ -102,6 +102,7 @@ Sub GS_PLAYING_Update ()
             IF deathTimer = 0 THEN
                 IF gameOver THEN
                     SEQ_SaveHighScore
+                    GAME_StoryRunEnd 0
                     crawlNextState = GS_GAMEOVER
                     CRAWL_Prep SEQ_CRAWL_DEATH, scrH
                     gameState = GS_CRAWL
@@ -215,6 +216,7 @@ Sub GS_PLAYING_Update ()
             ' gameOver with deathTimer>0 is handled at deathTimer expiry above
             IF gameOver AND deathTimer = 0 THEN
                 SEQ_SaveHighScore
+                GAME_StoryRunEnd 0
                 gameOverDelay = 90
                 gameState = GS_GAMEOVER
                 StarfieldReset -CAM_OFFSET_X, CAM_OFFSET_Y, 0 : gspStars = 0

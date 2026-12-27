@@ -1,0 +1,16 @@
+# The Story game-over card (#559): fixtures/story_dock2.ini (dock 2 saved with 1 shield point), P, P, P
+# continues into dock 2, L launches level 3, and the one ship (--ships 1) flies without firing until it
+# is shot down. After the death crawl the card shows SCORE, the attempt and deaths in place of BEST and
+# RANK, and CONTINUE - LEVEL 3 (highlighted) over TITLE.
+#! group: gameplay
+#! seed: 1
+#! args: --nerf --ships 1 --no-telem --scene title
+#! settings: story_dock2.ini
+#! shots: 895
+# the version string (bottom right) changes with every commit
+#! mask: 120,224,200,16
+@GS_TITLE#1 +0 P
+@GS_TITLE#1 +5 P
+@GS_TITLE#1 +10 P
+@GS_DOCK#1 +2 L
+@GS_CRAWL +60 FIRE ENTER

@@ -223,6 +223,8 @@ IF spkFmErr <> "" THEN GAME_Usage spkFmErr
 IF SPK_ProsodyLoad%(_EMBEDDED$("CFGSPEECH")) = 0 THEN GAME_Usage spkCfgErr
 E3D_CtrlInit
 SETTINGS_Load
+DIM ssDockI AS INTEGER
+FOR ssDockI = 1 TO STORY_MAX_DOCKS: STORY_SetDockExists ssDockI, SEQ_HasDock%(ssDockI): NEXT ssDockI   ' a saved dock sequence.txt no longer has is skipped (#559)
 TELEM_Init
 TELEM_SetSystem SYS_Info$
 telemPerfPaced = (iscActive = 0 OR cliRealtime <> 0)

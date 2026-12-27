@@ -1,0 +1,12 @@
+# Story mode (#559): a saved story (fixtures/story_dock2.ini: dock 2 saved, last mode STORY). P opens
+# LAUNCH NOW? on STORY - LEVEL 3 (frame 100); P again opens the STORY dialog on CONTINUE - LEVEL 3,
+# with NEW STORY, BACK and the next level's destination (frame 140).
+#! group: ui
+#! seed: 1
+#! args: --god --no-telem --scene title
+#! settings: story_dock2.ini
+#! shots: 100,140
+# the version string (bottom right) changes with every commit
+#! mask: 120,224,200,16
+80 80 P
+120 120 P

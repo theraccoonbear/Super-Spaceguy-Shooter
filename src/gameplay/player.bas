@@ -256,6 +256,7 @@ Sub PLAYER_TakeDamage(ptDmg As Integer, ptShake As Integer, ptFlash As Integer)
     If godMode Or tutorialRun Then lives = shieldMax
     If lives <= 0 Then
         shipLives = shipLives - 1
+        If runMode = MODE_STORY And tutorialRun = 0 Then runDeaths = runDeaths + 1   ' added to story_deaths at the next save (#559)
         SND_Death
         fxShakeTimer = 20 : fxFlashTimer = 14
         XP_Spawn xpIdPlayer, player.px, player.py, player.pz, 0, playerVY, playerVZ, 1

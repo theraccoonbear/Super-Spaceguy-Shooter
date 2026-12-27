@@ -49,16 +49,7 @@ Sub GS_TITLE_Update ()
         END IF
     END IF
     IF titleEscConfirm = 0 THEN HUD_RunTally
-    IF launchOpen THEN
-        Dim gstLY As Integer, gstLP As String, gstLB As Integer
-        gstLB = UI_DrawDialog%(UI_DLG_HALF_S, 2, 18, 22, "LAUNCH NOW?")
-        gstLY = gstLB + launchSel * 18
-        UI_MenuRow scrW\2 - 66, scrW\2 + 66, gstLY
-        UI_TextCentered 9, "YES", gstLB, 255
-        UI_TextCentered 9, "NO",  gstLB + 18, 255
-        gstLP = UI_Tok$("ENTER", E3D_ACT_CONFIRM) + " GO  " + UI_Tok$("ESC", E3D_ACT_BACK) + " BACK"
-        UI_PromptsAt gstLP, INP_LastDevice%, (scrW - UI_PromptsW%(gstLP, INP_LastDevice%)) \ 2, gstLB + 40, 8, 255, 0
-    END IF
+    IF launchOpen THEN TITLE_DrawLaunch
     _DEST 0
     _PUTIMAGE , backBuffer, 0
     ' Back (ESC, pad B, pad Select) opens the command console and closes it again. Gamepad Start also sets
@@ -113,5 +104,66 @@ Sub GS_TITLE_Update ()
     ' down (KEY_Confirm%), so a key still down from the screen before never opens it.
     Dim gstGo As Integer
     gstGo = NAV_TitleGo%(held(E3D_KEY_P) OR held(E3D_KEY_PAD_START), KEY_Confirm%, launchOpen)
-    IF LAUNCH_Input%(gstGo) = LAUNCH_YES THEN TUT_StartFromTitle
+    launchHasStory = storyActive : launchStoryDone = storyDone : launchLast = storyLastMode
+    TITLE_Launch LAUNCH_Input%(gstGo)
+End Sub
+
+' The launch dialogs (launchlogic.bas): LAUNCH NOW?, STORY and ERASE STORY PROGRESS?, each with the
+' prompt line; STORY adds the next level's destination, the story's difficulty when it isn't the
+' default, and a warning when the settings folder is read-only.
+Sub TITLE_DrawLaunch
+    Dim tdlB As Integer, tdlP As String, tdlRows As Integer, tdlHalf As Integer, tdlI As Integer
+    Dim tdlInfo(1 To 3) As String, tdlN As Integer, tdlTitle As String, tdlLbl(0 To 2) As String
+    Select Case launchLayer
+        Case LAUNCH_LAYER_STORY
+            tdlTitle = "STORY" : tdlHalf = UI_DLG_HALF_L : tdlRows = LAUNCH_StoryRows%
+            For tdlI = 0 To tdlRows - 1
+                Select Case LAUNCH_StoryRowKind%(tdlI)
+                    Case LAUNCH_SROW_CONTINUE : tdlLbl(tdlI) = STORY_ContinueLabel$
+                    Case LAUNCH_SROW_NEW : tdlLbl(tdlI) = "NEW STORY"
+                    Case Else : tdlLbl(tdlI) = "BACK"
+                End Select
+            Next tdlI
+            If storyDone Then
+                tdlN = tdlN + 1 : tdlInfo(tdlN) = "STORY COMPLETE"
+            Else
+                tdlP = SEQ_LevelName$(STORY_NextLevel%)
+                If Len(tdlP) > 0 Then tdlN = tdlN + 1 : tdlInfo(tdlN) = "NEXT: " + UCase$(tdlP)
+                If DLV_Valid$(storyDifficulty) <> DLV_Default$ Then tdlN = tdlN + 1 : tdlInfo(tdlN) = "DIFFICULTY: " + DLV_Name$(storyDifficulty)
+            End If
+            If ioReadOnly Then tdlN = tdlN + 1 : tdlInfo(tdlN) = "PROGRESS WON'T BE SAVED"
+        Case LAUNCH_LAYER_ERASE
+            tdlTitle = "ERASE STORY PROGRESS?" : tdlHalf = UI_DLG_HALF_L : tdlRows = 2
+            tdlLbl(0) = "NO" : tdlLbl(1) = "YES"
+        Case Else
+            tdlTitle = "LAUNCH NOW?" : tdlHalf = UI_DLG_HALF_S : tdlRows = LAUNCH_ROWS
+            tdlLbl(0) = "ARCADE" : tdlLbl(1) = STORY_LaunchLabel$ : tdlLbl(2) = "NO"
+    End Select
+    tdlB = UI_DrawDialog%(tdlHalf, tdlRows, 18, 22 + tdlN * 16, tdlTitle)
+    UI_MenuRow scrW \ 2 - tdlHalf + 14, scrW \ 2 + tdlHalf - 14, tdlB + launchSel * 18
+    For tdlI = 0 To tdlRows - 1
+        UI_TextCentered 9, tdlLbl(tdlI), tdlB + tdlI * 18, 255
+    Next tdlI
+    For tdlI = 1 To tdlN
+        UI_TextCentered 8, tdlInfo(tdlI), tdlB + (tdlRows - 1) * 18 + 22 + (tdlI - 1) * 16, 255
+    Next tdlI
+    tdlP = UI_Tok$("ENTER", E3D_ACT_CONFIRM) + " GO  " + UI_Tok$("ESC", E3D_ACT_BACK) + " BACK"
+    UI_PromptsAt tdlP, INP_LastDevice%, (scrW - UI_PromptsW%(tdlP, INP_LastDevice%)) \ 2, tdlB + (tdlRows - 1) * 18 + 22 + tdlN * 16, 8, 255, 0
+End Sub
+
+' A run picked in the launch dialogs: the last mode is saved when it changed (Story attempts save it
+' anyway), NEW STORY replaces any story with one locked to today's Settings difficulty.
+Sub TITLE_Launch (tlPick As Integer)
+    Select Case tlPick
+        Case LAUNCH_ARCADE
+            IF storyLastMode <> MODE_ARCADE THEN storyLastMode = MODE_ARCADE : SETTINGS_Save
+            TUT_StartFromTitle MODE_ARCADE
+        Case LAUNCH_STORY_NEW
+            STORY_New DLV_Chosen$
+            storyLastMode = MODE_STORY
+            TUT_StartFromTitle MODE_STORY
+        Case LAUNCH_STORY_CONTINUE
+            storyLastMode = MODE_STORY
+            TUT_StartFromTitle MODE_STORY
+    End Select
 End Sub

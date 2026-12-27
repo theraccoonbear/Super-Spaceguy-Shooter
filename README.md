@@ -8,6 +8,8 @@
 
 Built with [QB64-PE](https://github.com/QB64-Phoenix-Edition/QB64pe).
 
+**[Play in your browser](https://theraccoonbear.github.io/Super-Spaceguy-Shooter/)**: the latest `master`, built with [QBooster](https://github.com/theraccoonbear/QBooster). Keyboard or gamepad. Dev flags go in the URL, e.g. `?args=--scene+playing4`.
+
 ---
 
 ## What it is

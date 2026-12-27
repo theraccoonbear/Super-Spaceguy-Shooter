@@ -370,7 +370,7 @@ Sub TELEM_SessionOpen (tlsoStart As String)
     telemStart = tlsoStart
     If tlsoStart = "lazy" Then telemT0 = gameFrame
     If tlsoStart <> "new" Then tlsoScene = cliScene
-    TELEM_Row "session_start", "player_id=" + telemPlayerID + "|version=" + VERSION$ + "|build=" + BUILD_KIND$ + "|nerf=" + LTrim$(Str$(settingNerf)) + "|difficulty=" + runDifficulty + "|flags=" + telemFlags + "|scene=" + tlsoScene + "|start=" + tlsoStart + "|tv=5"
+    TELEM_Row "session_start", "player_id=" + telemPlayerID + "|version=" + VERSION$ + "|build=" + BUILD_KIND$ + "|nerf=" + LTrim$(Str$(settingNerf)) + "|difficulty=" + runDifficulty + "|flags=" + telemFlags + "|scene=" + tlsoScene + "|start=" + tlsoStart + "|mode=" + TELEM_ModeName$(runMode) + "|attempt=" + LTrim$(Str$(runAttempt)) + "|resumed_from=" + LTrim$(Str$(runResumedFrom)) + "|tv=6"
     TELEM_PerfReset
     If Len(telemSysInfo) > 0 Then TELEM_Row "system_info", telemSysInfo + "|" + TELEM_Settings$
 End Sub
@@ -696,6 +696,7 @@ Sub TELEM_SessionEnd()
             + "|left=" + LTrim$(Str$(tlLeft))
     If telemPerfN > 0 Then TELEM_Row "perf", TELEM_Perf$
     Dim tlMisses As Long : tlMisses = telemShotsFired - telemShotsHit
+    Dim tlSkip As String
     Dim tlData As String
     tlData = "exit=" + telemExitReason _
            + "|score=" + LTrim$(Str$(score)) + "|kills=" + LTrim$(Str$(telemKills)) _
@@ -710,16 +711,9 @@ Sub TELEM_SessionEnd()
     DBG_Print "TELEM: SessionEnd rows=" + LTrim$(Str$(Len(telemBatch))) + " bytes"
     TELEM_FlushBatch
     TELEM_FlushCsv
-    If telemOn = 0 Then
-        DBG_Print "LBRD: score POST skipped -- telemetry off"
-    ElseIf Len(DB_URL) = 0 Or Len(DB_KEY) = 0 Then
-        DBG_Print "LBRD: score POST skipped -- DB_URL/DB_KEY not set in .env"
-    ElseIf telemConsent = 0 Then
-        DBG_Print "LBRD: score POST skipped -- no consent"
-    ElseIf telemStart <> "new" Or telemExitReason = "frames" Or telemExitReason = "restart" Then
-        DBG_Print "LBRD: score POST skipped -- not a whole run (start=" + telemStart + ", exit=" + telemExitReason + ")"
-    ElseIf score = 0 Then
-        DBG_Print "LBRD: score POST skipped -- score=0"
+    tlSkip = TELEM_ScoreSkip$(runMode, telemOn, (Len(DB_URL) > 0 And Len(DB_KEY) > 0), telemConsent, telemStart, telemExitReason, score)
+    If Len(tlSkip) > 0 Then
+        DBG_Print "LBRD: score POST skipped -- " + tlSkip
     Else
         Dim tlScoreJson As String, tlDiffJson As String
         ' no level (difficulty.ini never loaded) leaves it out: the server stores those as normal
@@ -736,4 +730,36 @@ Sub TELEM_SessionEnd()
         HTTP_Post DB_URL + "/scores", DB_KEY, tlScoreJson, "score_post"
     End If
     telemSession = "" : telemBatch = ""
+End Sub
+
+Function TELEM_ModeName$ (tlmnMode As Integer)
+    If tlmnMode = MODE_STORY Then TELEM_ModeName$ = "story" Else TELEM_ModeName$ = "arcade"
+End Function
+
+' Why a run's score is not posted to /scores, "" to post it. Story runs never post (#559): a resumed
+' attempt's score isn't comparable with a one-sitting run, and Arcade stays the competitive mode.
+Function TELEM_ScoreSkip$ (tlssMode As Integer, tlssOn As Integer, tlssCreds As Integer, tlssConsent As Integer, tlssStart As String, tlssExit As String, tlssScore As Long)
+    If tlssMode = MODE_STORY Then
+        TELEM_ScoreSkip$ = "story"
+    ElseIf tlssOn = 0 Then
+        TELEM_ScoreSkip$ = "telemetry off"
+    ElseIf tlssCreds = 0 Then
+        TELEM_ScoreSkip$ = "DB_URL/DB_KEY not set in .env"
+    ElseIf tlssConsent = 0 Then
+        TELEM_ScoreSkip$ = "no consent"
+    ElseIf tlssStart <> "new" Or tlssExit = "frames" Or tlssExit = "restart" Then
+        TELEM_ScoreSkip$ = "not a whole run (start=" + tlssStart + ", exit=" + tlssExit + ")"
+    ElseIf tlssScore = 0 Then
+        TELEM_ScoreSkip$ = "score=0"
+    Else
+        TELEM_ScoreSkip$ = ""
+    End If
+End Function
+
+' A Story dock's snapshot was saved at LAUNCH (#559): the loadout the next attempt resumes with, lv
+' its upgrade levels in UPG_* order.
+Sub TELEM_StorySaved (tlssvCh As Integer, tlssvCredits As Long, tlssvScore As Long, tlssvFuel As Single, tlssvShields As Integer, tlssvLv As String)
+    TELEM_Row "story_saved", "chapter=" + LTrim$(Str$(tlssvCh)) + "|credits=" + LTrim$(Str$(tlssvCredits)) _
+            + "|score=" + LTrim$(Str$(tlssvScore)) + "|fuel=" + LTrim$(Str$(Int(tlssvFuel))) _
+            + "|shields=" + LTrim$(Str$(tlssvShields)) + "|lv=" + tlssvLv
 End Sub

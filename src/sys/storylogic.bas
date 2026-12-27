@@ -30,10 +30,11 @@
 '   lvl = STORY_Furthest%       highest saved dock that exists, 0 = none
 '   STORY_SetDockExists lvl, f  mark a dock as present in sequence.txt or not (all present until told)
 '   STORY_BeginAttempt / STORY_AddDeath / STORY_MarkDone
+'   lvl = STORY_NextLevel%      the level the player flies next: furthest dock + 1, 1 with none
+'   STORY_LaunchLabel$ / STORY_ContinueLabel$ / STORY_AttemptLine$   the title's and game over's labels
+' MODE_ARCADE / MODE_STORY and the run's mode (runMode) are in dims.bas.
 ' Local variable prefix: sty*
 
-Const MODE_ARCADE = 0
-Const MODE_STORY = 1
 Const STORY_VERSION = 1
 Const STORY_MAX_DOCKS = 9
 Const STORY_MAX_NUM = 999999999
@@ -306,3 +307,37 @@ End Sub
 Sub STORY_MarkDone
     storyDone = -1
 End Sub
+
+Function STORY_NextLevel% ()
+    STORY_NextLevel% = STORY_Furthest% + 1
+End Function
+
+' The launch dialog's STORY row: STORY with no story, STORY - COMPLETE once won, else the next level.
+Function STORY_LaunchLabel$ ()
+    If storyActive = 0 Then
+        STORY_LaunchLabel$ = "STORY"
+    ElseIf storyDone Then
+        STORY_LaunchLabel$ = "STORY - COMPLETE"
+    Else
+        STORY_LaunchLabel$ = "STORY - LEVEL " + LTrim$(Str$(STORY_NextLevel%))
+    End If
+End Function
+
+Function STORY_ContinueLabel$ ()
+    STORY_ContinueLabel$ = "CONTINUE - LEVEL " + LTrim$(Str$(STORY_NextLevel%))
+End Function
+
+Function STORY_AttemptLine$ ()
+    STORY_AttemptLine$ = "ATTEMPT " + LTrim$(Str$(storyAttempts))
+End Function
+
+' Dock styuLvl's upgrade levels in UPG_* order, comma-separated (telemetry's story_saved lv=).
+Function STORY_UpgStr$ (styuLvl As Integer)
+    Dim styuU As Integer, styuOut As String
+    If styuLvl < 1 Or styuLvl > STORY_MAX_DOCKS Then Exit Function
+    For styuU = 1 To UPG_COUNT
+        If styuU > 1 Then styuOut = styuOut + ","
+        styuOut = styuOut + LTrim$(Str$(storyUpg(styuLvl, styuU)))
+    Next styuU
+    STORY_UpgStr$ = styuOut
+End Function
