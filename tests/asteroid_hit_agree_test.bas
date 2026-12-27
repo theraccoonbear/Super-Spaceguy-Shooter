@@ -144,7 +144,6 @@ Print ""
 cfgWaves = CFG_Parse$(_EMBEDDED$("CFGWAVES"))
 AH_Assert ICPT_Load% <> 0, "waves.ini icpt_* load " + icptLoadErr
 
-E3D_LoadMesh _EMBEDDED$("MODELS"), "ASTEROID", meshLib(MESH_ASTEROID), boxLib(MESH_ASTEROID)
 E3D_LoadMesh _EMBEDDED$("MODELS"), "BULLET", meshLib(MESH_BULLET), boxLib(MESH_BULLET)
 E3D_LoadMesh _EMBEDDED$("SHIPMODELS"), "S2_PLAYER", meshLib(MESH_PLAYER), boxLib(MESH_PLAYER)
 E3D_LoadMesh _EMBEDDED$("ASTMODELS"), "A2_CHUNK", meshLib(MESH_AST_CHUNK), boxLib(MESH_AST_CHUNK)
@@ -158,7 +157,6 @@ gameState = GS_PLAYING : levelType = LEVEL_ASTEROID : levelNum = 4
 
 Print "--- hit volumes ---"
 Print "ship box half-extents  " + AH_F$(boxLib(MESH_PLAYER).hx) + " x " + AH_F$(boxLib(MESH_PLAYER).hy) + " x " + AH_F$(boxLib(MESH_PLAYER).hz)
-Print "old asteroid box       " + AH_F$(boxLib(MESH_ASTEROID).hx) + " x " + AH_F$(boxLib(MESH_ASTEROID).hy) + " x " + AH_F$(boxLib(MESH_ASTEROID).hz)
 For ahSh = 0 To AST_SHAPES - 1
     ahBx = boxLib(astShapeMesh(ahSh))
     ahR = AST_HitR!(ahBx.hx, ahBx.hy, ahBx.hz, 1)

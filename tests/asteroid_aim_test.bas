@@ -293,7 +293,6 @@ AA_Assert ICPT_AimPct!(-1) = ICPT_AimPct!(0) And ICPT_AimPct!(2) = ICPT_AimPct!(
 cfgWaves = CFG_Parse$(_EMBEDDED$("CFGWAVES"))
 AA_Assert WVT_Load% <> 0, "waves.ini wave timing loads " + wvtLoadErr
 
-E3D_LoadMesh _EMBEDDED$("MODELS"), "ASTEROID", meshLib(MESH_ASTEROID), boxLib(MESH_ASTEROID)
 E3D_LoadMesh _EMBEDDED$("MODELS"), "BULLET", meshLib(MESH_BULLET), boxLib(MESH_BULLET)
 E3D_LoadMesh _EMBEDDED$("SHIPMODELS"), "S2_PLAYER", meshLib(MESH_PLAYER), boxLib(MESH_PLAYER)
 E3D_LoadMesh _EMBEDDED$("ASTMODELS"), "A2_CHUNK", meshLib(MESH_AST_CHUNK), boxLib(MESH_AST_CHUNK)

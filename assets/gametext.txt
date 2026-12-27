@@ -117,7 +117,6 @@ The world behind every ~4{{the_empire}}~6 banner, every imperial seal, every oat
 ~8DEVELOPED WITH CLAUDE CODE
 
 ~EART
-~9ASTEROIDS: J-TOASTIE
 ~9PLANETS: VOIDWEAVER.SPACE
 ~9TITLE AND EMPEROR ART: OPENAI
 
@@ -159,9 +158,6 @@ The world behind every ~4{{the_empire}}~6 banner, every imperial seal, every oat
 ~BCLAUDE CODE  (ANTHROPIC)
 
 ~E--- ASSETS ---
-
-~9ASTEROIDS: J-TOASTIE
-~8CC BY 3.0  /  POLY.PIZZA
 
 ~9PLANET IMAGERY: VOIDWEAVER.SPACE
 ~8CC0 - PUBLIC DOMAIN
