@@ -49,6 +49,7 @@ Sub TELEM_NoteFire (aanfM As Integer) : End Sub
 Sub TELEM_NoteDodge : End Sub
 Sub TELEM_NoteArmour (aanaN As Integer) : End Sub
 Sub TELEM_PlayerDamaged : End Sub
+Sub TELEM_BossDamage (aabdD As Integer, aabdL As Integer) : End Sub
 Sub TELEM_PlayerDeath : End Sub
 Sub TELEM_SessionEnd : End Sub
 Sub TELEM_SafePoint : End Sub
