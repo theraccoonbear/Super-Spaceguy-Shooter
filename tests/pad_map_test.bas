@@ -437,6 +437,14 @@ PM_Is PM_Of$("", "0 0 -1 0 0 -1 -1 0"), "LEFT", "11 buttons, 8 axes: axis 7 is t
 PM_Is PM_Of$("", "0 0 -1 0 0 -1 0 1"), "DOWN", "11 buttons, 8 axes: axis 8 is the d-pad"
 PM_Is PM_Of$("8", "0 0 -1 0 0 -1 0 0"), "PAD_START, ESCAPE", "11 buttons, 8 axes: Start is button 8"
 PM_Is PM_BtnNames$(11), "A B Y X LB RB BACK START GUIDE LS RS", "11 buttons, 8 axes: the pad's X and Y stay swapped"
+PM_Assert padSetupDue = 0, "11 buttons, 8 axes: setup doesn't open"
+E3D_PadSelect pmFox, 11, 8
+PM_Assert padBind(E3D_ACT_ROLL) = 4 And padBind(E3D_ACT_NOVA) = 3, "11 buttons, 8 axes: roll and nova swapped once, also after selecting again"
+PM_Is PM_Of$("", "0 0 1 0 0 -1 0 0"), "", "11 buttons, 8 axes: left trigger pulled steers nothing"
+PM_Is PM_Of$("", "0 0 -1 0 0 1 0 0"), "", "11 buttons, 8 axes: right trigger pulled steers nothing"
+PM_Is PM_Of$("", "0 0 1 0 0 1 0 0"), "", "11 buttons, 8 axes: both triggers pulled steer nothing"
+PM_Is PM_Of$("", "0 0 -1 0 0 -1 0 0"), "", "11 buttons, 8 axes: both triggers released steer nothing"
+PM_Is PM_Of$("", "1 0 -1 0 0 -1 0 0"), "RIGHT", "11 buttons, 8 axes: the stick steers with triggers released"
 
 ' native pads with many buttons keep their d-pad on axes 7 and 8 and all buttons free
 E3D_PadSelect "Acme Mega Pad", 20, 8
