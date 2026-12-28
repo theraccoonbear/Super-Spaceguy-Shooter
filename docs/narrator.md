@@ -117,6 +117,22 @@ The set of characters is fixed when the game is built (the PNGs are embedded), s
 
 Code picks a speaker with `NAR_Speaker "<id>"` (see [Code](#code)).
 
+## The cantina singer's mouth
+
+The band leader in the cantina's room (`--scene cantina`, #538) has a mouth strip too, and it follows his lines with the same table. It is not a narrator character: no face frame, no eyes, always on, and the `enabled` switch does not touch it.
+
+- **File:** `assets/cantina/leader_mouth.png`. Replace it and rebuild; the build needs the file to exist.
+- **Cells:** 5 to 7 square cells in a row, left to right with no gaps, in the [Mouth](#mouth) order: IDLE, CLOSED, NARROW, OPEN, ROUND, then the optional FV and L, with the same fallbacks.
+- **Cell size:** `leader_mouth_cell` in `assets/config/gigs.ini`, 12 to 48 px (shipped: 12, so the strip is 60x12 to 84x12). The strip must be exactly that tall. These cells are cut close to the mouth; they are not full-sprite canvases.
+- **Anchor:** `leader_mouth_x` and `leader_mouth_y` in the same file (shipped: 18, 20): where a cell's top left corner goes on his 48x64 sprite, in px from the sprite's top left. The cell must stay inside the sprite.
+- **Transparency:** PNG with alpha. Clear pixels show the sprite under them.
+- **The sprite under it must have no mouth of its own**, in either pose, and his head must stay in the same place in both: one anchor serves both.
+- **When it moves:** only while he is the one speaking. It shows IDLE before and after his line, while the cook speaks and while the menu is up.
+- **A strip that doesn't fit** (another height, fewer than 5 cells, unreadable) prints a `CANTINA WARNING` and plain built-in mouths are drawn; `cantina_mouth_test` then fails.
+- **Look at it:** `tools/dev run --scene cantina`; ENTER at the stage says his next line. New art changes the `cantina` render goldens: `tools/dev render --update cantina cantina_shift`.
+
+The code is `src/state/cantinamouth.bas`.
+
 ## Drawing at 32 px
 
 - The face is tiny: everything reads by silhouette, not detail. Use a few strong, flat colours with a darker outline, and test at 1:1 in the game, not zoomed in an editor.

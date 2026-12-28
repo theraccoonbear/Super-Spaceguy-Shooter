@@ -12,7 +12,7 @@
 '   CAN_IMG_ROOM              320x240  the room, without its people and the counter (cantinaroom.bas)
 '   CAN_IMG_BAR               176x24   the bar's counter, drawn over the cook
 '   CAN_IMG_BAND + m * 2 + p  48x64    band member m (0 guitar, 1 leader, 2 drums, 3 bass), pose p (0, 1)
-'   CAN_IMG_TALK              48x64    the leader talking to the room
+' The leader's two poses have no mouth: it is a strip drawn over them (cantinamouth.bas).
 ' Moving things are worked out from the shift's frame (dishT) and BD_Hash!, so nothing here keeps
 ' state or draws from an RNG stream.
 ' Local variable prefix: cd*
@@ -24,8 +24,7 @@ Const CAN_IMG_COOK    = 6    ' + mood 0..2
 Const CAN_IMG_ROOM    = 9
 Const CAN_IMG_BAR     = 10
 Const CAN_IMG_BAND    = 11   ' + member * 2 + pose
-Const CAN_IMG_TALK    = 19
-Const CAN_IMG_N       = 19
+Const CAN_IMG_N       = 18
 
 Const CAN_BELT_Y  = 162      ' the belt's top; plates stand on it
 Const CAN_BELT_X2 = 204      ' where it ends
@@ -103,7 +102,7 @@ Sub CAN_Update
             If canPhase = CAN_JOB Then CAN_JobSounds
             If canPhase = CAN_SLIP Then CAN_SlipSounds
     End Select
-    If canSayNew Then canSayNew = 0 : SPK_Say CAN_SayText$
+    If canSayNew Then canSayNew = 0 : CAN_Speak
     CAN_Music
     If canPhase = CAN_ROOM And cduRes <> CAN_PAUSED Then CAN_BandTick
     CAN_Draw

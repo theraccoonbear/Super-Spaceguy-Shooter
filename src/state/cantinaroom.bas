@@ -65,9 +65,10 @@ Sub CAN_DrawBand
     CAN_DrawMember 3, 86, 48, Int(canBeat + 0.5) And 1
     crbImg = CAN_IMG_BAND + 2 + (Int(canBeat) And 1)
     If canSaySet = CAN_SAY_LEADER And canSayKey <> "" And canSayT < Len(CAN_SayText$) * 4 Then
-        If (canSayT \ 7) And 1 Then crbImg = CAN_IMG_TALK Else crbImg = CAN_IMG_BAND + 2
+        crbImg = CAN_IMG_BAND + 2
     End If
     _PutImage (32, 50), canImg(crbImg), backBuffer
+    CAN_DrawMouth backBuffer, 32, 50
 End Sub
 
 ' A member sinks up to 2 px just after each beat: a nod that lands on it.
@@ -197,14 +198,13 @@ Sub CAN_BuildRoomArt
             canImg(CAN_IMG_BAND + craM * 2 + craP) = _NewImage(48, 64, 32)
             Select Case craM
                 Case 0 : CAN_ArtGuitar canImg(CAN_IMG_BAND + craM * 2 + craP), craP
-                Case 1 : CAN_ArtLeader canImg(CAN_IMG_BAND + craM * 2 + craP), craP, 0
+                Case 1 : CAN_ArtLeader canImg(CAN_IMG_BAND + craM * 2 + craP), craP
                 Case 2 : CAN_ArtDrums canImg(CAN_IMG_BAND + craM * 2 + craP), craP
                 Case 3 : CAN_ArtBass canImg(CAN_IMG_BAND + craM * 2 + craP), craP
             End Select
         Next craP
     Next craM
-    canImg(CAN_IMG_TALK) = _NewImage(48, 64, 32)
-    CAN_ArtLeader canImg(CAN_IMG_TALK), 0, -1
+    CAN_LoadMouth _Embedded$("CANLEADERMOUTH"), cfgGigs
     canLight = _NewImage(CAN_LIGHT_W, CAN_LIGHT_H, 32)
     For craM = 0 To 3
         canBlob(craM) = _NewImage(64, 64, 32)
@@ -333,8 +333,9 @@ Sub CAN_ArtGuitar (crgImg As Long, crgP As Integer)
     Line (33, 31)-(38 - crgP * 4, 34 + crgP), _RGB(90, 180, 80) : Line (33, 32)-(38 - crgP * 4, 35 + crgP), _RGB(90, 180, 80)
 End Sub
 
-' The leader: a pale horned face, a black robe, a bow tie, a microphone and a cup of tea.
-Sub CAN_ArtLeader (creImg As Long, creP As Integer, creTalk As Integer)
+' The leader: a pale horned face, a black robe, a bow tie, a microphone and a cup of tea. No mouth:
+' CAN_DrawMouth puts it on.
+Sub CAN_ArtLeader (creImg As Long, creP As Integer)
     Dim creI As Integer
     _Dest creImg
     For creI = 0 To 33
@@ -348,11 +349,6 @@ Sub CAN_ArtLeader (creImg As Long, creP As Integer, creTalk As Integer)
     CAN_Disc 24, 19, 11, _RGB(232, 232, 226)
     Line (17, 13)-(20, 24), _RGB(26, 20, 34), BF : Line (28, 13)-(31, 24), _RGB(26, 20, 34), BF
     Line (18, 17)-(19, 19), _RGB(255, 210, 80), BF : Line (29, 17)-(30, 19), _RGB(255, 210, 80), BF
-    If creTalk Then
-        CAN_Disc 24, 26, 2, _RGB(120, 20, 40)
-    Else
-        Line (21, 26)-(27, 26), _RGB(90, 40, 50)
-    End If
     Line (18, 31)-(23, 36), _RGB(220, 40, 60), BF : Line (25, 31)-(30, 36), _RGB(220, 40, 60), BF
     Line (23, 32)-(25, 35), _RGB(255, 120, 130), BF
     ' microphone hand, tea hand with the little finger out
