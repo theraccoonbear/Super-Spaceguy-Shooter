@@ -17,11 +17,14 @@
 '   assets/config/narrator.ini    the narrator faces' scale, corner, margin and listener (NAR_Config in narratorlogic.bas)
 '   assets/config/slingshot.ini   the moon slingshot prototype: pocket, gauge, gravity, fuel, camera (cfgSlingshot, in slingshot.bas)
 '   assets/config/gigs.ini        the planet cantina's odd jobs: pay, payslip text, the dishwasher's belt (cfgGigs, in giglogic.bas)
+'   assets/config/venues.ini      the cantinas: which planet has which, their cast, song, lines and places (cfgVenues, in venuelogic.bas)
 '   assets/config/camera.ini      the camera rig's tunings, one [section] per camera state (src/3d/camrig.bas, CAM_Load%)
 ' sss.bas parses each embedded file once at startup:
 '   store$ = CFG_Parse$(text$)     parsed lookup: key + Chr$(1) + value + Chr$(2) + ...
 '   v$ = CFG_Get$(store$, key$)    the value, or "" when the key is missing
 '   n = CFG_Count%(store$)         how many keys
+'   t$ = CFG_Sectioned$(text$, s$) a file with [section] lines: every key prefixed by its section
+'                                  ("combat.lag_rate=0.08"), for CFG_Parse$; s$ for keys before the first
 ' No rendering or game state here.
 ' Local variable prefix: cfg*
 
@@ -50,6 +53,24 @@ Function CFG_Parse$ (cfgpSrc As String)
         End If
     Loop
     CFG_Parse$ = cfgpOut
+End Function
+
+Function CFG_Sectioned$ (cfgsSrc As String, cfgsFirst As String)
+    Dim cfgsP As Long, cfgsQ As Long, cfgsL As String, cfgsSec As String, cfgsOut As String
+    cfgsP = 1 : cfgsSec = cfgsFirst
+    Do While cfgsP <= Len(cfgsSrc)
+        cfgsQ = InStr(cfgsP, cfgsSrc, Chr$(10))
+        If cfgsQ = 0 Then cfgsQ = Len(cfgsSrc) + 1
+        cfgsL = LTrim$(RTrim$(Mid$(cfgsSrc, cfgsP, cfgsQ - cfgsP)))
+        If Right$(cfgsL, 1) = Chr$(13) Then cfgsL = RTrim$(Left$(cfgsL, Len(cfgsL) - 1))
+        cfgsP = cfgsQ + 1
+        If Left$(cfgsL, 1) = "[" And Right$(cfgsL, 1) = "]" Then
+            cfgsSec = LCase$(Mid$(cfgsL, 2, Len(cfgsL) - 2))
+        ElseIf InStr(cfgsL, "=") > 1 And Left$(cfgsL, 1) <> ";" Then
+            cfgsOut = cfgsOut + cfgsSec + "." + cfgsL + Chr$(10)
+        End If
+    Loop
+    CFG_Sectioned$ = cfgsOut
 End Function
 
 Function CFG_Get$ (cfggStore As String, cfggKey As String)

@@ -11,6 +11,7 @@ Option _Explicit
 $CONSOLE:ONLY
 '$INCLUDE:'../src/sys/failfast.bi'
 $EMBED:'assets/config/gigs.ini':'CFGGIGS'
+$EMBED:'assets/config/venues.ini':'CFGVENUES'
 $EMBED:'assets/config/difficulty.ini':'CFGDIFFICULTY'
 $EMBED:'assets/gametext.txt':'GAMETEXT'
 $EMBED:'assets/gamevalues.ini':'GAMEVALUES'
@@ -29,6 +30,7 @@ Sub DBG_Print (ctDbg As String) : End Sub
 '$INCLUDE:'../src/2d/backdrop.bas'
 '$INCLUDE:'../src/gameplay/giglogic.bas'
 '$INCLUDE:'../src/gameplay/dishlogic.bas'
+'$INCLUDE:'../src/state/venuelogic.bas'
 '$INCLUDE:'../src/state/cantinalogic.bas'
 
 Dim Shared ctPassed As Integer, ctFailed As Integer
@@ -82,6 +84,7 @@ CT_Assert DLV_Load% <> 0, "difficulty levels load"
 DLV_Use "normal"
 CT_Assert GIG_Load% <> 0, "gigs.ini loads (" + gigLoadErr + ")"
 CT_Assert DISH_Load% <> 0, "its dish_* keys load (" + dishLoadErr + ")"
+CT_Assert VEN_Load%(_Embedded$("CFGVENUES")) <> 0, "venues.ini loads (" + venLoadErr + ")"
 Dim ctG As Integer, ctI As Integer, ctSet As Integer, ctLong As Integer, ctN As Integer, ctFirst As String
 ctG = GIG_Find%("dishes")
 
@@ -89,7 +92,7 @@ Print "--- the greeting ---"
 CAN_OpenRoom ctG, 1, 0
 CT_Assert canPhase = CAN_ROOM And canSpot = CAN_SPOT_STAGE And canSayKey = "cantina_leader1" And canSayNew, "the room opens at the stage and the leader speaks first"
 CT_Assert GTEXT_Var$("band_name") <> "" And InStr(CAN_SayText$, GTEXT_Var$("band_name")) > 0, "the first line introduces the band by name: " + CAN_SayText$
-CT_Assert CAN_CueWanted$ = CFG_Get$(cfgGigs, "room_cue"), "the room asks for its own cue"
+CT_Assert CAN_CueWanted$ = CFG_Get$(cfgVenues, "oilspell.cue"), "the room asks for its own cue"
 CT_Assert InStr("," + gigCue(ctG) + ",", "," + CAN_CueWanted$ + ",") > 0, "the room's cue is one of the job's, so the song carries on into the shift"
 
 Print "--- moving about ---"
@@ -153,7 +156,7 @@ CT_Press "DOWN"
 CT_Assert canPhase = CAN_SLIP And canSlipSel = 0, "the payslip has one way on, so DOWN does nothing"
 CT_Press "ENTER"
 CT_Assert ctLast = CAN_BACK And canPhase = CAN_ROOM And canSpot = CAN_SPOT_BOARD And canFromRoom = 0, "ENTER on the payslip: back in the room, at the board"
-CT_Assert canSayKey = "cantina_done1" And CAN_CueWanted$ = CFG_Get$(cfgGigs, "room_cue"), "the cook has a word, and the slow cue is wanted again"
+CT_Assert canSayKey = "cantina_done1" And CAN_CueWanted$ = CFG_Get$(cfgVenues, "oilspell.cue"), "the cook has a word, and the slow cue is wanted again"
 CT_Press "ENTER"
 CT_Assert ctLast = CAN_TALKED And canPhase = CAN_ROOM And canSayKey = "cantina_done2", "the board gives no second shift, only the cook's next line"
 

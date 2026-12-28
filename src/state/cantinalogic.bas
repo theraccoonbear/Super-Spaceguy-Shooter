@@ -15,9 +15,10 @@
 '                              returns CAN_BACK instead of CAN_OUT and CAN_LEAVE: the room is up again
 '   c$ = CAN_CueWanted$        the music cue for this moment: the room's, or the job's at its pace
 ' The room is a menu of four spots, left to right CAN_SPOT_*: LEFT / RIGHT move, ENTER / pad A acts. A
-' finished shift takes the job off the board (canDone); one clocked out of early leaves it there. What
-' people say is gametext.txt's cantina_leader1.., cantina_cook1.., cantina_done1.. (the cook after a
-' shift) and cantina_quit1.. (after clocking out), in turn; canSayKey is the line up now, "" for none.
+' finished shift takes the job off the board (canDone); one clocked out of early leaves it there.
+' The dock's planet has a venue (venuelogic.bas): who is there, the song and the lines. What people say
+' is the blocks of gametext.txt it names (singer_lines, cook_lines, done_lines: the cook after a shift,
+' quit_lines: after clocking out), in turn; canSayKey is the line up now, "" for none.
 ' canEv is what the job did this frame (its own DISH_EV_* code), 0 while it stands still. The pay is
 ' canPay: worked out and shown, not credited yet.
 ' The dishwasher's keys: LEFT / DOWN / RIGHT (arrows, stick, d-pad), the bound MOVE LEFT / DOWN /
@@ -70,6 +71,7 @@ Dim Shared canSaid(1 To 4) As Integer   ' the line each CAN_SAY_* is at
 Sub CAN_OpenRoom (cnrG As Integer, cnrDock As Integer, cnrGap As Long)
     Dim cnrI As Integer
     canGig = cnrG : canDock = cnrDock : canGap = cnrGap
+    VEN_Pick canDock
     canPhase = CAN_ROOM : canSpot = CAN_SPOT_STAGE
     canEv = 0 : canAsk = 0 : canDone = 0 : canFromRoom = 0
     For cnrI = 1 To 4 : canSaid(cnrI) = 0 : Next cnrI
@@ -78,14 +80,15 @@ End Sub
 
 Function CAN_SayBlock$ (cnbSet As Integer)
     Select Case cnbSet
-        Case CAN_SAY_LEADER : CAN_SayBlock$ = "cantina_leader"
-        Case CAN_SAY_COOK : CAN_SayBlock$ = "cantina_cook"
-        Case CAN_SAY_DONE : CAN_SayBlock$ = "cantina_done"
-        Case CAN_SAY_QUIT : CAN_SayBlock$ = "cantina_quit"
+        Case CAN_SAY_LEADER : If venSinger > 0 Then CAN_SayBlock$ = VEN_Key$("singer_lines") Else CAN_SayBlock$ = "none"
+        Case CAN_SAY_COOK : CAN_SayBlock$ = VEN_Key$("cook_lines")
+        Case CAN_SAY_DONE : CAN_SayBlock$ = VEN_Key$("done_lines")
+        Case CAN_SAY_QUIT : CAN_SayBlock$ = VEN_Key$("quit_lines")
     End Select
 End Function
 
 Sub CAN_Say (cnsSet As Integer)
+    If GTEXT_Get$(CAN_SayBlock$(cnsSet) + "1") = "" Then CAN_Hush : Exit Sub
     canSaid(cnsSet) = canSaid(cnsSet) + 1
     If GTEXT_Get$(CAN_SayBlock$(cnsSet) + LTrim$(Str$(canSaid(cnsSet)))) = "" Then canSaid(cnsSet) = 1
     canSaySet = cnsSet
@@ -109,13 +112,14 @@ Function CAN_SayText$
     CAN_SayText$ = LTrim$(RTrim$(cntT))
 End Function
 
-' What the panel says about the spot while nobody speaks (gigs.ini room_*; # is the job's best pay).
+' What the panel says about the spot while nobody speaks (the venue's, and gigs.ini's
+' room_board*; # is the job's best pay).
 Function CAN_SpotText$
     Dim cnxT As String, cnxP As Integer
     Select Case canSpot
-        Case CAN_SPOT_EXIT : cnxT = CFG_Get$(cfgGigs, "room_exit")
-        Case CAN_SPOT_STAGE : cnxT = CFG_Get$(cfgGigs, "room_stage")
-        Case CAN_SPOT_BAR : cnxT = CFG_Get$(cfgGigs, "room_bar")
+        Case CAN_SPOT_EXIT : cnxT = VEN_Key$("exit_text")
+        Case CAN_SPOT_STAGE : cnxT = VEN_Key$("stage_text")
+        Case CAN_SPOT_BAR : cnxT = VEN_Key$("bar_text")
         Case CAN_SPOT_BOARD
             If canDone Then cnxT = CFG_Get$(cfgGigs, "room_board_done") Else cnxT = CFG_Get$(cfgGigs, "room_board")
     End Select
@@ -165,19 +169,30 @@ Sub CAN_ToRoom (cnzSet As Integer)
     CAN_Say cnzSet
 End Sub
 
+' The versions of the song the job plays, slow to fast: the venue's own, else the job's when the room's
+' song is one of them, else the room's song alone.
+Function CAN_JobCues$
+    Dim cncCue As String
+    CAN_JobCues$ = VEN_Key$("shift_cues")
+    If VEN_Key$("shift_cues") <> "" Then Exit Function
+    cncCue = VEN_Key$("cue")
+    If cncCue = "" Or InStr("," + gigCue(canGig) + ",", "," + cncCue + ",") > 0 Then CAN_JobCues$ = gigCue(canGig) Else CAN_JobCues$ = cncCue
+End Function
+
 Function CAN_CueWanted$
     Dim cnqN As Integer
-    If canPhase = CAN_ROOM Then CAN_CueWanted$ = CFG_Get$(cfgGigs, "room_cue") : Exit Function
+    If canPhase = CAN_ROOM Then CAN_CueWanted$ = VEN_Key$("cue") : Exit Function
     cnqN = 1
     Select Case gigId(canGig)
         Case "dishes" : cnqN = DISH_Pace%(dishT)
     End Select
-    If cnqN > GIG_Parts%(gigCue(canGig), ",") Then cnqN = GIG_Parts%(gigCue(canGig), ",")
-    CAN_CueWanted$ = GIG_Part$(gigCue(canGig), ",", cnqN)
+    If cnqN > GIG_Parts%(CAN_JobCues$, ",") Then cnqN = GIG_Parts%(CAN_JobCues$, ",")
+    CAN_CueWanted$ = GIG_Part$(CAN_JobCues$, ",", cnqN)
 End Function
 
 Sub CAN_OpenJob (cnoG As Integer, cnoDock As Integer, cnoGap As Long)
     canGig = cnoG : canDock = cnoDock : canGap = cnoGap
+    VEN_Pick canDock
     canPhase = CAN_JOB
     canEv = 0 : canEndT = 0
     canAsk = 0 : canAskSel = 0 : canLWas = -1

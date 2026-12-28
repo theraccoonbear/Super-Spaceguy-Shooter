@@ -1,0 +1,268 @@
+' venuelogic.bas -- which cantina a planet has and what is in it, without drawing (#615)
+'
+' assets/config/venues.ini holds a [section] per venue and says which planet has which; the art spec is
+' docs/narrator.md, "The cantinas". The pictures are loaded by cantinaart.bas.
+'   ok = VEN_Load%(text$)       read the file; 0 + venLoadErr when it names no usable default
+'   v$ = VEN_ForPlanet$(n)      the venue of planet n (dock n is at planet n); the default for one not listed
+'   VEN_Pick n                  use planet n's venue, or venForce when --scene cantina:<venue> set it
+'   VEN_Use id$                 use this venue: fills venPiece(), venStage(), venPatron() and the places below
+'   v$ = VEN_Key$(key$)         a setting of the venue in use; one it leaves out is the default venue's
+'   p = VEN_Find%(id$)          the piece of that name, 0 for none
+'   c = VEN_Pose%(p, beat#)     the cell of piece p at this place in the song
+'   w$ = VEN_SheetWhy$(p, w, h) "" when a w x h picture fits piece p, else why not
+' A piece is one picture file: a row of cells of the same size. Pieces VEN_ROOM to VEN_COOK are always
+' there (w = 0 for a bar or table of "none"); the band and the patrons follow.
+' Local variable prefix: ve*
+
+Const VEN_ROOM       = 1
+Const VEN_KITCHEN    = 2
+Const VEN_PLATES     = 3
+Const VEN_BAR        = 4
+Const VEN_TABLE      = 5
+Const VEN_COOK       = 6
+Const VEN_BAND_MAX   = 8     ' fixed tables: more than this is a warning, and the rest are left out
+Const VEN_PATRON_MAX = 8
+Const VEN_PIECE_MAX  = 22    ' VEN_COOK + the two above
+Const VEN_CELL_MAX   = 8
+Const VEN_CAST_MIN   = 12    ' px: the smallest mouth cell must fit on the singer
+Const VEN_W          = 320
+Const VEN_H          = 240
+Const VEN_TAKEN      = " room kitchen plates bar table cook mouth banner none "   ' names no character may have
+
+Type VEN_PieceT
+    x As Integer
+    y As Integer
+    w As Integer
+    h As Integer
+    cells As Integer
+    rate As Double
+    lag As Double
+End Type
+
+Dim Shared cfgVenues As String, venLoadErr As String
+Dim Shared venId As String, venForce As String
+Dim Shared venPieceN As Integer
+Dim Shared venPiece(1 To VEN_PIECE_MAX) As VEN_PieceT
+Dim Shared venPieceId(1 To VEN_PIECE_MAX) As String
+Dim Shared venStageN As Integer, venStage(1 To VEN_BAND_MAX + 1) As Integer   ' back to front; 0 is the banner
+Dim Shared venPatronN As Integer, venPatron(1 To VEN_PATRON_MAX) As Integer
+Dim Shared venSinger As Integer                                              ' his piece, 0 for none
+Dim Shared venMouthX As Integer, venMouthY As Integer, venMouthPx As Integer
+Dim Shared venLightX As Integer, venLightY As Integer, venLightW As Integer, venLightH As Integer
+Dim Shared venBannerX As Integer, venBannerY As Integer, venBoardX As Integer, venBoardY As Integer
+Dim Shared venShiftX As Integer, venShiftY As Integer
+Dim Shared venSpot(0 To 3, 1 To 4) As Integer                                ' CAN_SPOT_*: x1, y1, x2, y2
+
+Sub VEN_Warn (vewTxt As String)
+    DBG_Print "CANTINA WARNING: assets/config/venues.ini: " + vewTxt
+End Sub
+
+Function VEN_Load% (velText As String)
+    VEN_Load% = 0
+    venLoadErr = "" : venId = ""
+    cfgVenues = CFG_Parse$(CFG_Sectioned$(velText, "planets"))
+    If VEN_Exists%(VEN_Default$) = 0 Then venLoadErr = "config/venues.ini: [planets] default= must name a venue in the file" : Exit Function
+    VEN_Load% = -1
+End Function
+
+Function VEN_Default$
+    VEN_Default$ = LCase$(CFG_Get$(cfgVenues, "planets.default"))
+End Function
+
+Function VEN_Exists% (vexId As String)
+    VEN_Exists% = 0
+    If vexId = "" Or vexId = "planets" Then Exit Function
+    VEN_Exists% = (InStr(Chr$(2) + cfgVenues, Chr$(2) + vexId + ".") > 0)
+End Function
+
+' Every venue in the file, separated by commas.
+Function VEN_List$
+    Dim veiAt As Long, veiDot As Long, veiId As String, veiOut As String
+    veiAt = 1
+    Do While veiAt <= Len(cfgVenues)
+        veiDot = InStr(veiAt, cfgVenues, ".")
+        If veiDot = 0 Then Exit Do
+        veiId = Mid$(cfgVenues, veiAt, veiDot - veiAt)
+        If veiId <> "planets" And InStr("," + veiOut + ",", "," + veiId + ",") = 0 Then
+            If veiOut <> "" Then veiOut = veiOut + ","
+            veiOut = veiOut + veiId
+        End If
+        veiAt = InStr(veiAt, cfgVenues, Chr$(2)) + 1
+        If veiAt = 1 Then Exit Do
+    Loop
+    VEN_List$ = veiOut
+End Function
+
+Function VEN_ForPlanet$ (vepN As Integer)
+    Dim vepId As String
+    vepId = LCase$(CFG_Get$(cfgVenues, "planets.planet" + LTrim$(Str$(vepN))))
+    If vepId <> "" And VEN_Exists%(vepId) = 0 Then
+        VEN_Warn "planet" + LTrim$(Str$(vepN)) + "=" + vepId + " is no venue in the file; using the default"
+        vepId = ""
+    End If
+    If vepId = "" Then vepId = VEN_Default$
+    VEN_ForPlanet$ = vepId
+End Function
+
+Sub VEN_Pick (vekN As Integer)
+    Dim vekId As String
+    vekId = venForce
+    If vekId = "" Then vekId = VEN_ForPlanet$(vekN)
+    If vekId <> venId Then VEN_Use vekId
+End Sub
+
+Function VEN_Key$ (veyKey As String)
+    Dim veyV As String
+    If venId = "" Then VEN_Key$ = "" : Exit Function
+    veyV = CFG_Get$(cfgVenues, venId + "." + veyKey)
+    If veyV = "" Then veyV = CFG_Get$(cfgVenues, VEN_Default$ + "." + veyKey)
+    VEN_Key$ = veyV
+End Function
+
+' Number venI of a comma list: venDflt when it is absent, warned about and put in range when it is not.
+Function VEN_Num# (venLine As String, venI As Integer, venDflt As Double, venLo As Double, venHi As Double, venWhat As String)
+    Dim venT As String, venV As Double, venC As Integer
+    venT = LTrim$(RTrim$(GIG_Part$(venLine, ",", venI)))
+    If venT = "" Then VEN_Num# = venDflt : Exit Function
+    venV = Val(venT)
+    For venC = 1 To Len(venT)
+        If InStr("0123456789.-", Mid$(venT, venC, 1)) = 0 Then venV = venDflt
+    Next venC
+    If venV < venLo Then venV = venLo
+    If venV > venHi Then venV = venHi
+    If venV <> Val(venT) Or (venV = 0 And InStr(venT, "0") = 0) Then VEN_Warn "[" + venId + "] " + venWhat + "=" + venLine + ": number" + Str$(venI) + " must be from" + Str$(venLo) + " to" + Str$(venHi) + "; using" + Str$(venV)
+    VEN_Num# = venV
+End Function
+
+' One more piece, from x,y,width,height and, for the band and the patrons (veaCells = 0), poses,poses a
+' beat,beats late. Returns its number; 0 when it can't be added.
+Function VEN_Add% (veaId As String, veaLine As String, veaCells As Integer)
+    Dim veaP As Integer, veaMin As Integer, veaC As Integer
+    VEN_Add% = 0
+    If veaCells = 0 Then
+        For veaC = 1 To Len(veaId)
+            If InStr("abcdefghijklmnopqrstuvwxyz0123456789", Mid$(veaId, veaC, 1)) = 0 Then veaMin = -1
+        Next veaC
+        If veaId = "" Or veaMin Or InStr(VEN_TAKEN, " " + veaId + " ") > 0 Or VEN_Find%(veaId) > 0 Then
+            VEN_Warn "[" + venId + "] '" + veaId + "' can't name a character: small letters and digits, each name once, and none of" + VEN_TAKEN
+            Exit Function
+        End If
+        If GIG_Parts%(veaLine, ",") < 4 Then VEN_Warn "[" + venId + "] " + veaId + " needs a line " + veaId + "=x,y,width,height" : Exit Function
+    End If
+    If veaCells = 0 Or veaId = "cook" Then veaMin = VEN_CAST_MIN Else veaMin = 1
+    veaP = venPieceN + 1
+    venPieceN = veaP
+    venPieceId(veaP) = veaId
+    venPiece(veaP).x = 0 : venPiece(veaP).y = 0 : venPiece(veaP).w = 0 : venPiece(veaP).h = 0
+    venPiece(veaP).cells = 1 : venPiece(veaP).rate = 0 : venPiece(veaP).lag = 0
+    VEN_Add% = veaP
+    If veaLine = "none" Or veaLine = "" Then Exit Function
+    venPiece(veaP).x = VEN_Num#(veaLine, 1, 0, -VEN_W, VEN_W, veaId)
+    venPiece(veaP).y = VEN_Num#(veaLine, 2, 0, -VEN_H, VEN_H, veaId)
+    venPiece(veaP).w = VEN_Num#(veaLine, 3, 48, veaMin, VEN_W, veaId)
+    venPiece(veaP).h = VEN_Num#(veaLine, 4, 64, veaMin, VEN_H, veaId)
+    If veaCells > 0 Then venPiece(veaP).cells = veaCells : Exit Function
+    venPiece(veaP).cells = VEN_Num#(veaLine, 5, 2, 1, VEN_CELL_MAX, veaId)
+    venPiece(veaP).rate = VEN_Num#(veaLine, 6, 1, 0, 8, veaId)
+    venPiece(veaP).lag = VEN_Num#(veaLine, 7, 0, 0, 64, veaId)
+End Function
+
+Function VEN_Find% (vefId As String)
+    Dim vefP As Integer
+    VEN_Find% = 0
+    For vefP = 1 To venPieceN
+        If venPieceId(vefP) = vefId Then VEN_Find% = vefP : Exit Function
+    Next vefP
+End Function
+
+Sub VEN_Use (veuId As String)
+    Dim veuP As Integer, veuI As Integer, veuK As Integer, veuList As String, veuName As String, veuMax As Integer
+    venId = veuId
+    venPieceN = 0 : venStageN = 0 : venPatronN = 0 : venSinger = 0
+    veuP = VEN_Add%("room", "0,0,320,240", 1)
+    veuP = VEN_Add%("kitchen", "0,0,320,240", 1)
+    veuP = VEN_Add%("plates", "0,0,32,32", 4)
+    veuP = VEN_Add%("bar", VEN_Key$("bar"), 1)
+    veuP = VEN_Add%("table", VEN_Key$("table"), 1)
+    veuP = VEN_Add%("cook", VEN_Key$("cook"), 3)
+
+    veuList = VEN_Key$("stage")
+    If veuList = "none" Then veuList = ""
+    veuK = 0
+    For veuI = 1 To GIG_Parts%(veuList, ",")
+        veuName = LTrim$(RTrim$(GIG_Part$(veuList, ",", veuI)))
+        If veuName = "banner" Then
+            If InStr("," + VEN_Behind$(veuList, veuI) + ",", ",banner,") = 0 Then venStageN = venStageN + 1 : venStage(venStageN) = 0
+        ElseIf veuK >= VEN_BAND_MAX Then
+            VEN_Warn "[" + venId + "] stage: at most" + Str$(VEN_BAND_MAX) + " band members; " + veuName + " is left out"
+        Else
+            veuP = VEN_Add%(veuName, VEN_Key$(veuName), 0)
+            If veuP > 0 Then veuK = veuK + 1 : venStageN = venStageN + 1 : venStage(venStageN) = veuP
+        End If
+    Next veuI
+    veuName = VEN_Key$("singer")
+    If veuName <> "none" And veuName <> "" Then
+        For veuI = 1 To venStageN
+            If venStage(veuI) > 0 Then If venPieceId(venStage(veuI)) = veuName Then venSinger = venStage(veuI)
+        Next veuI
+        If venSinger = 0 And veuK > 0 Then VEN_Warn "[" + venId + "] singer=" + veuName + " is not on the stage; nobody sings"
+    End If
+
+    veuList = VEN_Key$("patrons")
+    If veuList = "none" Then veuList = ""
+    For veuI = 1 To GIG_Parts%(veuList, ",")
+        veuName = LTrim$(RTrim$(GIG_Part$(veuList, ",", veuI)))
+        If venPatronN >= VEN_PATRON_MAX Then
+            VEN_Warn "[" + venId + "] patrons: at most" + Str$(VEN_PATRON_MAX) + "; " + veuName + " is left out"
+        Else
+            veuP = VEN_Add%(veuName, VEN_Key$(veuName), 0)
+            If veuP > 0 Then venPatronN = venPatronN + 1 : venPatron(venPatronN) = veuP
+        End If
+    Next veuI
+
+    venMouthX = 0 : venMouthY = 0 : venMouthPx = VEN_CAST_MIN
+    If venSinger > 0 Then
+        veuList = VEN_Key$("mouth")
+        veuMax = venPiece(venSinger).w
+        If venPiece(venSinger).h < veuMax Then veuMax = venPiece(venSinger).h
+        venMouthPx = VEN_Num#(veuList, 3, VEN_CAST_MIN, VEN_CAST_MIN, veuMax, "mouth")
+        venMouthX = VEN_Num#(veuList, 1, 0, 0, venPiece(venSinger).w - venMouthPx, "mouth")
+        venMouthY = VEN_Num#(veuList, 2, 0, 0, venPiece(venSinger).h - venMouthPx, "mouth")
+    End If
+
+    venLightW = 0 : venLightH = 0
+    veuList = VEN_Key$("lights")
+    If veuList <> "none" Then
+        venLightX = VEN_Num#(veuList, 1, 0, 0, VEN_W, "lights") : venLightY = VEN_Num#(veuList, 2, 0, 0, VEN_H, "lights")
+        venLightW = VEN_Num#(veuList, 3, 0, 1, VEN_W, "lights") : venLightH = VEN_Num#(veuList, 4, 0, 1, VEN_H, "lights")
+    End If
+    venBannerX = VEN_Num#(VEN_Key$("banner"), 1, 0, 0, VEN_W, "banner") : venBannerY = VEN_Num#(VEN_Key$("banner"), 2, 0, 0, VEN_H, "banner")
+    venBoardX = VEN_Num#(VEN_Key$("board"), 1, 0, 0, VEN_W, "board") : venBoardY = VEN_Num#(VEN_Key$("board"), 2, 0, 0, VEN_H, "board")
+    venShiftX = VEN_Num#(VEN_Key$("cook_shift"), 1, 0, -VEN_W, VEN_W, "cook_shift") : venShiftY = VEN_Num#(VEN_Key$("cook_shift"), 2, 0, -VEN_H, VEN_H, "cook_shift")
+    For veuI = 0 To 3
+        veuName = GIG_Part$("exit_spot,stage_spot,bar_spot,board_spot", ",", veuI + 1)
+        For veuK = 1 To 4
+            venSpot(veuI, veuK) = VEN_Num#(VEN_Key$(veuName), veuK, 0, 0, VEN_W, veuName)
+        Next veuK
+    Next veuI
+End Sub
+
+' The first vebN - 1 names of a list.
+Function VEN_Behind$ (vebList As String, vebN As Integer)
+    Dim vebI As Integer, vebOut As String
+    For vebI = 1 To vebN - 1
+        vebOut = vebOut + LTrim$(RTrim$(GIG_Part$(vebList, ",", vebI))) + ","
+    Next vebI
+    VEN_Behind$ = vebOut
+End Function
+
+Function VEN_Pose% (veoP As Integer, veoBeat As Double)
+    VEN_Pose% = Int(veoBeat * venPiece(veoP).rate + venPiece(veoP).lag) Mod venPiece(veoP).cells
+End Function
+
+Function VEN_SheetWhy$ (vesP As Integer, vesW As Integer, vesH As Integer)
+    VEN_SheetWhy$ = ""
+    If vesH < 1 Then VEN_SheetWhy$ = "is not a readable image" : Exit Function
+    If vesW = venPiece(vesP).w * venPiece(vesP).cells And vesH = venPiece(vesP).h Then Exit Function
+    VEN_SheetWhy$ = "is" + Str$(vesW) + "x" + LTrim$(Str$(vesH)) + ", not" + Str$(venPiece(vesP).w * venPiece(vesP).cells) + "x" + LTrim$(Str$(venPiece(vesP).h)) + " (" + LTrim$(Str$(venPiece(vesP).cells)) + " of" + Str$(venPiece(vesP).w) + "x" + LTrim$(Str$(venPiece(vesP).h)) + ")"
+End Function
