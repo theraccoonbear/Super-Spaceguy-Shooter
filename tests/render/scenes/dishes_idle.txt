@@ -1,0 +1,13 @@
+# The dishwasher shift (#271) on a pad at dock 3, stranded 220 credits short (--gig-gap): pad Y opens
+# CLOCK OUT? on KEEP WORKING with the pad's badges behind it (45) and A keeps working; Start opens the
+# in-run menu over the shift (135) and B closes it; then nothing is pressed. The shift still pays: the
+# payslip shows the gap plus the least tip, 230 (3380), and DOWN moves to ANOTHER SHIFT (3390).
+#! group: ui
+#! seed: 1
+#! args: --no-telem --scene dishes3 --gig-gap 220
+#! shots: 45,135,3380,3390
+30 30 PAD_Y
+50 50 PAD_A
+130 130 PAD_START
+140 140 PAD_B
+3385 3385 PAD_DPAD_DOWN

@@ -1,0 +1,53 @@
+# The dishwasher shift (#271, --scene dishes) played well, with three wrong jobs and two misses: the
+# count-in (60), the first plate with its arrow short of the window (205), a clean plate hopping to
+# its pile (230), a wrong job (497), a missed plate bursting on the floor (704), the belt speeding up
+# (1150), a streak on the fast belt with the piles grown (2330), and the payslip filling in (3275)
+# and complete (3340). The plates come from a hash of the dock, so the presses below fit dock 1.
+#! group: ui
+#! seed: 1
+#! args: --no-telem --scene dishes
+#! shots: 60,205,230,497,704,1150,2330,3275,3340
+225 225 RIGHT
+313 313 DOWN
+402 402 LEFT
+491 491 LEFT
+580 580 LEFT
+757 757 LEFT
+846 846 DOWN
+935 935 RIGHT
+1023 1023 RIGHT
+1112 1112 RIGHT
+1178 1178 DOWN
+1242 1242 DOWN
+1305 1305 DOWN
+1369 1369 LEFT
+1433 1433 RIGHT
+1497 1497 RIGHT
+1561 1561 LEFT
+1624 1624 DOWN
+1688 1688 RIGHT
+1752 1752 DOWN
+1816 1816 LEFT
+1879 1879 LEFT
+1943 1943 DOWN
+2007 2007 RIGHT
+2071 2071 RIGHT
+2180 2180 RIGHT
+2229 2229 RIGHT
+2279 2279 RIGHT
+2328 2328 LEFT
+2377 2377 RIGHT
+2426 2426 DOWN
+2475 2475 LEFT
+2524 2524 LEFT
+2574 2574 DOWN
+2623 2623 DOWN
+2672 2672 LEFT
+2721 2721 DOWN
+2770 2770 DOWN
+2819 2819 DOWN
+2869 2869 RIGHT
+2918 2918 RIGHT
+2967 2967 RIGHT
+3016 3016 LEFT
+3065 3065 RIGHT

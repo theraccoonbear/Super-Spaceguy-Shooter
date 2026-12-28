@@ -83,3 +83,5 @@ asteroid_hit_agree_test
 impact_lead_test
 asteroid_aim_test
 levelcost_test
+gig_test
+dish_test

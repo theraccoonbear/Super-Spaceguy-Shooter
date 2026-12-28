@@ -17,6 +17,7 @@ CONST GS_CONTROLS    = 13
 CONST GS_CRAWLS      = 14   ' --crawls dev browser (src/2d/crawlbrowse.bas)
 CONST GS_DOCK        = 15   ' upgrade dock between stages (src/state/dock.bas)
 CONST GS_REMAP       = 16   ' Controls remap page + pad setup wizard (src/state/remap.bas, #266)
+CONST GS_CANTINA     = 17   ' the planet cantina: an odd job and its payslip (src/state/cantina.bas, #271)
 CONST UN_MAX_LEN     = 32
 
 ' --- UI one-shot sound ids (src/audio/snd.bas SND_UiPlay) ---
@@ -417,6 +418,7 @@ DIM SHARED cliCredits      AS LONG     ' --credits N: every run starts with N cr
 DIM SHARED cliShips        AS LONG     ' --ships N: start with N ships (testing: quick game over)
 DIM SHARED cliShields      AS LONG     ' --shields N: start with N shield points (testing: damaged shields at the dock)
 DIM SHARED cliFuel         AS LONG     ' --fuel N: start with N fuel (testing: a stranded dock)
+DIM SHARED cliGigGap       AS LONG     ' --gig-gap N: --scene dishes pays as if the next jump were N credits short (#271)
 DIM SHARED cliPup          AS STRING   ' --pup kinds: place these power-ups once play starts (screenshots, #183)
 DIM SHARED cliPilot        AS STRING   ' --pilot-dev profile (clean, average, sloppy): the fuel-profile pilot aims in open flight and flies the slingshot (#539)
 DIM SHARED gameFrame       AS LONG     ' frames since the main loop started (input scripts, --frames)
