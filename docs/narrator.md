@@ -152,7 +152,7 @@ All in `assets/config/venues.ini`, in px from the top left of the 320x240 room; 
 - **Who is there:** `stage=` lists the band, back to front, with `banner` (the board with the band's name) in its place among them; `patrons=` lists the patrons. Up to 8 of each, or `none`. The name is the file's name.
 - **`singer=`** is the member whose mouth moves, or `none`; **`mouth=x,y,cell`** is where on his cell.
 - **`cook=x,y,width,height`**, and **`cook_shift=x,y`** for his corner in the kitchen: move it when his size changes.
-- **`bar=`, `table=`, `lights=`** are `x,y,width,height` or `none`. **`banner=`, `board=`** place the band's name and the job board's paper, and the four **`_spot=`** lines are the yellow brackets: change these when a new `room.png` moves things.
+- **`bar=`, `table=`, `lights=`** are `x,y,width,height` or `none`. **`banner=`, `board=`** place the band's name and the job board's paper, and the four **`_spot=`** lines are the yellow brackets: change these when a new `room.png` moves things. The brackets and their arrows pulse (`spot_frames`, `spot_breathe`, `spot_nudge` in `gigs.ini`); within 5 px of a screen edge the arrow on that side moves less.
 
 ### The singer's mouth
 

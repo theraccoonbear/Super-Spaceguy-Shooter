@@ -65,6 +65,11 @@ Dim Shared canAsk As Integer, canAskSel As Integer, canLWas As Integer
 Dim Shared canSlipT As Integer, canSlipSel As Integer
 Dim Shared canBad As Integer, canTotal As Integer, canPay As Long
 Dim Shared canSpot As Integer, canDone As Integer, canFromRoom As Integer
+' The pulse of the spot's brackets and arrows (#617): frames since the spot was taken, the settings
+' (gigs.ini), and what CAN_SpotShape left to draw.
+Dim Shared canSpotT As Long, canSpotFrames As Integer, canSpotBreathe As Integer, canSpotNudge As Integer
+Dim Shared canSpotGlow As Single, canSpotX1 As Integer, canSpotY1 As Integer, canSpotX2 As Integer, canSpotY2 As Integer
+Dim Shared canSpotTipL As Integer, canSpotTipR As Integer, canSpotArrowY As Integer
 Dim Shared canSayKey As String, canSaySet As Integer, canSayNew As Integer, canSayT As Long
 Dim Shared canSaid(1 To 4) As Integer   ' the line each CAN_SAY_* is at
 
@@ -74,6 +79,10 @@ Sub CAN_OpenRoom (cnrG As Integer, cnrDock As Integer, cnrGap As Long)
     VEN_Pick canDock
     canPhase = CAN_ROOM : canSpot = CAN_SPOT_STAGE
     canEv = 0 : canAsk = 0 : canDone = 0 : canFromRoom = 0
+    canSpotT = 0
+    canSpotFrames = Val(CFG_Get$(cfgGigs, "spot_frames"))
+    canSpotBreathe = Val(CFG_Get$(cfgGigs, "spot_breathe"))
+    canSpotNudge = Val(CFG_Get$(cfgGigs, "spot_nudge"))
     For cnrI = 1 To 4 : canSaid(cnrI) = 0 : Next cnrI
     CAN_Say CAN_SAY_LEADER
 End Sub
@@ -128,10 +137,42 @@ Function CAN_SpotText$
     CAN_SpotText$ = cnxT
 End Function
 
+' Where in the pulse frame cwvT is: 0 at the start of a cycle of cwvFrames, 1 half way, back to 0.
+Function CAN_Wave! (cwvT As Long, cwvFrames As Integer)
+    If cwvFrames <= 0 Then CAN_Wave! = 0 : Exit Function
+    CAN_Wave! = 0.5 - 0.5 * Cos((cwvT Mod cwvFrames) * 6.2831853 / cwvFrames)
+End Function
+
+Function CAN_Least% (clsA As Integer, clsB As Integer)
+    If clsA < clsB Then CAN_Least% = clsA Else CAN_Least% = clsB
+End Function
+
+' The brackets and arrows of spot cssS, cssT frames after it was taken. The brackets start drawn in
+' and breathe about the venue's rectangle; the arrows start at rest and move out. A spot near the
+' screen's edge moves less, so neither leaves the screen.
+Sub CAN_SpotShape (cssS As Integer, cssT As Long)
+    Dim cssA As Integer, cssB As Integer, cssL As Integer, cssR As Integer
+    canSpotGlow = CAN_Wave!(cssT, canSpotFrames)
+    cssA = CAN_Least%(canSpotBreathe, CAN_Least%(venSpot(cssS, 1), venSpot(cssS, 2)))
+    cssA = CAN_Least%(cssA, CAN_Least%(VEN_W - 1 - venSpot(cssS, 3), VEN_H - 1 - venSpot(cssS, 4)))
+    If cssA < 0 Then cssA = 0
+    cssB = Int((2 * canSpotGlow - 1) * cssA + 0.5)
+    canSpotX1 = venSpot(cssS, 1) - cssB : canSpotY1 = venSpot(cssS, 2) - cssB
+    canSpotX2 = venSpot(cssS, 3) + cssB : canSpotY2 = venSpot(cssS, 4) + cssB
+    cssL = CAN_Least%(canSpotNudge, venSpot(cssS, 1) - 5)
+    cssR = CAN_Least%(canSpotNudge, VEN_W - 6 - venSpot(cssS, 3))
+    If cssL < 0 Then cssL = 0
+    If cssR < 0 Then cssR = 0
+    canSpotTipL = venSpot(cssS, 1) - 5 - Int(canSpotGlow * cssL + 0.5)
+    canSpotTipR = venSpot(cssS, 3) + 5 + Int(canSpotGlow * cssR + 0.5)
+    canSpotArrowY = (venSpot(cssS, 2) + venSpot(cssS, 4)) \ 2
+End Sub
+
 Function CAN_RoomFrame%
     Dim cnmWas As Integer, cnmPick As Integer
     CAN_RoomFrame% = CAN_NONE
     canSayT = canSayT + 1
+    canSpotT = canSpotT + 1
     If KEY_Pressed%(E3D_KEY_PAD_B) Then
         uiSfx = SND_UI_BACK
         CAN_RoomFrame% = CAN_LEAVE
@@ -139,7 +180,7 @@ Function CAN_RoomFrame%
     End If
     cnmWas = canSpot
     cnmPick = MENU_Nav%(canSpot, CAN_SPOTS, KEY_Pressed%(E3D_KEY_LEFT), KEY_Pressed%(E3D_KEY_RIGHT), KEY_Confirm%)
-    If canSpot <> cnmWas Then CAN_Hush
+    If canSpot <> cnmWas Then CAN_Hush : canSpotT = 0
     Select Case cnmPick
         Case CAN_SPOT_EXIT
             CAN_RoomFrame% = CAN_LEAVE
@@ -165,7 +206,7 @@ End Function
 ' Back from a job, at the board, with what the cook makes of it.
 Sub CAN_ToRoom (cnzSet As Integer)
     canPhase = CAN_ROOM : canSpot = CAN_SPOT_BOARD
-    canFromRoom = 0 : canAsk = 0
+    canFromRoom = 0 : canAsk = 0 : canSpotT = 0
     CAN_Say cnzSet
 End Sub
 

@@ -193,6 +193,46 @@ CT_Idle CAN_SLIP_LOCK + 2
 CT_Press "ENTER"
 CT_Assert ctLast = CAN_LEAVE And canPhase = CAN_SLIP, "without the room, the payslip's LEAVE still leaves"
 
+Print "--- the pulse of the spot (#617) ---"
+CAN_OpenRoom ctG, 1, 0
+CT_Assert canSpotFrames >= 60 And canSpotFrames <= 90, "a cycle of 1 to 1.5 s:" + Str$(canSpotFrames) + " frames"
+CT_Assert canSpotBreathe >= 1 And canSpotBreathe <= 2 And canSpotNudge >= 1 And canSpotNudge <= 2, "it moves 1 to 2 px"
+CT_Assert CAN_Wave!(0, 75) = 0 And Abs(CAN_Wave!(50, 100) - 1) < .001 And CAN_Wave!(9, 0) = 0, "the wave starts at 0, peaks half way, and no period holds it still"
+CT_Idle 20
+CT_Assert canSpotT = 20, "the pulse counts frames"
+CT_Press "RIGHT"
+CT_Assert canSpotT = 2, "a new spot starts its pulse again"
+Dim ctD As Integer, ctT As Long, ctOk As Integer, ctSame As Integer, ctOn As Integer, ctHit As Integer, ctB As Integer, ctW As String
+For ctD = 1 To 5
+    CAN_OpenRoom ctG, ctD, 0
+    ctOk = -1 : ctSame = -1 : ctOn = -1 : ctHit = 0
+    For ctI = 0 To CAN_SPOTS - 1
+        For ctT = 0 To canSpotFrames - 1
+            CAN_SpotShape ctI, ctT
+            ctB = venSpot(ctI, 1) - canSpotX1
+            If Abs(ctB) > canSpotBreathe Or canSpotX2 - venSpot(ctI, 3) <> ctB Or venSpot(ctI, 2) - canSpotY1 <> ctB Or canSpotY2 - venSpot(ctI, 4) <> ctB Then ctOk = 0
+            If venSpot(ctI, 1) - 5 - canSpotTipL < 0 Or venSpot(ctI, 1) - 5 - canSpotTipL > canSpotNudge Then ctOk = 0
+            If canSpotTipR - venSpot(ctI, 3) - 5 < 0 Or canSpotTipR - venSpot(ctI, 3) - 5 > canSpotNudge Then ctOk = 0
+            If canSpotX1 < 0 Or canSpotTipL < 0 Or canSpotX2 >= VEN_W Or canSpotTipR >= VEN_W Or canSpotY2 >= 176 Then ctOn = 0
+            ' the arrow's inner end stays clear of the bracket
+            If canSpotTipL + 3 >= canSpotX1 Or canSpotTipR - 3 <= canSpotX2 Then ctHit = ctHit + 1
+            ctW = Str$(canSpotX1) + Str$(canSpotTipL) + Str$(canSpotTipR) + Str$(canSpotGlow)
+            CAN_SpotShape ctI, ctT + canSpotFrames * 3
+            If ctW <> Str$(canSpotX1) + Str$(canSpotTipL) + Str$(canSpotTipR) + Str$(canSpotGlow) Then ctSame = 0
+        Next ctT
+    Next ctI
+    CT_Assert ctOk, "dock" + Str$(ctD) + ": every spot moves within its amplitude"
+    CT_Assert ctSame, "dock" + Str$(ctD) + ": the same frame of any cycle gives the same shape"
+    CT_Assert ctOn And ctHit = 0, "dock" + Str$(ctD) + ": on screen, above the panel, arrows clear of the brackets"
+Next ctD
+venSpot(0, 1) = 2 : venSpot(0, 2) = 0 : venSpot(0, 3) = VEN_W - 1 : venSpot(0, 4) = 100
+ctOn = -1
+For ctT = 0 To canSpotFrames - 1
+    CAN_SpotShape 0, ctT
+    If canSpotX1 <> 2 Or canSpotY1 <> 0 Or canSpotTipL <> -3 Or canSpotTipR <> VEN_W + 4 Then ctOn = 0
+Next ctT
+CT_Assert ctOn, "a spot hard against the edges holds still there"
+
 Print ""
 Print "=== " + LTrim$(Str$(ctPassed + ctFailed)) + " tests: " + LTrim$(Str$(ctPassed)) + " passed, " + LTrim$(Str$(ctFailed)) + " failed ==="
 If ctFailed > 0 Then System 1
