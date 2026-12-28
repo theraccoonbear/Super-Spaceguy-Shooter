@@ -160,7 +160,7 @@ Sub CAN_DrawDishes
             If cddX > -16 Then
                 CAN_DrawPlate dishKind(cddK), Int(cddX + 0.5), CAN_PLATE_Y
                 If cddI = 0 And cddLive Then CAN_Ring Int(cddX + 0.5), CAN_PLATE_Y, 17, _RGB(120, 255, 140)
-                If cddK <= dishHints Then CAN_DrawHint dishKind(cddK), Int(cddX + 0.5), CAN_PLATE_Y - 31 + Abs((dishT \ 6) Mod 4 - 2), cddLive
+                If cddK <= dishHints Then CAN_DrawHint dishKind(cddK), Int(cddX + 0.5), CAN_PLATE_Y - 31 + Abs((dishT \ 6) Mod 4 - 2), (cddI = 0 And cddLive)
             End If
         End If
     Next cddI
