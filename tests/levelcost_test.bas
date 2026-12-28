@@ -4,7 +4,9 @@
 ' and prints them as tables, with each level's phases at the default difficulty. Asserts only what
 ' is exact: the burn arithmetic, the phases of fixed length, the credits without near misses,
 ' minimum <= typical <= high, the formation sizes and the refusal of bad settings. The balance
-' lines (the dock's quote today, the tank, what can be burned) are a report, not a check (#597).
+' lines (the tank) are a report, not a check (#597). Then the dock (#592) on every level at every
+' difficulty with these figures: the quote, the launch gate, the low-fuel warning, stranded on the
+' last ship and with a spare one, and boss fights long enough for a quote above every tank.
 '
 ' Build: ./tools/buildqb tests/levelcost_test.bas
 ' Run:   builds/levelcost_test    (exit 0 = pass, exit 1 = any failure)
@@ -68,6 +70,10 @@ Function GTEXT_Get$ (lcttK As String) : GTEXT_Get$ = "" : End Function
 '$INCLUDE:'../src/3d/camrig.bas'
 '$INCLUDE:'../src/gameplay/player.bas'
 '$INCLUDE:'../src/gameplay/levelcost.bas'
+'$INCLUDE:'../src/sys/inputscript.bas'
+'$INCLUDE:'../src/sys/menunav.bas'
+'$INCLUDE:'../src/state/pauselogic.bas'
+'$INCLUDE:'../src/state/docklogic.bas'
 
 Dim Shared lctPassed As Integer, lctFailed As Integer
 
@@ -131,6 +137,36 @@ Function LCT_Phase% (lctpK As String)
     Next lctpI
 End Function
 
+' A dock visit before the level in use: lctdFuel in the tank, broke, lctdShips ships; the launch key
+' pressed until the dock is left or a dialog opens. "L" warned first, "G" left, "A" the stranded
+' dialog, "S" sent to REFUEL.
+Function LCT_Leave$ (lctdFuel As Single, lctdShips As Integer)
+    Dim lctdI As Integer, lctdR As Integer, lctdOut As String
+    credits = 0 : fuelLevel = lctdFuel : lives = shieldMax : shipLives = lctdShips
+    DOCK_Open
+    For lctdI = 1 To 3
+        lctdR = DOCK_Step%(0, 0, 0, 0, 0, -1)
+        If lctdR = DOCK_LOW Then lctdOut = lctdOut + "L"
+        If lctdR = DOCK_SHORT Then lctdOut = lctdOut + "S"
+        If lctdR = DOCK_LEAVE Then lctdOut = lctdOut + "G" : Exit For
+        If lctdR = DOCK_ASK Then lctdOut = lctdOut + "A" : Exit For
+    Next lctdI
+    LCT_Leave$ = lctdOut
+End Function
+
+' Replaces secs= of every boss fight.
+Sub LCT_BossSecs (lctbSecs As String)
+    Dim lctbI As Integer, lctbP As Integer, lctbQ As Integer
+    For lctbI = 0 To seqCount - 1
+        lctbP = InStr(seqSval$(lctbI), " secs=")
+        If lctbP > 0 Then
+            lctbQ = InStr(lctbP + 1, seqSval$(lctbI) + " ", " ")
+            seqSval$(lctbI) = Left$(seqSval$(lctbI), lctbP) + "secs=" + lctbSecs + Mid$(seqSval$(lctbI), lctbQ)
+        End If
+    Next lctbI
+End Sub
+
+Dim lcGate As Single, lcWarn As Single, lcRamp As Single, lcText As String, lcTank As Integer
 Dim lcOk As Integer, lcL As Integer, lcD As Integer, lcC As Integer, lcP As Integer, lcBad As Integer
 Dim lcQuote As Single, lcMax As Single, lcFlag As String, lcMask As Integer, lcTot(1 To 3) As Single, lcSum As Single
 Dim lcWant(1 To 6) As Long
@@ -154,14 +190,17 @@ Print "--- the report ---"
 For lcD = 1 To DLV_Count%
     lcOk = LCT_Use%(DLV_LevelAt$(lcD)) : LCT_Assert lcOk <> 0, DLV_LevelAt$(lcD) + ": every loader"
     Print ""
-    Print DLV_Name$(DLV_LevelAt$(lcD)) + "         seconds                 fuel              credits  near misses        dock quote"
-    Print "level     min    typ   high      min    typ   high     earned    typ   high       today"
+    Print DLV_Name$(DLV_LevelAt$(lcD)) + "         seconds                 fuel              credits  near misses   dock quote   gate"
+    Print "level     min    typ   high      min    typ   high     earned    typ   high                     "
     LVC_Start 0
     For lcC = 1 To 3 : lcTot(lcC) = 0 : Next lcC
+    diffTime = 0
     For lcL = 1 To 6
+        levelNum = lcL - 1
+        lcQuote = SUP_LegNeed! : lcGate = SUP_LegGate!
+        LVC_Start diffTime
         LVC_Level lcL
-        lcOk = SEQ_JumpToLabel%("level" + LTrim$(Str$(lcL))) : levelNum = lcL - 1
-        lcQuote = SUP_LegNeed!
+        diffTime = lvcTicks(LVC_TYP)
         lcMax = 0
         For lcP = 1 To lvcPhN
             If lvcPhMax(lcP) = 0 And lvcPhKind(lcP) <> "exit" Then lcMax = -1 : Exit For
@@ -170,7 +209,7 @@ For lcD = 1 To DLV_Count%
         lcFlag = ""
         If lcMax > 0 And lcQuote > lcMax Then lcFlag = "  quote above the" + LCT_F$(lcMax, 6) + " that can be burned"
         If LVC_Fuel!(LVC_TYP) > fuelMax Then lcFlag = lcFlag + "  typical above the base tank"
-        Print LCT_N$(lcL, 5) + LCT_F$(LVC_Secs!(1), 8) + LCT_F$(LVC_Secs!(2), 7) + LCT_F$(LVC_Secs!(3), 7) + LCT_F$(LVC_Fuel!(1), 9) + LCT_F$(LVC_Fuel!(2), 7) + LCT_F$(LVC_Fuel!(3), 7) + LCT_N$(LVC_Credits&, 11) + LCT_N$(LVC_NearCredits&(2), 7) + LCT_N$(LVC_NearCredits&(3), 7) + LCT_F$(lcQuote, 12) + lcFlag
+        Print LCT_N$(lcL, 5) + LCT_F$(LVC_Secs!(1), 8) + LCT_F$(LVC_Secs!(2), 7) + LCT_F$(LVC_Secs!(3), 7) + LCT_F$(LVC_Fuel!(1), 9) + LCT_F$(LVC_Fuel!(2), 7) + LCT_F$(LVC_Fuel!(3), 7) + LCT_N$(LVC_Credits&, 11) + LCT_N$(LVC_NearCredits&(2), 7) + LCT_N$(LVC_NearCredits&(3), 7) + LCT_F$(lcQuote, 12) + LCT_F$(lcGate, 7) + lcFlag
         For lcC = 1 To 3 : lcTot(lcC) = lcTot(lcC) + LVC_Fuel!(lcC) : Next lcC
     Next lcL
     Print "  run" + Space$(22) + LCT_F$(lcTot(1), 9) + LCT_F$(lcTot(2), 7) + LCT_F$(lcTot(3), 7)
@@ -234,6 +273,67 @@ For lcD = 1 To DLV_Count%
     LCT_Assert lcBad = 0, DLV_LevelAt$(lcD) + ": seconds, fuel and near misses in order, no fixed phase past its most"
 Next lcD
 lcOk = LCT_Use%("normal")
+Print ""
+
+Print "--- the dock before every level, every difficulty (#592) ---"
+For lcD = 1 To DLV_Count%
+    lcOk = LCT_Use%(DLV_LevelAt$(lcD))
+    diffTime = 0
+    For lcL = 1 To 6
+        levelNum = lcL - 1
+        lcFlag = DLV_LevelAt$(lcD) + " level" + Str$(lcL)
+        lcQuote = SUP_LegNeed! : lcGate = SUP_LegGate!
+        LVC_Start diffTime
+        LVC_Level lcL
+        lcSum = LVC_Fuel!(LVC_TYP) * 1.15 : lcMax = 0
+        For lcP = 1 To lvcPhN
+            If lvcPhMax(lcP) > 0 And lvcPhFuel(lcP, LVC_TYP) * 1.15 > lvcPhMax(lcP) Then lcMax = lcMax + lvcPhFuel(lcP, LVC_TYP) * 1.15 - lvcPhMax(lcP)
+        Next lcP
+        LCT_Assert LCT_Near%(lcQuote, lcSum - lcMax, 0.01) And lcQuote > LVC_Fuel!(LVC_TYP), lcFlag + ": quote" + LCT_F$(lcQuote, 6) + ", the typical" + LCT_F$(LVC_Fuel!(LVC_TYP), 6) + " + 15%, less" + LCT_F$(lcMax, 4) + " that cannot be burned"
+        If lcL = 4 Then LCT_Assert LCT_Near%(lcQuote, lvcPhMax(1), 0.01), lcFlag + ": the whole field at full steering, no more"
+        LCT_Assert LCT_Near%(lcGate, LVC_Fuel!(LVC_MIN), 0.01) And lcGate <= 100 And lcGate < lcQuote, lcFlag + ": gate" + LCT_F$(lcGate, 5) + ", the minimum, within the base tank"
+        lcRamp = lvcTicks(LVC_TYP)
+        lcWarn = lcQuote : If lcWarn > fuelMax Then lcWarn = fuelMax
+        lcWarn = (lcGate + lcWarn) / 2
+        lcText = LCT_Leave$(lcWarn, 1)
+        LCT_Assert lcText = "LG" And Left$(DOCK_LaunchText$, 9) = "LOW FUEL:" And Len(DOCK_LaunchText$) <= 25, lcFlag + ":" + LCT_F$(lcWarn, 6) + " fuel, broke, the last ship: warned, then launches (" + DOCK_LaunchText$ + ")"
+        LCT_Assert Right$(LCT_Leave$(fuelMax, 1), 1) = "G", lcFlag + ": a full base tank always launches"
+        lcText = LCT_Leave$(lcGate - 2, 1)
+        LCT_Assert lcText = "A" And dockAskTwo = 0, lcFlag + ": under the gate, broke, the last ship: stranded"
+        lcText = LCT_Leave$(lcGate - 2, 2)
+        LCT_Assert lcText = "A" And dockAskTwo <> 0, lcFlag + ": with a spare ship it offers BURN"
+        diffTime = lcRamp
+    Next lcL
+Next lcD
+Print ""
+
+Print "--- boss fights so long that the quote passes every tank (#547, #593) ---"
+LCT_BossSecs "130"
+For lcD = 1 To DLV_Count%
+    lcOk = LCT_Use%(DLV_LevelAt$(lcD))
+    diffTime = 0
+    For lcL = 5 To 6
+        levelNum = lcL - 1
+        For lcTank = 0 To upgMax(UPG_FUEL) Step upgMax(UPG_FUEL)
+            upgLevel(UPG_FUEL) = lcTank : UPG_Apply
+            lcFlag = DLV_LevelAt$(lcD) + " level" + Str$(lcL) + ", tank" + Str$(fuelMax)
+            lcQuote = SUP_LegNeed! : lcGate = SUP_LegGate!
+            LCT_Assert lcQuote > 160 And lcGate <= fuelMax, lcFlag + ": quote" + LCT_F$(lcQuote, 6) + ", gate" + LCT_F$(lcGate, 6)
+            lcText = LCT_Leave$(fuelMax, 1)
+            LCT_Assert lcText = "LG" And DOCK_LaunchText$ = "TANK FULL: MAY RUN DRY", lcFlag + ": full, broke, the last ship: launches (" + DOCK_LaunchText$ + ")"
+            LCT_Assert Sgn(InStr(DOCK_TankWarnText$(fuelMax), "UPGRADE")) = -(lcTank = 0), lcFlag + ": " + DOCK_TankWarnText$(fuelMax)
+        Next lcTank
+        lcText = LCT_Leave$(lcGate + 1, 1)
+        LCT_Assert lcText = "LG", lcFlag + ": just over the gate, broke, the last ship: launches (" + DOCK_LaunchText$ + ")"
+    Next lcL
+Next lcD
+SEQ_Load _EMBEDDED$("SEQTXT")
+lcOk = LCT_Use%("normal") : levelNum = 1 : diffTime = 0
+lcQuote = SUP_LegNeed!
+diffTime = 1000 : lcSum = SUP_LegNeed!
+settingNerf = -1 : lcMax = SUP_LegNeed!
+settingNerf = 0 : diffTime = 0 : lcGate = SUP_LegNeed!
+LCT_Assert lcSum < lcQuote And lcMax < lcSum And lcGate = lcQuote, "level 2's quote follows the ramp and --nerf:" + LCT_F$(lcQuote, 6) + ", late in the ramp" + LCT_F$(lcSum, 6) + ", then nerfed" + LCT_F$(lcMax, 6)
 Print ""
 
 Print "--- formation sizes ---"
