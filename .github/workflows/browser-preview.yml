@@ -40,7 +40,7 @@ jobs:
       (github.event.action != 'labeled' || github.event.label.name == 'playtest'))
     permissions:
       contents: read
-    uses: theraccoonbear/QBooster/.github/workflows/sss-web.yml@0afbc260be052ae26c22186e1dca75e38c2191b2
+    uses: theraccoonbear/QBooster/.github/workflows/sss-web.yml@1af6d5dd53099870ec2cbb7b7039f7fa9d34b70d
     with:
       sss_ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
