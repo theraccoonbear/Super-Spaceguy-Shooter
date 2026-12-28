@@ -52,7 +52,7 @@ End Sub
 
 Sub CAN_EnterRoom (cdoGig As Integer, cdoDock As Integer, cdoGap As Long)
     CAN_OpenRoom cdoGig, cdoDock, cdoGap
-    canBeat = 0
+    canBeat = 0 : canRoomT = 0
     CAN_Begin
 End Sub
 
@@ -104,6 +104,7 @@ Sub CAN_Update
     End Select
     If canSayNew Then canSayNew = 0 : SPK_Say CAN_SayText$
     CAN_Music
+    If canPhase = CAN_ROOM And cduRes <> CAN_PAUSED Then CAN_BandTick
     CAN_Draw
     If cduRes = CAN_PAUSED Then PAUSE_Draw
 End Sub

@@ -3,11 +3,11 @@
 Const MUS_VOICE_MAX  = 12
 Const MUS_CUE_MAX    = 32
 Const MUS_CUE_VMAX   = 12
-Const MUS_SEQ_MAX    = 128
-Const MUS_NOTE_MAX   = 4096
+Const MUS_SEQ_MAX    = 256
+Const MUS_NOTE_MAX   = 8192
 Const MUS_PAD_MAX    = 24
-Const MUS_DRUM_MAX   = 16
-Const MUS_DRUM_STEPS = 64
+Const MUS_DRUM_MAX   = 32
+Const MUS_DRUM_STEPS = 512
 Const MUS_INST_MAX   = 48
 Const MUS_HARM_MAX   = 16
 Const MUS_OLD        = MUS_VOICE_MAX   ' musVoice() offset of the outgoing cue's voices during a crossfade
