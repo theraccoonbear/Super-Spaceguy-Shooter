@@ -13,6 +13,8 @@
 '   f = LVC_Fuel!(c)        fuel burnt
 '   n = LVC_Credits&        credits earned whatever the pilot: kills, boss, asteroid field, stage clear
 '   n = LVC_NearCredits&(c) credits from near misses, on top
+'   f = LVC_Quote!(n)       what the dock advises for level n, from the ramp as it stands now (#592)
+'   f = LVC_Least!(n)       the least fuel level n can be flown on, from the same ramp
 ' Each phase is in lvcPh*(1 To lvcPhN). lvcPhMax is the most fuel a phase of fixed length can burn
 ' (0 when its length depends on the pilot).
 ' Not modelled: ships lost, power-ups, wormhole loops, rocks destroyed by the nova, and the planet
@@ -36,6 +38,7 @@ Dim Shared lvcPhN As Integer, lvcPhKind(1 To LVC_MAX_PH) As String
 Dim Shared lvcPhFrames(1 To LVC_MAX_PH, 1 To 3) As Single, lvcPhFuel(1 To LVC_MAX_PH, 1 To 3) As Single
 Dim Shared lvcPhMax(1 To LVC_MAX_PH) As Single
 Dim Shared lvcCr As Long, lvcCrNear(1 To 3) As Long
+Dim Shared lvcAskN As Integer, lvcAskTicks As Single, lvcAskNerf As Integer, lvcAskQuote As Single, lvcAskLeast As Single
 Dim Shared lvcOdds(0 To EAT_TYPES, 0 To EAT_TYPES - 1) As Single   ' (previous type + 1, next type)
 
 ' Three values, minimum, typical, high, each within lvctLo..lvctHi and never falling (lvctDir 1) or
@@ -60,6 +63,7 @@ End Function
 Function LVC_Load%
     Dim lvclC As Integer, lvclI As Integer, lvclN As Integer, lvclKey As String, lvclV(1 To LVC_MAX_CH) As String
     LVC_Load% = 0
+    lvcAskN = 0
     For lvclC = LVC_MIN To LVC_HIGH
         lvclKey = "lvc_kill_share_" + LVC_CaseName$(lvclC)
         UPG_Split CFG_Get$(cfgEconomy, lvclKey), ",", lvclV(), lvclN
@@ -243,6 +247,35 @@ Function LVC_Fuel! (lvcfuC As Integer)
     Dim lvcfuI As Integer, lvcfuS As Single
     For lvcfuI = 1 To lvcPhN : lvcfuS = lvcfuS + lvcPhFuel(lvcfuI, lvcfuC) : Next lvcfuI
     LVC_Fuel! = lvcfuS
+End Function
+
+' Works out level n for LVC_Quote! and LVC_Least!. Kept until the level, the ramp or --nerf changes or
+' the tuning is loaded again: a level takes milliseconds and the dock asks several times a frame.
+Sub LVC_Ask (lvckN As Integer)
+    Dim lvckI As Integer, lvckF As Single
+    If lvckN = lvcAskN And diffTime = lvcAskTicks And settingNerf = lvcAskNerf Then Exit Sub
+    lvcAskN = lvckN : lvcAskTicks = diffTime : lvcAskNerf = settingNerf
+    LVC_Start diffTime
+    LVC_Level lvckN
+    lvcAskLeast = LVC_Fuel!(LVC_MIN)
+    lvcAskQuote = 0
+    For lvckI = 1 To lvcPhN
+        lvckF = lvcPhFuel(lvckI, LVC_TYP) * supMargin
+        If lvcPhMax(lvckI) > 0 And lvckF > lvcPhMax(lvckI) Then lvckF = lvcPhMax(lvckI)
+        lvcAskQuote = lvcAskQuote + lvckF
+    Next lvckI
+End Sub
+
+' The dock's advice for level n, 0 when there is no such level: the typical fuel x fuel_margin, a
+' phase of fixed length never above the most it can burn.
+Function LVC_Quote! (lvcquN As Integer)
+    LVC_Ask lvcquN
+    LVC_Quote! = lvcAskQuote
+End Function
+
+Function LVC_Least! (lvclsN As Integer)
+    LVC_Ask lvclsN
+    LVC_Least! = lvcAskLeast
 End Function
 
 Function LVC_Credits&

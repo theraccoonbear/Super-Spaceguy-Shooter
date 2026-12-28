@@ -273,7 +273,7 @@ ELSEIF cliScene <> "" THEN
         planetCurrent = levelNum : planetNameIdx = levelNum
     END IF
     IF cliSceneType = "playing" OR cliSceneType = "slingshot" OR cliSceneType = "boss" OR cliSceneType = "dock" THEN TELEM_SceneStart   ' a run begun mid-sequence has a session of its own (#548)
-    IF cliSceneType = "playing" OR cliSceneType = "slingshot" THEN TELEM_SetQuote SUP_LegNeed!   ' what a dock would quote for the rest of the leg (#539)
+    IF cliSceneType = "playing" OR cliSceneType = "slingshot" THEN TELEM_SetQuote LVC_Quote!(SEQ_LevelOf%(seqJumpTo))   ' what a dock quotes for that level (#539)
     IF seqJumpCrawl$ = "" AND cliSceneType <> "tutorial" THEN SEQ_Advance
 ELSE
     If telemOn <> 0 And telemConsent = 0 Then

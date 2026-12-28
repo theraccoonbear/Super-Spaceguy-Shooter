@@ -1,8 +1,8 @@
 ' supplies.bas -- fuel and shields bought by the amount at the dock (#277)
 '
-' Prices and the next leg's fuel need come from assets/config/economy.ini (see the comments
-' there). Fuel costs fuel_price x the dock's fuel_mult (the blockade surcharge, rising every
-' chapter); shields cost a flat shield_price per point. No rendering or input here, so tests
+' Prices come from assets/config/economy.ini (see the comments there), the next level's fuel from
+' the level cost calculator (levelcost.bas). Fuel costs fuel_price x the dock's fuel_mult (the
+' blockade surcharge, rising every chapter); shields cost a flat shield_price per point. No rendering or input here, so tests
 ' drive it directly:
 '   ok = SUP_Load%                 read the prices (after CFG_Parse$ of economy.ini); 0 + supLoadErr
 '   m = SUP_Mult!(chapter)         fuel surcharge at the dock after chapter (1 = no surcharge)
@@ -12,11 +12,14 @@
 '   n = SUP_MaxAffordable%(kind, ch)   most units the credits buy, at most the missing ones
 '   n = SUP_Step%(kind)            LEFT / RIGHT step: supply_step_pct of the capacity
 '   r = SUP_Buy%(kind, n, ch)      SUP_OK / SUP_NOFUNDS / SUP_FULL; buys at most what's missing
-'   f = SUP_LegNeed!               fuel the next leg needs (SEQ_NextLeg; honest, may pass the tank)
-'   f = SUP_LegReach!              ...of which the tank can hold: min(need, fuelMax)
-'   o = SUP_OverTank%              -1 when the need is more than the tank holds (UPGRADE TANK)
-'   s = SUP_Stranded%              -1 when even all the fuel the credits buy won't reach SUP_LegReach!
-'   n = SUP_Short%                 whole units the tank is short of SUP_LegReach! (0 when it reaches it)
+' The advice, which never stops a launch, and the gate, which does (#592):
+'   f = SUP_LegNeed!               the quote: fuel advised for the next level (may pass the tank)
+'   f = SUP_LegReach!              ...of which the tank can hold: min(quote, fuelMax)
+'   o = SUP_OverTank%              -1 when the quote is more than the tank holds
+'   w = SUP_Low%                   -1 when the tank holds less than the quote: LAUNCH warns
+'   f = SUP_LegGate!               the least fuel to launch with: min(level's minimum, fuelMax)
+'   s = SUP_Stranded%              -1 when even all the fuel the credits buy won't reach SUP_LegGate!
+'   n = SUP_Short%                 whole units the tank is short of SUP_LegGate! (0 when it reaches it)
 ' Local variable prefix: sup*
 
 Const SUP_FUEL    = 1
@@ -28,9 +31,7 @@ Const SUP_MAX_CH  = 16
 
 Dim Shared supFuelPrice As Single, supShieldPrice As Single, supStepPct As Single
 Dim Shared supMult(1 To SUP_MAX_CH) As Single, supMultCnt As Integer
-Dim Shared supBurn As Single, supMargin As Single, supBossSecs As Single, supAstSecs As Single
-Dim Shared supSlgPass As Single, supLeadSecs As Single, supCombatSecs As Single
-Dim Shared supKillSecs(1 To SUP_MAX_CH) As Single, supKillSecsCnt As Integer
+Dim Shared supMargin As Single, supBossSecs As Single
 Dim Shared supBossHpMult As Single : supBossHpMult = 1
 Dim Shared supLoadErr As String
 
@@ -41,27 +42,12 @@ Function SUP_Load%
     supFuelPrice = Val(CFG_Get$(cfgEconomy, "fuel_price"))
     supShieldPrice = Val(CFG_Get$(cfgEconomy, "shield_price"))
     supStepPct = Val(CFG_Get$(cfgEconomy, "supply_step_pct"))
-    supBurn = Val(CFG_Get$(cfgEconomy, "fuel_burn"))
     supMargin = Val(CFG_Get$(cfgEconomy, "fuel_margin"))
     supBossSecs = Val(CFG_Get$(cfgEconomy, "fuel_boss_secs"))
-    supAstSecs = Val(CFG_Get$(cfgEconomy, "fuel_asteroid_secs"))
-    supSlgPass = Val(CFG_Get$(cfgEconomy, "fuel_slingshot_pass"))
-    supLeadSecs = Val(CFG_Get$(cfgEconomy, "fuel_lead_secs"))
-    supCombatSecs = Val(CFG_Get$(cfgEconomy, "fuel_combat_secs"))
-    If supBurn <= 0 Or supMargin < 1 Then supLoadErr = "config/economy.ini needs fuel_burn above 0 and fuel_margin 1 or more" : Exit Function
-    If supBossSecs <= 0 Or supAstSecs <= 0 Or supSlgPass <= 0 Then supLoadErr = "config/economy.ini needs fuel_boss_secs, fuel_asteroid_secs and fuel_slingshot_pass above 0" : Exit Function
-    If supLeadSecs < 0 Or supCombatSecs < 0 Then supLoadErr = "config/economy.ini needs fuel_lead_secs and fuel_combat_secs 0 or more" : Exit Function
-    supBurn = supBurn * DLV_M!("fuel_burn")
-    supSlgPass = supSlgPass * DLV_M!("fuel_burn")
+    If supMargin < 1 Then supLoadErr = "config/economy.ini needs fuel_margin 1 or more" : Exit Function
+    If supBossSecs <= 0 Then supLoadErr = "config/economy.ini needs fuel_boss_secs above 0" : Exit Function
     supBossHpMult = DLV_M!("boss_hp")
     supBossSecs = supBossSecs * supBossHpMult
-    UPG_Split CFG_Get$(cfgEconomy, "fuel_kill_secs"), ",", suplV(), supKillSecsCnt
-    If supKillSecsCnt < 1 Then supLoadErr = "config/economy.ini has no fuel_kill_secs" : Exit Function
-    For suplI = 1 To supKillSecsCnt
-        supKillSecs(suplI) = Val(suplV(suplI))
-        If supKillSecs(suplI) <= 0 Then supLoadErr = "config/economy.ini fuel_kill_secs: every value above 0" : Exit Function
-        supKillSecs(suplI) = supKillSecs(suplI) * DLV_M!("wave_gap")
-    Next suplI
     UPG_Split CFG_Get$(cfgEconomy, "fuel_mult"), ",", suplV(), supMultCnt
     If supFuelPrice <= 0 Or supShieldPrice <= 0 Then supLoadErr = "config/economy.ini needs fuel_price and shield_price above 0" : Exit Function
     supFuelPrice = supFuelPrice * DLV_M!("fuel_price")
@@ -151,27 +137,13 @@ Function SUP_Buy% (supbKind As Integer, supbN As Integer, supbCh As Integer)
     SUP_Buy% = SUP_OK
 End Function
 
-' Fuel the leg after this dock (chapter levelNum + 1) is expected to take, x the margin: its
-' seconds of play (the kills, the openings and clear-outs of its combats after the first, the
-' approach beats, the boss fights, the asteroid fields) x the play burn, plus each moon slingshot's
-' own burn a pass. Never capped at the tank (SUP_LegReach! is what the tank can take).
+' Fuel advised for the level after this dock (LVC_Quote!): the typical need plus the margin, 0 when
+' there is none. Never capped at the tank (SUP_LegReach! is what the tank can take).
 Function SUP_LegNeed!
-    Dim supnKills As Long, supnBossSecs As Single, supnBoss As Integer, supnAst As Integer, supnSlg As Integer
-    Dim supnCombats As Integer, supnLeads As Integer, supnExtra As Integer
-    Dim supnSecs As Single, supnNeed As Single, supnCh As Integer
-    SEQ_NextLeg supnKills, supnBossSecs, supnBoss, supnAst, supnSlg, supnCombats, supnLeads
-    supnCh = levelNum + 1
-    If supnCh < 1 Then supnCh = 1
-    If supnCh > supKillSecsCnt Then supnCh = supKillSecsCnt
-    supnExtra = supnCombats - 1
-    If supnExtra < 0 Then supnExtra = 0
-    supnSecs = supnKills * supKillSecs(supnCh) + supnExtra * supCombatSecs + supnLeads * supLeadSecs + supnBossSecs * supBossHpMult + supnBoss * supBossSecs + supnAst * supAstSecs
-    supnNeed = (supnSecs * supBurn + supnSlg * supSlgPass) * supMargin
-    If settingNerf Then supnNeed = supnNeed * NERF_FACTOR
-    SUP_LegNeed! = supnNeed
+    SUP_LegNeed! = LVC_Quote!(levelNum + 1)
 End Function
 
-' The part of the next leg's need the tank can hold: min(need, fuelMax).
+' The part of the quote the tank can hold: min(quote, fuelMax).
 Function SUP_LegReach!
     Dim suprNeed As Single
     suprNeed = SUP_LegNeed!
@@ -179,31 +151,46 @@ Function SUP_LegReach!
     SUP_LegReach! = suprNeed
 End Function
 
-' -1 when the next leg needs more than the tank holds (the dock says UPGRADE TANK).
+' -1 when the quote is more than the tank holds.
 Function SUP_OverTank%
     SUP_OverTank% = (SUP_LegNeed! > fuelMax)
 End Function
 
-' Stranded only when the credits can't even fill to what the tank can take of the leg: a leg
-' longer than the tank is flown dry at the end, not refused at the dock.
+' The least fuel to launch with: below the level's minimum (every enemy shot down at once, no
+' steering) running dry on the way is all but certain. At most the tank, so a full one always launches.
+Function SUP_LegGate!
+    Dim supgF As Single
+    supgF = LVC_Least!(levelNum + 1)
+    If supgF > fuelMax Then supgF = fuelMax
+    SUP_LegGate! = supgF
+End Function
+
+' -1 when the tank holds less than the quote. A warning only; god mode and the tutorial have none.
+Function SUP_Low%
+    SUP_Low% = 0
+    If godMode Or tutorialRun Then Exit Function
+    If fuelLevel < SUP_LegNeed! - 0.001 Then SUP_Low% = -1
+End Function
+
+' Stranded only when the credits can't even fill to the gate.
 Function SUP_Stranded%
     Dim supsdNeed As Single, supsdCan As Integer
     SUP_Stranded% = 0
     If godMode Or tutorialRun Then Exit Function
-    supsdNeed = SUP_LegReach!
+    supsdNeed = SUP_LegGate!
     If supsdNeed <= 0 Then Exit Function
     supsdCan = SUP_MaxAffordable%(SUP_FUEL, levelNum)
     If fuelLevel + supsdCan < supsdNeed Then SUP_Stranded% = -1
 End Function
 
-' Whole units the tank is short of what it can take of the next leg (#497), rounded up like
-' SUP_Missing%, so buying them reaches it; 0 when the tank already reaches it, and under the
-' same exemptions as SUP_Stranded% (god mode, the tutorial, no jump ahead).
+' Whole units the tank is short of the gate (#497), rounded up like SUP_Missing%, so buying them
+' reaches it; 0 when the tank already reaches it, and under the same exemptions as SUP_Stranded%
+' (god mode, the tutorial, no jump ahead).
 Function SUP_Short%
     Dim supshGap As Single
     SUP_Short% = 0
     If godMode Or tutorialRun Then Exit Function
-    supshGap = SUP_LegReach! - fuelLevel
+    supshGap = SUP_LegGate! - fuelLevel
     If supshGap <= 0.001 Then Exit Function
     SUP_Short% = -Int(-(supshGap - 0.001))
 End Function

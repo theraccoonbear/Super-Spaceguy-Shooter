@@ -6,25 +6,29 @@
 ' input) or DOCK_Step% (plain flags) directly.
 '   DOCK_Open                      entering the dock: cursor on the first row, per-visit refills
 '   r = DOCK_Step%(up, dn, lf, rt, buy, launch)
+'   t = DOCK_QuoteText$(need)      the fuel line: NEXT JUMP: ABOUT n FU
 '   w = DOCK_TankWarn%(over, tick) -1 on the frames the fuel line shows DOCK_TankWarnText$(tank)
-'                                  instead of NEXT JUMP NEEDS (only when the jump is longer
-'                                  than the tank: SUP_OverTank%)
+'                                  instead (only when the quote is more than the tank holds:
+'                                  SUP_OverTank%)
+'   t = DOCK_LaunchText$           the LAUNCH row's second line: the low-fuel warning, if any
 '   r = DOCK_Input%                reads up/down/left/right (arrows, W/S/A/D, stick, d-pad), ENTER / pad A to buy
 '                                  (or take the LAUNCH row), L / pad Y to launch. ESC and pad Start open the
 '                                  in-run menu instead (DOCK_Frame%), pad B does nothing here
 ' A supply row's amount (dockAmt) starts at what the credits fill, and goes back there after
 ' every purchase; LEFT / RIGHT change it by SUP_Step% within 1..what's missing.
-' Leaving (the LAUNCH row or its key) when even every credit spent on fuel won't reach the next planet
+' Leaving (the LAUNCH row or its key) when even every credit spent on fuel won't reach the launch minimum
 ' (SUP_Stranded%) opens the stranded dialog instead (dockAsk, DOCK_ASK). With a spare ship
 ' (shipLives >= 2, dockAskTwo) it has two answers, BURN (the default) and EKE: up / down pick,
 ' ENTER / pad A answer. BURN gives up a ship for a fresh one (PLAYER_NewShip: full tank and
 ' shields, credits and upgrades kept) and stays docked on LAUNCH (DOCK_BURNED); EKE ends the run
 ' (DOCK_STRANDED). On the last ship its one answer is YES, which ends the run. ESC and pad Start
 ' open the in-run menu as anywhere in the dock; pad B does nothing there.
-' Leaving when the tank is short of the jump but the credits cover the rest (SUP_Short%, #497)
+' Leaving when the tank is short of that minimum but the credits cover the rest (SUP_Short%, #497)
 ' doesn't leave: the cursor goes to REFUEL with the shortfall as its amount (DOCK_SHORT).
+' Between the minimum and the quote (SUP_Low%, #592) the LAUNCH row warns and launches; the key
+' pressed on another row first moves the cursor there, so the warning is read (DOCK_LOW).
 ' Results: DOCK_NONE, DOCK_MOVED, DOCK_BOUGHT, DOCK_NOFUNDS, DOCK_MAXED, DOCK_FULL, DOCK_LEAVE,
-'          DOCK_ASK, DOCK_STRANDED, DOCK_SHORT, DOCK_BURNED, and from DOCK_Frame% DOCK_PAUSED, DOCK_QUIT, DOCK_CONTROLS, DOCK_REMAP, DOCK_SETTINGS
+'          DOCK_ASK, DOCK_STRANDED, DOCK_SHORT, DOCK_BURNED, DOCK_LOW, and from DOCK_Frame% DOCK_PAUSED, DOCK_QUIT, DOCK_CONTROLS, DOCK_REMAP, DOCK_SETTINGS
 ' Local variable prefix: dk*
 
 Const DOCK_REFUEL  = 1
@@ -46,9 +50,10 @@ Const DOCK_QUIT    = 10   ' the menu's CONFIRM RETREAT
 Const DOCK_CONTROLS = 11  ' the menu's CONTROLS
 Const DOCK_REMAP   = 12   ' the menu's REMAP CONTROLS
 Const DOCK_SETTINGS = 13  ' the menu's SETTINGS
-Const DOCK_SHORT   = 14   ' LAUNCH refused: the tank is short of the jump and the credits cover it (#497)
+Const DOCK_SHORT   = 14   ' LAUNCH refused: the tank is short of the minimum and the credits cover it (#497)
 Const DOCK_BURNED  = 15   ' the stranded dialog's BURN: a ship given up for a fresh one, still docked (#497)
-Const DOCK_TANKWARN_FRAMES = 90   ' a jump longer than the tank: NEXT JUMP NEEDS and UPGRADE TANK take turns this long
+Const DOCK_LOW     = 16   ' the launch key on another row with less fuel than the quote: the cursor goes to LAUNCH (#592)
+Const DOCK_TANKWARN_FRAMES = 90   ' a quote above the tank: the quote and the tank warning take turns this long
 
 Dim Shared dockSel As Integer, dockTop As Integer, dockLWas As Integer
 Dim Shared dockMsg As String, dockMsgTimer As Integer, dockMsgBad As Integer
@@ -226,8 +231,9 @@ Function DOCK_Step% (dkUp As Integer, dkDn As Integer, dkLf As Integer, dkRt As 
     DOCK_Step% = dkRes
 End Function
 
-' LAUNCH (its row or its key): leave, unless the next jump is out of reach (then ask), or the
-' tank is short of it while the credits cover the rest (then point at REFUEL, preset to the gap).
+' LAUNCH (its row or its key): leave, unless the launch minimum is out of reach (then ask), the
+' tank is short of it while the credits cover the rest (then point at REFUEL, preset to the gap),
+' or the low-fuel warning isn't on screen yet (then point at LAUNCH, which shows it).
 Function DOCK_TryLeave%
     Dim dktlShort As Integer, dktlMiss As Integer
     If SUP_Stranded% Then
@@ -241,8 +247,14 @@ Function DOCK_TryLeave%
         If dktlShort > dktlMiss Then dktlShort = dktlMiss
         dockSel = DOCK_REFUEL : dockTop = 1 : dockSeen(DOCK_REFUEL) = -1
         dockAmt(SUP_FUEL) = dktlShort
-        DOCK_Say "NEED" + Str$(dktlShort) + " MORE FU TO JUMP", -1
+        DOCK_Say "NEED" + Str$(dktlShort) + " MORE FU AT LEAST", -1
         DOCK_TryLeave% = DOCK_SHORT
+        Exit Function
+    End If
+    If SUP_Low% And dockSel <> DOCK_LAUNCH Then
+        dockSel = DOCK_LAUNCH : dockTop = DOCK_LAUNCH - DOCK_VISIBLE + 1
+        DOCK_Say "LAUNCH AGAIN TO RISK IT", -1
+        DOCK_TryLeave% = DOCK_LOW
         Exit Function
     End If
     DOCK_TryLeave% = DOCK_LEAVE
@@ -308,8 +320,25 @@ Function DOCK_TankWarn% (dtwOver As Integer, dtwTick As Long)
     If (dtwTick \ DOCK_TANKWARN_FRAMES) Mod 2 = 1 Then DOCK_TankWarn% = -1
 End Function
 
+' No larger tank to buy: nothing to advise but the risk.
 Function DOCK_TankWarnText$ (dtsMax As Single)
-    DOCK_TankWarnText$ = "TANK " + LTrim$(Str$(Int(dtsMax))) + ": UPGRADE TANK"
+    Dim dtsTail As String
+    If UPG_Price&(UPG_FUEL) > 0 Then dtsTail = ": UPGRADE TANK" Else dtsTail = ": MAY RUN DRY"
+    DOCK_TankWarnText$ = "TANK " + LTrim$(Str$(Int(dtsMax))) + dtsTail
+End Function
+
+Function DOCK_QuoteText$ (dqtNeed As Single)
+    DOCK_QuoteText$ = "NEXT JUMP: ABOUT " + LTrim$(Str$(-Int(-dqtNeed))) + " FU"
+End Function
+
+Function DOCK_LaunchText$
+    If SUP_Low% = 0 Then
+        DOCK_LaunchText$ = "ON TO THE NEXT STAGE"
+    ElseIf SUP_Missing%(SUP_FUEL) = 0 Then
+        DOCK_LaunchText$ = "TANK FULL: MAY RUN DRY"
+    Else
+        DOCK_LaunchText$ = "LOW FUEL: " + LTrim$(Str$(Int(fuelLevel))) + " OF " + LTrim$(Str$(-Int(-SUP_LegNeed!))) + " FU"
+    End If
 End Function
 
 ' The art each dock row shows (#364): one id per picture in assets/32px/, 0 for a row with none.
