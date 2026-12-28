@@ -3,15 +3,17 @@
 Const MUS_VOICE_MAX  = 12
 Const MUS_CUE_MAX    = 32
 Const MUS_CUE_VMAX   = 12
-Const MUS_SEQ_MAX    = 128
-Const MUS_NOTE_MAX   = 4096
+Const MUS_SEQ_MAX    = 256
+Const MUS_NOTE_MAX   = 8192
 Const MUS_PAD_MAX    = 24
-Const MUS_DRUM_MAX   = 16
-Const MUS_DRUM_STEPS = 64
+Const MUS_DRUM_MAX   = 32
+Const MUS_DRUM_STEPS = 512
 Const MUS_INST_MAX   = 48
 Const MUS_HARM_MAX   = 16
 Const MUS_OLD        = MUS_VOICE_MAX   ' musVoice() offset of the outgoing cue's voices during a crossfade
 Const MUS_XF_MS      = 60              ' default crossfade into a cue; CUE ... XF=ms overrides
+
+Const MUS_BAR_BEATS  = 4               ' MUS_NextBar's bar
 
 Const MUS_WAVE_ADD = 0
 Const MUS_WAVE_DET = 1
@@ -122,6 +124,7 @@ Dim Shared musTail As Single, musLastVox As Single
 Dim Shared musCurCue As Integer : musCurCue = -1
 Dim Shared musOldCnt As Integer, musXfN As Long, musXfT As Long, musOldScale As Single, musOldLast As Single
 Dim Shared musCuePos As Long        ' samples since the cue started (or since MUS_JumpCue's step)
+Dim Shared musBarCue As Integer : musBarCue = -1   ' the cue MUS_NextBar is waiting to switch to, -1 none
 Dim Shared musMute(0 To 2 * MUS_VOICE_MAX - 1) As Integer   ' a dev tool's per-voice mute; never set in the game
 ' MUS_FadeOut (#493): the target gain moves once a game frame, so the fade lasts the same frames
 ' at any frame rate; the applied gain glides to it every sample, so a frame's step never clicks.
@@ -610,6 +613,7 @@ Sub MUS_Reset
     musVoiceCnt = 0 : musOldCnt = 0 : musCurCue = -1 : musDrumIdx = -1
     musXfN = 0 : musXfT = 0 : musTail = 0 : musLastVox = 0 : musOldLast = 0
     musFadeN = 0 : musFadeT = 0 : musFadeGain = 1 : musFadeCur = 1
+    musBarCue = -1
 End Sub
 
 ' Fade the playing cue out to silence over mfoFrames game frames (a boss's death, #493), one
@@ -632,6 +636,7 @@ Sub MUS_SetCue(musSCn$)
         If musCueN$(musSCi) = musSCn$ Then Exit For
     Next musSCi
     If musSCi >= musCueCnt Then Exit Sub
+    musBarCue = -1
     ' already playing it (a return from About / Settings / Leaderboard, a crawl after the
     ' sequencer started it): keep going rather than restart
     If musSCi = musCurCue Then Exit Sub
@@ -723,6 +728,18 @@ Sub MUS_JumpCue (mjName$, mjStep As Long, mjXfMs As Single)
     musCuePos = mjStep * musStepDur
 End Sub
 
+' Switch to another version of the playing cue at its next bar line, at the same bar: the cantina's song
+' speeding up (#538). Both cues share their div and loop length. No crossfade, so the bar line's drums
+' hit in full; a cue used here has no note held over a bar line and no CHORD, so nothing is cut.
+' Asking for the playing cue calls a waiting switch off.
+Sub MUS_NextBar (mnbName$)
+    Dim mnbC As Integer
+    mnbC = MUS_CueIdx%(mnbName$)
+    If mnbC < 0 Then Exit Sub
+    If musCurCue < 0 Then MUS_SetCue mnbName$ : Exit Sub
+    If mnbC = musCurCue Then musBarCue = -1 Else musBarCue = mnbC
+End Sub
+
 Function MUS_DkLen& (dlK As Integer)
     Select Case dlK
         Case 0 : MUS_DkLen& = SND_KICK_LEN
@@ -760,6 +777,9 @@ Function MUS_MusicSample!
     Dim musMSw As Single, musMSenv As Single, musMSel As Long, musMSleft As Long
     Dim musMSs1 As Single, musMSc2 As Single, musMSsp As Single, musMSsc As Single, musMSsn As Single
     Dim musMSout As Single, musMSj As Integer, musMSn As Integer, musMSgNew As Single, musMSgOld As Single, musMSold As Single
+    If musBarCue >= 0 Then
+        If musCuePos Mod (musStepDur * musCueDiv(musCurCue) * MUS_BAR_BEATS) = 0 Then MUS_JumpCue musCueN$(musBarCue), musCuePos \ musStepDur, 0
+    End If
     musMSs = 0 : musMSold = 0
     musCuePos = musCuePos + 1
     musMSgNew = 1 : musMSgOld = 0 : musMSn = musVoiceCnt

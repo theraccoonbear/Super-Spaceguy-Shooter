@@ -85,3 +85,4 @@ asteroid_aim_test
 levelcost_test
 gig_test
 dish_test
+cantina_test

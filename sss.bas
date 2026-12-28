@@ -241,13 +241,14 @@ ELSEIF cliSceneType = "consent" THEN
     gameState = GS_CONSENT
 ELSEIF cliSceneType = "username" THEN
     GS_USERNAME_Init : gameState = GS_USERNAME
-ELSEIF cliSceneType = "dishes" THEN
-    ' the dishwasher shift on its own (#271): dishesN is the one at dock N, plain dishes at dock 1
+ELSEIF cliSceneType = "dishes" OR cliSceneType = "cantina" THEN
+    ' the cantina's room (#538) or its dishwasher shift on its own (#271): cantinaN and dishesN are the
+    ' ones at dock N, plain ones at dock 1
     GAME_ResetState
-    IF VAL(MID$(cliScene, LEN(cliSceneType) + 1)) > PLANET_COUNT - 1 THEN GAME_Usage "--scene dishes: no dock " + MID$(cliScene, LEN(cliSceneType) + 1)
+    IF VAL(MID$(cliScene, LEN(cliSceneType) + 1)) > PLANET_COUNT - 1 THEN GAME_Usage "--scene " + cliSceneType + ": no dock " + MID$(cliScene, LEN(cliSceneType) + 1)
     levelNum = VAL(MID$(cliScene, LEN(cliSceneType) + 1))
     IF levelNum < 1 THEN levelNum = 1
-    CAN_Enter GIG_Find%("dishes"), levelNum, cliGigGap
+    IF cliSceneType = "cantina" THEN CAN_EnterRoom GIG_Find%("dishes"), levelNum, cliGigGap ELSE CAN_Enter GIG_Find%("dishes"), levelNum, cliGigGap
 ELSEIF cliScene <> "" THEN
     IF SEQ_JumpToScene(cliScene) < 0 THEN GAME_Usage(seqLastError)
     IF cliSceneType = "tutorial" THEN

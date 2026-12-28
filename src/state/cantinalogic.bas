@@ -1,14 +1,23 @@
 ' cantinalogic.bas -- the planet cantina's phases and input, without drawing (GS_CANTINA, #271)
 '
-' Now an odd job and its payslip; the room they are reached from comes later. A job's own rules live
-' in its module (dishlogic.bas) and its pay in giglogic.bas; cantina.bas draws and plays the sounds.
+' The room (#538), an odd job and its payslip. A job's own rules live in its module (dishlogic.bas) and
+' its pay in giglogic.bas; cantina.bas and cantinaroom.bas draw and play the sounds.
+'   CAN_OpenRoom g, dock, gap  the room, with job g on its board and the band leader's greeting
 '   CAN_OpenJob g, dock, gap   start job g (GIG_Find%) at a dock; gap = credits short of the next
 '                              jump when stranded, else 0
 '   r = CAN_Frame%             one frame: the in-run menu first (ESC / pad Start, pauselogic.bas), then
 '                              the phase. Returns CAN_NONE, CAN_PAUSED, the menu's picks (CAN_QUIT,
 '                              CAN_CONTROLS, CAN_REMAP, CAN_SETTINGS), CAN_OUT (clocked out early: an
 '                              unfinished shift pays nothing), CAN_SLIPPED (the payslip is up),
-'                              CAN_LEAVE (its LEAVE) or CAN_AGAIN (its ANOTHER SHIFT)
+'                              CAN_LEAVE (its LEAVE) or CAN_AGAIN (its ANOTHER SHIFT). In the room:
+'                              CAN_TALKED (somebody has a new line), CAN_STARTED (the board's job
+'                              begins), CAN_LEAVE (the exit or pad B). A job started from the board
+'                              returns CAN_BACK instead of CAN_OUT and CAN_LEAVE: the room is up again
+'   c$ = CAN_CueWanted$        the music cue for this moment: the room's, or the job's at its pace
+' The room is a menu of four spots, left to right CAN_SPOT_*: LEFT / RIGHT move, ENTER / pad A acts. A
+' finished shift takes the job off the board (canDone); one clocked out of early leaves it there. What
+' people say is gametext.txt's cantina_leader1.., cantina_cook1.., cantina_done1.. (the cook after a
+' shift) and cantina_quit1.. (after clocking out), in turn; canSayKey is the line up now, "" for none.
 ' canEv is what the job did this frame (its own DISH_EV_* code), 0 while it stands still. The pay is
 ' canPay: worked out and shown, not credited yet.
 ' The dishwasher's keys: LEFT / DOWN / RIGHT (arrows, stick, d-pad), the bound MOVE LEFT / DOWN /
@@ -18,6 +27,18 @@
 
 Const CAN_JOB  = 1
 Const CAN_SLIP = 2
+Const CAN_ROOM = 3
+
+Const CAN_SPOT_EXIT  = 0
+Const CAN_SPOT_STAGE = 1
+Const CAN_SPOT_BAR   = 2
+Const CAN_SPOT_BOARD = 3
+Const CAN_SPOTS      = 4
+
+Const CAN_SAY_LEADER = 1
+Const CAN_SAY_COOK   = 2
+Const CAN_SAY_DONE   = 3
+Const CAN_SAY_QUIT   = 4
 
 Const CAN_NONE     = 0
 Const CAN_PAUSED   = 1
@@ -29,6 +50,9 @@ Const CAN_OUT      = 6
 Const CAN_SLIPPED  = 7
 Const CAN_LEAVE    = 8
 Const CAN_AGAIN    = 9
+Const CAN_TALKED   = 10
+Const CAN_STARTED  = 11
+Const CAN_BACK     = 12
 
 Const CAN_END_FRAMES  = 90   ' the finished shift stays up this long before the payslip
 Const CAN_SLIP_LOCK   = 30   ' the payslip ignores presses at first: the job's last ones are still coming
@@ -39,6 +63,118 @@ Dim Shared canEv As Integer, canEndT As Integer
 Dim Shared canAsk As Integer, canAskSel As Integer, canLWas As Integer
 Dim Shared canSlipT As Integer, canSlipSel As Integer
 Dim Shared canBad As Integer, canTotal As Integer, canPay As Long
+Dim Shared canSpot As Integer, canDone As Integer, canFromRoom As Integer
+Dim Shared canSayKey As String, canSaySet As Integer, canSayNew As Integer, canSayT As Long
+Dim Shared canSaid(1 To 4) As Integer   ' the line each CAN_SAY_* is at
+
+Sub CAN_OpenRoom (cnrG As Integer, cnrDock As Integer, cnrGap As Long)
+    Dim cnrI As Integer
+    canGig = cnrG : canDock = cnrDock : canGap = cnrGap
+    canPhase = CAN_ROOM : canSpot = CAN_SPOT_STAGE
+    canEv = 0 : canAsk = 0 : canDone = 0 : canFromRoom = 0
+    For cnrI = 1 To 4 : canSaid(cnrI) = 0 : Next cnrI
+    CAN_Say CAN_SAY_LEADER
+End Sub
+
+Function CAN_SayBlock$ (cnbSet As Integer)
+    Select Case cnbSet
+        Case CAN_SAY_LEADER : CAN_SayBlock$ = "cantina_leader"
+        Case CAN_SAY_COOK : CAN_SayBlock$ = "cantina_cook"
+        Case CAN_SAY_DONE : CAN_SayBlock$ = "cantina_done"
+        Case CAN_SAY_QUIT : CAN_SayBlock$ = "cantina_quit"
+    End Select
+End Function
+
+Sub CAN_Say (cnsSet As Integer)
+    canSaid(cnsSet) = canSaid(cnsSet) + 1
+    If GTEXT_Get$(CAN_SayBlock$(cnsSet) + LTrim$(Str$(canSaid(cnsSet)))) = "" Then canSaid(cnsSet) = 1
+    canSaySet = cnsSet
+    canSayKey = CAN_SayBlock$(cnsSet) + LTrim$(Str$(canSaid(cnsSet)))
+    canSayT = 0 : canSayNew = -1
+End Sub
+
+Sub CAN_Hush
+    If canSayKey = "" Then Exit Sub
+    canSayKey = "" : canSayT = 0 : canSayNew = -1
+End Sub
+
+' The line up now, as one line of text; "" for none.
+Function CAN_SayText$
+    Dim cntT As String, cntI As Integer
+    If canSayKey = "" Then CAN_SayText$ = "" : Exit Function
+    cntT = GTEXT_Get$(canSayKey)
+    For cntI = 1 To Len(cntT)
+        If Asc(cntT, cntI) < 32 Then Mid$(cntT, cntI, 1) = " "
+    Next cntI
+    CAN_SayText$ = LTrim$(RTrim$(cntT))
+End Function
+
+' What the panel says about the spot while nobody speaks (gigs.ini room_*; # is the job's best pay).
+Function CAN_SpotText$
+    Dim cnxT As String, cnxP As Integer
+    Select Case canSpot
+        Case CAN_SPOT_EXIT : cnxT = CFG_Get$(cfgGigs, "room_exit")
+        Case CAN_SPOT_STAGE : cnxT = CFG_Get$(cfgGigs, "room_stage")
+        Case CAN_SPOT_BAR : cnxT = CFG_Get$(cfgGigs, "room_bar")
+        Case CAN_SPOT_BOARD
+            If canDone Then cnxT = CFG_Get$(cfgGigs, "room_board_done") Else cnxT = CFG_Get$(cfgGigs, "room_board")
+    End Select
+    cnxP = InStr(cnxT, "#")
+    If cnxP > 0 Then cnxT = Left$(cnxT, cnxP - 1) + LTrim$(Str$(GIG_Pay&(canGig, 0, canGap))) + Mid$(cnxT, cnxP + 1)
+    CAN_SpotText$ = cnxT
+End Function
+
+Function CAN_RoomFrame%
+    Dim cnmWas As Integer, cnmPick As Integer
+    CAN_RoomFrame% = CAN_NONE
+    canSayT = canSayT + 1
+    If KEY_Pressed%(E3D_KEY_PAD_B) Then
+        uiSfx = SND_UI_BACK
+        CAN_RoomFrame% = CAN_LEAVE
+        Exit Function
+    End If
+    cnmWas = canSpot
+    cnmPick = MENU_Nav%(canSpot, CAN_SPOTS, KEY_Pressed%(E3D_KEY_LEFT), KEY_Pressed%(E3D_KEY_RIGHT), KEY_Confirm%)
+    If canSpot <> cnmWas Then CAN_Hush
+    Select Case cnmPick
+        Case CAN_SPOT_EXIT
+            CAN_RoomFrame% = CAN_LEAVE
+        Case CAN_SPOT_STAGE
+            CAN_Say CAN_SAY_LEADER
+            CAN_RoomFrame% = CAN_TALKED
+        Case CAN_SPOT_BAR
+            CAN_Say CAN_SAY_COOK
+            CAN_RoomFrame% = CAN_TALKED
+        Case CAN_SPOT_BOARD
+            If canDone Then
+                CAN_Say CAN_SAY_DONE
+                CAN_RoomFrame% = CAN_TALKED
+            Else
+                CAN_Hush
+                CAN_OpenJob canGig, canDock, canGap
+                canFromRoom = -1
+                CAN_RoomFrame% = CAN_STARTED
+            End If
+    End Select
+End Function
+
+' Back from a job, at the board, with what the cook makes of it.
+Sub CAN_ToRoom (cnzSet As Integer)
+    canPhase = CAN_ROOM : canSpot = CAN_SPOT_BOARD
+    canFromRoom = 0 : canAsk = 0
+    CAN_Say cnzSet
+End Sub
+
+Function CAN_CueWanted$
+    Dim cnqN As Integer
+    If canPhase = CAN_ROOM Then CAN_CueWanted$ = CFG_Get$(cfgGigs, "room_cue") : Exit Function
+    cnqN = 1
+    Select Case gigId(canGig)
+        Case "dishes" : cnqN = DISH_Pace%(dishT)
+    End Select
+    If cnqN > GIG_Parts%(gigCue(canGig), ",") Then cnqN = GIG_Parts%(gigCue(canGig), ",")
+    CAN_CueWanted$ = GIG_Part$(gigCue(canGig), ",", cnqN)
+End Function
 
 Sub CAN_OpenJob (cnoG As Integer, cnoDock As Integer, cnoGap As Long)
     canGig = cnoG : canDock = cnoDock : canGap = cnoGap
@@ -143,6 +279,10 @@ Function CAN_SlipFrame%
         If canSlipT > CAN_SLIP_LOCK And KEY_Proceed% Then canSlipT = (gigSlipN + 1) * CAN_SLIP_STEP
         Exit Function
     End If
+    If canFromRoom Then
+        If KEY_Confirm% Then uiSfx = SND_UI_OK : CAN_SlipFrame% = CAN_LEAVE
+        Exit Function
+    End If
     Select Case MENU_Input%(canSlipSel, 2)
         Case 0 : CAN_SlipFrame% = CAN_LEAVE
         Case 1 : CAN_SlipFrame% = CAN_AGAIN
@@ -152,7 +292,7 @@ End Function
 ' While the in-run menu is up, and on the frame it closes, the cantina gets no input, so the press
 ' that cancels it can't also scrub a plate.
 Function CAN_Frame%
-    Dim cnWasOpen As Integer
+    Dim cnWasOpen As Integer, cnRes As Integer
     cnWasOpen = escConfirm
     canEv = 0
     Select Case PAUSE_Input%
@@ -163,5 +303,17 @@ Function CAN_Frame%
     End Select
     If pauseShown Then CAN_Frame% = CAN_PAUSED : Exit Function
     If cnWasOpen Then CAN_Frame% = CAN_NONE : Exit Function
-    If canPhase = CAN_SLIP Then CAN_Frame% = CAN_SlipFrame% Else CAN_Frame% = CAN_JobFrame%
+    Select Case canPhase
+        Case CAN_ROOM : cnRes = CAN_RoomFrame%
+        Case CAN_SLIP : cnRes = CAN_SlipFrame%
+        Case Else : cnRes = CAN_JobFrame%
+    End Select
+    If canFromRoom Then
+        Select Case cnRes
+            Case CAN_SLIPPED : canDone = -1
+            Case CAN_OUT : CAN_ToRoom CAN_SAY_QUIT : cnRes = CAN_BACK
+            Case CAN_LEAVE : CAN_ToRoom CAN_SAY_DONE : cnRes = CAN_BACK
+        End Select
+    End If
+    CAN_Frame% = cnRes
 End Function

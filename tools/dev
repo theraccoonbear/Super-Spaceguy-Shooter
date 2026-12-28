@@ -667,7 +667,7 @@ _sss_dev_scenes() {
             *) echo "$w" ;;
         esac
     done <<< "$out"
-    [ "$found" = 1 ] || printf '%s\n' title crawl playing boss dock consent username dishes
+    [ "$found" = 1 ] || printf '%s\n' title crawl playing boss dock consent username dishes cantina
 }
 
 # Level names for --difficulty: the levels= line of the repo's difficulty.ini.

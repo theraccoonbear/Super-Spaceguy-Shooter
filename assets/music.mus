@@ -18,7 +18,7 @@
 #           /n  every duration / n (each must divide)    @n  every velocity x n% (1..150)
 # PAD   name   vol  attack  note note note ...   (a sustained sine chord, up to 4 notes)
 # DRUM  name   step step ...   K kick  S snare  H hi-hat  T tom  C crash  O open hat  . rest
-#         lowercase = a soft hit; letters combine in one step (KH = kick + hat). <= 64 steps.
+#         lowercase = a soft hit; letters combine in one step (KH = kick + hat). <= 512 steps.
 # CUE   name   bpm  [div]      div = steps per beat (default 4 = 16ths; 6 = triplet grid)
 #         XF=ms  crossfade from the playing cue into this one (default 60). Setting the cue
 #         already playing does nothing: it keeps playing.
@@ -489,3 +489,72 @@ VOICE mkstr   lvl6_count
 VOICE gpad    lvl6_p1
 VOICE gpad    lvl6_p2
 DRUMS lvl6  1.1
+
+# ================================================================
+# CANTINA  (planet cantina, #538: Oil Spell, the house band; a PLACEHOLDER, the final song comes later)
+# Progressive death metal with a psychedelic angle. D Phrygian with chromatic steps, 32 bars of 4/4:
+#   1-8    heavy: a 7-step riff cell drifts against the bar for 4 bars, then a turnaround squares it up
+#   9-16   psychedelic: a clean 12-step arpeggio drifts over slow bass; detuned lead with an echo voice
+#   17-24  heavy: a gallop, two bars of blast beats, the lead over it
+#   25-32  psychedelic again; the first riff comes back underneath and climbs into bar 1
+# Three versions share every SEQ and the drums, as boss/boss2/boss3 do: cantina (120) in the room, cantina2
+# (138) and cantina3 (156) for the dish shift's two speed-ups. MUS_NextBar switches between them at a
+# bar line without a crossfade, so NO NOTE MAY SOUND ACROSS A BAR LINE and no CHORD is used
+# (tests/music_test.bas checks it).
+# ================================================================
+INST cngtr    0.030  9     0     0.80  SAW  A=2   R=8   D=0.22  S=0.55
+INST cnbass   0.050  0.55  0.25  0.88  A=4   R=20
+INST cnclean  0.020  0.30  0.12  0.92  A=4   R=40  D=0.5   S=0.3
+INST cnlead   0.026  0.70  0.006 0.94  DET  A=30  R=60
+INST cnecho   0.010  0.80  0.010 0.94  DET  A=40  R=60
+
+SEQ cn_cell     D2 1  D2@70 1  Eb2 1  D2@70 1  D2@70 1  Ab2 1  G2 1
+SEQ cn_cell4    +cn_cell  +cn_cell  +cn_cell  +cn_cell
+SEQ cn_drift    +cn_cell4  +cn_cell4  F2 2  Eb2 2  C2 2  Db2 2
+SEQ cn_climb    +cn_cell4  +cn_cell4^3  Bb1 2  C2 2  Eb2 2  Ab2 2
+SEQ cn_gal1     D2 2  D2@70 1  D2@70 1  D2 2  F2 2  Eb2 2  D2@70 1  D2@70 1  Ab2 2  G2 2
+SEQ cn_gal2     Bb1 2  Bb1@70 1  Bb1@70 1  Bb1 2  D2 2  C2 2  C2@70 1  C2@70 1  Db2 2  C2 2
+SEQ cn_gallop   +cn_gal1  +cn_gal2  +cn_gal1  Ab2 4  G2 4  Gb2 4  F2 4
+SEQ cn_rest4    R 16  R 16  R 16  R 16
+SEQ cn_riff     +cn_drift  +cn_climb  +cn_rest4  +cn_rest4  +cn_gallop  +cn_gallop  +cn_rest4  +cn_drift@60
+SEQ cn_fifth    +cn_riff^7
+SEQ cn_slow     D2 12  A2 4  D2 8  F2 8  Bb1 12  F2 4  Bb1 8  A1 8  G1 12  D2 4  G1 8  Bb1 8  Eb2 12  Bb1 4  A1 8  Db2 8
+SEQ cn_bass     +cn_drift^-12  +cn_climb^-12  +cn_slow  +cn_gallop^-12  +cn_gallop^-12  D2 12  A2 4  D2 8  F2 8  Bb1 12  F2 4  Bb1 8  A1 8  +cn_drift^-12@80
+SEQ cn_arpd     D4 2  A4 2  E5 2  F5 2  E5 2  A4 2
+SEQ cn_arpb     D4 2  A4 2  C5 2  F5 2  C5 2  A4 2
+SEQ cn_arpg     D4 2  G4 2  Bb4 2  F5 2  Bb4 2  G4 2
+SEQ cn_arpdb    +cn_arpd  +cn_arpd  D4 2  A4 2  E5 2  F5 2  +cn_arpb  +cn_arpb  D4 2  A4 2  C5 2  F5 2
+SEQ cn_arp      +cn_rest4  +cn_rest4  +cn_arpdb  +cn_arpg  +cn_arpg  D4 2  G4 2  Bb4 2  F5 2  Eb4 2  Bb4 2  D5 2  G5 2  D5 2  Bb4 2  Eb4 2  Bb4 2  A4 2  C#5 2  E5 2  Bb5 2  E5 2  C#5 2  A4 2  G4 2  +cn_rest4  +cn_rest4  +cn_arpdb  +cn_arpd@80  +cn_arpd@80  +cn_arpd@90  +cn_arpd@90  +cn_arpd  D4 2  A4 2
+SEQ cn_lead     +cn_rest4  D5@80 16  Eb5@80 16  F5 8  Ab5 8  G5 8  Eb5 8  R 16  A5 12  G5 4  F5 8  E5 8  D5 12  F5 4  Bb5 12  A5 4  G5 8  F5 8  G5 12  A5 4  E5 8  C#5 8  D5 4  F5 4  A5 8  Ab5 8  G5 4  F5 4  Eb5 4  D5 4  A5 8  Ab5 4  G5 4  Gb5 4  F5 4  D5 4  F5 4  A5 8  Ab5 8  G5 4  F5 4  Eb5 4  D5 4  A5 8  Ab5 4  A5 4  Bb5 4  C6 4  A5 16  F5 8  E5 8  D5 12  F5 4  C5 16  D5 8  Eb5 8  F5 8  G5 8  Ab5 8  G5 8  Bb5 8  C6 8
+# the lead's long notes again, 3 steps late, cut off at the bar line
+SEQ cn_echo     +cn_rest4  +cn_rest4  R 16  R 3  A5 12  G5 1  R 3  F5 8  E5 5  R 3  D5 12  F5 1  R 3  Bb5 12  A5 1  R 3  G5 8  F5 5  R 3  G5 12  A5 1  R 3  E5 8  C#5 5  +cn_rest4  +cn_rest4  R 3  A5 13  R 3  F5 8  E5 5  R 3  D5 12  F5 1  R 3  C5 13  R 3  D5 8  Eb5 5  R 3  F5 8  G5 5  R 3  Ab5 8  G5 5  R 3  Bb5 8  C6 5
+SEQ cn_low      +cn_lead^-12
+
+DRUM cantina  KC k K k SH . K k KH k K k SH . k k  KH k K k SH . K k KH k K k SH . k k  KH k K k SH . K k KH k K k SH . k k  KH k K k SH . K k KH . T t SH T T t  KC k K k SH . K k KH k K k SH . k k  KH k K k SH . K k KH k K k SH . k k  KH k K k SH . K k KH k K k SH . k k  KH k K k SH . K k KH . T t SH T T t  KC . . . h . . . . . h . h . . .  k . . . h . . . . . h . h . . .  k . . . h . . . . . h . h . . .  k . . . h . . . . . t . t . t .  k . . . h . . . . . h . h . . .  k . . . h . . . . . h . h . . .  k . . . h . . . . . h . h . . .  k . . . h . . . . . t . t . t .  KC . k k SH . k k KH . k k SH . k k  KH . k k SH . k k KH . k k SH . k k  KH . k k SH . k k KH . k k SH . k k  KH S K S KH S K S KH S K S KH S K S  KC . k k SH . k k KH . k k SH . k k  KH . k k SH . k k KH . k k SH . k k  KH S K S KH S K S KH S K S KH S K S  KH . k k SH . k k T t T t S S S S  KC . . . h . . . . . h . h . . .  k . . . h . . . . . h . h . . .  k . . . h . . . . . h . h . . .  k . . . h . . . . . t . t . t .  t . . . t . . . t . . . t . t .  t . . . t . . . t . . . t . t .  t . . . t . . . t . . . t . t .  t . t . t . t . t t t t T T S S
+
+CUE cantina  120  XF=500
+VOICE cngtr    cn_riff
+VOICE cnbass   cn_bass
+VOICE cnclean  cn_arp
+VOICE cnlead   cn_lead
+VOICE cnecho   cn_echo
+DRUMS cantina  0.7
+
+CUE cantina2  138  XF=500
+VOICE cngtr    cn_riff
+VOICE cnbass   cn_bass
+VOICE cnclean  cn_arp
+VOICE cnlead   cn_lead
+VOICE cnecho   cn_echo
+VOICE cngtr    cn_fifth
+DRUMS cantina  0.85
+
+CUE cantina3  156  XF=500
+VOICE cngtr    cn_riff
+VOICE cnbass   cn_bass
+VOICE cnclean  cn_arp
+VOICE cnlead   cn_lead
+VOICE cnecho   cn_echo
+VOICE cngtr    cn_fifth
+VOICE cnlead   cn_low
+DRUMS cantina

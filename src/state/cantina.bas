@@ -1,4 +1,5 @@
-' cantina.bas -- draws the planet cantina (GS_CANTINA, #271): an odd job, then its payslip
+' cantina.bas -- draws the planet cantina (GS_CANTINA, #271): an odd job, then its payslip; the room they
+' are reached from is in cantinaroom.bas (#538)
 '
 ' Phases and input are in cantinalogic.bas, the dishwasher's rules in dishlogic.bas, pay in
 ' giglogic.bas. Everything drawn here is placeholder art made of simple shapes, each picture built
@@ -8,6 +9,10 @@
 '   CAN_IMG_PLATE + 1, 2, 3   32x32    a crusty, bubbly and clean plate, centred
 '   CAN_IMG_BROKEN            32x32    a broken plate
 '   CAN_IMG_COOK + 0, 1, 2    48x64    the cook: calm, pleased, cross
+'   CAN_IMG_ROOM              320x240  the room, without its people and the counter (cantinaroom.bas)
+'   CAN_IMG_BAR               176x24   the bar's counter, drawn over the cook
+'   CAN_IMG_BAND + m * 2 + p  48x64    band member m (0 guitar, 1 leader, 2 drums, 3 bass), pose p (0, 1)
+'   CAN_IMG_TALK              48x64    the leader talking to the room
 ' Moving things are worked out from the shift's frame (dishT) and BD_Hash!, so nothing here keeps
 ' state or draws from an RNG stream.
 ' Local variable prefix: cd*
@@ -16,7 +21,11 @@ Const CAN_IMG_KITCHEN = 1
 Const CAN_IMG_PLATE   = 1    ' + DISH_CRUSTY, DISH_BUBBLY, DISH_CLEAN
 Const CAN_IMG_BROKEN  = 5
 Const CAN_IMG_COOK    = 6    ' + mood 0..2
-Const CAN_IMG_N       = 8
+Const CAN_IMG_ROOM    = 9
+Const CAN_IMG_BAR     = 10
+Const CAN_IMG_BAND    = 11   ' + member * 2 + pose
+Const CAN_IMG_TALK    = 19
+Const CAN_IMG_N       = 19
 
 Const CAN_BELT_Y  = 162      ' the belt's top; plates stand on it
 Const CAN_BELT_X2 = 204      ' where it ends
@@ -30,17 +39,41 @@ Const CAN_POP     = 34       ' frames the verdict on a plate shows
 Const CAN_KEY_Y   = 184      ' the three jobs' boxes
 
 Dim Shared canImg(1 To CAN_IMG_N) As Long
+Dim Shared canBeat As Double   ' the band's place in the song, in beats (cantinaroom.bas)
+Dim Shared canRoomT As Long    ' frames in the room
 
 ' ---- the frame ----
 
+' A job on its own, without the room.
 Sub CAN_Enter (cdeGig As Integer, cdeDock As Integer, cdeGap As Long)
     CAN_OpenJob cdeGig, cdeDock, cdeGap
+    canFromRoom = 0
+    CAN_Begin
+End Sub
+
+Sub CAN_EnterRoom (cdoGig As Integer, cdoDock As Integer, cdoGap As Long)
+    CAN_OpenRoom cdoGig, cdoDock, cdoGap
+    canBeat = 0 : canRoomT = 0
+    CAN_Begin
+End Sub
+
+Sub CAN_Begin
     ' effects cut off when flight ended must not finish here
     sndShootPos = -1 : sndBoomPos = -1 : sndHitPos = -1 : sndTinkPos = -1 : sndTinkOldPos = -1
     sndAlertPos = -1 : sndAlertOldPos = -1 : sndWhooshPos = -1 : sndWhooshMdPos = -1 : sndWhooshLgPos = -1
     escConfirm = 0
-    MUS_SetCue gigCue(cdeGig)
+    CAN_Music
     gameState = GS_CANTINA
+End Sub
+
+' The song the job's cues are versions of changes speed at a bar line; any other cue gives way at once.
+Sub CAN_Music
+    Dim cdqWant As String
+    cdqWant = CAN_CueWanted$
+    If musCurCue >= 0 Then
+        If InStr("," + gigCue(canGig) + ",", "," + musCueN$(musCurCue) + ",") > 0 Then MUS_NextBar cdqWant : Exit Sub
+    End If
+    MUS_SetCue cdqWant
 End Sub
 
 Sub CAN_Update
@@ -61,13 +94,18 @@ Sub CAN_Update
             RMP_Open gameState
             Exit Sub
         Case CAN_OUT, CAN_LEAVE
-            SEQ_QuitRun   ' the job stands alone for now: back to the title
+            SPK_Say ""
+            SEQ_QuitRun   ' the cantina stands alone for now: back to the title
             Exit Sub
         Case CAN_AGAIN
             CAN_Enter canGig, canDock, canGap
         Case CAN_NONE
-            If canPhase = CAN_JOB Then CAN_JobSounds Else CAN_SlipSounds
+            If canPhase = CAN_JOB Then CAN_JobSounds
+            If canPhase = CAN_SLIP Then CAN_SlipSounds
     End Select
+    If canSayNew Then canSayNew = 0 : SPK_Say CAN_SayText$
+    CAN_Music
+    If canPhase = CAN_ROOM And cduRes <> CAN_PAUSED Then CAN_BandTick
     CAN_Draw
     If cduRes = CAN_PAUSED Then PAUSE_Draw
 End Sub
@@ -102,7 +140,7 @@ Sub CAN_Draw
     If canImg(CAN_IMG_KITCHEN) = 0 Then CAN_BuildArt
     _Dest backBuffer
     _Blend backBuffer
-    CAN_DrawJob
+    If canPhase = CAN_ROOM Then CAN_DrawRoom Else CAN_DrawJob
     If canPhase = CAN_SLIP Then CAN_DrawSlip
     If canAsk Then CAN_DrawAsk
     If canPhase = CAN_JOB Then cddShake = CAN_ShakeX%
@@ -512,6 +550,11 @@ Sub CAN_DrawSlip
     If CAN_SlipReady% = 0 Then Exit Sub
     UI_TextCentered 11, GIG_Grade$(canBad, canTotal), 160, 255
     If canPay > GIG_NormalPay&(canGig, canBad) Then UI_TextCentered 10, "FUEL GAP COVERED, PLUS A TIP", 175, 255
+    If canFromRoom Then
+        UI_MenuRow 78, 241, 204
+        UI_TextCentered 15, "BACK TO THE CANTINA", 204, 255
+        Exit Sub
+    End If
     UI_MenuRow 90, 229, 195 + canSlipSel * 18
     For cdsI = 0 To 1
         If cdsI = canSlipSel Then cdsPal = 15 Else cdsPal = 9
@@ -563,6 +606,7 @@ Sub CAN_BuildArt
     For cdbI = 0 To 2
         CAN_ArtCook canImg(CAN_IMG_COOK + cdbI), cdbI
     Next cdbI
+    CAN_BuildRoomArt
     _Dest backBuffer
 End Sub
 

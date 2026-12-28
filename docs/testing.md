@@ -85,6 +85,7 @@ Golden-screenshot tests catch rendering regressions (blend state, font alpha, ov
 | `title_story`, `title_story_erase` | a saved Story (`#! settings: story_dock2.ini`): LAUNCH NOW? on `STORY - LEVEL 3`, the STORY dialog (CONTINUE - LEVEL 3, NEW STORY, BACK, the next level's destination), and the ERASE STORY PROGRESS? confirm on NO (#559) |
 | `gameover_story`, `win_tally_story` | the Story game-over card (attempt and deaths in place of BEST and RANK, CONTINUE - LEVEL 3 over TITLE) after a resume and a death, and the win tally of a Story won from a saved dock 5 with ATTEMPTS and DEATHS (gameplay group) |
 | `dishes`, `dishes_idle` | the dishwasher shift (#271): count-in, arrows, a stacked plate, a wrong job, a missed plate, the faster belt, the payslip filling in and complete; and on a pad, CLOCK OUT?, then an untouched shift's payslip with the stranded gap (`--gig-gap 220`) |
+| `cantina`, `cantina_shift` | the cantina's room (#538): the leader's greeting, the lights later on, the bar, the job board and the exit; and on a pad, a shift from the board, its payslip and SHIFT DONE |
 | `crawl` | the chapter 1 crawl as shipped, with no narrator face (they ship off; the faces are covered by `narrator_dialogue`), the text scrolling (gameplay group: the speech timing moves it) |
 | `narrator_dialogue` | the same crawl with `--narrator-dev`: the pilot (bottom left) reads a paragraph, then crossfades to the narrator (bottom right) for the next: a speaker switch (gameplay group) |
 

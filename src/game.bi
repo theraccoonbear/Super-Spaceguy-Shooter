@@ -64,6 +64,7 @@
 '$INCLUDE:'2d/prompttext.bas'
 '$INCLUDE:'state/dock.bas'
 '$INCLUDE:'state/cantina.bas'
+'$INCLUDE:'state/cantinaroom.bas'
 '$INCLUDE:'state/remap.bas'
 '$INCLUDE:'state/leadin.bas'
 '$INCLUDE:'state/consent.bas'

@@ -23,6 +23,7 @@ Sub DBG_Print (dtDbg As String) : End Sub
 '$INCLUDE:'../src/sys/dims.bas'
 '$INCLUDE:'../src/sys/inputscript.bas'
 '$INCLUDE:'../src/sys/config.bas'
+'$INCLUDE:'../src/sys/gametext.bas'
 '$INCLUDE:'../src/sys/menunav.bas'
 '$INCLUDE:'../src/state/pauselogic.bas'
 '$INCLUDE:'../src/2d/backdrop.bas'
