@@ -418,7 +418,7 @@ DIM SHARED cliCredits      AS LONG     ' --credits N: every run starts with N cr
 DIM SHARED cliShips        AS LONG     ' --ships N: start with N ships (testing: quick game over)
 DIM SHARED cliShields      AS LONG     ' --shields N: start with N shield points (testing: damaged shields at the dock)
 DIM SHARED cliFuel         AS LONG     ' --fuel N: start with N fuel (testing: a stranded dock)
-DIM SHARED cliGigGap       AS LONG     ' --gig-gap N: --scene dishes pays as if the next jump were N credits short (#271)
+DIM SHARED cliGigGap       AS LONG     ' --gig-gap N: --scene dishes or cantina pays as if the next jump were N credits short (#271)
 DIM SHARED cliPup          AS STRING   ' --pup kinds: place these power-ups once play starts (screenshots, #183)
 DIM SHARED cliPilot        AS STRING   ' --pilot-dev profile (clean, average, sloppy): the fuel-profile pilot aims in open flight and flies the slingshot (#539)
 DIM SHARED gameFrame       AS LONG     ' frames since the main loop started (input scripts, --frames)

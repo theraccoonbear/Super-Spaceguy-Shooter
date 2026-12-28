@@ -140,6 +140,11 @@ Next gtI
 GT_Assert gtOk, "every deduction leaves room for its amount"
 GT_Assert gtOk2, "every verdict fits the payslip"
 GT_Assert GT_Fits%("dish_say_ok", 17) And GT_Fits%("dish_say_bad", 17) And GT_Fits%("dish_say_fast", 17), "the cook's lines fit the bubble"
+gtOk = -1
+For gtI = 1 To gigN
+    If InStr("," + gigCue(gtI) + ",", "," + CFG_Get$(cfgGigs, "room_cue") + ",") = 0 Then gtOk = 0
+Next gtI
+GT_Assert gtOk, "every job plays versions of the room's song"
 
 Print ""
 Print "=== " + LTrim$(Str$(gtPassed + gtFailed)) + " tests: " + LTrim$(Str$(gtPassed)) + " passed, " + LTrim$(Str$(gtFailed)) + " failed ==="
