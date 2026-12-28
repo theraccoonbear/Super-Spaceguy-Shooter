@@ -86,3 +86,4 @@ levelcost_test
 gig_test
 dish_test
 cantina_test
+cantina_dock_test

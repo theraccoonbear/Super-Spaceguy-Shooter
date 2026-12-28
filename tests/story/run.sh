@@ -2,7 +2,7 @@
 # tests/story/run.sh -- scripted Story mode runs (#559): the title's launch dialogs, the dock saves,
 # a resume, and the Story game-over card's CONTINUE, through the real game binary.
 #
-# Cases (both run by default):
+# Cases (all run by default):
 #   new      new.txt on a fresh launch folder: STORY starts a new story, dock 1 is launched (saved),
 #            then the pause menu's RETREAT ends the attempt. Checks: story_dock1 written,
 #            story_attempts=1, story_last_mode=story, session_start says
@@ -12,11 +12,14 @@
 #            lands in dock 2 again. Checks: two dock 2 arrivals, story_attempts=3, story_deaths=1,
 #            highscore unchanged, the sessions say attempt=2 and attempt=3 with resumed_from=2, the
 #            first dock visit came in with the saved 777 credits.
+#   shift    shift.txt with dock2.ini: a cantina shift at dock 2, a retreat before launching, then
+#            CONTINUE. Checks: the resumed dock opens with the wages (777 + 75), one shift_end row in
+#            all, story_shift2 written (#611).
 # That Story never posts a score is unit-tested (death_telem_test, TELEM_ScoreSkip$): these binaries
 # have no credentials, so no run here could post one.
 #
 # Usage (needs an X display, or xvfb-run when DISPLAY is unset; in the container:
-#   tools/dev shell tests/story/run.sh [new|resume]
+#   tools/dev shell tests/story/run.sh [new|resume|shift]
 # Env:
 #   SSS_BIN         binary to test (default: builds/sss)
 #   STORY_OUT       parent of the launch folders, wiped first (default: builds/story)
@@ -30,7 +33,7 @@ HERE="$REPO/tests/story"
 BIN="${SSS_BIN:-$REPO/builds/sss}"
 OUTROOT="${STORY_OUT:-$REPO/builds/story}"
 TIME_LIMIT="${STORY_TIMEOUT:-300}"
-CASES=(new resume)
+CASES=(new resume shift)
 [ $# -gt 0 ] && CASES=("$@")
 
 fail() {
@@ -64,7 +67,7 @@ run_case() {
     rm -rf "$OUT"
     mkdir -p "$OUT"
     cd "$OUT" || fail "can't enter $OUT"
-    [ "$CASE" = resume ] && cp "$HERE/dock2.ini" sss_settings.ini
+    [ "$CASE" != new ] && cp "$HERE/dock2.ini" sss_settings.ini
     echo "=== story run ($CASE): input $script ==="
     local start=$SECONDS
     SSS_MILESTONE_LOG=milestones.log timeout "$TIME_LIMIT" "${XVFB[@]}" "$BIN" \
@@ -90,7 +93,7 @@ for CASE in "${CASES[@]}"; do
         [ "$(setting story_attempts)" = 1 ] || fail "story_attempts=$(setting story_attempts), expected 1"
         [ "$(setting story_last_mode)" = story ] || fail "story_last_mode=$(setting story_last_mode), expected story"
         [ "$(setting story_difficulty)" = normal ] || fail "story_difficulty=$(setting story_difficulty), expected normal"
-        rows session_start | grep -q "|start=new|mode=story|attempt=1|resumed_from=0|tv=6" || fail "session_start does not say mode=story|attempt=1|resumed_from=0: $(rows session_start | head -1 | cut -c1-300)"
+        rows session_start | grep -q "|start=new|mode=story|attempt=1|resumed_from=0|tv=7" || fail "session_start does not say mode=story|attempt=1|resumed_from=0: $(rows session_start | head -1 | cut -c1-300)"
         rows story_saved | grep -q "chapter=1|" || fail "no story_saved row for dock 1"
         rows session_end | grep -q "exit=quit" || fail "the pause menu's retreat did not end the session as exit=quit"
         echo "STORY RUN PASSED (new): dock 1 saved ($(setting story_dock1)), attempt 1, last mode story"
@@ -106,14 +109,25 @@ for CASE in "${CASES[@]}"; do
         [ "$(setting highscore)" = 4242 ] || fail "highscore=$(setting highscore): a Story run changed BEST"
         [ "$(setting story_dock2)" = "777,4000,$(setting story_dock2 | cut -d, -f3-)" ] || fail "dock 2's snapshot changed: $(setting story_dock2)"
         [ -z "$(setting story_dock3)" ] || fail "story_dock3 was saved, but dock 3 was never reached"
-        rows session_start | grep -q "|mode=story|attempt=2|resumed_from=2|tv=6" || fail "no session_start with attempt=2|resumed_from=2"
-        rows session_start | grep -q "|mode=story|attempt=3|resumed_from=2|tv=6" || fail "no session_start with attempt=3|resumed_from=2"
+        rows session_start | grep -q "|mode=story|attempt=2|resumed_from=2|tv=7" || fail "no session_start with attempt=2|resumed_from=2"
+        rows session_start | grep -q "|mode=story|attempt=3|resumed_from=2|tv=7" || fail "no session_start with attempt=3|resumed_from=2"
         rows dock_visit | head -1 | grep -q "credits_in=777|" || fail "the resumed dock did not open with the saved 777 credits: $(rows dock_visit | head -1 | cut -c1-200)"
         rows session_end | grep -q "exit=death" || fail "no session ended as exit=death"
         echo "STORY RUN PASSED (resume): dock 2 twice, attempts 3, deaths 1, highscore kept"
         ;;
+    shift)
+        run_case
+        [ "$(setting story_shift2)" = 1,75 ] || fail "story_shift2=$(setting story_shift2), expected 1,75"
+        [ "$(setting story_dock2 | cut -d, -f1)" = 852 ] || fail "dock 2 was not saved with 777 + 75 credits: $(setting story_dock2)"
+        [ "$(rows shift_end | wc -l)" = 1 ] || fail "$(rows shift_end | wc -l) shift_end rows, expected 1"
+        rows shift_end | grep -q "chapter=2|job=dishes|from=board|end=done|.*|gap=0|pay=75|credits=852" || fail "shift_end: $(rows shift_end | cut -c1-200)"
+        [ "$(rows session_start | grep -c "|resumed_from=2|")" = 2 ] || fail "dock 2 was not resumed twice"
+        rows dock_visit | head -1 | grep -q "credits_in=852|" || fail "the resumed dock did not open with the wages: $(rows dock_visit | head -1 | cut -c1-200)"
+        [ "$(setting story_attempts)" = 3 ] || fail "story_attempts=$(setting story_attempts), expected 3 (1 seeded + 2)"
+        echo "STORY RUN PASSED (shift): paid once, 852 credits at the resumed dock, no second shift"
+        ;;
     *)
-        fail "unknown case '$CASE' (new or resume)"
+        fail "unknown case '$CASE' (new, resume or shift)"
         ;;
     esac
     cd "$REPO" || exit 1

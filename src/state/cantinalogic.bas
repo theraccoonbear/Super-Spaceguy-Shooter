@@ -19,7 +19,7 @@
 ' people say is gametext.txt's cantina_leader1.., cantina_cook1.., cantina_done1.. (the cook after a
 ' shift) and cantina_quit1.. (after clocking out), in turn; canSayKey is the line up now, "" for none.
 ' canEv is what the job did this frame (its own DISH_EV_* code), 0 while it stands still. The pay is
-' canPay: worked out and shown, not credited yet.
+' canPay: cantinadock.bas credits it when the cantina was entered from a dock (canAtDock).
 ' The dishwasher's keys: LEFT / DOWN / RIGHT (arrows, stick, d-pad), the bound MOVE LEFT / DOWN /
 ' RIGHT keys (A S D), and pad X / A / B, which sit left, bottom and right, through their bound
 ' actions, so remapping holds. L or pad Y opens CLOCK OUT?.
@@ -63,6 +63,8 @@ Dim Shared canEv As Integer, canEndT As Integer
 Dim Shared canAsk As Integer, canAskSel As Integer, canLWas As Integer
 Dim Shared canSlipT As Integer, canSlipSel As Integer
 Dim Shared canBad As Integer, canTotal As Integer, canPay As Long
+Dim Shared canJobT As Long              ' frames in the shift
+Dim Shared canAtDock As Integer         ' -1 = entered from a dock of the run: real pay, and leaving goes back there (#611)
 Dim Shared canSpot As Integer, canDone As Integer, canFromRoom As Integer
 Dim Shared canSayKey As String, canSaySet As Integer, canSayNew As Integer, canSayT As Long
 Dim Shared canSaid(1 To 4) As Integer   ' the line each CAN_SAY_* is at
@@ -179,7 +181,7 @@ End Function
 Sub CAN_OpenJob (cnoG As Integer, cnoDock As Integer, cnoGap As Long)
     canGig = cnoG : canDock = cnoDock : canGap = cnoGap
     canPhase = CAN_JOB
-    canEv = 0 : canEndT = 0
+    canEv = 0 : canEndT = 0 : canJobT = 0
     canAsk = 0 : canAskSel = 0 : canLWas = -1
     canSlipT = 0 : canSlipSel = 0
     canBad = 0 : canTotal = 0 : canPay = 0
@@ -252,6 +254,7 @@ Function CAN_JobFrame%
         End If
         Exit Function
     End If
+    canJobT = canJobT + 1
     cnfAct = CAN_JobAct%
     If cnfGo And cnfAct = 0 Then   ' a movement key bound to L keeps its job
         canAsk = -1 : canAskSel = 0 : uiSfx = SND_UI_MOVE

@@ -20,6 +20,7 @@
 '   f = SUP_LegGate!               the least fuel to launch with: min(level's minimum, fuelMax)
 '   s = SUP_Stranded%              -1 when even all the fuel the credits buy won't reach SUP_LegGate!
 '   n = SUP_Short%                 whole units the tank is short of SUP_LegGate! (0 when it reaches it)
+'   c = SUP_GapCredits&            credits missing for the fuel that reaches SUP_LegGate!, 0 unless stranded
 ' Local variable prefix: sup*
 
 Const SUP_FUEL    = 1
@@ -193,4 +194,10 @@ Function SUP_Short%
     supshGap = SUP_LegGate! - fuelLevel
     If supshGap <= 0.001 Then Exit Function
     SUP_Short% = -Int(-(supshGap - 0.001))
+End Function
+
+' What a stranded pilot's shift has to cover (#611): with it, SUP_Stranded% is 0.
+Function SUP_GapCredits&
+    SUP_GapCredits& = 0
+    If SUP_Stranded% Then SUP_GapCredits& = SUP_Cost&(SUP_FUEL, SUP_Short%, levelNum) - credits
 End Function

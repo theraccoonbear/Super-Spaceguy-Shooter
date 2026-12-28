@@ -15,6 +15,7 @@
 '   CAN_IMG_TALK              48x64    the leader talking to the room
 ' Moving things are worked out from the shift's frame (dishT) and BD_Hash!, so nothing here keeps
 ' state or draws from an RNG stream.
+' From a dock (cantinadock.bas, #611) the pay is real and leaving goes back to that dock.
 ' Local variable prefix: cd*
 
 Const CAN_IMG_KITCHEN = 1
@@ -41,18 +42,28 @@ Const CAN_KEY_Y   = 184      ' the three jobs' boxes
 Dim Shared canImg(1 To CAN_IMG_N) As Long
 Dim Shared canBeat As Double   ' the band's place in the song, in beats (cantinaroom.bas)
 Dim Shared canRoomT As Long    ' frames in the room
+Dim Shared canDockCue As String   ' the dock's music, back on when the cantina is left for it
 
 ' ---- the frame ----
 
 ' A job on its own, without the room.
 Sub CAN_Enter (cdeGig As Integer, cdeDock As Integer, cdeGap As Long)
     CAN_OpenJob cdeGig, cdeDock, cdeGap
-    canFromRoom = 0
+    canFromRoom = 0 : canAtDock = 0
     CAN_Begin
 End Sub
 
 Sub CAN_EnterRoom (cdoGig As Integer, cdoDock As Integer, cdoGap As Long)
     CAN_OpenRoom cdoGig, cdoDock, cdoGap
+    canAtDock = 0
+    canBeat = 0 : canRoomT = 0
+    CAN_Begin
+End Sub
+
+Sub CAN_EnterFromDock (cdfShift As Integer)
+    canDockCue = ""
+    If musCurCue >= 0 Then canDockCue = musCueN$(musCurCue)
+    CAN_OpenAtDock cdfShift
     canBeat = 0 : canRoomT = 0
     CAN_Begin
 End Sub
@@ -79,6 +90,7 @@ End Sub
 Sub CAN_Update
     Dim cduRes As Integer
     cduRes = CAN_Frame%
+    CAN_DockResult cduRes
     Select Case cduRes
         Case CAN_QUIT
             SEQ_QuitRun
@@ -95,7 +107,12 @@ Sub CAN_Update
             Exit Sub
         Case CAN_OUT, CAN_LEAVE
             SPK_Say ""
-            SEQ_QuitRun   ' the cantina stands alone for now: back to the title
+            If canAtDock Then
+                CAN_CloseAtDock
+                If canDockCue <> "" Then MUS_SetCue canDockCue
+            Else
+                SEQ_QuitRun   ' --scene cantina or dishes: back to the title
+            End If
             Exit Sub
         Case CAN_AGAIN
             CAN_Enter canGig, canDock, canGap
