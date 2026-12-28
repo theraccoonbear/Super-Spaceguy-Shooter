@@ -34,7 +34,6 @@ $EMBED:'assets/narrators/narrator/overlay.png':'NARNARRATOROVERLAY'
 $EMBED:'assets/narrators/pilot/base.png':'NARPILOTBASE'
 $EMBED:'assets/narrators/pilot/eyes.png':'NARPILOTEYES'
 $EMBED:'assets/narrators/pilot/mouth.png':'NARPILOTMOUTH'
-$EMBED:'assets/cantina/leader_mouth.png':'CANLEADERMOUTH'
 $EMBED:'assets/32px/evasive_roll.png':'DKARTEVASIVEROLL'
 $EMBED:'assets/32px/fuel_tank.png':'DKARTFUELTANK'
 $EMBED:'assets/32px/hull_armour.png':'DKARTHULLARMOUR'
@@ -69,6 +68,7 @@ $EMBED:'assets/config/speech.ini':'CFGSPEECH'
 $EMBED:'assets/config/difficulty.ini':'CFGDIFFICULTY'
 $EMBED:'assets/config/narrator.ini':'CFGNARRATOR'
 $EMBED:'assets/config/gigs.ini':'CFGGIGS'
+$EMBED:'assets/config/venues.ini':'CFGVENUES'
 $EMBED:'assets/speech_dict.txt':'SPEECHDICT'
 $EMBED:'assets/config/speech_formants.ini':'SPKFORMANTS'
 $EMBED:'assets/music.mus':'MUSICDATA'
@@ -174,6 +174,7 @@ cfgSlingshot = CFG_Parse$(_EMBEDDED$("CFGSLINGSHOT"))
 cfgGigs      = CFG_Parse$(_EMBEDDED$("CFGGIGS"))
 IF GIG_Load% = 0 THEN GAME_Usage gigLoadErr
 IF DISH_Load% = 0 THEN GAME_Usage dishLoadErr
+IF VEN_Load%(_EMBEDDED$("CFGVENUES")) = 0 THEN GAME_Usage venLoadErr
 IF CAM_Load%(_EMBEDDED$("CFGCAMERA")) = 0 THEN GAME_Usage camLoadErr
 cfgThruster  = CFG_Parse$(_EMBEDDED$("CFGTHRUSTER"))
 THR_Load cfgThruster
@@ -244,11 +245,15 @@ ELSEIF cliSceneType = "username" THEN
     GS_USERNAME_Init : gameState = GS_USERNAME
 ELSEIF cliSceneType = "dishes" OR cliSceneType = "cantina" THEN
     ' the cantina's room (#538) or its dishwasher shift on its own (#271): cantinaN and dishesN are the
-    ' ones at dock N, plain ones at dock 1
+    ' ones at dock N, plain ones at dock 1; cantina:<venue> is that venue at dock 1 (#615)
     GAME_ResetState
     IF VAL(MID$(cliScene, LEN(cliSceneType) + 1)) > PLANET_COUNT - 1 THEN GAME_Usage "--scene " + cliSceneType + ": no dock " + MID$(cliScene, LEN(cliSceneType) + 1)
     levelNum = VAL(MID$(cliScene, LEN(cliSceneType) + 1))
     IF levelNum < 1 THEN levelNum = 1
+    IF INSTR(cliScene, ":") > 0 THEN
+        venForce = LCASE$(MID$(cliScene, INSTR(cliScene, ":") + 1))
+        IF VEN_Exists%(venForce) = 0 THEN GAME_Usage "--scene " + cliScene + ": assets/config/venues.ini has no such venue (" + VEN_List$ + ")"
+    END IF
     IF cliSceneType = "cantina" THEN CAN_EnterRoom GIG_Find%("dishes"), levelNum, cliGigGap ELSE CAN_Enter GIG_Find%("dishes"), levelNum, cliGigGap
 ELSEIF cliScene <> "" THEN
     IF SEQ_JumpToScene(cliScene) < 0 THEN GAME_Usage(seqLastError)

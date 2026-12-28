@@ -2,29 +2,12 @@
 ' are reached from is in cantinaroom.bas (#538)
 '
 ' Phases and input are in cantinalogic.bas, the dishwasher's rules in dishlogic.bas, pay in
-' giglogic.bas. Everything drawn here is placeholder art made of simple shapes, each picture built
-' once into its own image by CAN_BuildArt. Final art replaces a picture by loading a PNG of the same
-' size into the same canImg() slot:
-'   CAN_IMG_KITCHEN           320x240  the room behind the job
-'   CAN_IMG_PLATE + 1, 2, 3   32x32    a crusty, bubbly and clean plate, centred
-'   CAN_IMG_BROKEN            32x32    a broken plate
-'   CAN_IMG_COOK + 0, 1, 2    48x64    the cook: calm, pleased, cross
-'   CAN_IMG_ROOM              320x240  the room, without its people and the counter (cantinaroom.bas)
-'   CAN_IMG_BAR               176x24   the bar's counter, drawn over the cook
-'   CAN_IMG_BAND + m * 2 + p  48x64    band member m (0 guitar, 1 leader, 2 drums, 3 bass), pose p (0, 1)
-' The leader's two poses have no mouth: it is a strip drawn over them (cantinamouth.bas).
+' giglogic.bas. The pictures are pieces of the planet's venue (venuelogic.bas), loaded by cantinaart.bas
+' from files or drawn by the CAN_Art* Subs here and in cantinaroom.bas: simple shapes that stand in until
+' final art arrives (docs/narrator.md, "The cantinas").
 ' Moving things are worked out from the shift's frame (dishT) and BD_Hash!, so nothing here keeps
 ' state or draws from an RNG stream.
 ' Local variable prefix: cd*
-
-Const CAN_IMG_KITCHEN = 1
-Const CAN_IMG_PLATE   = 1    ' + DISH_CRUSTY, DISH_BUBBLY, DISH_CLEAN
-Const CAN_IMG_BROKEN  = 5
-Const CAN_IMG_COOK    = 6    ' + mood 0..2
-Const CAN_IMG_ROOM    = 9
-Const CAN_IMG_BAR     = 10
-Const CAN_IMG_BAND    = 11   ' + member * 2 + pose
-Const CAN_IMG_N       = 18
 
 Const CAN_BELT_Y  = 162      ' the belt's top; plates stand on it
 Const CAN_BELT_X2 = 204      ' where it ends
@@ -37,7 +20,8 @@ Const CAN_SHARDS  = 26       ' frames the pieces fly
 Const CAN_POP     = 34       ' frames the verdict on a plate shows
 Const CAN_KEY_Y   = 184      ' the three jobs' boxes
 
-Dim Shared canImg(1 To CAN_IMG_N) As Long
+Dim Shared canSheet(1 To VEN_PIECE_MAX) As Long   ' the venue's pictures (cantinaart.bas)
+Dim Shared canArtVenue As String                   ' the venue they are of, "" when none are loaded
 Dim Shared canBeat As Double   ' the band's place in the song, in beats (cantinaroom.bas)
 Dim Shared canRoomT As Long    ' frames in the room
 
@@ -70,7 +54,7 @@ Sub CAN_Music
     Dim cdqWant As String
     cdqWant = CAN_CueWanted$
     If musCurCue >= 0 Then
-        If InStr("," + gigCue(canGig) + ",", "," + musCueN$(musCurCue) + ",") > 0 Then MUS_NextBar cdqWant : Exit Sub
+        If InStr("," + CAN_JobCues$ + ",", "," + musCueN$(musCurCue) + ",") > 0 Then MUS_NextBar cdqWant : Exit Sub
     End If
     MUS_SetCue cdqWant
 End Sub
@@ -80,6 +64,7 @@ Sub CAN_Update
     cduRes = CAN_Frame%
     Select Case cduRes
         Case CAN_QUIT
+            CAN_FreeArt
             SEQ_QuitRun
             Exit Sub
         Case CAN_CONTROLS
@@ -94,6 +79,7 @@ Sub CAN_Update
             Exit Sub
         Case CAN_OUT, CAN_LEAVE
             SPK_Say ""
+            CAN_FreeArt
             SEQ_QuitRun   ' the cantina stands alone for now: back to the title
             Exit Sub
         Case CAN_AGAIN
@@ -136,7 +122,7 @@ End Sub
 
 Sub CAN_Draw
     Dim cddShake As Integer
-    If canImg(CAN_IMG_KITCHEN) = 0 Then CAN_BuildArt
+    If canArtVenue <> venId Then CAN_LoadArt
     _Dest backBuffer
     _Blend backBuffer
     If canPhase = CAN_ROOM Then CAN_DrawRoom Else CAN_DrawJob
@@ -183,7 +169,7 @@ End Function
 Sub CAN_DrawDishes
     Dim cddK As Integer, cddX As Single, cddT As Long, cddLive As Integer, cddI As Integer
     cddT = CAN_Clock&
-    _PutImage (0, 0), canImg(CAN_IMG_KITCHEN), backBuffer
+    CAN_DrawPiece VEN_KITCHEN, 0, 0, 0
     CAN_DrawCook cddT
     CAN_DrawBelt
     If dishNext <= dishCount Then cddLive = (dishT > 0 And DISH_InWindow%(dishNext))
@@ -242,7 +228,7 @@ End Sub
 Sub CAN_DrawSmash (cdmK As Integer, cdmX As Single, cdmY As Single, cdmAge As Long)
     Dim cdmI As Integer, cdmA As Single, cdmV As Single, cdmPX As Integer, cdmPY As Integer, cdmC As Long
     If cdmAge >= CAN_SHARDS Then Exit Sub
-    If cdmAge < 5 Then _PutImage (Int(cdmX) - 16, Int(cdmY) - 16), canImg(CAN_IMG_BROKEN), backBuffer
+    If cdmAge < 5 Then CAN_DrawPiece VEN_PLATES, 3, Int(cdmX) - 16, Int(cdmY) - 16
     For cdmI = 0 To 11
         cdmA = 3.6 + BD_Hash!(cdmK, cdmI, 1) * 2.2   ' upward, either side
         cdmV = 1.2 + BD_Hash!(cdmK, cdmI, 2) * 2.2
@@ -258,7 +244,7 @@ Sub CAN_DrawSmash (cdmK As Integer, cdmX As Single, cdmY As Single, cdmAge As Lo
 End Sub
 
 Sub CAN_DrawPlate (cdpKind As Integer, cdpX As Integer, cdpY As Integer)
-    _PutImage (cdpX - 16, cdpY - 16), canImg(CAN_IMG_PLATE + cdpKind), backBuffer
+    CAN_DrawPiece VEN_PLATES, cdpKind - 1, cdpX - 16, cdpY - 16
 End Sub
 
 ' The arrow a plate needs, over it, brighter while it can be handled.
@@ -373,7 +359,7 @@ Sub CAN_DrawCook (cdcT As Long)
         End If
     End If
     If cdcMood = 2 Then cdcAge = (cdcT \ 3) Mod 2 Else cdcAge = (cdcT \ 24) And 1
-    _PutImage (12, 100 + cdcAge), canImg(CAN_IMG_COOK + cdcMood), backBuffer
+    CAN_DrawPiece VEN_COOK, cdcMood, venShiftX, venShiftY + cdcAge
 End Sub
 
 ' The three jobs, always on screen: the plate, its arrow, the word, and its other key or button.
@@ -386,7 +372,7 @@ Sub CAN_DrawJobKeys
         Line (cdjX, CAN_KEY_Y)-(cdjX + 99, CAN_KEY_Y + 35), cdjC, BF
         If cdjLit Then cdjC = _RGB(255, 255, 255) Else cdjC = _RGB(0, 130, 210)
         Line (cdjX, CAN_KEY_Y)-(cdjX + 99, CAN_KEY_Y + 35), cdjC, B
-        _PutImage (cdjX + 2, CAN_KEY_Y + 2), canImg(CAN_IMG_PLATE + cdjK), backBuffer
+        CAN_DrawPiece VEN_PLATES, cdjK - 1, cdjX + 2, CAN_KEY_Y + 2
         CAN_Arrow cdjK, cdjX + 43, CAN_KEY_Y + 9, _RGB(255, 220, 90)
         Select Case cdjK
             Case DISH_CRUSTY : cdjW = "SCRUB" : cdjAct = E3D_ACT_LEFT : cdjPad = E3D_ACT_ROLL
@@ -497,7 +483,7 @@ Sub CAN_DrawTalk (cdtT As Long)
     If dishT <= 0 Or canEndT > 0 Then Exit Sub
     cdtP = DISH_Pace%(dishT)
     If cdtP > 1 And dishT - (dishLen \ dishPaces) * (cdtP - 1) < 80 Then
-        cdtList = CFG_Get$(cfgGigs, "dish_say_fast")
+        cdtList = CAN_CookSays$("dish_say_fast")
         cdtN = (cdtP - 2) Mod GIG_Parts%(cdtList, "|") + 1
     ElseIf dishNext > 1 Then
         cdtAge = cdtT - dishAt(dishNext - 1)
@@ -508,7 +494,7 @@ Sub CAN_DrawTalk (cdtT As Long)
         Else
             cdtKey = "dish_say_bad" : cdtN = dishBroken
         End If
-        cdtList = CFG_Get$(cfgGigs, cdtKey)
+        cdtList = CAN_CookSays$(cdtKey)
         cdtN = (cdtN - 1) Mod GIG_Parts%(cdtList, "|") + 1
     Else
         Exit Sub
@@ -522,6 +508,11 @@ Sub CAN_DrawTalk (cdtT As Long)
     Next cdtN
     FONT_PrintAlpha fontPalette(0), backBuffer, cdtLine, 67, 74, 255
 End Sub
+
+Function CAN_CookSays$ (cdyKey As String)
+    CAN_CookSays$ = VEN_Key$(cdyKey)
+    If VEN_Key$(cdyKey) = "" Then CAN_CookSays$ = CFG_Get$(cfgGigs, cdyKey)
+End Function
 
 ' ---- the payslip and CLOCK OUT? ----
 
@@ -586,27 +577,6 @@ End Sub
 
 Sub CAN_Ring (cdgX As Integer, cdgY As Integer, cdgR As Integer, cdgC As Long)
     Circle (cdgX, cdgY), cdgR, cdgC
-End Sub
-
-Sub CAN_BuildArt
-    Dim cdbI As Integer
-    canImg(CAN_IMG_KITCHEN) = _NewImage(320, 240, 32)
-    For cdbI = CAN_IMG_PLATE + 1 To CAN_IMG_BROKEN
-        canImg(cdbI) = _NewImage(32, 32, 32)
-    Next cdbI
-    For cdbI = 0 To 2
-        canImg(CAN_IMG_COOK + cdbI) = _NewImage(48, 64, 32)
-    Next cdbI
-    CAN_ArtKitchen canImg(CAN_IMG_KITCHEN)
-    For cdbI = 1 To 3
-        CAN_ArtPlate canImg(CAN_IMG_PLATE + cdbI), cdbI
-    Next cdbI
-    CAN_ArtBroken canImg(CAN_IMG_BROKEN)
-    For cdbI = 0 To 2
-        CAN_ArtCook canImg(CAN_IMG_COOK + cdbI), cdbI
-    Next cdbI
-    CAN_BuildRoomArt
-    _Dest backBuffer
 End Sub
 
 Sub CAN_ArtKitchen (cakImg As Long)

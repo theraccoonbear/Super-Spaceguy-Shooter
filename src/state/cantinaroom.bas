@@ -1,12 +1,12 @@
-' cantinaroom.bas -- draws the cantina's room (#538): Oil Spell on the stage, the bar, the job board,
+' cantinaroom.bas -- draws the cantina's room (#538): the band on the stage, the bar, the job board,
 ' the door and the text panel. Spots, input and lines are in cantinalogic.bas.
 '
-' Placeholder art, built once by CAN_BuildRoomArt into the canImg() slots listed in cantina.bas, where
-' final art replaces it. The band moves with canBeat, its place in the song; the lights behind it only
-' drift and fade slowly: nothing here may flash, for photosensitive players.
+' Who and what is there, and where, is the venue's (venuelogic.bas, #615); its pictures are loaded by
+' cantinaart.bas, and the CAN_Art* Subs here draw the ones that have no file. The band moves with canBeat,
+' its place in the song; the lights behind it only drift and fade slowly: nothing here may flash, for
+' photosensitive players.
 ' Local variable prefix: cr*
 
-Const CAN_BAND_N   = 4
 Const CAN_LIGHT_W  = 117
 Const CAN_LIGHT_H  = 78
 Const CAN_FLOOR_Y  = 112
@@ -28,7 +28,7 @@ End Sub
 
 Sub CAN_DrawRoom
     CAN_DrawLights
-    _PutImage (0, 0), canImg(CAN_IMG_ROOM), backBuffer
+    CAN_DrawPiece VEN_ROOM, 0, 0, 0
     CAN_DrawBand
     CAN_DrawBar
     CAN_DrawBoard
@@ -41,6 +41,8 @@ End Sub
 ' come round. The room's picture is clear where it shows.
 Sub CAN_DrawLights
     Dim crlI As Integer, crlX As Integer, crlY As Integer, crlR As Integer
+    Line (0, 0)-(VEN_W - 1, VEN_H - 1), _RGB(0, 0, 0), BF   ' the room's picture may be see-through anywhere
+    If venLightW = 0 Then Exit Sub
     _Dest canLight
     Line (0, 0)-(CAN_LIGHT_W - 1, CAN_LIGHT_H - 1), _RGB(16, 8, 34), BF
     For crlI = 0 To 3
@@ -50,32 +52,40 @@ Sub CAN_DrawLights
         _PutImage (crlX - crlR, crlY - crlR)-(crlX + crlR, crlY + crlR), canBlob(crlI), canLight
     Next crlI
     _Dest backBuffer
-    _PutImage (10, 26), canLight, backBuffer
+    _PutImage (venLightX, venLightY)-(venLightX + venLightW - 1, venLightY + venLightH - 1), canLight, backBuffer
 End Sub
 
 Sub CAN_DrawBand
-    Dim crbName As String, crbW As Integer, crbImg As Integer
-    crbName = GTEXT_Var$("band_name")
-    CAN_DrawMember 2, 59, 39, Int(canBeat * 2) And 1
-    crbW = Len(crbName) * 4 + 6
-    Line (68 - crbW, 27)-(68 + crbW, 44), _RGB(20, 8, 24), BF
-    Line (68 - crbW, 27)-(68 + crbW, 44), _RGB(200, 60, 90), B
-    UI_Text 14, crbName, 69 - Len(crbName) * 4, 28, 255
-    CAN_DrawMember 0, 5, 48, Int(canBeat) And 1
-    CAN_DrawMember 3, 86, 48, Int(canBeat + 0.5) And 1
-    crbImg = CAN_IMG_BAND + 2 + (Int(canBeat) And 1)
-    If canSaySet = CAN_SAY_LEADER And canSayKey <> "" And canSayT < Len(CAN_SayText$) * 4 Then
-        crbImg = CAN_IMG_BAND + 2
-    End If
-    _PutImage (32, 50), canImg(crbImg), backBuffer
-    CAN_DrawMouth backBuffer, 32, 50
+    Dim crbI As Integer, crbP As Integer, crbCell As Integer
+    For crbI = 1 To venStageN
+        crbP = venStage(crbI)
+        If crbP = 0 Then
+            CAN_DrawBoardName
+        ElseIf crbP = venSinger Then
+            crbCell = VEN_Pose%(crbP, canBeat)
+            If canSaySet = CAN_SAY_LEADER And canSayKey <> "" And canSayT < Len(CAN_SayText$) * 4 Then crbCell = 0
+            CAN_DrawPiece crbP, crbCell, venPiece(crbP).x, venPiece(crbP).y
+            CAN_DrawMouth backBuffer, venPiece(crbP).x, venPiece(crbP).y
+        Else
+            CAN_DrawMember crbP
+        End If
+    Next crbI
+End Sub
+
+Sub CAN_DrawBoardName
+    Dim crnName As String, crnW As Integer
+    crnName = GTEXT_Var$(VEN_Key$("band"))
+    crnW = Len(crnName) * 4 + 6
+    Line (venBannerX - crnW, venBannerY)-(venBannerX + crnW, venBannerY + 17), _RGB(20, 8, 24), BF
+    Line (venBannerX - crnW, venBannerY)-(venBannerX + crnW, venBannerY + 17), _RGB(200, 60, 90), B
+    UI_Text 14, crnName, venBannerX + 1 - Len(crnName) * 4, venBannerY + 1, 255
 End Sub
 
 ' A member sinks up to 2 px just after each beat: a nod that lands on it.
-Sub CAN_DrawMember (crmM As Integer, crmX As Integer, crmY As Integer, crmPose As Integer)
+Sub CAN_DrawMember (crmP As Integer)
     Dim crmF As Double
     crmF = canBeat - Int(canBeat)
-    _PutImage (crmX, crmY + Int(2.99 * (1 - crmF) * (1 - crmF))), canImg(CAN_IMG_BAND + crmM * 2 + crmPose), backBuffer
+    CAN_DrawPiece crmP, VEN_Pose%(crmP, canBeat), venPiece(crmP).x, venPiece(crmP).y + Int(2.99 * (1 - crmF) * (1 - crmF))
 End Sub
 
 Sub CAN_DrawBar
@@ -86,59 +96,38 @@ Sub CAN_DrawBar
         If canSaySet = CAN_SAY_DONE Then crkMood = 1
         If canSaySet = CAN_SAY_QUIT Then crkMood = 2
     End If
-    _PutImage (200, 38 + crkBob), canImg(CAN_IMG_COOK + crkMood), backBuffer
-    _PutImage (136, 88), canImg(CAN_IMG_BAR), backBuffer
+    CAN_DrawPiece VEN_COOK, crkMood, venPiece(VEN_COOK).x, venPiece(VEN_COOK).y + crkBob
+    CAN_DrawPiece VEN_BAR, 0, venPiece(VEN_BAR).x, venPiece(VEN_BAR).y
 End Sub
 
 Sub CAN_DrawBoard
-    Dim crjC As Long
+    Dim crjC As Long, crjX As Integer, crjY As Integer
+    crjX = venBoardX : crjY = venBoardY
     If canDone Then crjC = _RGB(150, 220, 160) Else crjC = _RGB(246, 238, 200)
-    Line (222, 127)-(274, 161), crjC, BF
-    CAN_Disc 248, 127, 2, _RGB(220, 50, 50)
+    Line (crjX, crjY)-(crjX + 52, crjY + 34), crjC, BF
+    CAN_Disc crjX + 26, crjY, 2, _RGB(220, 50, 50)
     If canDone Then
-        FONT_PrintAlpha fontPalette(0), backBuffer, "SHIFT", 228, 129, 255
-        FONT_PrintAlpha fontPalette(0), backBuffer, "DONE", 232, 144, 255
+        FONT_PrintAlpha fontPalette(0), backBuffer, "SHIFT", crjX + 6, crjY + 2, 255
+        FONT_PrintAlpha fontPalette(0), backBuffer, "DONE", crjX + 10, crjY + 17, 255
     Else
-        FONT_PrintAlpha fontPalette(0), backBuffer, "HELP", 232, 129, 255
-        FONT_PrintAlpha fontPalette(0), backBuffer, "WANTED", 224, 144, 255
+        FONT_PrintAlpha fontPalette(0), backBuffer, "HELP", crjX + 10, crjY + 2, 255
+        FONT_PrintAlpha fontPalette(0), backBuffer, "WANTED", crjX + 2, crjY + 17, 255
     End If
 End Sub
 
-' Three heads at a table, seen from behind, nodding along at half time.
 Sub CAN_DrawGuests
-    Dim crgI As Integer, crgX As Integer, crgY As Integer, crgC As Long
-    Line (70, 160)-(200, 175), _RGB(58, 34, 30), BF
-    Line (70, 160)-(200, 161), _RGB(120, 76, 50), BF
-    For crgI = 0 To 2
-        crgX = 92 + crgI * 42
-        crgY = 146 + (Int(canBeat / 2 + crgI * 0.34) And 1)
-        Select Case crgI
-            Case 0
-                crgC = _RGB(70, 120, 90)
-                Line (crgX - 6, crgY - 8)-(crgX - 9, crgY - 18), crgC : Line (crgX + 6, crgY - 8)-(crgX + 9, crgY - 18), crgC
-                CAN_Disc crgX - 9, crgY - 19, 2, _RGB(200, 210, 120) : CAN_Disc crgX + 9, crgY - 19, 2, _RGB(200, 210, 120)
-            Case 1
-                crgC = _RGB(120, 76, 130)
-                CAN_Disc crgX - 11, crgY - 2, 4, crgC : CAN_Disc crgX + 11, crgY - 2, 4, crgC
-            Case 2
-                crgC = _RGB(150, 100, 60)
-                Line (crgX - 9, crgY - 12)-(crgX + 9, crgY - 8), _RGB(50, 60, 90), BF
-        End Select
-        Line (crgX - 13, crgY + 12)-(crgX + 13, 175), _RGB(34, 40, 66), BF
-        CAN_Disc crgX, crgY + 14, 10, _RGB(34, 40, 66)
-        CAN_Disc crgX, crgY, 10, crgC
+    Dim crgI As Integer, crgP As Integer
+    CAN_DrawPiece VEN_TABLE, 0, venPiece(VEN_TABLE).x, venPiece(VEN_TABLE).y
+    For crgI = 1 To venPatronN
+        crgP = venPatron(crgI)
+        CAN_DrawPiece crgP, VEN_Pose%(crgP, canBeat), venPiece(crgP).x, venPiece(crgP).y
     Next crgI
 End Sub
 
 ' Corner brackets round the spot that ENTER acts on, with arrows where LEFT and RIGHT go.
 Sub CAN_DrawSpot
     Dim crsX1 As Integer, crsY1 As Integer, crsX2 As Integer, crsY2 As Integer, crsC As Long, crsI As Integer
-    Select Case canSpot
-        Case CAN_SPOT_EXIT : crsX1 = 6 : crsY1 = 118 : crsX2 = 50 : crsY2 = 170
-        Case CAN_SPOT_STAGE : crsX1 = 6 : crsY1 = 22 : crsX2 = 130 : crsY2 = 116
-        Case CAN_SPOT_BAR : crsX1 = 134 : crsY1 = 46 : crsX2 = 313 : crsY2 = 114
-        Case CAN_SPOT_BOARD : crsX1 = 214 : crsY1 = 118 : crsX2 = 282 : crsY2 = 170
-    End Select
+    crsX1 = venSpot(canSpot, 1) : crsY1 = venSpot(canSpot, 2) : crsX2 = venSpot(canSpot, 3) : crsY2 = venSpot(canSpot, 4)
     crsC = _RGB(255, 226, 90)
     For crsI = 0 To 1
         Line (crsX1, crsY1 + crsI)-(crsX1 + 10, crsY1 + crsI), crsC : Line (crsX2 - 10, crsY1 + crsI)-(crsX2, crsY1 + crsI), crsC
@@ -165,9 +154,9 @@ Sub CAN_DrawPanel
             Case CAN_SPOT_BOARD : crpWho = "THE JOB BOARD"
         End Select
     ElseIf canSaySet = CAN_SAY_LEADER Then
-        crpWho = "THE SINGER"
+        crpWho = VEN_Key$("singer_name")
     Else
-        crpWho = "THE COOK"
+        crpWho = VEN_Key$("cook_name")
     End If
     Select Case canSpot
         Case CAN_SPOT_EXIT : crpAct = " LEAVE"
@@ -186,34 +175,6 @@ Sub CAN_DrawPanel
 End Sub
 
 ' ---- placeholder art ----
-
-Sub CAN_BuildRoomArt
-    Dim craM As Integer, craP As Integer
-    canImg(CAN_IMG_ROOM) = _NewImage(320, 240, 32)
-    CAN_ArtRoom canImg(CAN_IMG_ROOM)
-    canImg(CAN_IMG_BAR) = _NewImage(176, 24, 32)
-    CAN_ArtBar canImg(CAN_IMG_BAR)
-    For craM = 0 To CAN_BAND_N - 1
-        For craP = 0 To 1
-            canImg(CAN_IMG_BAND + craM * 2 + craP) = _NewImage(48, 64, 32)
-            Select Case craM
-                Case 0 : CAN_ArtGuitar canImg(CAN_IMG_BAND + craM * 2 + craP), craP
-                Case 1 : CAN_ArtLeader canImg(CAN_IMG_BAND + craM * 2 + craP), craP
-                Case 2 : CAN_ArtDrums canImg(CAN_IMG_BAND + craM * 2 + craP), craP
-                Case 3 : CAN_ArtBass canImg(CAN_IMG_BAND + craM * 2 + craP), craP
-            End Select
-        Next craP
-    Next craM
-    CAN_LoadMouth _Embedded$("CANLEADERMOUTH"), cfgGigs
-    canLight = _NewImage(CAN_LIGHT_W, CAN_LIGHT_H, 32)
-    For craM = 0 To 3
-        canBlob(craM) = _NewImage(64, 64, 32)
-    Next craM
-    CAN_ArtBlob canBlob(0), 190, 40, 150
-    CAN_ArtBlob canBlob(1), 20, 150, 160
-    CAN_ArtBlob canBlob(2), 210, 120, 30
-    CAN_ArtBlob canBlob(3), 80, 60, 210
-End Sub
 
 ' A round blot, solid in the middle and clear at its edge.
 Sub CAN_ArtBlob (crbImg As Long, crbR As Integer, crbG As Integer, crbB As Integer)
@@ -290,6 +251,37 @@ Sub CAN_ArtRoom (crrImg As Long)
     ' the board
     Line (216, 120)-(280, 168), _RGB(120, 80, 46), BF
     Line (219, 123)-(277, 165), _RGB(176, 128, 80), BF
+End Sub
+
+Sub CAN_ArtTable (crtImg As Long)
+    _Dest crtImg
+    Line (0, 0)-(130, 15), _RGB(58, 34, 30), BF
+    Line (0, 0)-(130, 1), _RGB(120, 76, 50), BF
+End Sub
+
+' A patron at the table, seen from behind; the second pose is a nod.
+Sub CAN_ArtGuest (crqImg As Long, crqWho As Integer, crqP As Integer)
+    Dim crqY As Integer, crqC As Long, crqI As Integer
+    _Dest crqImg
+    crqY = 22 + crqP
+    Select Case crqWho
+        Case 0
+            crqC = _RGB(70, 120, 90)
+            ' dot by dot: Line rounds its halves differently at different places in an image
+            For crqI = 0 To 10
+                PSet (10 - (crqI * 3 + 5) \ 10, crqY - 8 - crqI), crqC : PSet (22 + (crqI * 3 + 5) \ 10, crqY - 8 - crqI), crqC
+            Next crqI
+            CAN_Disc 7, crqY - 19, 2, _RGB(200, 210, 120) : CAN_Disc 25, crqY - 19, 2, _RGB(200, 210, 120)
+        Case 1
+            crqC = _RGB(120, 76, 130)
+            CAN_Disc 5, crqY - 2, 4, crqC : CAN_Disc 27, crqY - 2, 4, crqC
+        Case 2
+            crqC = _RGB(150, 100, 60)
+            Line (7, crqY - 12)-(25, crqY - 8), _RGB(50, 60, 90), BF
+    End Select
+    Line (3, crqY + 12)-(29, 51), _RGB(34, 40, 66), BF
+    CAN_Disc 16, crqY + 14, 10, _RGB(34, 40, 66)
+    CAN_Disc 16, crqY, 10, crqC
 End Sub
 
 Sub CAN_ArtBar (crcImg As Long)

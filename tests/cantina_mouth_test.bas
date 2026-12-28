@@ -1,7 +1,7 @@
 ' cantina_mouth_test.bas -- the cantina singer's mouth (src/state/cantinamouth.bas, #613)
 '
 ' The real speech, narrator table, lines and settings:
-'   1. the shipped strip and settings load; a missing, unreadable, wrong-sized or short strip falls back
+'   1. every shipped picture fits its venue; the shipped strip and settings load; a missing, unreadable, wrong-sized or short strip falls back
 '      to the built-in mouths; bad settings are clamped
 '   2. the mouth for silence, closed, open and round sounds, and over a whole line
 '   3. it rests while the cook speaks, for a line that is not his, in a pause, and after the line
@@ -19,7 +19,7 @@ $EMBED:'assets/gamevalues.ini':'GAMEVALUES'
 $EMBED:'assets/speech_dict.txt':'SPEECHDICT'
 $EMBED:'assets/config/speech_formants.ini':'SPKFORMANTS'
 $EMBED:'assets/config/narrator.ini':'CFGNARRATOR'
-$EMBED:'assets/cantina/leader_mouth.png':'CANLEADERMOUTH'
+$EMBED:'assets/config/venues.ini':'CFGVENUES'
 $EMBED:'assets/narrators/narrator/base.png':'NARNARRATORBASE'
 $EMBED:'assets/narrators/narrator/eyes.png':'NARNARRATOREYES'
 $EMBED:'assets/narrators/narrator/mouth.png':'NARNARRATORMOUTH'
@@ -47,6 +47,8 @@ Sub UI_PanelFade (cmX1 As Integer, cmY1 As Integer, cmX2 As Integer, cmY2 As Int
 '$INCLUDE:'../src/2d/backdrop.bas'
 '$INCLUDE:'../src/gameplay/giglogic.bas'
 '$INCLUDE:'../src/gameplay/dishlogic.bas'
+'$INCLUDE:'../src/state/venuelogic.bas'
+'$INCLUDE:'../src/state/venueart.bas'
 '$INCLUDE:'../src/state/cantinalogic.bas'
 '$INCLUDE:'../src/2d/narratorlogic.bas'
 '$INCLUDE:'../src/2d/narrator.bas'
@@ -64,9 +66,12 @@ Sub CM_Assert (cmaCond As Integer, cmaName As String)
     End If
 End Sub
 
-Function CM_Ini$ (cmiCell As Integer, cmiX As Integer, cmiY As Integer)
-    CM_Ini$ = CFG_Parse$("leader_mouth_cell=" + LTrim$(Str$(cmiCell)) + Chr$(10) + "leader_mouth_x=" + LTrim$(Str$(cmiX)) + Chr$(10) + "leader_mouth_y=" + LTrim$(Str$(cmiY)) + Chr$(10))
-End Function
+' The default venue with this mouth= line ("" for none) and a 48x64 singer.
+Sub CM_Mouth (cmiLine As String)
+    Dim cmiOk As Integer
+    cmiOk = VEN_Load%("default=test" + Chr$(10) + "[test]" + Chr$(10) + "stage=leader" + Chr$(10) + "singer=leader" + Chr$(10) + "leader=0,0,48,64" + Chr$(10) + "singer_lines=cantina_leader" + Chr$(10) + "cook_lines=cantina_cook" + Chr$(10) + "done_lines=cantina_done" + Chr$(10) + "quit_lines=cantina_quit" + Chr$(10) + "mouth=" + cmiLine)
+    VEN_Use "test"
+End Sub
 
 ' The leader, first sound cmmPh of a line of ARPAbet sounds: his mouth cell.
 Function CM_Sound% (cmmPh As String)
@@ -76,11 +81,16 @@ Function CM_Sound% (cmmPh As String)
     CM_Sound% = CAN_LeaderMouth%
 End Function
 
-Sub CM_Fallback (cmfData As String, cmfStore As String, cmfWhy As String, cmfName As String)
+Sub CM_Fallback (cmfData As String, cmfMouth As String, cmfWhy As String, cmfName As String)
+    CM_Mouth cmfMouth
     cmLog = ""
-    CAN_LoadMouth cmfData, cmfStore
-    CM_Assert canMouthN = NAR_MIN_CELLS And canMouthImg < -1 And InStr(cmLog, cmfWhy) > 0 And InStr(cmLog, "built-in mouths") > 0, cmfName + ": built-in mouths, and a warning"
-    CM_Assert _Width(canMouthImg) = canMouthPx * NAR_MIN_CELLS And _Height(canMouthImg) = canMouthPx, "  the strip fits the settings"
+    CAN_LoadMouth cmfData
+    If cmfWhy = "" Then
+        CM_Assert canMouthN = NAR_MIN_CELLS And canMouthImg < -1 And cmLog = "", cmfName + ": built-in mouths"
+    Else
+        CM_Assert canMouthN = NAR_MIN_CELLS And canMouthImg < -1 And InStr(cmLog, cmfWhy) > 0 And InStr(cmLog, "built-in mouths") > 0, cmfName + ": built-in mouths, and a warning"
+    End If
+    CM_Assert _Width(canMouthImg) = venMouthPx * NAR_MIN_CELLS And _Height(canMouthImg) = venMouthPx, "  the strip fits the settings"
 End Sub
 
 Print "=== cantina_mouth_test ==="
@@ -93,24 +103,52 @@ GTEXT_Load _Embedded$("GAMETEXT")
 cfgGigs = CFG_Parse$(_Embedded$("CFGGIGS"))
 SPK_Init
 
+Print "--- the shipped pictures ---"
+Dim cmFile As String, cmPiece As String
+cmLog = ""
+CM_Assert VEN_Load%(_Embedded$("CFGVENUES")) <> 0, "venues.ini loads"
+cmN = GIG_Parts%(VEN_Files$, " ")
+For cmI = 2 To cmN - 1
+    cmFile = GIG_Part$(VEN_Files$, " ", cmI)
+    cmPiece = GIG_Part$(cmFile, "/", 2)
+    CM_Assert VEN_Exists%(GIG_Part$(cmFile, "/", 1)), cmFile + ".png: its folder is a venue of venues.ini"
+    VEN_Use GIG_Part$(cmFile, "/", 1)
+    If cmPiece = "mouth" Then
+        CAN_LoadMouth VEN_File$(cmFile)
+        CM_Assert cmLog = "", "  it fits " + cmLog
+    Else
+        CM_Assert VEN_Find%(cmPiece) > 0, "  it is a piece of that venue"
+        If VEN_Find%(cmPiece) > 0 Then
+            cmImg = _LoadImage(VEN_File$(cmFile), 32, "memory")
+            If cmImg < -1 Then cmBad = VEN_SheetWhy$(VEN_Find%(cmPiece), _Width(cmImg), _Height(cmImg)) = "" Else cmBad = 0
+            CM_Assert cmBad, "  it fits " + LTrim$(Str$(venPiece(VEN_Find%(cmPiece)).cells)) + " cells of" + Str$(venPiece(VEN_Find%(cmPiece)).w) + "x" + LTrim$(Str$(venPiece(VEN_Find%(cmPiece)).h))
+        End If
+    End If
+Next cmI
+CM_Assert cmN >= 3, "the list holds" + Str$(cmN - 2) + " file(s)"
+cmN = 0 : cmBad = 0
+
 Print "--- the strip ---"
 cmLog = ""
-CAN_LoadMouth _Embedded$("CANLEADERMOUTH"), cfgGigs
+VEN_Use "oilspell"
+CAN_LoadMouth VEN_File$("oilspell/mouth")
 CM_Assert cmLog = "", "the shipped strip fits the shipped settings " + cmLog
-CM_Assert canMouthN >= NAR_MIN_CELLS And _Height(canMouthImg) = canMouthPx, "it has the required cells:" + Str$(canMouthN)
-CM_Fallback "", CM_Ini$(12, 18, 20), "missing", "no file"
-CM_Fallback "not a picture", CM_Ini$(12, 18, 20), "missing", "a file that is no image"
-CM_Fallback _Embedded$("NARNARRATORMOUTH"), CM_Ini$(12, 18, 20), "32 px tall", "a 32 px strip for 12 px cells"
-CM_Fallback _Embedded$("NARNARRATOREYES"), CM_Ini$(32, 8, 8), "found 3", "a strip of 3 cells"
+CM_Assert canMouthN >= NAR_MIN_CELLS And _Height(canMouthImg) = venMouthPx, "it has the required cells:" + Str$(canMouthN)
+CM_Fallback "", "18,20,12", "", "no file"
+CM_Fallback "not a picture", "18,20,12", "not a readable", "a file that is no image"
+CM_Fallback _Embedded$("NARNARRATORMOUTH"), "18,20,12", "32 px tall", "a 32 px strip for 12 px cells"
+CM_Fallback _Embedded$("NARNARRATOREYES"), "8,8,32", "found 3", "a strip of 3 cells"
+CM_Mouth "8,9,32"
 cmLog = ""
-CAN_LoadMouth _Embedded$("NARNARRATORMOUTH"), CM_Ini$(32, 8, 9)
-CM_Assert cmLog = "" And canMouthN = 7 And canMouthPx = 32 And canMouthX = 8 And canMouthY = 9, "the same strip loads with 32 px cells in the settings, all 7 cells"
+CAN_LoadMouth _Embedded$("NARNARRATORMOUTH")
+CM_Assert cmLog = "" And canMouthN = 7 And venMouthPx = 32 And venMouthX = 8 And venMouthY = 9, "the same strip loads with 32 px cells in the settings, all 7 cells"
 CM_Assert CM_Sound%("F AA1") = NAR_FV And CM_Sound%("L AA1") = NAR_L, "with 7 cells F and L have their own mouths"
 cmLog = ""
-CAN_LoadMouth "", CM_Ini$(99, 40, 60)
-CM_Assert canMouthPx = CAN_MEMBER_W And canMouthX = 0 And canMouthY = CAN_MEMBER_H - CAN_MEMBER_W And InStr(cmLog, "leader_mouth_cell") > 0, "settings that leave the sprite are clamped, with a warning"
-CAN_LoadMouth "", CFG_Parse$("")
-CM_Assert canMouthPx = CAN_MOUTH_CELL And canMouthX = CAN_MOUTH_X And canMouthY = CAN_MOUTH_Y, "no settings: the defaults"
+CM_Mouth "40,60,99"
+CM_Assert venMouthPx = 48 And venMouthX = 0 And venMouthY = 16 And InStr(cmLog, "mouth=40,60,99") > 0, "settings that leave the sprite are clamped, with a warning"
+CM_Mouth ""
+CM_Assert venMouthPx = CAN_MOUTH_CELL And venMouthX = 0 And venMouthY = 0, "no settings: the smallest mouth, in the corner"
+CAN_LoadMouth ""
 
 Print "--- sounds ---"
 CM_Assert CM_Sound%("M AA1") = NAR_CLOSED And CM_Sound%("B AA1") = NAR_CLOSED, "M B: closed"
@@ -164,7 +202,8 @@ CAN_Speak
 CM_Assert CAN_LeaderMouth% = NAR_IDLE, "walking away cuts the line and rests the mouth"
 
 Print "--- drawing ---"
-CAN_LoadMouth "", CM_Ini$(16, 10, 30)
+CM_Mouth "10,30,16"
+CAN_LoadMouth ""
 cmImg = _NewImage(80, 100, 32)
 cmBad = 0
 CM_Assert CM_Sound%("AA1 M") = NAR_OPEN, "an open mouth"
@@ -182,7 +221,7 @@ For cmJ = 0 To 99
     Next cmI
 Next cmJ
 _Source cmImg
-CM_Assert Point(38, 43) = _RGB32(120, 20, 40), "the open cell is at sprite + leader_mouth_x, leader_mouth_y"
+CM_Assert Point(38, 43) = _RGB32(120, 20, 40), "the open cell is at sprite + the mouth= setting's place"
 CM_Assert cmBad = 0, "and its clear pixels leave what is under it"
 
 Print ""

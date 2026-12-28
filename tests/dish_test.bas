@@ -29,6 +29,7 @@ Sub DBG_Print (dtDbg As String) : End Sub
 '$INCLUDE:'../src/2d/backdrop.bas'
 '$INCLUDE:'../src/gameplay/giglogic.bas'
 '$INCLUDE:'../src/gameplay/dishlogic.bas'
+'$INCLUDE:'../src/state/venuelogic.bas'
 '$INCLUDE:'../src/state/cantinalogic.bas'
 
 Dim Shared dtPassed As Integer, dtFailed As Integer

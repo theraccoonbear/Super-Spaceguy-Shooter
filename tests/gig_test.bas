@@ -12,6 +12,7 @@ $CONSOLE:ONLY
 '$INCLUDE:'../src/sys/failfast.bi'
 $EMBED:'assets/config/gigs.ini':'CFGGIGS'
 $EMBED:'assets/config/difficulty.ini':'CFGDIFFICULTY'
+$EMBED:'assets/config/venues.ini':'CFGVENUES'
 
 '$INCLUDE:'../src/gameplay/difficulty.bas'
 '$INCLUDE:'../src/sys/config.bas'
@@ -42,6 +43,8 @@ End Function
 
 Dim gtG As Integer, gtL As Integer, gtB As Integer, gtI As Integer, gtD As Integer, gtGi As Integer
 Dim gtOk As Integer, gtOk2 As Integer, gtOk3 As Integer, gtOk4 As Integer, gtSum As Long, gtWas As Long, gtGap(1 To 4) As Long
+Dim gtVenues As String
+gtVenues = CFG_Parse$(CFG_Sectioned$(_Embedded$("CFGVENUES"), "planets"))
 Dim gtSlip As String, gtFirst As String, gtSame As Integer, gtName As String
 
 Print "=== gig_test ==="
@@ -142,9 +145,9 @@ GT_Assert gtOk2, "every verdict fits the payslip"
 GT_Assert GT_Fits%("dish_say_ok", 17) And GT_Fits%("dish_say_bad", 17) And GT_Fits%("dish_say_fast", 17), "the cook's lines fit the bubble"
 gtOk = -1
 For gtI = 1 To gigN
-    If InStr("," + gigCue(gtI) + ",", "," + CFG_Get$(cfgGigs, "room_cue") + ",") = 0 Then gtOk = 0
+    If InStr("," + gigCue(gtI) + ",", "," + CFG_Get$(gtVenues, CFG_Get$(gtVenues, "planets.default") + ".cue") + ",") = 0 Then gtOk = 0
 Next gtI
-GT_Assert gtOk, "every job plays versions of the room's song"
+GT_Assert gtOk, "every job plays versions of the default venue's song"
 
 Print ""
 Print "=== " + LTrim$(Str$(gtPassed + gtFailed)) + " tests: " + LTrim$(Str$(gtPassed)) + " passed, " + LTrim$(Str$(gtFailed)) + " failed ==="

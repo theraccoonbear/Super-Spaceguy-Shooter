@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# bake_venue_art -- list the cantinas' picture files for the build (#615)
+#
+# Usage: tools/bake_venue_art          write src/state/venueart.bas
+#        tools/bake_venue_art --check  write nothing; exit 1 if it is out of date
+# $EMBED needs the name of a file that exists, so the pictures that are there now,
+# assets/cantina/<venue>/<piece>.png, are listed in that file, one $EMBED each. tools/buildqb runs this
+# before it builds the game; commit the result with the pictures (the test suite runs --check).
+set -euo pipefail
+export LC_ALL=C
+
+cd "$(dirname "$0")/.."
+OUT=src/state/venueart.bas
+
+art=()
+for f in assets/cantina/*/*.png; do
+    [ -f "$f" ] || continue
+    if [[ ! "$f" =~ ^assets/cantina/[a-z0-9]+/[a-z0-9]+\.png$ ]]; then
+        echo "Error: $f: a venue's folder and its pictures are named in small letters and digits" >&2
+        exit 1
+    fi
+    f="${f#assets/cantina/}"
+    art+=("${f%.png}")
+done
+
+render() {
+    local i list=""
+    echo "' venueart.bas -- the cantinas' picture files, written by tools/bake_venue_art: don't edit"
+    echo "'   d\$ = VEN_File\$(\"venue/piece\")  the bytes of assets/cantina/<venue>/<piece>.png, \"\" for no such file"
+    echo "'   l\$ = VEN_Files\$                 every file, as \" venue/piece venue/piece \""
+    echo
+    for i in "${!art[@]}"; do
+        echo "\$EMBED:'assets/cantina/${art[$i]}.png':'VENART$((i + 1))'"
+        list="$list${art[$i]} "
+    done
+    echo
+    echo "Function VEN_File\$ (vfName As String)"
+    echo "    VEN_File\$ = \"\""
+    echo "    Select Case vfName"
+    for i in "${!art[@]}"; do
+        echo "        Case \"${art[$i]}\" : VEN_File\$ = _Embedded\$(\"VENART$((i + 1))\")"
+    done
+    echo "    End Select"
+    echo "End Function"
+    echo
+    echo "Function VEN_Files\$"
+    echo "    VEN_Files\$ = \" $list\""
+    echo "End Function"
+}
+
+if [ "${1:-}" = --check ]; then
+    if [ "$(render)" != "$(tr -d '\r' < "$OUT")" ]; then
+        echo "stale: $OUT does not match the pictures in assets/cantina/: run tools/bake_venue_art and commit it"
+        exit 1
+    fi
+    exit 0
+fi
+render > "$OUT.tmp"
+if cmp -s "$OUT.tmp" "$OUT"; then rm -f "$OUT.tmp"; else mv -f "$OUT.tmp" "$OUT"; fi
