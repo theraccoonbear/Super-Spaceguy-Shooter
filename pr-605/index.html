@@ -18,6 +18,8 @@
   #console { position: absolute; inset: 0; margin: 0; padding: 1em; overflow: auto; color: #ccc;
              font: 14px monospace; white-space: pre-wrap; }
   #console[hidden] { display: none; }
+  #credits { position: fixed; left: 0.5em; bottom: 0.3em; font-size: 11px; color: #777; }
+  #credits[hidden] { display: none; }
   #mech { position: fixed; right: 0.5em; bottom: 0.3em; font-size: 11px; color: #555; pointer-events: none; }
 </style>
 </head>
@@ -27,6 +29,7 @@
   <pre id="console" hidden></pre>
   <div id="overlay"><div id="message">Loading…</div></div>
 </div>
+<a id="credits" href="credits.html" target="_blank" rel="noopener" hidden>Credits and licence</a>
 <div id="mech"></div>
 <script src="config.js"></script>
 <script src="page.js"></script>
