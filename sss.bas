@@ -67,6 +67,7 @@ $EMBED:'assets/config/enemies.ini':'CFGENEMIES'
 $EMBED:'assets/config/speech.ini':'CFGSPEECH'
 $EMBED:'assets/config/difficulty.ini':'CFGDIFFICULTY'
 $EMBED:'assets/config/narrator.ini':'CFGNARRATOR'
+$EMBED:'assets/config/gigs.ini':'CFGGIGS'
 $EMBED:'assets/speech_dict.txt':'SPEECHDICT'
 $EMBED:'assets/config/speech_formants.ini':'SPKFORMANTS'
 $EMBED:'assets/music.mus':'MUSICDATA'
@@ -169,6 +170,9 @@ cfgPowerups  = CFG_Parse$(_EMBEDDED$("CFGPOWERUPS"))
 cfgWaves     = CFG_Parse$(_EMBEDDED$("CFGWAVES"))
 cfgBosses    = CFG_Parse$(_EMBEDDED$("CFGBOSSES"))
 cfgSlingshot = CFG_Parse$(_EMBEDDED$("CFGSLINGSHOT"))
+cfgGigs      = CFG_Parse$(_EMBEDDED$("CFGGIGS"))
+IF GIG_Load% = 0 THEN GAME_Usage gigLoadErr
+IF DISH_Load% = 0 THEN GAME_Usage dishLoadErr
 IF CAM_Load%(_EMBEDDED$("CFGCAMERA")) = 0 THEN GAME_Usage camLoadErr
 cfgThruster  = CFG_Parse$(_EMBEDDED$("CFGTHRUSTER"))
 THR_Load cfgThruster
@@ -237,6 +241,13 @@ ELSEIF cliSceneType = "consent" THEN
     gameState = GS_CONSENT
 ELSEIF cliSceneType = "username" THEN
     GS_USERNAME_Init : gameState = GS_USERNAME
+ELSEIF cliSceneType = "dishes" THEN
+    ' the dishwasher shift on its own (#271): dishesN is the one at dock N, plain dishes at dock 1
+    GAME_ResetState
+    IF VAL(MID$(cliScene, LEN(cliSceneType) + 1)) > PLANET_COUNT - 1 THEN GAME_Usage "--scene dishes: no dock " + MID$(cliScene, LEN(cliSceneType) + 1)
+    levelNum = VAL(MID$(cliScene, LEN(cliSceneType) + 1))
+    IF levelNum < 1 THEN levelNum = 1
+    CAN_Enter GIG_Find%("dishes"), levelNum, cliGigGap
 ELSEIF cliScene <> "" THEN
     IF SEQ_JumpToScene(cliScene) < 0 THEN GAME_Usage(seqLastError)
     IF cliSceneType = "tutorial" THEN
@@ -347,6 +358,10 @@ DO
     CASE GS_DOCK
         DOCK_Update
         MUS_Fill 0
+
+    CASE GS_CANTINA
+        CAN_Update
+        MUS_Fill 2
 
     CASE GS_REMAP
         RMP_Update

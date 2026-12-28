@@ -276,6 +276,7 @@ Sub GAME_Usage(guErr As String)
     CLI_Emit guFH, "  --ships N              Start every run with N ships (testing)"
     CLI_Emit guFH, "  --shields N            Start every run with N shield points (testing)"
     CLI_Emit guFH, "  --fuel N               Start every run with N fuel (testing: a stranded dock)"
+    CLI_Emit guFH, "  --gig-gap N            With --scene dishes: pay as if stranded, N credits short of the next jump (testing)"
     CLI_Emit guFH, "  --pup K,K,K            Place power-ups (shield, fuel, points, oneup) when play starts: in your path, beside it, off-screen; --pup gallery puts one of every kind in a row ahead"
     CLI_Emit guFH, "  --screenshot-at N,N    Save frames N,... as shot-N.png in the launch folder"
     CLI_Emit guFH, ""

@@ -130,7 +130,7 @@ Print ""
 
 ' ── every scene --help lists is one --scene accepts (#334) ───────────────────
 ' Mirrors CLI_Parse (SEQ_SceneType$ + SEQ_SceneTypeOk%) and sss.bas (SEQ_JumpToScene
-' for everything but consent/username, which sss.bas starts itself).
+' for everything but consent/username/dishes, which sss.bas starts itself).
 Print "--- --help scene list vs --scene ---"
 Dim slList As String, slLine As String, slPos As Integer, slName As String
 Dim slType As String, slCount As Integer, slSawEmp As Integer
@@ -155,7 +155,7 @@ Do While slList <> ""
     slCount = slCount + 1
     If slName = "emperor" Then slSawEmp = -1
     ST_Assert SEQ_SceneTypeOk%(slType), "--help lists '" + slLine + "': CLI accepts type '" + slType + "'"
-    If slType <> "consent" And slType <> "username" Then
+    If slType <> "consent" And slType <> "username" And slType <> "dishes" Then
         ST_Assert SEQ_JumpToScene(slName) >= 0, "--help lists '" + slLine + "': --scene " + slName + " resolves"
     End If
 Loop

@@ -9,6 +9,7 @@ Game data that isn't code lives in small `key=value` files (`;` starts a comment
 | `assets/config/upgrades.ini` | The dock's upgrade table: names, prices per level, effect values per level, and each upgrade's description |
 | `assets/config/abilities.ini` | Active ability behaviour: nova charges, radius and boss damage; roll cooldowns, length and speed; the first-purchase hints |
 | `assets/config/narrator.ini` | The narrator faces' master switch (`enabled`, shipped `0` = off; `--narrator-dev` forces them on), whole-number scale, corner, margin and whether a listening face stays up, with per-character overrides (`<id>.scale`, `<id>.corner`); see [narrator.md](narrator.md#size-and-position) |
+| `assets/config/gigs.ini` | Odd jobs in the planet cantina (#271): each job's pay, tip and payslip word, the payslip's made-up deductions and verdicts, the dishwasher shift's belt speeds, window, length and the cook's lines. On-screen text only, never spoken |
 
 A new file needs an `$EMBED` line in `sss.bas` and a `CFG_Parse$` call next to the others.
 

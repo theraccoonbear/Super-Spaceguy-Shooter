@@ -129,6 +129,10 @@ Sub CLI_Parse()
         cliNumOk = CR_ParseArg%(cliVal, cliFuel)
         If cliNumOk = 0 Or cliFuel < 1 Then GAME_Usage("--fuel needs a whole number 1 or more, got '" + cliVal + "'")
     End If
+    cliVal = CLI_Value$(cliLine, "--gig-gap ")
+    If cliVal <> "" Then
+        If CR_ParseArg%(cliVal, cliGigGap) = 0 Then GAME_Usage("--gig-gap needs a whole number 0 or more, got '" + cliVal + "'")
+    End If
     cliVal = CLI_Value$(cliLine, "--pup ")
     If cliVal <> "" Then
         cliPup = cliVal

@@ -863,9 +863,11 @@ Function MUS_MusicSample!
     MUS_MusicSample! = musMSs * musFadeCur
 End Function
 
+' musFdoSfx: 0 music, speech and UI one-shots; 1 flight, with every effect and the engine; 2 every
+' effect but no engine, for a scene that isn't flown (the cantina, #271).
 Sub MUS_Fill(musFdoSfx As Integer)
     Dim musFillCnt As Integer, musFk As Integer
-    Dim musFsample As Single, musFefx As Single, musFnarBlip As Single
+    Dim musFsample As Single, musFefx As Single, musFnarBlip As Single, musFeng As Single
 
     musFillCnt = Int((AUDIO_BUFFER_TARGET - _SNDRAWLEN) * SAMPLE_RATE)
     If musFillCnt <= 0 Then Exit Sub
@@ -926,7 +928,9 @@ Sub MUS_Fill(musFdoSfx As Integer)
                 If sndWhooshLgPos >= SND_WHOOSH_LEN Then sndWhooshLgPos = -1
             End If
             SPK_Advance
-            _SNDRAW ((Sin(sndEnginePhase) + Sin(sndEnginePhase * 2) * 0.4 + Sin(sndEnginePhase * 3) * 0.15) * sndEngineAmp * 0.35 + SND_RumbleNext! + SND_SlgNext! + musFefx) * volSfx _
+            musFeng = 0
+            If musFdoSfx = 1 Then musFeng = (Sin(sndEnginePhase) + Sin(sndEnginePhase * 2) * 0.4 + Sin(sndEnginePhase * 3) * 0.15) * sndEngineAmp * 0.35 + SND_RumbleNext! + SND_SlgNext!
+            _SNDRAW (musFeng + musFefx) * volSfx _
                   + musFsample * volMusic + (spkSampleOut + musFnarBlip) * volSpeech
         Else
             SPK_Advance
