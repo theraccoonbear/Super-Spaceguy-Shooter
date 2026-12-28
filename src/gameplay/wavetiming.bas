@@ -6,6 +6,8 @@
 '   ok = WVT_Load%                   read the tuning (after CFG_Parse$ of waves.ini); 0 + wvtLoadErr
 '   t = WVT_GapTicks!(n, diff, st)   spawnTimer value the next wave waits for, when n waves of
 '                                    stage st have spawned so far, at difficulty diff (0..1)
+'   m = WVT_FormationSize%(type, st) full size of a formation type (0..5, EAT_TypeName$) in stage st
+'   t = WVT_AstTicks!(nerf)          length of the asteroid field in tt-ticks (WVT_TICK a frame)
 '   m = WVT_WaveSize%(n, st, size)   members a wave gets: an opening wave is cut down
 '   d = WVT_DistMin!(n)              spawn distance ahead of the ship for that wave: min...
 '   v = WVT_DistVar!(n)              ...and variance
@@ -110,6 +112,24 @@ Function WVT_GapTicks! (wvtgN As Integer, wvtgDiff As Single, wvtgSt As Integer)
     Else
         WVT_GapTicks! = (wvtGap0 - wvtgDiff * (wvtGap0 - wvtGap1)) * (wvtGapPct(WVT_StageIdx%(wvtgSt, wvtGapPctN)) / 100) * WVT_TICK
     End If
+End Function
+
+' Two members, three from the stage where the type gets its third; a solo is always one.
+Function WVT_FormationSize% (wvtfsType As Integer, wvtfsSt As Integer)
+    Dim wvtfsThird As Integer
+    Select Case wvtfsType
+        Case 0 : WVT_FormationSize% = 1 : Exit Function
+        Case 1 : wvtfsThird = 3      ' arrow
+        Case 2 : wvtfsThird = 2      ' hline
+        Case 3 : wvtfsThird = 3      ' vcol
+        Case 4 : wvtfsThird = 5      ' pincer
+        Case Else : wvtfsThird = 4   ' vwedge
+    End Select
+    If wvtfsSt >= wvtfsThird Then WVT_FormationSize% = 3 Else WVT_FormationSize% = 2
+End Function
+
+Function WVT_AstTicks! (wvtaNerf As Integer)
+    If wvtaNerf Then WVT_AstTicks! = ASTFIELD_DURATION * NERF_FACTOR Else WVT_AstTicks! = ASTFIELD_DURATION
 End Function
 
 Function WVT_WaveSize% (wvtwN As Integer, wvtwSt As Integer, wvtwSize As Integer)

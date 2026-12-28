@@ -174,7 +174,7 @@ Sub STAGE_DrawPlanetBackground
         Case LEVEL_COMBAT
             stProg = SEQ_StageProgress!
         Case LEVEL_ASTEROID
-            If settingNerf Then stAstDur = ASTFIELD_DURATION * NERF_FACTOR Else stAstDur = ASTFIELD_DURATION
+            stAstDur = WVT_AstTicks!(settingNerf)
             If stAstDur <= 0 Then Exit Sub
             stProg = (tt - astFieldStart) / stAstDur
             If stProg < 0.0 Then stProg = 0.0

@@ -126,9 +126,9 @@ Sub GS_PLAYING_Update ()
                 IF levelType = LEVEL_SLINGSHOT THEN
                     SLINGSHOT_Fuel
                 ELSE
-                    fuelLevel = fuelLevel - FUEL_DRAIN * dlvFFuelBurn
-                    telemLegFuel = telemLegFuel + FUEL_DRAIN * dlvFFuelBurn : telemLegFrames = telemLegFrames + 1
-                    IF isManeuver THEN fuelLevel = fuelLevel - FUEL_DRAIN_BOOST * dlvFFuelBurn : telemLegFuel = telemLegFuel + FUEL_DRAIN_BOOST * dlvFFuelBurn
+                    fuelLevel = fuelLevel - PLAYER_FuelBase#
+                    telemLegFuel = telemLegFuel + PLAYER_FuelBase# : telemLegFrames = telemLegFrames + 1
+                    IF isManeuver THEN fuelLevel = fuelLevel - PLAYER_FuelBoost# : telemLegFuel = telemLegFuel + PLAYER_FuelBoost#
                     TELEM_PhaseFrame PLAYER_FuelBurn!(isManeuver), isManeuver
                 END IF
                 IF fuelLevel <= 0 THEN
