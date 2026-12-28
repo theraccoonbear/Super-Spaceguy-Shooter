@@ -84,6 +84,8 @@ SEQ_BlockPlay$(i, dir)    ' the type= of the PLAY before (dir -1) or after (+1) 
 SEQ_CountsLevel%(i)       ' -1 when PLAY task i counts the level: its block's first PLAY, never a boss
 SEQ_LevelOf%(i)           ' N for a task in block "levelN", else 0
 SEQ_KillTarget&(i)        ' a combat PLAY's kill target (trigger=, x NERF_FACTOR under --nerf, at least 1)
+SEQ_DiffFloor!(n)         ' the least diffTime level n opens at (the in-run difficulty ramp)
+SEQ_DiffScale!(t)         ' diffScale (0..1) at diffTime t
 SEQ_StageProgress!        ' 0..1: this combat's kills over its target (the body ahead's size; each combat from 0)
 SEQ_BgBodyOf%(v$)         ' a combat PLAY's bg= value: SEQ_BG_PLANET ("" or planet), SEQ_BG_WAYPOINT (waypoint), else -1
 SEQ_HasDock%(n)           ' -1 when block "levelN" has a DOCK task (Story saves one snapshot per dock, #559); no jump

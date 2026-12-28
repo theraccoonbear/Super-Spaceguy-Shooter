@@ -74,6 +74,7 @@ CONST NERF_FACTOR       = 0.1                        ' all nerf-mode quantities 
 CONST BOSS_TRIGGER      = 10                         ' enemy kills that end a combat stage (#312)
 CONST BOSS_TRIGGER_NERF = BOSS_TRIGGER * NERF_FACTOR ' 1
 CONST BOSS_WARN_FRAMES  = 120   ' frames of warning before boss spawns
+CONST BOSS_END_FRAMES   = 75    ' frames from a boss's defeat to the arrival
 CONST PLANET_COUNT     = 6
 CONST HIT_SCALE        = 1.5    ' enemy AABB scale factor for hit detection (visual stays unchanged)
 

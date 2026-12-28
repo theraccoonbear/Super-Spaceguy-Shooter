@@ -65,6 +65,8 @@ Sub COMBAT_InterceptRing (aaiX As Single, aaiY As Single, aaiZ As Single, aaiR A
 Sub SLINGSHOT_Spawn : End Sub
 Sub SEQ_Advance : End Sub
 Function SEQ_StageCleared% : SEQ_StageCleared% = 0 : End Function
+Function SEQ_DiffScale! (aadsT As Single) : SEQ_DiffScale! = 0 : End Function   ' the ramp moves nothing in the field
+Function EAT_TypeName$ (aatnT As Integer) : EAT_TypeName$ = "" : End Function
 Sub ROS_Enter (aaeR As String, aaeP As String) : End Sub
 Function ROS_FirstDebut% : ROS_FirstDebut% = -1 : End Function
 Function ROS_Pick% (aapP As Integer, aapW As Single, aapR As Single) : ROS_Pick% = 0 : End Function

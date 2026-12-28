@@ -26,10 +26,19 @@ Const FLASH_COLLISION  = 4       ' flashTimer on collision
 Const SHAKE_LASER      = 2       ' shakeTimer on laser hit
 Const FLASH_LASER      = 1       ' flashTimer on laser hit
 
-' One frame of open flight's fuel burn (the per-phase tally, #539): FUEL_DRAIN, plus FUEL_DRAIN_BOOST while
-' manoeuvring, at the difficulty level's fuel_burn. playing.bas burns the same two amounts.
+' One frame of open flight's fuel burn, at the difficulty level's fuel_burn: the base drain, the
+' extra while manoeuvring (playing.bas burns the two one after the other), and their total (the
+' per-phase tally, #539, and the level cost calculator).
+Function PLAYER_FuelBase#
+    PLAYER_FuelBase# = FUEL_DRAIN * dlvFFuelBurn
+End Function
+
+Function PLAYER_FuelBoost#
+    PLAYER_FuelBoost# = FUEL_DRAIN_BOOST * dlvFFuelBurn
+End Function
+
 Function PLAYER_FuelBurn! (plfbBoost As Integer)
-    If plfbBoost Then PLAYER_FuelBurn! = (FUEL_DRAIN + FUEL_DRAIN_BOOST) * dlvFFuelBurn Else PLAYER_FuelBurn! = FUEL_DRAIN * dlvFFuelBurn
+    If plfbBoost Then PLAYER_FuelBurn! = PLAYER_FuelBase# + PLAYER_FuelBoost# Else PLAYER_FuelBurn! = PLAYER_FuelBase#
 End Function
 
 ' The --pilot-dev pilot in open flight (#539): the arrow keys, as bits (1 up, 2 down, 4 left,

@@ -272,7 +272,7 @@ Sub BOSS_Defeat
     If debugMode Then DBG_Print "[boss] defeated  score=" + LTrim$(Str$(score))
     TELEM_BossDefeated
     boss.active  = 0
-    planetTransitionTimer = 75
+    planetTransitionTimer = BOSS_END_FRAMES
     SPORE_Clear  ' no lingering clouds or cuts once the boss is dead
     CUT_Clear
     DEV_Clear
