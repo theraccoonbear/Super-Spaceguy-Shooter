@@ -40,6 +40,7 @@ Const CAN_KEY_Y   = 184      ' the three jobs' boxes
 
 Dim Shared canImg(1 To CAN_IMG_N) As Long
 Dim Shared canBeat As Double   ' the band's place in the song, in beats (cantinaroom.bas)
+Dim Shared canRoomT As Long    ' frames in the room
 
 ' ---- the frame ----
 

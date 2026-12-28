@@ -13,7 +13,6 @@ Const CAN_FLOOR_Y  = 112
 Const CAN_PANEL_Y  = 176
 
 Dim Shared canLight As Long, canBlob(0 To 3) As Long
-Dim Shared canRoomT As Long   ' frames in the room
 
 ' One frame of the band's clock. Interactive, it follows what is heard: the song's position less what
 ' is still in the sound buffer, eased. A scripted run counts frames, so its pictures always repeat.
@@ -57,18 +56,18 @@ End Sub
 Sub CAN_DrawBand
     Dim crbName As String, crbW As Integer, crbImg As Integer
     crbName = GTEXT_Var$("band_name")
-    CAN_DrawMember 2, 72, 44, Int(canBeat * 2) And 1
+    CAN_DrawMember 2, 59, 39, Int(canBeat * 2) And 1
     crbW = Len(crbName) * 4 + 6
     Line (68 - crbW, 27)-(68 + crbW, 44), _RGB(20, 8, 24), BF
     Line (68 - crbW, 27)-(68 + crbW, 44), _RGB(200, 60, 90), B
     UI_Text 14, crbName, 69 - Len(crbName) * 4, 28, 255
-    CAN_DrawMember 0, 6, 48, Int(canBeat) And 1
-    CAN_DrawMember 3, 84, 48, Int(canBeat + 0.5) And 1
+    CAN_DrawMember 0, 5, 48, Int(canBeat) And 1
+    CAN_DrawMember 3, 86, 48, Int(canBeat + 0.5) And 1
     crbImg = CAN_IMG_BAND + 2 + (Int(canBeat) And 1)
     If canSaySet = CAN_SAY_LEADER And canSayKey <> "" And canSayT < Len(CAN_SayText$) * 4 Then
         If (canSayT \ 7) And 1 Then crbImg = CAN_IMG_TALK Else crbImg = CAN_IMG_BAND + 2
     End If
-    _PutImage (42, 50), canImg(crbImg), backBuffer
+    _PutImage (32, 50), canImg(crbImg), backBuffer
 End Sub
 
 ' A member sinks up to 2 px just after each beat: a nod that lands on it.
@@ -180,7 +179,7 @@ Sub CAN_DrawPanel
     If INP_LastDevice% = INP_DEV_PAD Then
         crpAct = crpAct + "  " + UI_Tok$("B", E3D_ACT_BACK) + " LEAVE  " + UI_Tok$("ESC", E3D_ACT_PAUSE) + " MENU"
     Else
-        crpAct = "LEFT/RIGHT MOVE  " + crpAct + "  " + UI_Tok$("ESC", E3D_ACT_PAUSE) + " MENU"
+        crpAct = "ARROWS MOVE  " + crpAct + "  " + UI_Tok$("ESC", E3D_ACT_PAUSE) + " MENU"
     End If
     UI_PromptsAt crpAct, INP_LastDevice%, 12, 216, 8, 255, -1
 End Sub
