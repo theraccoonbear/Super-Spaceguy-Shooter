@@ -124,11 +124,13 @@ Sub CAN_DrawGuests
     Next crgI
 End Sub
 
-' Corner brackets round the spot that ENTER acts on, with arrows where LEFT and RIGHT go.
+' Corner brackets round the spot that ENTER acts on, with arrows where LEFT and RIGHT go, pulsing
+' from gold to cream.
 Sub CAN_DrawSpot
     Dim crsX1 As Integer, crsY1 As Integer, crsX2 As Integer, crsY2 As Integer, crsC As Long, crsI As Integer
-    crsX1 = venSpot(canSpot, 1) : crsY1 = venSpot(canSpot, 2) : crsX2 = venSpot(canSpot, 3) : crsY2 = venSpot(canSpot, 4)
-    crsC = _RGB(255, 226, 90)
+    CAN_SpotShape canSpot, canSpotT
+    crsX1 = canSpotX1 : crsY1 = canSpotY1 : crsX2 = canSpotX2 : crsY2 = canSpotY2
+    crsC = _RGB(232 + 23 * canSpotGlow, 196 + 56 * canSpotGlow, 66 + 122 * canSpotGlow)
     For crsI = 0 To 1
         Line (crsX1, crsY1 + crsI)-(crsX1 + 10, crsY1 + crsI), crsC : Line (crsX2 - 10, crsY1 + crsI)-(crsX2, crsY1 + crsI), crsC
         Line (crsX1, crsY2 - crsI)-(crsX1 + 10, crsY2 - crsI), crsC : Line (crsX2 - 10, crsY2 - crsI)-(crsX2, crsY2 - crsI), crsC
@@ -136,8 +138,8 @@ Sub CAN_DrawSpot
         Line (crsX1 + crsI, crsY2 - 10)-(crsX1 + crsI, crsY2), crsC : Line (crsX2 - crsI, crsY2 - 10)-(crsX2 - crsI, crsY2), crsC
     Next crsI
     For crsI = 0 To 3
-        Line (crsX1 - 5 + crsI, (crsY1 + crsY2) \ 2 - crsI)-(crsX1 - 5 + crsI, (crsY1 + crsY2) \ 2 + crsI), crsC
-        Line (crsX2 + 5 - crsI, (crsY1 + crsY2) \ 2 - crsI)-(crsX2 + 5 - crsI, (crsY1 + crsY2) \ 2 + crsI), crsC
+        Line (canSpotTipL + crsI, canSpotArrowY - crsI)-(canSpotTipL + crsI, canSpotArrowY + crsI), crsC
+        Line (canSpotTipR - crsI, canSpotArrowY - crsI)-(canSpotTipR - crsI, canSpotArrowY + crsI), crsC
     Next crsI
 End Sub
 
