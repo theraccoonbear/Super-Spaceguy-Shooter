@@ -83,10 +83,13 @@ Dim Shared seqJumpCrawl$   ' set by SEQ_JumpToScene when --scene names a code-st
 Const SEQ_TUTORIAL_LABEL = "tutorial"   ' the secret block GAME_StartTutorial enters
 Const SEQ_SCENE_TYPES =" crawl playing slingshot boss dock title emperor consent username tutorial dishes cantina "
 
-' The scene type of a --scene name: trailing digits stripped, lowercased; "crawl:" for crawl:<key>.
+' The scene type of a --scene name: trailing digits stripped, lowercased; "crawl:" for crawl:<key>, and
+' "cantina" or "dishes" for one with a :<venue>.
 Function SEQ_SceneType$(sstSpec As String)
     Dim sstI As Integer
     If LCase$(Left$(sstSpec, 6)) = "crawl:" Then SEQ_SceneType$ = "crawl:" : Exit Function
+    If LCase$(Left$(sstSpec, 8)) = "cantina:" Then SEQ_SceneType$ = "cantina" : Exit Function
+    If LCase$(Left$(sstSpec, 7)) = "dishes:" Then SEQ_SceneType$ = "dishes" : Exit Function
     sstI = Len(sstSpec)
     Do While sstI > 0
         If Mid$(sstSpec, sstI, 1) >= "0" And Mid$(sstSpec, sstI, 1) <= "9" Then sstI = sstI - 1 Else Exit Do

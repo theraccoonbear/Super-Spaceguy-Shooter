@@ -76,25 +76,6 @@ Function CAM_TuneName$ (crnT As Integer)
     End Select
 End Function
 
-' The ini's text with every key prefixed by its [section] ("combat.lag_rate=0.08"), for CFG_Parse$.
-Function CAM_Sectioned$ (crsSrc As String)
-    Dim crsP As Long, crsQ As Long, crsL As String, crsSec As String, crsOut As String
-    crsP = 1 : crsSec = "combat"
-    Do While crsP <= Len(crsSrc)
-        crsQ = InStr(crsP, crsSrc, Chr$(10))
-        If crsQ = 0 Then crsQ = Len(crsSrc) + 1
-        crsL = LTrim$(RTrim$(Mid$(crsSrc, crsP, crsQ - crsP)))
-        If Right$(crsL, 1) = Chr$(13) Then crsL = RTrim$(Left$(crsL, Len(crsL) - 1))
-        crsP = crsQ + 1
-        If Left$(crsL, 1) = "[" And Right$(crsL, 1) = "]" Then
-            crsSec = LCase$(Mid$(crsL, 2, Len(crsL) - 2))
-        ElseIf InStr(crsL, "=") > 1 And Left$(crsL, 1) <> ";" Then
-            crsOut = crsOut + crsSec + "." + crsL + Chr$(10)
-        End If
-    Loop
-    CAM_Sectioned$ = crsOut
-End Function
-
 ' A knob for tuning crkT: its own section's value, else [combat]'s, else crkDef when crkReq is 0;
 ' with crkReq set and neither section having it, crkOk = 0 and camLoadErr names it.
 Function CAM_KnobS$ (crkT As Integer, crkKey As String, crkReq As Integer, crkDef As String, crkOk As Integer)
@@ -118,7 +99,7 @@ End Function
 Function CAM_Load% (crlSrc As String)
     Dim crlT As Integer, crlOk As Integer, crlM As String, crlD As Double
     camLoadErr = "" : crlOk = -1
-    camCfg = CFG_Parse$(CAM_Sectioned$(crlSrc))
+    camCfg = CFG_Parse$(CFG_Sectioned$(crlSrc, "combat"))
     crlD = _Pi / 180
     For crlT = 0 To CAM_TUNES - 1
         crlM = LCase$(CAM_KnobS$(crlT, "mode", 0, "rig", crlOk))

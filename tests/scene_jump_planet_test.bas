@@ -162,6 +162,7 @@ Loop
 ST_Assert slCount > 0, "--help scene list is not empty"
 ST_Assert slSawEmp, "--help lists emperor"
 ST_Assert SEQ_SceneTypeOk%(SEQ_SceneType$("Emperor")), "--scene Emperor: type accepted (case-insensitive)"
+ST_Assert SEQ_SceneType$("cantina:moon2") = "cantina" And SEQ_SceneType$("Dishes:moon2") = "dishes" And SEQ_SceneType$("cantina2") = "cantina", "--scene cantina:<venue> and dishes:<venue> are the cantina's scenes"
 ST_Assert SEQ_SceneTypeOk%(SEQ_SceneType$("nope")) = 0, "--scene nope: unknown type rejected"
 ST_Assert SEQ_SceneTypeOk%(SEQ_SceneType$("42")) = 0, "--scene 42: empty type rejected"
 

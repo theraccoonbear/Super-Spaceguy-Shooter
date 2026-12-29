@@ -2,7 +2,7 @@
 '
 ' The dock's CANTINA row and the stranded dialog's WORK A SHIFT come here (dock.bas); cantina.bas
 ' reports each frame's result. No drawing or sound, so tests/cantina_dock_test.bas drives the round trip.
-'   CAN_OpenAtDock shift%      the room at this dock, or with shift% straight into its job; the pay
+'   CAN_OpenAtDock shift%      the room at this dock, its planet's venue (VEN_Pick), or with shift% straight into its job; the pay
 '                              covers SUP_GapCredits& and the board is empty once this dock has paid
 '   CAN_DockResult r           after CAN_Frame%: a shift that reached its payslip is paid, once, and a
 '                              Story dock saved; either end of a shift is logged
@@ -14,6 +14,7 @@ Dim Shared canPaid As Long             ' what this visit to the cantina has paid
 Dim Shared canFromAsk As Integer       ' -1 = came from the stranded dialog
 
 Sub CAN_OpenAtDock (ckoShift As Integer)
+    venForce = ""   ' --scene cantina:<venue> was for that scene; a dock has its planet's
     CAN_OpenRoom GIG_Find%("dishes"), levelNum, SUP_GapCredits&
     canAtDock = -1 : canPaid = 0 : canFromAsk = ckoShift
     canDone = (shiftPaidDock = levelNum)

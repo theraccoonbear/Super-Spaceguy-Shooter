@@ -4,7 +4,7 @@
 ' (CAN_Frame%, CAN_DockResult) and dish shift, as DOCK_Update and CAN_Update run them, with the shipped
 ' numbers: the CANTINA row and the way back with the visit intact, the pay reaching the credits once,
 ' one paid shift per dock, the next dock's shift, clocking out, WORK A SHIFT in the stranded dialog and
-' its pay covering the gap, wages kept out of the score, and a Story save and resume round a shift.
+' its pay covering the gap, the venue of the dock's own planet, wages kept out of the score, and a Story save and resume round a shift.
 '
 ' Build: ./tools/buildqb tests/cantina_dock_test.bas
 ' Run:   builds/cantina_dock_test    (exit 0 = pass, exit 1 = any failure)
@@ -17,6 +17,7 @@ $EMBED:'assets/config/upgrades.ini':'CFGUPGRADES'
 $EMBED:'assets/config/abilities.ini':'CFGABILITIES'
 $EMBED:'assets/config/difficulty.ini':'CFGDIFFICULTY'
 $EMBED:'assets/config/gigs.ini':'CFGGIGS'
+$EMBED:'assets/config/venues.ini':'CFGVENUES'
 $EMBED:'assets/gametext.txt':'GAMETEXT'
 $EMBED:'assets/gamevalues.ini':'GAMEVALUES'
 
@@ -65,6 +66,7 @@ Function LVC_Least! (cdmN As Integer) : LVC_Least! = cdLeast : End Function
 '$INCLUDE:'../src/2d/backdrop.bas'
 '$INCLUDE:'../src/gameplay/giglogic.bas'
 '$INCLUDE:'../src/gameplay/dishlogic.bas'
+'$INCLUDE:'../src/state/venuelogic.bas'
 '$INCLUDE:'../src/state/cantinalogic.bas'
 '$INCLUDE:'../src/state/cantinadock.bas'
 
@@ -197,6 +199,7 @@ cfgAbilities = CFG_Parse$(_Embedded$("CFGABILITIES"))
 cfgGigs = CFG_Parse$(_Embedded$("CFGGIGS"))
 CD_Assert DLV_Load% <> 0, "difficulty levels load"
 DLV_Use "normal"
+CD_Assert VEN_Load%(_Embedded$("CFGVENUES")) <> 0, "venues.ini loads (" + venLoadErr + ")"
 CD_Assert UPG_Load% <> 0 And SUP_Load% <> 0 And GIG_Load% <> 0 And DISH_Load% <> 0, "the config files load"
 cdQuote = 72.9 : cdLeast = 36.3
 Dim cdI As Integer, cdJ As Integer, cdK As Integer, cdG As Integer, cdN As Long, cdBad As Long, cdPay As Long, cdText As String, cdOk As Integer
@@ -313,6 +316,40 @@ CD_Press "ENTER"
 For cdI = 1 To 200 : CD_Frame "" : Next cdI
 CD_Press "PAD_Y DOWN ENTER PAD_B L"
 CD_Assert dockAsk And dockAskWork And credits = 0, "clocked out of: the dialog offers the shift again"
+
+Print "--- each dock has its own planet's venue ---"
+' a venue of this test's own at planet 2; planet 3 names none and planet 4 one that isn't there
+cdOk = VEN_Load%(_Embedded$("CFGVENUES") + Chr$(10) + "[planets]" + Chr$(10) + "planet2=testbar" + Chr$(10) + "planet4=nowhere" + Chr$(10) + "[testbar]" + Chr$(10) + "cue=title" + Chr$(10) + "singer=none" + Chr$(10) + "cook_name=THE TESTER" + Chr$(10))
+CD_Assert cdOk And VEN_Default$ <> "testbar", "a second venue joins the shipped file"
+CD_NewRun "normal"
+CD_Dock 2, 400, 50
+CD_Press "UP UP ENTER"
+CD_Assert canPhase = CAN_ROOM And venId = "testbar" And VEN_Key$("cook_name") = "THE TESTER" And CAN_CueWanted$ = "title" And canSayKey = "", "the CANTINA row at dock 2 opens planet 2's, with its people and song"
+CD_Press "PAD_B"
+CD_Dock 3, 400, 50
+CD_Press "UP UP ENTER"
+CD_Assert canPhase = CAN_ROOM And venId = VEN_Default$ And canSayKey <> "" And CAN_CueWanted$ <> "title", "dock 3's planet is not listed: the default venue, nothing left over from dock 2's"
+CD_Press "PAD_B"
+CD_Dock 4, 400, 50
+CD_Press "UP UP ENTER"
+CD_Assert venId = VEN_Default$, "so is one that names no venue in the file"
+CD_Press "PAD_B"
+CD_Dock 2, 0, 10
+CD_Press "L ENTER"
+CD_Assert canPhase = CAN_JOB And venId = "testbar" And CAN_CueWanted$ = "title", "a stranded shift at dock 2 is in planet 2's kitchen"
+CD_Press "PAD_Y DOWN ENTER"
+CD_Assert canPhase = CAN_ROOM And venId = "testbar", "and comes out in its room"
+CD_Press "PAD_B"
+CD_Dock 3, 0, 10
+CD_Press "L ENTER"
+CD_Assert canPhase = CAN_JOB And venId = VEN_Default$, "a stranded shift at dock 3: the default's"
+CD_Press "PAD_Y DOWN ENTER PAD_B"
+venForce = "testbar"
+CD_Dock 3, 400, 50
+CD_Press "UP UP ENTER"
+CD_Assert venId = VEN_Default$, "a venue forced by --scene cantina:<venue> stays out of a dock's cantina"
+CD_Press "PAD_B"
+CD_Assert VEN_Load%(_Embedded$("CFGVENUES")) <> 0, "the shipped venues again"
 
 Print "--- fuel money spent on upgrades ---"
 CD_NewRun "normal"
