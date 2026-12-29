@@ -296,7 +296,7 @@ Sub BOSS_Defeat
     TELEM_BossDefeated
     TELEM_BossEnd "kill"
     boss.active  = 0
-    planetTransitionTimer = 75
+    planetTransitionTimer = BOSS_END_FRAMES
     SPORE_Clear  ' no lingering clouds or cuts once the boss is dead
     CUT_Clear
     DEV_Clear

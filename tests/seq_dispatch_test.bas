@@ -25,7 +25,7 @@
 '  23.  stale arrival planetTimer cleared when the next combat/asteroid stage starts (#168)
 '  24.  the stage ends on kills, not score; progress follows kills (#312)
 '  25.  the moon slingshot (#356): mid-level 2 between its two combats; a block's first PLAY alone counts
-'       the level; --scene slingshot[2]; the approach beat's hand-over; each combat's own body ahead (bg=); fuel
+'       the level; --scene slingshot[2]; the approach beat's hand-over; each combat's own body ahead (bg=)
 '  26.  Story mode (#559): SEQ_SaveHighScore skips it; SEQ_HasDock% and SEQ_LevelName$ from sequence.txt
 '
 ' Build: from repo root:
@@ -596,26 +596,8 @@ ST_Assert levelType = LEVEL_COMBAT And levelNum = 5, "20.05  combat stage, level
 ST_Assert planetTimer = 0,                        "20.06  combat PLAY clears stale planetTimer (no chapter 4 planet)"
 
 Print ""
-Print "--- 21. SEQ_NextLeg: the leg after each dock (fuel need, #277) ---"
-Dim st21K As Long, st21F As Single, st21B As Integer, st21A As Integer, st21R As Integer, st21L As Integer, st21C As Integer, st21D As Integer
-ST_Reset
-st21R = ST_Jump%("dock1") : SEQ_NextLeg st21K, st21F, st21B, st21A, st21L, st21C, st21D
-ST_Assert st21K = 13 And st21F = 0 And st21B = 0 And st21A = 0 And st21L = 1 And st21C = 2 And st21D = 1, "21.01  after dock1: chapter 2, 8 + 5 kills in two combats, the approach beat and the moon slingshot"
-ST_Reset
-st21R = ST_Jump%("dock2") : SEQ_NextLeg st21K, st21F, st21B, st21A, st21L, st21C, st21D
-ST_Assert st21K = 12 And st21F = 22 And st21B = 0 And st21A = 0 And st21C = 1 And st21D = 0, "21.02  after dock2: chapter 3, 12 kills in one combat (no beat) and boss 1 (secs=22)"
-ST_Reset
-st21R = ST_Jump%("dock3") : SEQ_NextLeg st21K, st21F, st21B, st21A, st21L, st21C, st21D
-ST_Assert st21K = 0 And st21F = 0 And st21B = 0 And st21A = 1 And st21C = 0, "21.03  after dock3: chapter 4, the asteroid field (no combat)"
-ST_Reset
-st21R = ST_Jump%("dock5") : SEQ_NextLeg st21K, st21F, st21B, st21A, st21L, st21C, st21D
-ST_Assert st21K = 24 And st21F = 32 And st21B = 0 And st21A = 0, "21.04  after dock5: chapter 6, 24 kills and boss 3 (secs=32)"
-ST_Reset
-st21R = ST_Jump%("boss6") : SEQ_Advance : SEQ_NextLeg st21K, st21F, st21B, st21A, st21L, st21C, st21D
-ST_Assert st21K = 0 And st21F = 0 And st21B = 0 And st21A = 0, "21.05  after the last arrival: no leg ahead"
-
-Print ""
 Print "--- 24. the stage ends on kills, not score (#312) ---"
+Dim st21R As Integer
 ST_Reset
 st21R = ST_Jump%("playing1")
 ST_Assert SEQ_StageCleared% = 0 And SEQ_StageProgress! = 0,          "24.01  stage start: not cleared, progress 0"
@@ -666,8 +648,6 @@ SEQ_Advance   ' ARRIVE
 ST_Assert seqIdx = 11 And gameState = GS_PLANET And planetCurrent = 2 And planetNameIdx = 2, "25.12  ARRIVE at planet 2"
 SEQ_Advance   ' DOCK
 ST_Assert seqIdx = 12 And gameState = 15,                            "25.13  then the dock"
-SEQ_NextLeg st21K, st21F, st21B, st21A, st21L, st21C, st21D
-ST_Assert st21K = 12 And st21F = 22 And st21L = 0,                   "25.14  its fuel quote is level 3's leg (12 kills, boss 1)"
 SEQ_Advance : SEQ_Advance
 ST_Assert levelNum = 3 And levelType = LEVEL_COMBAT,                 "25.15  and level 3 counts as level 3"
 ST_Reset
@@ -693,8 +673,6 @@ ST_Assert stageBgBody = SEQ_BG_PLANET And planetBgR = 3 And planetBgAlpha = 245,
 ST_Assert SEQ_SceneTypeOk%("slingshot"),                              "25.23  slingshot is a --scene type"
 ST_Assert InStr(SEQ_SceneList$, "  slingshot" + Chr$(10) + "  slingshot[2]" + Chr$(10)) > 0, "25.24  --help lists slingshot and slingshot[2]"
 ST_Reset
-st21R = ST_Jump%("dock1") : SEQ_NextLeg st21K, st21F, st21B, st21A, st21L, st21C, st21D
-ST_Assert st21K = 13 And st21L = 1,                                  "25.25  the dock before level 2 quotes both combats and the slingshot"
 ' the rule is general: any level block counts once, whatever its PLAYs
 SEQ_Load "level:1" + Chr$(10) + "    PLAY type=slingshot mus=x" + Chr$(10) + "    PLAY type=combat mus=x trigger=4" + Chr$(10) + "    PLAY type=slingshot mus=x" + Chr$(10) + "    PLAY type=combat mus=x trigger=6" + Chr$(10) + "    NEXT level:2" + Chr$(10) + "level:2" + Chr$(10) + "    PLAY type=combat mus=x trigger=5" + Chr$(10) + "    NEXT end" + Chr$(10)
 levelNum = 0

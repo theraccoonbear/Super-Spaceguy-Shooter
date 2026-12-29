@@ -67,6 +67,8 @@ $EMBED:'assets/config/enemies.ini':'CFGENEMIES'
 $EMBED:'assets/config/speech.ini':'CFGSPEECH'
 $EMBED:'assets/config/difficulty.ini':'CFGDIFFICULTY'
 $EMBED:'assets/config/narrator.ini':'CFGNARRATOR'
+$EMBED:'assets/config/gigs.ini':'CFGGIGS'
+$EMBED:'assets/config/venues.ini':'CFGVENUES'
 $EMBED:'assets/speech_dict.txt':'SPEECHDICT'
 $EMBED:'assets/config/speech_formants.ini':'SPKFORMANTS'
 $EMBED:'assets/music.mus':'MUSICDATA'
@@ -169,6 +171,10 @@ cfgPowerups  = CFG_Parse$(_EMBEDDED$("CFGPOWERUPS"))
 cfgWaves     = CFG_Parse$(_EMBEDDED$("CFGWAVES"))
 cfgBosses    = CFG_Parse$(_EMBEDDED$("CFGBOSSES"))
 cfgSlingshot = CFG_Parse$(_EMBEDDED$("CFGSLINGSHOT"))
+cfgGigs      = CFG_Parse$(_EMBEDDED$("CFGGIGS"))
+IF GIG_Load% = 0 THEN GAME_Usage gigLoadErr
+IF DISH_Load% = 0 THEN GAME_Usage dishLoadErr
+IF VEN_Load%(_EMBEDDED$("CFGVENUES")) = 0 THEN GAME_Usage venLoadErr
 IF CAM_Load%(_EMBEDDED$("CFGCAMERA")) = 0 THEN GAME_Usage camLoadErr
 cfgThruster  = CFG_Parse$(_EMBEDDED$("CFGTHRUSTER"))
 THR_Load cfgThruster
@@ -237,6 +243,18 @@ ELSEIF cliSceneType = "consent" THEN
     gameState = GS_CONSENT
 ELSEIF cliSceneType = "username" THEN
     GS_USERNAME_Init : gameState = GS_USERNAME
+ELSEIF cliSceneType = "dishes" OR cliSceneType = "cantina" THEN
+    ' the cantina's room (#538) or its dishwasher shift on its own (#271): cantinaN and dishesN are the
+    ' ones at dock N, plain ones at dock 1; cantina:<venue> is that venue at dock 1 (#615)
+    GAME_ResetState
+    IF VAL(MID$(cliScene, LEN(cliSceneType) + 1)) > PLANET_COUNT - 1 THEN GAME_Usage "--scene " + cliSceneType + ": no dock " + MID$(cliScene, LEN(cliSceneType) + 1)
+    levelNum = VAL(MID$(cliScene, LEN(cliSceneType) + 1))
+    IF levelNum < 1 THEN levelNum = 1
+    IF INSTR(cliScene, ":") > 0 THEN
+        venForce = LCASE$(MID$(cliScene, INSTR(cliScene, ":") + 1))
+        IF VEN_Exists%(venForce) = 0 THEN GAME_Usage "--scene " + cliScene + ": assets/config/venues.ini has no such venue (" + VEN_List$ + ")"
+    END IF
+    IF cliSceneType = "cantina" THEN CAN_EnterRoom GIG_Find%("dishes"), levelNum, cliGigGap ELSE CAN_Enter GIG_Find%("dishes"), levelNum, cliGigGap
 ELSEIF cliScene <> "" THEN
     IF SEQ_JumpToScene(cliScene) < 0 THEN GAME_Usage(seqLastError)
     IF cliSceneType = "tutorial" THEN
@@ -262,7 +280,7 @@ ELSEIF cliScene <> "" THEN
         planetCurrent = levelNum : planetNameIdx = levelNum
     END IF
     IF cliSceneType = "playing" OR cliSceneType = "slingshot" OR cliSceneType = "boss" OR cliSceneType = "dock" THEN TELEM_SceneStart   ' a run begun mid-sequence has a session of its own (#548)
-    IF cliSceneType = "playing" OR cliSceneType = "slingshot" THEN TELEM_SetQuote SUP_LegNeed!   ' what a dock would quote for the rest of the leg (#539)
+    IF cliSceneType = "playing" OR cliSceneType = "slingshot" THEN TELEM_SetQuote LVC_Quote!(SEQ_LevelOf%(seqJumpTo))   ' what a dock quotes for that level (#539)
     IF seqJumpCrawl$ = "" AND cliSceneType <> "tutorial" THEN SEQ_Advance
 ELSE
     If telemOn <> 0 And telemConsent = 0 Then
@@ -347,6 +365,10 @@ DO
     CASE GS_DOCK
         DOCK_Update
         MUS_Fill 0
+
+    CASE GS_CANTINA
+        CAN_Update
+        MUS_Fill 2
 
     CASE GS_REMAP
         RMP_Update

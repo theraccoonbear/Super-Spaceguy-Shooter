@@ -5,7 +5,7 @@
 ' table and credit amounts (and rejecting a malformed line), the economy target, earning,
 ' buying (affordable, too expensive, maxed), each upgrade's effect values, fuel and shields
 ' bought by the amount (src/gameplay/supplies.bas: prices, the rising fuel surcharge, partial
-' and fill-what-you-can-afford buys, the next jump's fuel need, stranded), nova charges refilled at every dock, the roll's immunity window and
+' and fill-what-you-can-afford buys, the next jump's quote and launch gate, stranded), nova charges refilled at every dock, the roll's immunity window and
 ' cooldown, shield regen after the no-hit delay, hull armour, and the new-game reset.
 '
 ' Build: ./tools/buildqb tests/upgrade_test.bas
@@ -19,7 +19,6 @@ $EMBED:'assets/config/economy.ini':'CFGECONOMY'
 $EMBED:'assets/config/upgrades.ini':'CFGUPGRADES'
 $EMBED:'assets/config/abilities.ini':'CFGABILITIES'
 $EMBED:'assets/config/difficulty.ini':'CFGDIFFICULTY'
-$EMBED:'assets/config/slingshot.ini':'CFGSLINGSHOT'
 
 Sub DBG_Print (upgtDbg As String) : End Sub
 
@@ -42,11 +41,10 @@ Dim Shared utShieldBuys As Integer, utShieldAmt As Integer, utShieldPrice As Lon
 Sub TELEM_ShieldBought (tsbA As Integer, tsbP As Long, tsbC As Integer)
     utShieldBuys = utShieldBuys + 1 : utShieldAmt = tsbA : utShieldPrice = tsbP : utShieldCh = tsbC
 End Sub
-' SEQ_NextLeg (sequence.bas) reports this stub leg
-Dim Shared utLegKills As Long, utLegBossSecs As Single, utLegBoss As Integer, utLegAst As Integer, utLegSlg As Integer, utLegCombats As Integer, utLegLeads As Integer
-Sub SEQ_NextLeg (snlK As Long, snlBS As Single, snlB As Integer, snlA As Integer, snlS As Integer, snlC As Integer, snlL As Integer)
-    snlK = utLegKills : snlBS = utLegBossSecs : snlB = utLegBoss : snlA = utLegAst : snlS = utLegSlg : snlC = utLegCombats : snlL = utLegLeads
-End Sub
+' The level cost calculator (levelcost.bas) reports these for every level; utLevelAsked is the last one asked about
+Dim Shared utQuote As Single, utLeast As Single, utLevelAsked As Integer
+Function LVC_Quote! (lvqN As Integer) : utLevelAsked = lvqN : LVC_Quote! = utQuote : End Function
+Function LVC_Least! (lvlN As Integer) : utLevelAsked = lvlN : LVC_Least! = utLeast : End Function
 
 '$INCLUDE:'../src/gameplay/difficulty.bas'
 '$INCLUDE:'../src/sys/rng.bas'
@@ -332,73 +330,53 @@ lives = shieldMax
 UT_Assert SUP_Buy%(SUP_SHIELD, 5, 4) = SUP_FULL, "full shields: refused"
 
 Print ""
-Print "--- the next jump's fuel need, and stranded (#277) ---"
+Print "--- the next jump's quote (advice) and launch gate, and stranded (#277, #592) ---"
+Dim utGod As Integer
 UPG_Reset : settingNerf = 0 : godMode = 0
-UT_Assert UT_Near%(supBurn, 1.32) And UT_Near%(supMargin, 1.15), "real burn 1.32 fuel a second, x1.15 margin"
-UT_Assert supKillSecsCnt = 6 And UT_Near%(supKillSecs(1), 4.4) And UT_Near%(supKillSecs(6), 1.6), "seconds a kill per chapter: 4.4 .. 1.6"
-UT_Assert UT_Near%(supBossSecs, 25) And UT_Near%(supAstSecs, 80), "a boss with no secs= 25 s, the asteroid field 80 s"
-levelNum = 0 : utLegKills = 12 : utLegBoss = 0 : utLegBossSecs = 0 : utLegAst = 0
-UT_Assert UT_Close%(SUP_LegNeed!, 80.15), "chapter 1: 12 kills x 4.4 s = 52.8 s x 1.32 x 1.15 = 80.2"
-levelNum = 1 : utLegKills = 13 : utLegSlg = 1 : utLegCombats = 2 : utLegLeads = 1
-UT_Assert UT_Close%(SUP_LegNeed!, 127.77), "chapter 2: 8 + 5 kills x 3.9 s + the second combat 7.5 s + the beat 4 s = 62.2 s x 1.32 = 82.1, + a slingshot pass 29 = 111.1 -> 127.8: past the base tank, inside the first upgrade (130)"
-utLegCombats = 1 : utLegLeads = 0
-UT_Assert UT_Close%(SUP_LegNeed!, 127.77 - 7.5 * 1.32 * 1.15 - 4 * 1.32 * 1.15), "  one combat and no beat: the second combat and the beat are each costed"
-utLegSlg = 0 : utLegCombats = 0
-levelNum = 2 : utLegKills = 12 : utLegBossSecs = 22
-UT_Assert UT_Close%(SUP_LegNeed!, 108.08), "chapter 3: 12 x 4.1 s + boss 1's secs=22 = 71.2 s -> 108.1"
-levelNum = 3 : utLegKills = 0 : utLegBossSecs = 0 : utLegAst = 1
-UT_Assert UT_Close%(SUP_LegNeed!, 121.44), "chapter 4: the asteroid field, 80 s -> 121.4"
-levelNum = 4 : utLegKills = 18 : utLegBossSecs = 25 : utLegAst = 0
-UT_Assert UT_Close%(SUP_LegNeed!, 89.87), "chapter 5: 18 x 1.9 s + boss 2's secs=25 = 59.2 s -> 89.9"
-levelNum = 5 : utLegKills = 24 : utLegBossSecs = 32
-UT_Assert UT_Close%(SUP_LegNeed!, 106.87), "chapter 6: 24 x 1.6 s + boss 3's secs=32 = 70.4 s -> 106.9"
-UT_Assert UT_Near%(supSlgPass, 29) And UT_Near%(supLeadSecs, 4) And UT_Near%(supCombatSecs, 7.5), "a moon slingshot pass (#356) 29 fuel (the measured sloppy pilot, an upper bound), its approach beat 4 s, a combat after the first 7.5 s"
-UT_Assert UT_Near%(supLeadSecs, Val(CFG_Get$(CFG_Parse$(_EMBEDDED$("CFGSLINGSHOT")), "slg_lead_frames")) / 60), "  the beat matches slingshot.ini's slg_lead_frames"
-levelNum = 2 : utLegKills = 12 : utLegBossSecs = 0 : utLegBoss = 1
-UT_Assert UT_Close%(SUP_LegNeed!, 112.64), "a boss with no secs= uses fuel_boss_secs: 49.2 + 25 s -> 112.6"
-UT_Assert SUP_OverTank% And UT_Near%(SUP_LegReach!, 100), "longer than the base tank: over the tank, the tank can take 100 of it"
-levelNum = 3 : utLegKills = 0 : utLegBoss = 0 : utLegAst = 1
-credits = 10000 : utR = UPG_Buy%(UPG_FUEL) : utR = UPG_Buy%(UPG_FUEL)
-UT_Assert UT_Close%(SUP_LegNeed!, 121.44) And SUP_OverTank% = 0 And UT_Close%(SUP_LegReach!, 121.44), "never capped: a 160 tank takes all 121.4"
-UPG_Reset
-credits = 10000 : utR = UPG_Buy%(UPG_FUEL)
-UT_Assert SUP_OverTank% = 0, "the first tank upgrade (130) holds the asteroid leg"
-levelNum = 1 : utLegKills = 13 : utLegAst = 0 : utLegSlg = 1 : utLegCombats = 2 : utLegLeads = 1
-UT_Assert SUP_OverTank% = 0 And UT_Close%(SUP_LegReach!, 127.77), "  and the slingshot leg (chapter 2, 127.8)"
-levelNum = 3 : utLegKills = 0 : utLegAst = 1 : utLegSlg = 0 : utLegCombats = 0 : utLegLeads = 0
-UPG_Reset
-settingNerf = -1
-UT_Assert UT_Close%(SUP_LegNeed!, 12.14) And SUP_OverTank% = 0, "--nerf: 121.4 x 0.1"
-settingNerf = 0
-utLegKills = 0 : utLegBoss = 0 : utLegAst = 0
-UT_Assert UT_Near%(SUP_LegNeed!, 0) And SUP_OverTank% = 0, "no leg ahead: needs nothing"
-fuelLevel = 0 : credits = 0
-UT_Assert SUP_Stranded% = 0, "the last dock (no leg ahead) never strands"
+UT_Assert UT_Near%(supMargin, 1.15) And UT_Near%(supBossSecs, 25), "margin x1.15, a boss with no secs= 25 s"
+levelNum = 2 : utQuote = 73 : utLeast = 36.4
+utOk = UT_Near%(SUP_LegNeed!, 73)
+UT_Assert utOk And utLevelAsked = 3, "the dock after chapter 2 quotes level 3's figure as the calculator gives it (no second margin)"
+utLevelAsked = 0
+utOk = UT_Near%(SUP_LegGate!, 36.4)
+UT_Assert utOk And utLevelAsked = 3, "the gate is level 3's minimum"
+UT_Assert SUP_OverTank% = 0 And UT_Near%(SUP_LegReach!, 73), "a 100 tank holds the quote"
+credits = 0 : fuelLevel = 73
+UT_Assert SUP_Low% = 0 And SUP_Short% = 0 And SUP_Stranded% = 0, "73 in the tank: no warning"
+fuelLevel = 72
+UT_Assert SUP_Low% <> 0 And SUP_Short% = 0 And SUP_Stranded% = 0, "72, broke: warned, neither short nor stranded"
+fuelLevel = 36.4
+UT_Assert SUP_Low% <> 0 And SUP_Short% = 0 And SUP_Stranded% = 0, "36.4, exactly the gate, broke: warned, neither short nor stranded"
+fuelLevel = 36
+UT_Assert SUP_Short% = 1 And SUP_Stranded% <> 0, "36, broke: 1 unit short of the gate, stranded"
+credits = 3
+UT_Assert SUP_Short% = 1 And SUP_Stranded% = 0, "36 and $3, one $2.80 unit: short, not stranded"
+credits = 0 : fuelLevel = 0
+For utGod = 0 To 1
+    godMode = (utGod = 0) : tutorialRun = (utGod = 1)
+    UT_Assert SUP_Low% = 0 And SUP_Short% = 0 And SUP_Stranded% = 0, "an empty tank with god mode" + Str$(godMode) + ", tutorial" + Str$(tutorialRun) + ": no warning, never short or stranded"
+Next utGod
+godMode = 0 : tutorialRun = 0
 
-' stranded asks only for min(need, tank)
-levelNum = 2 : utLegKills = 12 : utLegBossSecs = 22 : utLegBoss = 0
+utQuote = 194 : utLeast = 120
+UT_Assert SUP_OverTank% And UT_Near%(SUP_LegNeed!, 194) And UT_Near%(SUP_LegReach!, 100) And UT_Near%(SUP_LegGate!, 100), "quote 194, minimum 120, tank 100: the quote is not capped, the gate is the full tank"
+fuelLevel = 100
+UT_Assert SUP_Low% <> 0 And SUP_Short% = 0 And SUP_Stranded% = 0, "a full base tank, broke: warned, launches"
 fuelLevel = 30 : credits = 196
-UT_Assert SUP_Stranded% = 0, "chapter 3 (108) on a 100 tank: 30 + $196 = 70 units at $2.80 fills it to 100, not stranded"
+UT_Assert SUP_Stranded% = 0 And SUP_Short% = 70, "30 + $196 = 70 units at $2.80 fills it: 70 short, not stranded"
 credits = 195
-UT_Assert SUP_Stranded% <> 0, "$195 buys 69: 99 < 100, stranded"
-fuelLevel = 100 : credits = 0
-UT_Assert SUP_Stranded% = 0, "a full base tank is never stranded by a leg longer than the tank"
-credits = 10000 : utR = UPG_Buy%(UPG_FUEL)
-fuelLevel = 30 : credits = 221
-UT_Assert SUP_Stranded% = 0, "with a 130 tank the whole 108 is asked: 30 + 79 units ($221) = 109, not stranded"
-credits = 220
-UT_Assert SUP_Stranded% <> 0, "$220 buys 78: 108 < 108.1, stranded"
+UT_Assert SUP_Stranded% <> 0, "$195 buys 69: 99 of 100, stranded"
+credits = 10000 : utR = UPG_Buy%(UPG_FUEL) : utR = UPG_Buy%(UPG_FUEL)
+credits = 0 : fuelLevel = 160
+UT_Assert UT_Near%(fuelMax, 160) And SUP_OverTank% And UT_Near%(SUP_LegGate!, 120), "the largest tank (160): still under the quote, the gate is the minimum 120"
+UT_Assert SUP_Low% <> 0 And SUP_Short% = 0 And SUP_Stranded% = 0, "a full 160 tank, broke: warned, launches"
+fuelLevel = 120
+UT_Assert SUP_Short% = 0 And SUP_Stranded% = 0, "120 of 160, broke: launches"
+fuelLevel = 119
+UT_Assert SUP_Stranded% <> 0, "119 of 160, broke: stranded"
 UPG_Reset
-levelNum = 4 : utLegKills = 18 : utLegBossSecs = 25
-fuelLevel = 30 : credits = 264
-UT_Assert SUP_Stranded% = 0, "chapter 5 (89.9) fits the tank: 30 + 60 units at $4.40 ($264) = 90, not stranded"
-credits = 263
-UT_Assert SUP_Stranded% <> 0, "$263 buys 59: 89 < 89.9, stranded"
-godMode = -1
-UT_Assert SUP_Stranded% = 0, "god mode is never stranded"
-godMode = 0
-fuelLevel = 90 : credits = 0
-UT_Assert SUP_Stranded% = 0, "enough in the tank already, broke: not stranded"
+utQuote = 0 : utLeast = 0 : fuelLevel = 0 : credits = 0
+UT_Assert SUP_OverTank% = 0 And SUP_Low% = 0 And SUP_Short% = 0 And SUP_Stranded% = 0, "no level ahead: needs nothing, never strands"
 fuelLevel = 100 : credits = 10000
 
 Print ""

@@ -27,9 +27,8 @@ Sub TELEM_ShipBonus (tsbS As Integer, tsbR As Long, tsbP As Long) : End Sub
 Sub TELEM_RunFlag (trfR As String, trfL As Integer) : End Sub
 Sub TELEM_FuelBought (dltfA As Integer, dltfP As Long, dltfU As Single, dltfM As Single, dltfC As Integer) : End Sub
 Sub TELEM_ShieldBought (dltsA As Integer, dltsP As Long, dltsC As Integer) : End Sub
-Sub SEQ_NextLeg (dltnK As Long, dltnBS As Single, dltnB As Integer, dltnA As Integer, dltnS As Integer, dltnC As Integer, dltnL As Integer)
-    dltnK = 10 : dltnBS = 40 : dltnB = 1 : dltnA = 1 : dltnS = 0 : dltnC = 1 : dltnL = 0
-End Sub
+Function LVC_Quote! (dltqN As Integer) : LVC_Quote! = 0 : End Function   ' tests/levelcost_test.bas checks them per level
+Function LVC_Least! (dltmN As Integer) : LVC_Least! = 0 : End Function
 
 '$INCLUDE:'../src/gameplay/difficulty.bas'
 '$INCLUDE:'../src/sys/rng.bas'
@@ -90,11 +89,9 @@ Function DLT_Snap$
         For dltsL = 0 To UPG_MAX_LV : dltsS = dltsS + MKS$(upgFxA(dltsI, dltsL)) + MKS$(upgFxB(dltsI, dltsL)) : Next dltsL
     Next dltsI
     dltsS = dltsS + MKL$(crKill) + MKL$(crBoss) + MKL$(crStage) + MKL$(crAstNear) + MKL$(crAstKill) + MKL$(crAstSurvive) + MKD$(crBonusRate)
-    dltsS = dltsS + MKS$(supFuelPrice) + MKS$(supShieldPrice) + MKS$(supStepPct) + MKS$(supBurn) + MKS$(supMargin)
-    dltsS = dltsS + MKS$(supBossSecs) + MKS$(supAstSecs) + MKS$(supBossHpMult)
-    For dltsI = 1 To supKillSecsCnt : dltsS = dltsS + MKS$(supKillSecs(dltsI)) : Next dltsI
+    dltsS = dltsS + MKS$(supFuelPrice) + MKS$(supShieldPrice) + MKS$(supStepPct) + MKS$(supMargin)
+    dltsS = dltsS + MKS$(supBossSecs) + MKS$(supBossHpMult)
     For dltsI = 1 To supMultCnt : dltsS = dltsS + MKS$(supMult(dltsI)) : Next dltsI
-    dltsS = dltsS + MKS$(SUP_LegNeed!)
     dltsS = dltsS + MKS$(pupChance) + MKL$(pupPoints) + MKI$(pupShield) + MKL$(pupOverflow) + MKS$(pupWTotal)
     For dltsI = 1 To PUP_KINDS : dltsS = dltsS + MKS$(pupW(dltsI)) : Next dltsI
     For dltsI = 1 To pupFuelCnt : dltsS = dltsS + MKS$(pupFuel(dltsI)) : Next dltsI
@@ -135,7 +132,7 @@ End Function
 ' A stage's length at a level, from its wave pacing: the frames until wave n spawns, summed
 ' over the gaps (wave sizes don't change with the level, so equal kills mean equal waves).
 Const DLT_PACE_WAVES = 40
-Dim Shared dltNormDur(1 To 6, 0 To 2, 1 To DLT_PACE_WAVES) As Single, dltNormKill(1 To 16) As Single
+Dim Shared dltNormDur(1 To 6, 0 To 2, 1 To DLT_PACE_WAVES) As Single
 
 Sub DLT_PaceSnap (dltpsOut() As Single)
     Dim dltpsSt As Integer, dltpsD As Integer, dltpsN As Integer, dltpsT As Single
@@ -151,8 +148,7 @@ Sub DLT_PaceSnap (dltpsOut() As Single)
 End Sub
 
 ' -1 when, with the loaders at the level in use, no stage takes longer than Normal's at equal
-' kills (and the dock's seconds per kill aren't longer either): fuel burns by time, so slower
-' pacing would be a fuel penalty.
+' kills: fuel burns by time, so slower pacing would be a fuel penalty.
 Function DLT_PaceOk%
     Dim dltpoDur(1 To 6, 0 To 2, 1 To DLT_PACE_WAVES) As Single
     Dim dltpoSt As Integer, dltpoD As Integer, dltpoN As Integer
@@ -167,9 +163,6 @@ Function DLT_PaceOk%
                 End If
             Next dltpoN
         Next dltpoD
-    Next dltpoSt
-    For dltpoSt = 1 To supKillSecsCnt
-        If supKillSecs(dltpoSt) > dltNormKill(dltpoSt) + 0.0001 Then Print "  " + runDifficulty + ": the dock's seconds per kill longer than normal's" : DLT_PaceOk% = 0 : Exit Function
     Next dltpoSt
 End Function
 
@@ -220,7 +213,7 @@ DLT_Assert DLT_Near%(wvtGapPct(1), 110) And wvtOpenSize(1) = 1 And wvtOpen = 3, 
 DLT_Assert DLT_Near%(pupChance, 0.195) And pupShield = 60 And DLT_Near%(pupFuel(1), 19.95) And pupPoints = 500, "power-ups: 19.5% a wave, shield 60, fuel 19.95, points 500"
 DLT_Assert crKill = 30 And crBoss = 720 And crStage = 240 And crAstSurvive = 480 And DLT_Near%(crBonusRate, 1), "credits x1.2: kill 30, boss 720, stage 240, asteroid field 480; cash-in rate stays 1"
 DLT_Assert upgPrice(UPG_LASER, 1) = 68 And upgPrice(UPG_FUEL, 1) = 43, "upgrades x0.85: laser 68, fuel tank 43 (42.5 rounded)"
-DLT_Assert DLT_Near%(supFuelPrice, 1.5) And DLT_Near%(supShieldPrice, 0.75) And DLT_Near%(supBurn, 1.188) And DLT_Near%(SUP_Mult!(2), 1.4), "supplies: fuel $1.50, shields $0.75, burn 1.188/s; the surcharge stays 1.4"
+DLT_Assert DLT_Near%(supFuelPrice, 1.5) And DLT_Near%(supShieldPrice, 0.75) And DLT_Near%(SUP_Mult!(2), 1.4), "supplies: fuel $1.50, shields $0.75; the surcharge stays 1.4"
 DLT_Assert BHP_MaxHP%(30, 0) = 21 And BHP_MaxHP%(90, 0) = 63 And BHP_MaxHP%(130, 0) = 91 And BHP_MaxHP%(BCF_Get!(1, BCF_HP, 1), 0) = 21, "boss hit points x0.7: 21, 63, 91 (and the bastion's 30 in bosses.ini -> 21)"
 DLT_Assert BHP_MaxHP%(30, -1) = 3 And BHP_MaxHP%(130, -1) = 9, "--nerf after difficulty: 21 -> 3 (the minimum), 91 -> 9"
 DLT_Assert DLV_Dmg%(5) = 4 And DLV_Dmg%(17) = 13 And DLV_Dmg%(1) = 1 And DLV_Dmg%(0) = 0, "damage x0.75: laser 5 -> 4, collision 17 -> 13, never below 1, 0 stays 0"
@@ -234,7 +227,7 @@ DLT_Assert DLT_Near%(wvtFirst, 45) And DLT_Near%(wvtGap0, 238) And DLT_Near%(wvt
 DLT_Assert DLT_Near%(pupChance, 0.1275) And pupShield = 41 And DLT_Near%(pupFuel(1), 15), "power-ups: 12.75% a wave, shield 41 (40.5 rounds up), fuel 15"
 DLT_Assert crKill = 21 And crBoss = 510 And crStage = 170, "credits x0.85: kill 21 (21.25), boss 510, stage 170"
 DLT_Assert upgPrice(UPG_LASER, 1) = 92 And upgPrice(UPG_LASER, 3) = 288 And upgPrice(UPG_RAPID, 1) = 115, "upgrades x1.15: laser 92 ... 288 (287.5 rounds up), rapid fire 115"
-DLT_Assert DLT_Near%(supFuelPrice, 2.5) And DLT_Near%(supShieldPrice, 1.25) And DLT_Near%(supBurn, 1.452), "supplies: fuel $2.50, shields $1.25, burn 1.452/s"
+DLT_Assert DLT_Near%(supFuelPrice, 2.5) And DLT_Near%(supShieldPrice, 1.25), "supplies: fuel $2.50, shields $1.25"
 DLT_Assert BHP_MaxHP%(30, 0) = 39 And BHP_MaxHP%(90, 0) = 117 And BHP_MaxHP%(130, 0) = 169 And BHP_MaxHP%(90, -1) = 12, "boss hit points x1.3: 39, 117, 169; --nerf 117 -> 12"
 DLT_Assert DLV_Dmg%(5) = 6 And DLV_Dmg%(17) = 21 And DLV_Dmg%(100) = 125, "damage x1.25: laser 5 -> 6, collision 17 -> 21"
 DLT_Assert DLT_Near%(dlvFEnemyLead, 1.25) And DLT_Near%(dlvFEnemyFire, 0.8) And DLT_Near%(dlvFBossFire, 0.85), "in-play factors: lead 1.25, fire 0.8, boss fire 0.85"
@@ -244,7 +237,6 @@ Print "--- no level paces a stage slower than normal (equal kills, fuel burns by
 DLV_Use "normal"
 dltOk = DLT_LoadAll%
 DLT_PaceSnap dltNormDur()
-For dltI = 1 To supKillSecsCnt : dltNormKill(dltI) = supKillSecs(dltI) : Next dltI
 dltAll = -1
 For dltI = 1 To DLV_Count%
     DLV_Use DLV_LevelAt$(dltI)

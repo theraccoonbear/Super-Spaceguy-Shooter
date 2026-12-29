@@ -117,6 +117,74 @@ The set of characters is fixed when the game is built (the PNGs are embedded), s
 
 Code picks a speaker with `NAR_Speaker "<id>"` (see [Code](#code)).
 
+## The cantinas
+
+Each planet's cantina is a **venue**: a `[section]` of `assets/config/venues.ini` and a folder of PNGs with the same name, `assets/cantina/<venue>/`. The section says who is there and where they stand, and names the band, the song and the lines. The shipped venue is `oilspell`, and every planet has it. It is not a narrator character: no face frame, always on.
+
+**Every picture is optional.** A piece with no file is drawn by the game's own code, stretched to the size set for it, so files can arrive one at a time. Add, replace or delete PNGs and rebuild; there is nothing to register. The game never scales a file: it must be exactly the size below, or the game prints a `CANTINA WARNING` to the terminal it was started from (on Windows, with `--debug`), draws the built-in art, and `cantina_mouth_test` fails.
+
+### The pictures
+
+PNG, 32-bit with alpha; clear pixels show what is behind. A sheet is one row of equal cells, left to right, with no gaps. File names are small letters and digits.
+
+| File | Shipped size | Cells | Notes |
+|---|---|---|---|
+| `room.png` | 320x240 | 1 | The room without its people, counter and table. Where it is clear, the moving lights show (`lights=`). It includes the CANTINA and EXIT signs. y 176 and below is under the text panel |
+| `drums.png`, `guitar.png`, `bass.png` | 96x64 | 2 of 48x64 | One per band member: the poses in the order they play, in time with the song |
+| `leader.png` | 96x64 | 2 of 48x64 | The singer. **No mouth** in either pose, and his head in the same place in both. The first cell is held while he speaks |
+| `mouth.png` | 60x12 to 84x12 | 5 to 7 of 12x12 | [The singer's mouth](#the-singers-mouth) |
+| `cook.png` | 144x64 | 3 of 48x64 | Calm, pleased, cross. In the room (the counter covers his lower part) and in the kitchen |
+| `guest1.png` to `guest3.png` | 64x52 | 2 of 32x52 | The patrons, seen from behind: head up, head nodding |
+| `bar.png` | 176x24 | 1 | The counter, drawn over the cook |
+| `table.png` | 131x16 | 1 | Drawn under the patrons |
+| `kitchen.png` | 320x240 | 1 | Behind the dish shift. The belt, plates, keys and signs' text are drawn over it |
+| `plates.png` | 128x32 | 4 of 32x32 | Crusty, bubbly, clean, broken; each centred |
+
+`room`, `kitchen` and `plates` have fixed sizes, because the screen and the belt do. Every other size is a setting: to paint the drummer at 96x128, change his line in `venues.ini` to that size and supply a 192x128 sheet. A character can be 12x12 to 320x240 px a cell, with 1 to 8 poses.
+
+The game itself nods each band member 1 or 2 px on the beat, bobs the cook by 1 px and fades the lights; the art needs none of that. Nothing in the room may flash, for photosensitive players.
+
+### Places and settings
+
+All in `assets/config/venues.ini`, in px from the top left of the 320x240 room; the comments there cover every key.
+
+- **A character:** `name=x,y,width,height,poses,poses a beat,beats late`. x,y is the top left corner of a cell. `drums=59,39,48,64,2,2,0` changes pose twice a beat.
+- **Who is there:** `stage=` lists the band, back to front, with `banner` (the board with the band's name) in its place among them; `patrons=` lists the patrons. Up to 8 of each, or `none`. The name is the file's name.
+- **`singer=`** is the member whose mouth moves, or `none`; **`mouth=x,y,cell`** is where on his cell.
+- **`cook=x,y,width,height`**, and **`cook_shift=x,y`** for his corner in the kitchen: move it when his size changes.
+- **`bar=`, `table=`, `lights=`** are `x,y,width,height` or `none`. **`banner=`, `board=`** place the band's name and the job board's paper, and the four **`_spot=`** lines are the yellow brackets: change these when a new `room.png` moves things. The brackets and their arrows pulse (`spot_frames`, `spot_breathe`, `spot_nudge` in `gigs.ini`); within 5 px of a screen edge the arrow on that side moves less.
+
+### The singer's mouth
+
+It follows his lines with the narrator's table.
+
+- **Cells:** 5 to 7 square cells in a row, in the [Mouth](#mouth) order: IDLE, CLOSED, NARROW, OPEN, ROUND, then the optional FV and L, with the same fallbacks. They are cut close to the mouth; they are not full-sprite canvases.
+- **Cell size and place:** `mouth=x,y,cell` (shipped: `18,20,12`), the cell's top left corner on his sprite and its size, 12 px or more. The strip must be exactly that tall and the cell must stay inside the sprite.
+- **When it moves:** only while he is the one speaking. It shows IDLE before and after his line, while the cook speaks and while the menu is up.
+
+### Look at it
+
+```
+tools/dev run --scene cantina:oilspell    # a venue by name, whichever planet has it
+tools/dev run --scene dishes:oilspell     # its kitchen, in the dish shift
+tools/dev run --scene cantina2            # whatever venue planet 2 has
+```
+
+ENTER at the stage says the singer's next line; LEFT and RIGHT go to the bar and the board. New art for `oilspell` changes the render goldens: `tools/dev render --update cantina cantina_shift dishes dishes_idle`.
+
+### A venue for another planet
+
+1. In `assets/config/venues.ini`, add a section, say `[moonbar]`. A key it leaves out has the default venue's value, so start with what differs; to have nobody, say `none`.
+2. Under `[planets]`, add `planet2=moonbar`. N is the planet's number, and the dock's: dock 2 is at `planet2` of `assets/gamevalues.ini`. Planets 1 to 5 have docks.
+3. Put its PNGs in `assets/cantina/moonbar/`. Pictures are not taken from another venue's folder: a piece with no file here has the built-in art.
+4. If it has its own band name, add a key to `assets/gamevalues.ini`, name that key in `band=`, and use it in at least one line as `{{key}}`. If it has its own lines, add numbered blocks to `assets/gametext.txt` (`moonbar_singer1`, `moonbar_singer2`, at most 37 characters each) and name them without the number: `singer_lines=moonbar_singer`. Then run `bash tools/bake_speech_dict`.
+5. If it has its own song, add the `CUE` to `assets/music.mus` and name it in `cue=`.
+6. `tools/dev build`, look at it with `--scene cantina:moonbar`, and commit `src/state/venueart.bas` with the pictures.
+
+`src/state/venueart.bas` is the list of the PNGs for the compiler, which can only embed files that exist. `tools/bake_venue_art` writes it; the game build runs that, and the test suite fails when the committed list is out of date.
+
+The code is `src/state/venuelogic.bas` (the settings), `cantinaart.bas` (files or built-in art), `cantinaroom.bas` (drawing) and `cantinamouth.bas`.
+
 ## Drawing at 32 px
 
 - The face is tiny: everything reads by silhouette, not detail. Use a few strong, flat colours with a darker outline, and test at 1:1 in the game, not zoomed in an editor.

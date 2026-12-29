@@ -6,7 +6,8 @@
 ' wrap-around, scrolling), buying, a purchase it can't afford, a held ENTER buying once,
 ' fuel and shields by the amount (LEFT / RIGHT, fill what you can afford, FULL, #277), the
 ' stranded dialog (on the last ship only YES answers it, #277; with a spare ship BURN or EKE, #497),
-' LAUNCH refused while the tank is short and the credits cover the rest (#497),
+' LAUNCH refused while the tank is short of the minimum and the credits cover the rest (#497), the
+' low-fuel warning between the minimum and the quote (#592),
 ' LAUNCH, and leaving in one press with L or pad Y (ESC, pad B and pad Start leave nothing here: ESC and Start open the in-run menu, which DOCK_Frame% runs).
 '
 ' Build: ./tools/buildqb tests/dock_test.bas
@@ -40,13 +41,11 @@ Sub SND_Death : End Sub
 Sub SND_Shoot : End Sub
 Dim Shared fxShakeTimer As Integer, fxFlashTimer As Integer, seqRunActive As Integer, xpIdPlayer As Integer
 Sub XP_Spawn (dtxI As Integer, dtxX As Single, dtxY As Single, dtxZ As Single, dtxVX As Single, dtxVY As Single, dtxVZ As Single, dtxS As Single) : End Sub
-' SEQ_NextLeg (sequence.bas) reports this stub leg: dtLegKills kills (and a boss with no secs= when
-' dtLegBoss is 1). At the dock after chapter 2: 10 kills x 4.1 s x 1.32 x 1.15 = 62.2 fuel; with
-' the boss (+25 s) 100.2, just over the base tank
-Dim Shared dtLegKills As Long, dtLegBoss As Integer, dtLegBossSecs As Single
-Sub SEQ_NextLeg (dtnK As Long, dtnBS As Single, dtnB As Integer, dtnA As Integer, dtnS As Integer, dtnC As Integer, dtnL As Integer)
-    dtnK = dtLegKills : dtnBS = dtLegBossSecs : dtnB = dtLegBoss : dtnA = 0 : dtnS = 0 : dtnC = -(dtLegKills > 0) : dtnL = 0
-End Sub
+' The level cost calculator (levelcost.bas) reports these for the next level (tests/levelcost_test.bas
+' drives the dock with its real figures). Where a test is not about the warning the two are equal.
+Dim Shared dtQuote As Single, dtLeast As Single
+Function LVC_Quote! (dtqN As Integer) : LVC_Quote! = dtQuote : End Function
+Function LVC_Least! (dtmN As Integer) : LVC_Least! = dtLeast : End Function
 
 '$INCLUDE:'../src/gameplay/difficulty.bas'
 '$INCLUDE:'../src/sys/rng.bas'
@@ -135,7 +134,7 @@ cfgUpgrades = CFG_Parse$(_EMBEDDED$("CFGUPGRADES"))
 cfgAbilities = CFG_Parse$(_EMBEDDED$("CFGABILITIES"))
 DT_Assert UPG_Load% <> 0, "upgrade table loads"
 DT_Assert SUP_Load% <> 0, "supply prices load"
-levelNum = 2 : dtLegKills = 10 : dtLegBoss = 0   ' the dock after chapter 2: fuel $2.80 a unit
+levelNum = 2 : dtQuote = 62.2 : dtLeast = 62.2   ' the dock after chapter 2: fuel $2.80 a unit
 DT_Assert DOCK_REFUEL = 1 And DOCK_SHIELDS = 2 And DOCK_LAUNCH = UPG_COUNT + 3, "rows: REFUEL, SHIELDS, the" + Str$(UPG_COUNT) + " upgrades, LAUNCH"
 
 Print ""
@@ -253,10 +252,10 @@ godMode = -1
 DT_ScriptAt 0, 0, -1, "2 2 L"
 DT_Assert DT_Run%(4) = 2, "god mode: never stranded"
 godMode = 0
-dtLegKills = 0 : dtLegBoss = 0
+dtQuote = 0 : dtLeast = 0
 DT_ScriptAt 0, 0, -1, "2 2 L"
 DT_Assert DT_Run%(4) = 2, "no jump ahead (the last dock): never stranded"
-dtLegKills = 10 : dtLegBoss = 0
+dtQuote = 62.2 : dtLeast = 62.2
 DT_ScriptAt 0, 10, -1, "2 2 L"
 dtLeft = DT_Run%(4)
 DOCK_Open
@@ -269,7 +268,7 @@ DT_ScriptAt 148, 10, -1, "2 2 L/4 4 L"
 dtLeft = DT_Run%(6)
 DT_Assert dtRes(2) = DOCK_SHORT And dtRes(4) = DOCK_SHORT And dtLeft = -1, "10 fuel + $148 covers the 62.2 jump: L refuses, twice, and never leaves dry"
 DT_Assert dockSel = DOCK_REFUEL And dockTop = 1 And dockAmt(SUP_FUEL) = 53, "the cursor goes to REFUEL, its amount the 53 units short (" + Str$(dockAmt(SUP_FUEL)) + ")"
-DT_Assert dockMsg = "NEED 53 MORE FU TO JUMP" And dockMsgBad <> 0 And dockMsgTimer > 0, "a red NEED 53 MORE FU TO JUMP (" + dockMsg + ")"
+DT_Assert dockMsg = "NEED 53 MORE FU AT LEAST" And dockMsgBad <> 0 And dockMsgTimer > 0, "a red NEED 53 MORE FU AT LEAST (" + dockMsg + ")"
 DT_Assert credits = 148 And fuelLevel = 10 And dockAsk = 0, "nothing bought, no dialog"
 DT_ScriptAt 148, 10, -1, "2 2 L/4 4 ENTER/6 6 L"
 dtLeft = DT_Run%(8)
@@ -288,7 +287,7 @@ dtLeft = DT_Run%(4)
 DT_Assert dtRes(2) = DOCK_ASK, "one credit less ($147, 52 units): not a refusal but the stranded dialog"
 DT_ScriptAt 3, 62, -1, "2 2 L"
 dtLeft = DT_Run%(4)
-DT_Assert dtRes(2) = DOCK_SHORT And dockAmt(SUP_FUEL) = 1 And dockMsg = "NEED 1 MORE FU TO JUMP", "62 of 62.2: 1 unit short, whole units like REFUEL's"
+DT_Assert dtRes(2) = DOCK_SHORT And dockAmt(SUP_FUEL) = 1 And dockMsg = "NEED 1 MORE FU AT LEAST", "62 of 62.2: 1 unit short, whole units like REFUEL's"
 DT_ScriptAt 0, 62.5, -1, "2 2 L"
 DT_Assert DT_Run%(4) = 2, "62.5 of 62.2 in the tank: leaves"
 godMode = -1
@@ -299,10 +298,10 @@ tutorialRun = -1
 DT_ScriptAt 500, 10, -1, "2 2 L"
 DT_Assert DT_Run%(4) = 2, "the tutorial: never refused"
 tutorialRun = 0
-dtLegKills = 0
+dtQuote = 0 : dtLeast = 0
 DT_ScriptAt 500, 10, -1, "2 2 L"
 DT_Assert DT_Run%(4) = 2, "no jump ahead (the last dock): never refused"
-dtLegKills = 10
+dtQuote = 62.2 : dtLeast = 62.2
 
 Print ""
 Print "--- stranded with a spare ship: BURN or EKE (#497) ---"
@@ -338,23 +337,64 @@ DOCK_Open
 DT_Assert dockAskSel = 0, "the next dialog starts on [ BURN ] again"
 
 Print ""
-Print "--- a jump longer than the tank (#90) ---"
-dtLegBoss = 1
-DT_Assert SUP_OverTank% And SUP_LegNeed! > 100, "10 kills + a boss after chapter 2: 100.2 fuel, more than the 100 tank"
-DT_Assert DOCK_TankWarn%(SUP_OverTank%, 0) = 0 And DOCK_TankWarn%(SUP_OverTank%, 89) = 0, "frames 0-89: the line shows NEXT JUMP NEEDS"
+Print "--- between the minimum and the quote: LAUNCH warns and launches (#592) ---"
+dtQuote = 72.9 : dtLeast = 36.4 : shipLives = 1
+DT_ScriptAt 0, 50, -1, "2 2 L/6 6 L"
+dtLeft = DT_Run%(8)
+DT_Assert dtRes(2) = DOCK_LOW And dtLeft = 6 And dockAsk = 0, "50 fuel, broke, the last ship: L on REFUEL goes to LAUNCH, L again leaves"
+DT_Assert dockSel = DOCK_LAUNCH And dockSel <= dockTop + DOCK_VISIBLE - 1 And dockTop + DOCK_VISIBLE - 1 <= DOCK_LAUNCH, "the LAUNCH row is on screen"
+DT_Assert dockMsg = "LAUNCH AGAIN TO RISK IT" And dockMsgBad <> 0 And Len(dockMsg) <= 25, "the message: " + dockMsg
+DT_Assert DOCK_LaunchText$ = "LOW FUEL: 50 OF 73 FU", "the LAUNCH row: " + DOCK_LaunchText$
+DT_ScriptAt 0, 50, -1, "2 2 UP/4 4 ENTER"
+DT_Assert DT_Run%(6) = 4, "ENTER on the LAUNCH row, its warning on screen, leaves at once"
+DT_ScriptAt 0, 50, -1, "2 2 PAD_Y/4 4 PAD_A"
+dtLeft = DT_Run%(6)
+DT_Assert dtRes(2) = DOCK_LOW And dtLeft = 4, "pad Y warns the same way, pad A then leaves"
+DT_ScriptAt 0, 36, -1, "2 2 L"
+dtLeft = DT_Run%(4)
+DT_Assert dtRes(2) = DOCK_ASK And dockAskTwo = 0, "36 of the 36.4 minimum, broke, the last ship: stranded"
+shipLives = 2
+DT_ScriptAt 0, 36, -1, "2 2 L/4 4 ENTER/6 6 L"
+dtLeft = DT_Run%(8)
+DT_Assert dtRes(2) = DOCK_ASK And dtRes(4) = DOCK_BURNED And shipLives = 1 And dtLeft = 6, "with a spare ship: BURN, and the full tank leaves without a warning"
+DT_ScriptAt 0, 73, -1, "2 2 L"
+DT_Assert DT_Run%(4) = 2 And DOCK_LaunchText$ = "ON TO THE NEXT STAGE", "73 of 72.9: leaves in one press, no warning"
+godMode = -1
+DT_ScriptAt 0, 10, -1, "2 2 L"
+DT_Assert DT_Run%(4) = 2 And DOCK_LaunchText$ = "ON TO THE NEXT STAGE", "god mode: no warning"
+godMode = 0 : tutorialRun = -1
+DT_ScriptAt 0, 10, -1, "2 2 L"
+DT_Assert DT_Run%(4) = 2 And DOCK_LaunchText$ = "ON TO THE NEXT STAGE", "the tutorial: no warning"
+tutorialRun = 0 : shipLives = 3
+DT_Assert DOCK_QuoteText$(72.9) = "NEXT JUMP: ABOUT 73 FU" And Len(DOCK_QuoteText$(999)) <= 25, "the quote: " + DOCK_QuoteText$(72.9)
+
+Print ""
+Print "--- a quote above the tank (#90, #592) ---"
+dtQuote = 194 : dtLeast = 120
+DT_ScriptAt 0, -1, -1, "2 2 L/4 4 L"
+DT_Assert SUP_OverTank% And SUP_LegNeed! > 160, "a quote of 194, more than any tank holds"
+DT_Assert DOCK_TankWarn%(SUP_OverTank%, 0) = 0 And DOCK_TankWarn%(SUP_OverTank%, 89) = 0, "frames 0-89: the line shows the quote"
 DT_Assert DOCK_TankWarn%(SUP_OverTank%, 90) <> 0 And DOCK_TankWarn%(SUP_OverTank%, 179) <> 0, "frames 90-179: it shows the tank warning"
 DT_Assert DOCK_TankWarn%(SUP_OverTank%, 180) = 0, "then back, taking turns"
 DT_Assert DOCK_TankWarnText$(fuelMax) = "TANK 100: UPGRADE TANK", "the warning: " + DOCK_TankWarnText$(fuelMax)
-DT_ScriptAt 0, -1, -1, "2 2 L"
-DT_Assert DT_Run%(4) = 2, "a full 100 tank, broke: leaves (the rest of the leg is flown dry, not refused)"
-DT_ScriptAt 196, 30, -1, "2 2 L/4 4 ENTER/6 6 L"
-dtLeft = DT_Run%(8)
-DT_Assert dtLeft = 6 And dtRes(2) = DOCK_SHORT And dtRes(4) = DOCK_BOUGHT, "30 fuel + $196 can fill the tank to 100 (all it can take): L refuses until it is bought, then leaves (#497)"
+dtLeft = DT_Run%(6)
+DT_Assert dtRes(2) = DOCK_LOW And dtLeft = 4, "a full 100 tank, broke: warned, then leaves (the minimum, 120, never asks for more than the tank)"
+DT_Assert DOCK_LaunchText$ = "TANK FULL: MAY RUN DRY" And Len(DOCK_LaunchText$) <= 25, "the LAUNCH row: " + DOCK_LaunchText$
+DT_ScriptAt 196, 30, -1, "2 2 L/4 4 ENTER/6 6 L/8 8 L"
+dtLeft = DT_Run%(10)
+DT_Assert dtLeft = 8 And dtRes(2) = DOCK_SHORT And dtRes(4) = DOCK_BOUGHT And dtRes(6) = DOCK_LOW, "30 fuel + $196 can fill the tank to 100: L refuses until it is bought, then warns, then leaves (#497)"
 DT_Assert fuelLevel = fuelMax And credits = 0, "the 70 bought fill the tank"
-DT_ScriptAt 195, 30, -1, "2 2 L"
-dtLeft = DT_Run%(4)
-DT_Assert dtRes(2) = DOCK_ASK, "$195 reaches only 99 of the tank's 100: stranded"
-dtLegBoss = 0
+DT_ScriptAt 0, 0, -1, ""
+credits = 195 : fuelLevel = 30
+DT_Assert SUP_Stranded%, "$195 reaches only 99 of the tank's 100: stranded"
+upgLevel(UPG_FUEL) = upgMax(UPG_FUEL) : UPG_Apply : fuelLevel = fuelMax : credits = 0
+DT_Assert fuelMax = 160 And DOCK_TankWarnText$(fuelMax) = "TANK 160: MAY RUN DRY" And InStr(DOCK_TankWarnText$(fuelMax), "UPGRADE") = 0, "the largest tank: no upgrade hint (" + DOCK_TankWarnText$(fuelMax) + ")"
+dockSel = DOCK_LAUNCH
+DT_Assert DOCK_TryLeave% = DOCK_LEAVE And DOCK_LaunchText$ = "TANK FULL: MAY RUN DRY", "a full 160 tank, broke: launches under the warning"
+fuelLevel = 130
+DT_Assert DOCK_TryLeave% = DOCK_LEAVE And DOCK_LaunchText$ = "LOW FUEL: 130 OF 194 FU", "130 of 160, broke: launches (" + DOCK_LaunchText$ + ")"
+UPG_Reset
+dtQuote = 62.2 : dtLeast = 62.2
 DT_Assert SUP_OverTank% = 0 And DOCK_TankWarn%(SUP_OverTank%, 90) = 0, "a jump the tank holds: never the warning"
 DOCK_Open
 
@@ -389,35 +429,29 @@ DT_Assert Left$(UI_PromptsKeyText$(UPG_Info$(UPG_NOVA)), 2) = "K:", "nova reboun
 E3D_KeyDefaults
 
 Print ""
-Print "--- difficulty levels: prices and an honest leg need at every level (#102) ---"
-Dim dtdNormNeed As Single, dtdNormUnit As Single, dtdNormShield As Single, dtdNormMult As Single, dtdNeed As Single, dtdWant As Single
+Print "--- difficulty levels: prices at every level (#102) ---"
+Dim dtdNormUnit As Single, dtdNormShield As Single, dtdNormMult As Single
 Dim dtdLv As Integer, dtdL As String, dtdOk As Integer
-levelNum = 2 : dtLegKills = 10 : dtLegBoss = 1 : dtLegBossSecs = 40
-dtdNormNeed = SUP_LegNeed! : dtdNormUnit = SUP_UnitPrice!(SUP_FUEL, levelNum) : dtdNormShield = SUP_UnitPrice!(SUP_SHIELD, levelNum) : dtdNormMult = SUP_Mult!(levelNum)
+levelNum = 2
+dtdNormUnit = SUP_UnitPrice!(SUP_FUEL, levelNum) : dtdNormShield = SUP_UnitPrice!(SUP_SHIELD, levelNum) : dtdNormMult = SUP_Mult!(levelNum)
 cfgDifficulty = CFG_Parse$(_EMBEDDED$("CFGDIFFICULTY"))
 DT_Assert DLV_Load% <> 0, "difficulty.ini loads " + dlvLoadErr
 For dtdLv = 1 To DLV_Count%
     dtdL = DLV_LevelAt$(dtdLv)
     DLV_Use dtdL
     DT_Assert SUP_Load% <> 0, dtdL + ": supply prices load"
-    ' 10 kills x 4.1 s (chapter 3) at the cadence, a boss with secs=40 and one without (25 s), both
-    ' at the boss's hit points; burned at the level's rate, x the 1.15 margin
-    dtdWant = (10 * 4.1 * DLV_M!("wave_gap") + 40 * DLV_M!("boss_hp") + 25 * DLV_M!("boss_hp")) * 1.32 * DLV_M!("fuel_burn") * 1.15
-    dtdNeed = SUP_LegNeed!
-    DT_Assert Abs(dtdNeed - dtdWant) < 0.01, dtdL + ": the next leg needs" + Str$(dtdNeed) + " fuel (want" + Str$(dtdWant) + ")"
     DT_Assert Abs(SUP_UnitPrice!(SUP_FUEL, levelNum) - dtdNormUnit * DLV_M!("fuel_price")) < 0.0001, dtdL + ": fuel $" + LTrim$(Str$(SUP_UnitPrice!(SUP_FUEL, levelNum))) + " a unit after chapter 2"
     DT_Assert SUP_Mult!(levelNum) = dtdNormMult, dtdL + ": the per-dock surcharge is the same at every level"
     DT_Assert Abs(SUP_UnitPrice!(SUP_SHIELD, levelNum) - dtdNormShield * DLV_M!("shield_price")) < 0.0001, dtdL + ": shields $" + LTrim$(Str$(SUP_UnitPrice!(SUP_SHIELD, levelNum))) + " a point"
 Next dtdLv
 DLV_Use "normal"
-dtdOk = SUP_Load% : DT_Assert dtdOk <> 0 And SUP_LegNeed! = dtdNormNeed And SUP_UnitPrice!(SUP_FUEL, levelNum) = dtdNormUnit, "normal: exactly the need and price without difficulty.ini"
+dtdOk = SUP_Load% : DT_Assert dtdOk <> 0 And SUP_UnitPrice!(SUP_FUEL, levelNum) = dtdNormUnit, "normal: exactly the price without difficulty.ini"
 DLV_Use "easy"
 dtdOk = SUP_Load% : DT_Assert dtdOk <> 0 And Abs(SUP_UnitPrice!(SUP_FUEL, levelNum) - 2.1) < 0.0001, "easy: fuel 2 x 1.4 x 0.75 = $2.10 a unit"
 DLV_Use "hard"
 dtdOk = SUP_Load% : DT_Assert dtdOk <> 0 And Abs(SUP_UnitPrice!(SUP_FUEL, levelNum) - 3.5) < 0.0001, "hard: fuel 2 x 1.4 x 1.25 = $3.50 a unit"
 DLV_Use "normal"
 DT_Assert SUP_Load% <> 0, "back to normal"
-dtLegBoss = 0 : dtLegBossSecs = 0
 
 Print ""
 Print "--- item art: every row maps to a picture, the cannon by level (#364) ---"
