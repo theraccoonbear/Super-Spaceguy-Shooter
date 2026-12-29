@@ -8,7 +8,7 @@
 ' stranded dialog (on the last ship only YES answers it, #277; with a spare ship BURN or EKE, #497),
 ' LAUNCH refused while the tank is short of the minimum and the credits cover the rest (#497), the
 ' low-fuel warning between the minimum and the quote (#592),
-' LAUNCH, and leaving in one press with L or pad Y (ESC, pad B and pad Start leave nothing here: ESC and Start open the in-run menu, which DOCK_Frame% runs).
+' the CANTINA row, LAUNCH, and leaving in one press with L or pad Y (ESC, pad B and pad Start leave nothing here: ESC and Start open the in-run menu, which DOCK_Frame% runs).
 '
 ' Build: ./tools/buildqb tests/dock_test.bas
 ' Run:   builds/dock_test    (exit 0 = pass, exit 1 = any failure)
@@ -134,7 +134,8 @@ cfgAbilities = CFG_Parse$(_EMBEDDED$("CFGABILITIES"))
 DT_Assert UPG_Load% <> 0, "upgrade table loads"
 DT_Assert SUP_Load% <> 0, "supply prices load"
 levelNum = 2 : dtQuote = 62.2 : dtLeast = 62.2   ' the dock after chapter 2: fuel $2.80 a unit
-DT_Assert DOCK_REFUEL = 1 And DOCK_SHIELDS = 2 And DOCK_LAUNCH = UPG_COUNT + 3, "rows: REFUEL, SHIELDS, the" + Str$(UPG_COUNT) + " upgrades, LAUNCH"
+shiftPaidDock = 2   ' its cantina shift is worked: the stranded dialog's WORK A SHIFT is cantina_dock_test's
+DT_Assert DOCK_REFUEL = 1 And DOCK_SHIELDS = 2 And DOCK_CANTINA = UPG_COUNT + 3 And DOCK_LAUNCH = UPG_COUNT + 4, "rows: REFUEL, SHIELDS, the" + Str$(UPG_COUNT) + " upgrades, CANTINA, LAUNCH"
 
 Print ""
 Print "--- navigate and buy ---"
@@ -456,7 +457,7 @@ Print ""
 Print "--- item art: every row maps to a picture, the cannon by level (#364) ---"
 Dim dtaRow As Integer, dtaId As Integer, dtaSeen(1 To DOCK_ART_COUNT) As Integer, dtaU As Integer
 UPG_Reset
-For dtaRow = DOCK_REFUEL To DOCK_LAUNCH - 1
+For dtaRow = DOCK_REFUEL To DOCK_CANTINA - 1
     dtaId = DOCK_ArtOf%(dtaRow)
     DT_Assert dtaId >= 1 And dtaId <= DOCK_ART_COUNT, "row" + Str$(dtaRow) + " has a picture"
     If dtaId >= 1 And dtaId <= DOCK_ART_COUNT Then dtaSeen(dtaId) = dtaSeen(dtaId) + 1
@@ -466,7 +467,7 @@ dtaSeen(DOCK_ART_SPREAD) = 1
 For dtaId = 1 To DOCK_ART_COUNT
     DT_Assert dtaSeen(dtaId) = 1, "picture" + Str$(dtaId) + " is used by exactly one row"
 Next dtaId
-DT_Assert DOCK_ArtOf%(DOCK_LAUNCH) = 0, "LAUNCH shows no picture"
+DT_Assert DOCK_ArtOf%(DOCK_CANTINA) = 0 And DOCK_ArtOf%(DOCK_LAUNCH) = 0, "CANTINA and LAUNCH show no picture"
 DT_Assert DOCK_ArtOf%(0) = 0 And DOCK_ArtOf%(DOCK_LAUNCH + 1) = 0, "rows outside the list show no picture"
 dtaRow = DOCK_UPG0 + UPG_CANNON
 DT_Assert DOCK_ArtOf%(dtaRow) = DOCK_ART_TWIN, "cannon level 0: twin cannons"

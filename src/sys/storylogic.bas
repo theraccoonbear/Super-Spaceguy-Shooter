@@ -9,6 +9,8 @@
 '   story_difficulty=normal                    locked at STORY_New; not a difficulty.ini level = no save
 '   story_attempts=3  story_deaths=7  story_done=0
 '   story_dock2=credits,score,fuel,shields,u1,...,u11   the loadout on arriving at dock 2 (upgrades in UPG_* order)
+'   story_shift2=1,150                         dock 2 has paid its cantina shift (1 or 0), and how many of
+'                                              its credits are wages (#611); left out when both are 0
 '   story_last_mode=story                      only written for STORY (ARCADE is the default)
 '
 ' Values are clamped on load: credits and score 0 to STORY_MAX_NUM, upgrade levels 0 to upgMax, fuel
@@ -26,6 +28,8 @@
 '   STORY_Clear                 no story (the erase-progress confirm); the last mode is kept
 '   STORY_Capture lvl           hold the live loadout as dock lvl's snapshot (on dock entry)
 '   ok = STORY_Commit%          write the held snapshot into its dock (on launch from that dock)
+'   ok = STORY_KeepShift%(pay)  a paid shift at the held dock: its wages go into the snapshot, which is
+'                               written now and stays held, so a resume has the pay and no second shift
 '   ok = STORY_Apply%(lvl)      load dock lvl's snapshot into the live loadout (on resume)
 '   lvl = STORY_Furthest%       highest saved dock that exists, 0 = none
 '   STORY_SetDockExists lvl, f  mark a dock as present in sequence.txt or not (all present until told)
@@ -53,17 +57,20 @@ Dim Shared storyScore(1 To STORY_MAX_DOCKS) As Long
 Dim Shared storyFuel(1 To STORY_MAX_DOCKS) As Single
 Dim Shared storyShields(1 To STORY_MAX_DOCKS) As Integer
 Dim Shared storyUpg(1 To STORY_MAX_DOCKS, 1 To UPG_COUNT) As Integer
+Dim Shared storyShift(1 To STORY_MAX_DOCKS) As Integer, storyWages(1 To STORY_MAX_DOCKS) As Long
 Dim Shared storyDockGone(1 To STORY_MAX_DOCKS) As Integer
 
 Dim Shared storyPendLvl As Integer       ' dock of the held snapshot, 0 = none
 Dim Shared storyPendCredits As Long, storyPendScore As Long, storyPendFuel As Single, storyPendShields As Integer
 Dim Shared storyPendUpg(1 To UPG_COUNT) As Integer
+Dim Shared storyPendShift As Integer, storyPendWages As Long
 
 Sub STORY_ClearDocks
     Dim styI As Integer, styU As Integer
     For styI = 1 To STORY_MAX_DOCKS
         storyHas(styI) = 0 : storyCredits(styI) = 0 : storyScore(styI) = 0
         storyFuel(styI) = 0 : storyShields(styI) = 0
+        storyShift(styI) = 0 : storyWages(styI) = 0
         For styU = 1 To UPG_COUNT : storyUpg(styI, styU) = 0 : Next styU
     Next styI
     storyPendLvl = 0
@@ -172,6 +179,16 @@ Sub STORY_ParseDock (styI As Integer, styRaw As String)
     storyHas(styI) = -1
 End Sub
 
+' One story_shiftN value; anything but two numbers reads as no shift and no wages.
+Sub STORY_ParseShift (styI As Integer, styRaw As String)
+    Dim styAt As Integer
+    styAt = InStr(styRaw, ",")
+    If styAt = 0 Then Exit Sub
+    If STORY_IsNum%(Left$(styRaw, styAt - 1)) = 0 Or STORY_IsNum%(Mid$(styRaw, styAt + 1)) = 0 Then Exit Sub
+    storyShift(styI) = (Val(Left$(styRaw, styAt - 1)) <> 0)
+    storyWages(styI) = STORY_ClampL&(Val(Mid$(styRaw, styAt + 1)), 0, STORY_MAX_NUM)
+End Sub
+
 ' Called by SETTINGS_Parse before its first line: a story is all or nothing, so the parse starts empty.
 Sub STORY_ParseBegin
     STORY_Clear
@@ -202,6 +219,9 @@ Function STORY_ParseKey% (stykKey As String, stykRaw As String)
             If Left$(stykKey, 10) = "story_dock" And Len(stykKey) = 11 Then
                 stykN = Asc(stykKey, 11) - 48
                 If stykN >= 1 And stykN <= STORY_MAX_DOCKS Then STORY_ParseDock stykN, stykRaw
+            ElseIf Left$(stykKey, 11) = "story_shift" And Len(stykKey) = 12 Then
+                stykN = Asc(stykKey, 12) - 48
+                If stykN >= 1 And stykN <= STORY_MAX_DOCKS Then STORY_ParseShift stykN, stykRaw
             End If
     End Select
 End Function
@@ -233,6 +253,7 @@ Function STORY_Lines$ ()
                     stylLine = stylLine + "," + LTrim$(Str$(storyUpg(stylI, stylU)))
                 Next stylU
                 stylOut = stylOut + "story_dock" + LTrim$(Str$(stylI)) + "=" + stylLine + stylNl
+                If storyShift(stylI) Or storyWages(stylI) > 0 Then stylOut = stylOut + "story_shift" + LTrim$(Str$(stylI)) + "=" + LTrim$(Str$(Abs(storyShift(stylI) <> 0))) + "," + LTrim$(Str$(storyWages(stylI))) + stylNl
             End If
         Next stylI
     End If
@@ -261,6 +282,7 @@ Sub STORY_Capture (stycLvl As Integer)
     storyPendLvl = stycLvl
     storyPendCredits = credits : storyPendScore = score
     storyPendFuel = fuelLevel : storyPendShields = lives
+    storyPendShift = (shiftPaidDock = stycLvl) : storyPendWages = CR_WagesLeft&
     For stycU = 1 To UPG_COUNT : storyPendUpg(stycU) = upgLevel(stycU) : Next stycU
 End Sub
 
@@ -272,11 +294,23 @@ Function STORY_Commit% ()
     stymI = storyPendLvl
     storyCredits(stymI) = storyPendCredits : storyScore(stymI) = storyPendScore
     storyFuel(stymI) = storyPendFuel : storyShields(stymI) = storyPendShields
+    storyShift(stymI) = storyPendShift : storyWages(stymI) = storyPendWages
     For stymU = 1 To UPG_COUNT : storyUpg(stymI, stymU) = storyPendUpg(stymU) : Next stymU
     STORY_ClampDock stymI
     storyHas(stymI) = -1
     storyPendLvl = 0
     STORY_Commit% = -1
+End Function
+
+Function STORY_KeepShift% (styksPay As Long)
+    Dim styksLvl As Integer
+    STORY_KeepShift% = 0
+    If storyPendLvl = 0 Then Exit Function
+    styksLvl = storyPendLvl
+    storyPendCredits = storyPendCredits + styksPay : storyPendWages = storyPendWages + styksPay
+    storyPendShift = -1
+    STORY_KeepShift% = STORY_Commit%
+    storyPendLvl = styksLvl
 End Function
 
 ' Loads dock styaLvl's snapshot into credits, score, the upgrade levels (and their effects), fuel and
@@ -287,6 +321,8 @@ Function STORY_Apply% (styaLvl As Integer)
     If styaLvl < 1 Or styaLvl > STORY_MAX_DOCKS Then Exit Function
     If storyHas(styaLvl) = 0 Then Exit Function
     credits = storyCredits(styaLvl) : score = storyScore(styaLvl)
+    creditsWages = storyWages(styaLvl) : shiftPaidDock = 0
+    If storyShift(styaLvl) Then shiftPaidDock = styaLvl
     For styaU = 1 To UPG_COUNT : upgLevel(styaU) = storyUpg(styaLvl, styaU) : Next styaU
     UPG_Apply
     fuelLevel = storyFuel(styaLvl)

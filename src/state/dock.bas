@@ -46,7 +46,7 @@ Sub DOCK_LoadArtOne (dlaId As Integer, dlaData As String)
     dockArtImg(dlaId) = UI_LoadArt&(dlaData)
 End Sub
 
-' The picture of the selected row in its card; nothing for a row with none (LAUNCH).
+' The picture of the selected row in its card; nothing for a row with none (CANTINA, LAUNCH).
 Sub DOCK_DrawArt
     Dim ddaId As Integer
     ddaId = DOCK_ArtOf%(dockSel)
@@ -110,8 +110,9 @@ Sub DOCK_Update
         Case DOCK_BURNED
             SND_Pup
             TELEM_ShipBurned levelNum, dockBurnFuel, SUP_LegGate!, credits, shipLives
-        Case DOCK_STRANDED : SND_UiMove
+        Case DOCK_STRANDED, DOCK_VISIT, DOCK_SHIFT : SND_UiMove
     End Select
+    If dkdRes = DOCK_VISIT Or dkdRes = DOCK_SHIFT Then CAN_EnterFromDock (dkdRes = DOCK_SHIFT) : Exit Sub
     DOCK_Draw
     If dkdRes = DOCK_PAUSED Then PAUSE_Draw
     If dkdRes = DOCK_LEAVE Then
@@ -150,7 +151,8 @@ Sub DOCK_Strand
 End Sub
 
 ' The stranded dialog (#277), centred over the dock: why, the question, and its one answer;
-' with a spare ship (#497), the ships left and the two answers BURN and EKE.
+' with a spare ship (#497), the ships left and the two answers BURN and EKE. While this dock still has a
+' shift to give (#611), WORK A SHIFT comes first and the panel is taller.
 Sub DOCK_DrawStrandAsk
     Const DSA_X1 = 44
     Const DSA_Y1 = 64
@@ -158,13 +160,14 @@ Sub DOCK_DrawStrandAsk
     Const DSA_Y2 = 172
     Const DSA_TWO_Y1 = 44   ' the two-answer dialog is taller: its top and bottom
     Const DSA_TWO_Y2 = 192
-    Dim dsaNeed As Single, dsaCan As Long, dsaY As Integer, dsaX As Integer, dsaK As Integer
+    Dim dsaNeed As Single, dsaCan As Long, dsaY As Integer, dsaX As Integer, dsaK As Integer, dsaY2 As Integer, dsaTxt As String
     dsaNeed = SUP_LegGate!
     dsaCan = Int(fuelLevel) + SUP_MaxAffordable%(SUP_FUEL, levelNum)
     If dockAskTwo Then
-        dsaY = DSA_TWO_Y1
-        Line (DSA_X1, dsaY)-(DSA_X2, DSA_TWO_Y2), _RGBA(0, 0, 8, 200), BF
-        UI_Panel DSA_X1, dsaY, DSA_X2, DSA_TWO_Y2
+        dsaY = DSA_TWO_Y1 : dsaY2 = DSA_TWO_Y2
+        If dockAskWork Then dsaY = dsaY - 10 : dsaY2 = dsaY2 + 10
+        Line (DSA_X1, dsaY)-(DSA_X2, dsaY2), _RGBA(0, 0, 8, 200), BF
+        UI_Panel DSA_X1, dsaY, DSA_X2, dsaY2
         UI_TextCentered 12, "NOT ENOUGH FUEL TO JUMP", dsaY + 8, 255
         UI_TextCentered 8, "MINIMUM " + LTrim$(Str$(-Int(-dsaNeed))) + " FU, CAN GET " + LTrim$(Str$(dsaCan)), dsaY + 26, 255
         ' "SHIPS LEFT" and the HUD's ship icons, the row centred (#494)
@@ -173,21 +176,41 @@ Sub DOCK_DrawStrandAsk
         For dsaK = 1 To HUD_ShipSlots%
             UI_ShipIcon dsaX + 11 * FONT_CHAR_W + (dsaK - 1) * UI_SHIP_STEP, dsaY + 44, (dsaK <= shipLives), 255
         Next dsaK
-        UI_TextCentered 15, "BURN A SHIP FOR A FRESH TANK", dsaY + 62, 255
+        If dockAskWork Then dsaTxt = "WORK FOR FUEL, BURN A SHIP" Else dsaTxt = "BURN A SHIP FOR A FRESH TANK"
+        UI_TextCentered 15, dsaTxt, dsaY + 62, 255
         UI_TextCentered 15, "OR EKE OUT AN EXISTENCE?", dsaY + 78, 255
+        If dockAskWork Then DOCK_DrawAnswers dsaY + 100 : Exit Sub
         UI_MenuRow scrW \ 2 - 36, scrW \ 2 + 35, dsaY + 100 + dockAskSel * 20
         UI_TextCentered 15, "[ BURN ]", dsaY + 100, 255
         UI_TextCentered 15, "[ EKE ]", dsaY + 120, 255
         Exit Sub
     End If
-    Line (DSA_X1, DSA_Y1)-(DSA_X2, DSA_Y2), _RGBA(0, 0, 8, 200), BF
-    UI_Panel DSA_X1, DSA_Y1, DSA_X2, DSA_Y2
+    dsaY2 = DSA_Y2
+    If dockAskWork Then dsaY2 = dsaY2 + 16
+    Line (DSA_X1, DSA_Y1)-(DSA_X2, dsaY2), _RGBA(0, 0, 8, 200), BF
+    UI_Panel DSA_X1, DSA_Y1, DSA_X2, dsaY2
     UI_TextCentered 12, "NOT ENOUGH FUEL TO JUMP", DSA_Y1 + 8, 255
     UI_TextCentered 8, "MINIMUM " + LTrim$(Str$(-Int(-dsaNeed))) + " FU, CAN GET " + LTrim$(Str$(dsaCan)), DSA_Y1 + 26, 255
-    UI_TextCentered 15, "ABANDON RUN AND", DSA_Y1 + 48, 255
+    If dockAskWork Then dsaTxt = "WORK FOR FUEL OR" Else dsaTxt = "ABANDON RUN AND"
+    UI_TextCentered 15, dsaTxt, DSA_Y1 + 48, 255
     UI_TextCentered 15, "EKE OUT A LIVING HERE?", DSA_Y1 + 64, 255
+    If dockAskWork Then DOCK_DrawAnswers DSA_Y1 + 86 : Exit Sub
     UI_MenuRow scrW \ 2 - 36, scrW \ 2 + 35, DSA_Y1 + 86
     UI_TextCentered 15, "[ YES ]", DSA_Y1 + 86, 255
+End Sub
+
+' The answers with WORK A SHIFT among them, one under the other from ddwY.
+Sub DOCK_DrawAnswers (ddwY As Integer)
+    Dim ddwI As Integer, ddwTxt As String
+    UI_MenuRow scrW \ 2 - 72, scrW \ 2 + 71, ddwY + dockAskSel * 18
+    For ddwI = 0 To DOCK_AskRows% - 1
+        Select Case DOCK_AskAct%(ddwI)
+            Case DOCK_ANS_WORK : ddwTxt = "[ WORK A SHIFT ]"
+            Case DOCK_ANS_BURN : ddwTxt = "[ BURN ]"
+            Case DOCK_ANS_EKE : ddwTxt = "[ EKE ]"
+        End Select
+        UI_TextCentered 15, ddwTxt, ddwY + ddwI * 18, 255
+    Next ddwI
 End Sub
 
 Sub DOCK_Draw
@@ -227,6 +250,11 @@ Sub DOCK_Draw
         If dkdI = DOCK_LAUNCH Then
             If dkdI = dockSel Then dkdPal = 15 Else dkdPal = 10
             UI_Text dkdPal, "LAUNCH >>", DOCK_PX1 + 8, dkdY, 255
+        ElseIf dkdI = DOCK_CANTINA Then
+            If dkdI = dockSel Then dkdPal = 15 Else dkdPal = 9
+            UI_Text dkdPal, "CANTINA", DOCK_PX1 + 8, dkdY, 255
+            If shiftPaidDock = levelNum Then dkdPal = 8 : dkdPrice = "SHIFT DONE" Else dkdPal = 14 : dkdPrice = "HELP WANTED"
+            UI_Text dkdPal, dkdPrice, DOCK_PX2 - 7 - Len(dkdPrice) * FONT_CHAR_W, dkdY, 255
         ElseIf DOCK_SupplyOf%(dkdI) > 0 Then
             DOCK_DrawSupplyRow dkdI, dkdY
         Else
@@ -265,6 +293,10 @@ Sub DOCK_Draw
         UI_Text 15, "LEAVE THE DOCK", DOCK_PX1 + 8, dkdY, 255
         If SUP_Low% Then dkdPal = 12 Else dkdPal = 14
         UI_Text dkdPal, DOCK_LaunchText$, DOCK_PX1 + 8, dkdY + 16, 255
+    ElseIf dockSel = DOCK_CANTINA Then
+        UI_Text 15, CFG_Get$(cfgGigs, "dock_info"), DOCK_PX1 + 8, dkdY, 255
+        If shiftPaidDock = levelNum Then dkdPal = 8 Else dkdPal = 14
+        UI_Text dkdPal, CAN_DockText$, DOCK_PX1 + 8, dkdY + 16, 255
     ElseIf DOCK_SupplyOf%(dockSel) > 0 Then
         DOCK_DrawSupplyInfo DOCK_SupplyOf%(dockSel), dkdY
     Else

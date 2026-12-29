@@ -290,6 +290,8 @@ DIM SHARED fireTimer AS SINGLE
 DIM SHARED credits       AS LONG
 DIM SHARED creditsEarned AS LONG
 DIM SHARED creditsSpent  AS LONG
+DIM SHARED creditsWages  AS LONG       ' cantina wages not yet spent: never cashed in for score (credits.bas, #611)
+DIM SHARED shiftPaidDock AS INTEGER    ' the dock (levelNum) that last paid a shift, 0 = none: one paid shift per dock (#611)
 DIM SHARED shieldMax  AS INTEGER : shieldMax  = 100
 DIM SHARED laserMax   AS SINGLE  : laserMax   = 100.0
 DIM SHARED laserRegen AS SINGLE  : laserRegen = 0.30
