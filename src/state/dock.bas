@@ -106,10 +106,10 @@ Sub DOCK_Update
     Select Case dkdRes
         Case DOCK_MOVED : SND_UiMove
         Case DOCK_BOUGHT : SND_Pup
-        Case DOCK_NOFUNDS, DOCK_MAXED, DOCK_FULL, DOCK_ASK, DOCK_SHORT : SND_UiDeny
+        Case DOCK_NOFUNDS, DOCK_MAXED, DOCK_FULL, DOCK_ASK, DOCK_SHORT, DOCK_LOW : SND_UiDeny
         Case DOCK_BURNED
             SND_Pup
-            TELEM_ShipBurned levelNum, dockBurnFuel, SUP_LegNeed!, credits, shipLives
+            TELEM_ShipBurned levelNum, dockBurnFuel, SUP_LegGate!, credits, shipLives
         Case DOCK_STRANDED : SND_UiMove
     End Select
     DOCK_Draw
@@ -135,7 +135,7 @@ End Sub
 ' in, high score, session end), then the stranded crawl and the STRANDED game-over card.
 Sub DOCK_Strand
     DOCK_LogVisit "stranded"
-    TELEM_RunStranded levelNum, fuelLevel, SUP_LegNeed!, credits, SUP_UnitPrice!(SUP_FUEL, levelNum)
+    TELEM_RunStranded levelNum, fuelLevel, SUP_LegGate!, credits, SUP_UnitPrice!(SUP_FUEL, levelNum)
     CR_CashOut
     SEQ_SaveHighScore
     telemExitReason = "stranded"
@@ -159,14 +159,14 @@ Sub DOCK_DrawStrandAsk
     Const DSA_TWO_Y1 = 44   ' the two-answer dialog is taller: its top and bottom
     Const DSA_TWO_Y2 = 192
     Dim dsaNeed As Single, dsaCan As Long, dsaY As Integer, dsaX As Integer, dsaK As Integer
-    dsaNeed = SUP_LegReach!
+    dsaNeed = SUP_LegGate!
     dsaCan = Int(fuelLevel) + SUP_MaxAffordable%(SUP_FUEL, levelNum)
     If dockAskTwo Then
         dsaY = DSA_TWO_Y1
         Line (DSA_X1, dsaY)-(DSA_X2, DSA_TWO_Y2), _RGBA(0, 0, 8, 200), BF
         UI_Panel DSA_X1, dsaY, DSA_X2, DSA_TWO_Y2
         UI_TextCentered 12, "NOT ENOUGH FUEL TO JUMP", dsaY + 8, 255
-        UI_TextCentered 8, "NEED " + LTrim$(Str$(-Int(-dsaNeed))) + " FU, CAN GET " + LTrim$(Str$(dsaCan)), dsaY + 26, 255
+        UI_TextCentered 8, "MINIMUM " + LTrim$(Str$(-Int(-dsaNeed))) + " FU, CAN GET " + LTrim$(Str$(dsaCan)), dsaY + 26, 255
         ' "SHIPS LEFT" and the HUD's ship icons, the row centred (#494)
         dsaX = (scrW - 11 * FONT_CHAR_W - HUD_ShipSlots% * UI_SHIP_STEP + 1) \ 2
         UI_Text 8, "SHIPS LEFT", dsaX, dsaY + 42, 255
@@ -183,7 +183,7 @@ Sub DOCK_DrawStrandAsk
     Line (DSA_X1, DSA_Y1)-(DSA_X2, DSA_Y2), _RGBA(0, 0, 8, 200), BF
     UI_Panel DSA_X1, DSA_Y1, DSA_X2, DSA_Y2
     UI_TextCentered 12, "NOT ENOUGH FUEL TO JUMP", DSA_Y1 + 8, 255
-    UI_TextCentered 8, "NEED " + LTrim$(Str$(-Int(-dsaNeed))) + " FU, CAN GET " + LTrim$(Str$(dsaCan)), DSA_Y1 + 26, 255
+    UI_TextCentered 8, "MINIMUM " + LTrim$(Str$(-Int(-dsaNeed))) + " FU, CAN GET " + LTrim$(Str$(dsaCan)), DSA_Y1 + 26, 255
     UI_TextCentered 15, "ABANDON RUN AND", DSA_Y1 + 48, 255
     UI_TextCentered 15, "EKE OUT A LIVING HERE?", DSA_Y1 + 64, 255
     UI_MenuRow scrW \ 2 - 36, scrW \ 2 + 35, DSA_Y1 + 86
@@ -263,7 +263,8 @@ Sub DOCK_Draw
     Line (DOCK_PX1 + 4, dkdY - 2)-(DOCK_PX2 - 4, dkdY - 2), _RGB(0, 100, 180)
     If dockSel = DOCK_LAUNCH Then
         UI_Text 15, "LEAVE THE DOCK", DOCK_PX1 + 8, dkdY, 255
-        UI_Text 14, "ON TO THE NEXT STAGE", DOCK_PX1 + 8, dkdY + 16, 255
+        If SUP_Low% Then dkdPal = 12 Else dkdPal = 14
+        UI_Text dkdPal, DOCK_LaunchText$, DOCK_PX1 + 8, dkdY + 16, 255
     ElseIf DOCK_SupplyOf%(dockSel) > 0 Then
         DOCK_DrawSupplyInfo DOCK_SupplyOf%(dockSel), dkdY
     Else
@@ -323,7 +324,7 @@ Sub DOCK_DrawSupplyRow (dsrRow As Integer, dsrY As Integer)
 End Sub
 
 ' The two info lines under the list for a supply row: the unit price (fuel's with its rise
-' over the base price, e.g. "$2.80/U  ^+40%"), then for fuel what the next jump needs (red
+' over the base price, e.g. "$2.80/U  ^+40%"), then for fuel the next jump's quote (red
 ' while the amount shown wouldn't cover it) and for shields the result.
 Sub DOCK_DrawSupplyInfo (dsiK As Integer, dsiY As Integer)
     Dim dsiNeed As Single, dsiPal As Integer, dsiTxt As String, dsiAfter As Long
@@ -347,7 +348,7 @@ Sub DOCK_DrawSupplyInfo (dsiK As Integer, dsiY As Integer)
             If DOCK_TankWarn%(SUP_OverTank%, dockNewsTick) Then
                 UI_Text 12, DOCK_TankWarnText$(fuelMax), DOCK_PX1 + 8, dsiY + 16, 255
             Else
-                UI_Text dsiPal, "NEXT JUMP NEEDS " + LTrim$(Str$(-Int(-dsiNeed))) + " FU", DOCK_PX1 + 8, dsiY + 16, 255
+                UI_Text dsiPal, DOCK_QuoteText$(dsiNeed), DOCK_PX1 + 8, dsiY + 16, 255
             End If
         End If
     Else
@@ -375,7 +376,7 @@ End Function
 ' Ship status over the art, bottom left (#268): shields, laser and fuel as absolute values
 ' over the HUD's capacity-length bars. With a capacity upgrade highlighted, its bar shows
 ' a ghost of the length the next level adds; with a supply row highlighted, a ghost of the
-' amount being bought (#277). The fuel bar has a tick at what the next jump needs.
+' amount being bought (#277). The fuel bar has a tick at the next jump's quote.
 Sub DOCK_DrawStatus
     Const DKS_X = 4
     Const DKS_Y = 162

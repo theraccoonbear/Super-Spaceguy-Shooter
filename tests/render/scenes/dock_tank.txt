@@ -1,0 +1,9 @@
+# A quote above the tank (#592): the dock after chapter 3 with a full 100 tank and $0. The asteroid
+# field is quoted at 118 FU, so on REFUEL the line has turned to TANK 100: UPGRADE TANK and the need
+# marker is a red arrow off the end of the FU bar (frame 120). L at frame 130 goes to LAUNCH, which
+# says TANK FULL: MAY RUN DRY (frame 160).
+#! group: ui
+#! seed: 1
+#! args: --no-telem --scene dock3 --credits 0
+#! shots: 120,160
+130 130 L
