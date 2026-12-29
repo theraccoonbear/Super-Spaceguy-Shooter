@@ -32,3 +32,4 @@
 --telem
 --pilot-dev
 --cam-dev
+--gig-gap

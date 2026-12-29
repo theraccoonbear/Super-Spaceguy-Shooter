@@ -79,14 +79,17 @@ Dim Shared seqJumpCrawl$   ' set by SEQ_JumpToScene when --scene names a code-st
 
 ' Every --scene type (#334). CLI_Parse accepts exactly these (plus crawl:<key>) and
 ' SEQ_SceneList$ can only list these, so --help and the parser cannot drift apart.
-' consent and username are started by sss.bas itself, not by the sequence.
+' consent, username, dishes and cantina are started by sss.bas itself, not by the sequence.
 Const SEQ_TUTORIAL_LABEL = "tutorial"   ' the secret block GAME_StartTutorial enters
-Const SEQ_SCENE_TYPES =" crawl playing slingshot boss dock title emperor consent username tutorial "
+Const SEQ_SCENE_TYPES =" crawl playing slingshot boss dock title emperor consent username tutorial dishes cantina "
 
-' The scene type of a --scene name: trailing digits stripped, lowercased; "crawl:" for crawl:<key>.
+' The scene type of a --scene name: trailing digits stripped, lowercased; "crawl:" for crawl:<key>, and
+' "cantina" or "dishes" for one with a :<venue>.
 Function SEQ_SceneType$(sstSpec As String)
     Dim sstI As Integer
     If LCase$(Left$(sstSpec, 6)) = "crawl:" Then SEQ_SceneType$ = "crawl:" : Exit Function
+    If LCase$(Left$(sstSpec, 8)) = "cantina:" Then SEQ_SceneType$ = "cantina" : Exit Function
+    If LCase$(Left$(sstSpec, 7)) = "dishes:" Then SEQ_SceneType$ = "dishes" : Exit Function
     sstI = Len(sstSpec)
     Do While sstI > 0
         If Mid$(sstSpec, sstI, 1) >= "0" And Mid$(sstSpec, sstI, 1) <= "9" Then sstI = sstI - 1 Else Exit Do
@@ -209,37 +212,6 @@ Function SEQ_Validate$()
     Next seqvI
     SEQ_Validate$ = seqvOut
 End Function
-
-' The leg after the current task (the dock): its PLAY tasks up to the next ARRIVE, as the
-' combat kill triggers summed, the boss fights' secs= summed (#90), the boss fights with no
-' secs= (economy.ini fuel_boss_secs each), asteroid fields and moon slingshots (#356; economy.ini
-' fuel_slingshot_pass each), the combat PLAYs (each has its own opening and clear-out) and the
-' approach beats among them (a combat whose next PLAY in its block is a slingshot) (SUP_LegNeed!'s
-' fuel need). All zero when no leg follows.
-Sub SEQ_NextLeg(seqnKills As Long, seqnBossSecs As Single, seqnBoss As Integer, seqnAst As Integer, seqnSlg As Integer, seqnCombats As Integer, seqnLeads As Integer)
-    Dim seqnI As Integer, seqnStep As Integer, seqnType As String, seqnSecs As String
-    seqnKills = 0 : seqnBossSecs = 0 : seqnBoss = 0 : seqnAst = 0 : seqnSlg = 0 : seqnCombats = 0 : seqnLeads = 0
-    seqnI = seqIdx
-    For seqnStep = 1 To SEQ_MAX
-        seqnI = SEQ_NextIdx%(seqnI)
-        If seqnI < 0 Then Exit For
-        If seqKind(seqnI) = SEQ_ARRIVE Or seqKind(seqnI) = SEQ_TITLE Then Exit For
-        If seqKind(seqnI) = SEQ_PLAY Then
-            seqnType = LCase$(SEQ_GetKV$(seqSval$(seqnI), "type"))
-            Select Case seqnType
-                Case "combat"
-                    seqnKills = seqnKills + Val(SEQ_GetKV$(seqSval$(seqnI), "trigger"))
-                    seqnCombats = seqnCombats + 1
-                    If SEQ_BlockPlay$(seqnI, 1) = "slingshot" Then seqnLeads = seqnLeads + 1
-                Case "boss"
-                    seqnSecs = SEQ_GetKV$(seqSval$(seqnI), "secs")
-                    If Len(seqnSecs) > 0 Then seqnBossSecs = seqnBossSecs + Val(seqnSecs) Else seqnBoss = seqnBoss + 1
-                Case "asteroid" : seqnAst = seqnAst + 1
-                Case "slingshot" : seqnSlg = seqnSlg + 1
-            End Select
-        End If
-    Next seqnStep
-End Sub
 
 ' The type= of the PLAY before (seqbpDir = -1) or after (+1) task seqbpAt in its own block, "" if none.
 Function SEQ_BlockPlay$ (seqbpAt As Integer, seqbpDir As Integer)

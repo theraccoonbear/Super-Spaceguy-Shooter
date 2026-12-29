@@ -293,7 +293,7 @@ completes "crawl0 crawl1 crawl2 crawl:death_final" "$fake/tools/dev" headless --
 completes "death_final" "$fake/tools/dev" run --scene crawl : d
 completes "dock1 dock2" "$fake/tools/dev" record --scene "do"
 rm "$fake/builds/sss"
-completes "consent crawl" "$fake/tools/dev" run --scene c
+completes "cantina consent crawl" "$fake/tools/dev" run --scene c
 
 completes "easy hard normal" "$fake/tools/dev" run --difficulty ""
 printf '; levels=no\nlevels=calm,brutal\ndefault=calm\n' > "$fake/assets/config/difficulty.ini"
