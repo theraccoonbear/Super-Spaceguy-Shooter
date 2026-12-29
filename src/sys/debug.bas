@@ -40,6 +40,7 @@ Function DBG_StateName$(dbgSnState As Integer)
         Case GS_CRAWLS      : DBG_StateName$ = "GS_CRAWLS"
         Case GS_DOCK        : DBG_StateName$ = "GS_DOCK"
         Case GS_REMAP       : DBG_StateName$ = "GS_REMAP"
+        Case GS_CANTINA     : DBG_StateName$ = "GS_CANTINA"
         Case Else           : DBG_StateName$ = "GS_?" + LTrim$(Str$(dbgSnState))
     End Select
 End Function

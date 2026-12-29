@@ -65,6 +65,7 @@ Sub GAME_LoadTuning
     If ALR_Load% = 0 Then GAME_Usage alrLoadErr
     If BHP_Load% = 0 Then GAME_Usage bhpLoadErr
     If SLG_Load% = 0 Then GAME_Usage slgLoadErr
+    If LVC_Load% = 0 Then GAME_Usage lvcLoadErr
     PGN_GiantSetup slgGiantSeed, slgGiantBands, slgGiantC1, slgGiantC2, slgGiantC3
 End Sub
 
@@ -242,7 +243,7 @@ Sub GAME_Usage(guErr As String)
     $IF RELEASEBUILD = 1 THEN
     CLI_Emit guFH, "  --no-telem             Disable gameplay telemetry for this session"
     $ELSE
-    CLI_Emit guFH, "  --scene <name>         Jump to a named scene (skips normal startup)"
+    CLI_Emit guFH, "  --scene <name>         Jump to a named scene (skips normal startup); cantina:<venue> and dishes:<venue> open a venue of assets/config/venues.ini"
     CLI_Emit guFH, "  --crawls               Crawl browser: list, play and time every named crawl"
     CLI_Emit guFH, "  --god                  God mode: shields, health, and laser never deplete"
     CLI_Emit guFH, "  --nerf                 Nerf mode: 1 kill triggers boss (was 10), boss has 10 HP (was 30), asteroid field 10% length"
@@ -275,6 +276,7 @@ Sub GAME_Usage(guErr As String)
     CLI_Emit guFH, "  --ships N              Start every run with N ships (testing)"
     CLI_Emit guFH, "  --shields N            Start every run with N shield points (testing)"
     CLI_Emit guFH, "  --fuel N               Start every run with N fuel (testing: a stranded dock)"
+    CLI_Emit guFH, "  --gig-gap N            With --scene dishes or cantina: pay as if stranded, N credits short of the next jump (testing)"
     CLI_Emit guFH, "  --pup K,K,K            Place power-ups (shield, fuel, points, oneup) when play starts: in your path, beside it, off-screen; --pup gallery puts one of every kind in a row ahead"
     CLI_Emit guFH, "  --screenshot-at N,N    Save frames N,... as shot-N.png in the launch folder"
     CLI_Emit guFH, ""

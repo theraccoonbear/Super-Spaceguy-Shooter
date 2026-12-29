@@ -108,7 +108,7 @@ MT_Assert musCueCnt >= 11, "all cues loaded (" + LTrim$(Str$(musCueCnt)) + " of 
 ' every cue the code or sequence.txt asks for exists
 Print "--- every referenced cue exists ---"
 Dim mtNeed As String, mtNeedP As Integer, mtOne As String, mtMissing As Integer
-mtNeed = "title,gameover,crawl,emperor,planet,game,dock,"
+mtNeed = "title,gameover,crawl,emperor,planet,game,dock,cantina,cantina2,cantina3,"
 Dim mtSeqRest As String, mtSeqLn As String, mtSeqP As Integer, mtSeqMus As String
 mtSeqRest = _EMBEDDED$("SEQTXT")
 Do While Len(mtSeqRest) > 0
@@ -566,6 +566,58 @@ MT_Assert mtJBad = 0, "MUS_JumpCue to step n matches n steps played from the sta
 MT_Silence : MUS_SetCue "game" : mtLen = musCurCue
 MUS_JumpCue "game", 0, 40
 MT_Assert musCurCue = mtLen And musXfT = 0 And musCuePos = 0, "MUS_JumpCue restarts the cue that is playing"
+
+' ── #538: the cantina's song in three speeds, switched at a bar line by MUS_NextBar ──
+Print "--- the cantina's song (#538) ---"
+Dim mtCa(1 To 3) As Integer, mtCaI As Integer, mtCaBad As Integer, mtCaCross As Integer, mtCaAt As Long, mtCaWait As Long
+Dim mtCaStep As Long, mtCaBar As Long, mtCaWorst As Single, mtCaKick As Single
+For mtCaI = 1 To 3
+    mtCa(mtCaI) = MT_CueIdx%("cantina" + Mid$("123", mtCaI, -(mtCaI > 1)))
+Next mtCaI
+MT_Assert musCueBPM(mtCa(1)) = 120 And musCueBPM(mtCa(2)) = 138 And musCueBPM(mtCa(3)) = 156, "cantina, cantina2 and cantina3 play at 120, 138 and 156 BPM"
+MT_Assert mtRms(mtCa(1)) < mtRms(mtCa(2)) And mtRms(mtCa(2)) < mtRms(mtCa(3)), "they get fuller as they speed up"
+For mtCaI = 1 To 3
+    If musCueVCnt(mtCa(mtCaI)) > 8 Or musCueDrum(mtCa(mtCaI)) <> musCueDrum(mtCa(1)) Or musCueDiv(mtCa(mtCaI)) <> 4 Then mtCaBad = mtCaBad + 1
+    If MT_LoopSteps&(mtCa(mtCaI)) <> MT_LoopSteps&(mtCa(1)) Then mtCaBad = mtCaBad + 1
+    For mtV = 0 To musCueVCnt(mtCa(mtCaI)) - 1
+        If musCueTmpl(mtCa(mtCaI), mtV).isPad Then
+            mtCaBad = mtCaBad + 1
+        Else
+            If mtV < musCueVCnt(mtCa(1)) Then If musCueSeq(mtCa(mtCaI), mtV) <> musCueSeq(mtCa(1), mtV) Then mtCaBad = mtCaBad + 1
+            mtCaAt = 0
+            For mtN = 0 To musCueTmpl(mtCa(mtCaI), mtV).seqLen - 1
+                mtB = musCueTmpl(mtCa(mtCaI), mtV).seqBase + mtN
+                If musNF(mtB) > 0 And mtCaAt \ 16 <> (mtCaAt + musND(mtB) - 1) \ 16 Then mtCaCross = mtCaCross + 1
+                mtCaAt = mtCaAt + musND(mtB)
+            Next mtN
+        End If
+    Next mtV
+Next mtCaI
+MT_Assert mtCaBad = 0, "they share their SEQs, drums and loop length, with at most 8 voices and no CHORD"
+MT_Assert mtCaCross = 0, "no note sounds across a bar line, so the switch cuts none (" + LTrim$(Str$(mtCaCross)) + ")"
+For mtCaI = 1 To 2
+    mtCaStep = 37 + 300 * (mtCaI - 1)
+    MT_Silence : MUS_SetCue musCueN$(mtCa(mtCaI))
+    For mtK = 1 To mtCaStep * musStepDur : mtS = MUS_MusicSample! : Next mtK
+    mtCaBar = 16 * musStepDur
+    mtCaWait = mtCaBar - musCuePos Mod mtCaBar
+    MUS_NextBar musCueN$(mtCa(mtCaI + 1))
+    MT_Assert musCurCue = mtCa(mtCaI), musCueN$(mtCa(mtCaI)) + ": asked mid-bar, it plays on"
+    mtPrevS = musLastVox + musTail
+    For mtK = 1 To mtCaWait : mtS = MUS_MusicSample! : mtPrevS = musLastVox + musTail : Next mtK
+    MT_Assert musCurCue = mtCa(mtCaI), "to the end of the bar"
+    mtS = MUS_MusicSample!
+    mtCaWorst = Abs(musLastVox + musTail - mtPrevS)
+    MT_Assert musCurCue = mtCa(mtCaI + 1) And (musCuePos - 1) \ musStepDur = (mtCaStep \ 16 + 1) * 16, "then " + musCueN$(mtCa(mtCaI + 1)) + " takes over on the bar line at the same step (" + LTrim$(Str$((musCuePos - 1) \ musStepDur)) + ")"
+    MT_Assert musDrumStep = (musCuePos - 1) \ musStepDur And musBarCue = -1, "its drums are at that step too, and the switch is done"
+    MT_Assert mtCaWorst < 0.01, "without a click (step" + Str$(mtCaWorst) + ")"
+    mtCaKick = musDkGain(0)
+    MT_Assert musDkPos(0) = 1 And Abs(mtCaKick - musDrumGain) < 0.001, "the bar line's kick hits in full"
+Next mtCaI
+MUS_NextBar "cantina" : MUS_NextBar "cantina3"
+MT_Assert musBarCue = -1, "asking for the playing cue calls the switch off"
+MT_Silence : MUS_NextBar "cantina2"
+MT_Assert musCurCue = mtCa(2), "with nothing playing it starts at once"
 
 ' a muted voice is silent; nothing is muted unless a tool asks
 MT_Silence : MUS_SetCue "emperor"

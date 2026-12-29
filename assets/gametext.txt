@@ -350,3 +350,50 @@ Orientation complete. Form filed. Good luck. Not binding.
 
 [BLOCK:tut_waiver_filed]
 Waiver filed. Orientation declined. Liability is now yours.
+
+; --- the planet cantina: the band leader and the cook, one line per block, at most 37 characters (#538) ---
+
+[BLOCK:cantina_leader1]
+EVENING. WE ARE {{band_name}}. SORRY.
+
+[BLOCK:cantina_leader2]
+GOOD EVENING. THIS ONE IS VERY LOUD.
+
+[BLOCK:cantina_leader3]
+SORRY ABOUT THE NOISE. THANK YOU.
+
+[BLOCK:cantina_leader4]
+THIS SONG IS ABOUT ENTROPY. ENJOY.
+
+[BLOCK:cantina_leader8]
+THIS NEXT ONE HAS NINE PARTS. SORRY.
+
+[BLOCK:cantina_leader9]
+THE LIGHTS ARE MEANT TO DO THAT.
+
+[BLOCK:cantina_leader5]
+PLEASE DRINK WATER BETWEEN SONGS.
+
+[BLOCK:cantina_leader6]
+EARPLUGS ARE FREE. SO IS DESPAIR.
+
+[BLOCK:cantina_leader7]
+WE ARE ALL DUST. MIND THE STEP.
+
+[BLOCK:cantina_cook1]
+PLATES COME OUT. PLATES GO BACK.
+
+[BLOCK:cantina_cook2]
+NO DRINKS TODAY. THERE IS SOUP.
+
+[BLOCK:cantina_cook3]
+THE SOUP IS HOT. THAT IS ALL I KNOW.
+
+[BLOCK:cantina_done1]
+SHIFT OVER. THE SOUP SURVIVED.
+
+[BLOCK:cantina_done2]
+GO SIT DOWN. THE SINK NEEDS REST.
+
+[BLOCK:cantina_quit1]
+LEFT EARLY. THE SINK SAW YOU GO.

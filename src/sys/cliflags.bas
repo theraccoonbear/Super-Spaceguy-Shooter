@@ -32,7 +32,7 @@ Function CLI_DevFlags$ (cliLine As String)
             If Len(cnTok) > 6 And Right$(cnTok, 4) = "-dev" Then cnHit = -1
             Select Case cnTok
                 Case "--god", "--nerf", "--scene", "--bench", "--input-script", "--explode", _
-                     "--seed", "--frames", "--credits", "--ships", "--shields", "--fuel", "--pup", _
+                     "--seed", "--frames", "--credits", "--ships", "--shields", "--fuel", "--gig-gap", "--pup", _
                      "--screenshot-at", "--leaderboard-file"
                     cnHit = -1
             End Select

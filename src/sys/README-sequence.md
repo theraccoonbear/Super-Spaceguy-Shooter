@@ -84,6 +84,8 @@ SEQ_BlockPlay$(i, dir)    ' the type= of the PLAY before (dir -1) or after (+1) 
 SEQ_CountsLevel%(i)       ' -1 when PLAY task i counts the level: its block's first PLAY, never a boss
 SEQ_LevelOf%(i)           ' N for a task in block "levelN", else 0
 SEQ_KillTarget&(i)        ' a combat PLAY's kill target (trigger=, x NERF_FACTOR under --nerf, at least 1)
+SEQ_DiffFloor!(n)         ' the least diffTime level n opens at (the in-run difficulty ramp)
+SEQ_DiffScale!(t)         ' diffScale (0..1) at diffTime t
 SEQ_StageProgress!        ' 0..1: this combat's kills over its target (the body ahead's size; each combat from 0)
 SEQ_BgBodyOf%(v$)         ' a combat PLAY's bg= value: SEQ_BG_PLANET ("" or planet), SEQ_BG_WAYPOINT (waypoint), else -1
 SEQ_HasDock%(n)           ' -1 when block "levelN" has a DOCK task (Story saves one snapshot per dock, #559); no jump
@@ -178,7 +180,7 @@ The two combats split the level's 13 kills, 8 and 5: the slingshot is the shortc
 
 **The 1UP easter egg (#378).** Every `slg_1up_every`-th time the wormhole throws the ship back (loops 5, 10, 15, ...) the restarted stage puts a 1UP power-up (`PUP_ONEUP`, an extra ship, drawn as the HUD's ship icon in the power-up frame) on the approach line, `slg_1up_x` ahead at the Q Zone's centre; a moon dive's restart never does (`SLG_OneUpDue%`). Catching it gives a ship (no cap) and makes the run an easter-egg run (`runEgg`, `CR_EggRun`, cleared per run by `CR_ResetRun`): a `run_flag` telemetry row, no local high score (`SEQ_SaveHighScore`, on a win, a game over or stranded), the win tally's `EGG RUN - NO HIGH SCORE` line, and a score post with `egg` = 1, which the server stores and keeps off the leaderboard. `--slingshot-dev` **L** sets the loops to one short of the next 1UP; `--pup oneup` places one anywhere.
 
-**Fuel.** The dock before level 2 quotes both combats, the approach beat and the slingshot (`SEQ_NextLeg`, `SUP_LegNeed!`; `economy.ini`): 8 + 5 kills x 3.9 s = 50.7 s, + the second combat's own opening and clear-out (`fuel_combat_secs` 7.5 s) + the beat (`fuel_lead_secs` 4 s) = 62.2 s x 1.32 = 82.1 fuel, + one slingshot pass at its own burn (`fuel_slingshot_pass` 29 fuel, a safe upper bound: the measured sloppy pilot with one wormhole loop; clean 24.3, average 26.1) = 111.1, x 1.15 = 127.8 fuel (the dock shows 128 FU): more than the base tank (100), inside the first tank upgrade (130). The quote slightly overestimates: an average pilot burns about 62.2 s x 1.32 + 26.1 = 108.
+**Fuel.** The dock before level 2 quotes both combats, the approach beat and the slingshot (`LVC_Level` in `src/gameplay/levelcost.bas` walks the block's `PLAY` tasks): their typical fuel x `fuel_margin`, the beat and the slingshot never above the most they can burn. `tools/dev test levelcost_test` prints the figures. A further wormhole loop flies the slingshot again and is not quoted.
 
 Ember and briefing lines for the slingshot are #518's. The credits already thank $teve for the idea.
 

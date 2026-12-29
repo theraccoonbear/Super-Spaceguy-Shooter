@@ -92,7 +92,7 @@ Dim Shared iscHdrSeed As String, iscHdrFrames As String, iscHdrArgs As String
 Const ISC_TRIG_STATE = 1
 Const ISC_TRIG_LABEL = 2
 Const ISC_LEN_ALL = -1
-Const ISC_STATES = " GS_TITLE GS_PLAYING GS_GAMEOVER GS_PLANET GS_CINEMATIC GS_INTRO GS_CRAWL GS_OPTIONS GS_ABOUT GS_LEADIN GS_CONSENT GS_USERNAME GS_LEADERBOARD GS_CONTROLS GS_CRAWLS GS_DOCK GS_REMAP "
+Const ISC_STATES = " GS_TITLE GS_PLAYING GS_GAMEOVER GS_PLANET GS_CINEMATIC GS_INTRO GS_CRAWL GS_OPTIONS GS_ABOUT GS_LEADIN GS_CONSENT GS_USERNAME GS_LEADERBOARD GS_CONTROLS GS_CRAWLS GS_DOCK GS_REMAP GS_CANTINA "
 Dim Shared iscTrig(1 To ISC_MAX) As Integer, iscTrigName(1 To ISC_MAX) As String, iscTrigNth(1 To ISC_MAX) As Integer
 Dim Shared iscLen(1 To ISC_MAX) As Long, iscEvery(1 To ISC_MAX) As Long
 Dim Shared iscEntry(1 To ISC_MAX) As Long, iscSeen(1 To ISC_MAX) As Integer, iscOn(1 To ISC_MAX) As Integer
@@ -313,7 +313,7 @@ Function ISC_ArgKind%(iscAK As String)
     Select Case iscAK
     Case "--god", "--nerf", "--crawls", "--debug", "--no-telem", "--telem", "--gate-tutorial", "--backdrop-dev", "--explosion-dev", "--enemy-dev", "--cam-dev", "--thruster-dev", "--pup-dev", "--slingshot-dev", "--speech-dev", "--narrator-dev"
         ISC_ArgKind% = 1
-    Case "--scene", "--difficulty", "--credits", "--ships", "--shields", "--fuel", "--pup", "--screenshot-at", "--leaderboard-file", "--seed", "--frames", "--explode", "--pilot-dev"
+    Case "--scene", "--difficulty", "--credits", "--ships", "--shields", "--fuel", "--gig-gap", "--pup", "--screenshot-at", "--leaderboard-file", "--seed", "--frames", "--explode", "--pilot-dev"
         ISC_ArgKind% = 2
     Case Else
         ISC_ArgKind% = 0

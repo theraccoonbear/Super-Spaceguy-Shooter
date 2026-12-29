@@ -1,0 +1,8 @@
+# Launching with less fuel than the quote (#592): the dock after chapter 2 with 50 fuel and $0, over
+# the launch minimum and under the quote. L at frame 30 on REFUEL does not leave: the cursor goes to
+# LAUNCH, with LOW FUEL in red and LAUNCH AGAIN TO RISK IT under it (frame 60).
+#! group: ui
+#! seed: 1
+#! args: --no-telem --scene dock2 --credits 0 --fuel 50
+#! shots: 60
+30 30 L
