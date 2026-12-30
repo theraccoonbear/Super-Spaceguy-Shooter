@@ -692,48 +692,60 @@ Sub CAN_ArtBroken (cabImg As Long)
 End Sub
 
 Sub CAN_ArtCook (cacImg As Long, cacMood As Integer)
-    Dim cacSkin As Long, cacI As Integer
+    Dim cacSkin As Long, cacCoat As Long, cacDark As Long, cacI As Integer, cacX As Integer, cacY As Integer
     _Dest cacImg
-    If cacMood = 2 Then cacSkin = _RGB(206, 104, 84) Else cacSkin = _RGB(90, 186, 150)
-    ' body and apron, arms folded or up
-    Line (10, 44)-(37, 63), _RGB(60, 74, 120), BF
-    Line (15, 44)-(32, 63), _RGB(236, 240, 250), BF
-    Line (19, 40)-(28, 45), cacSkin, BF
+    cacSkin = _RGB(110, 192, 116) : cacCoat = _RGB(226, 232, 244) : cacDark = _RGB(31, 77, 65)
+    ' jacket and apron, arms folded or up
+    Line (10, 44)-(37, 63), cacCoat, BF
+    Line (16, 48)-(31, 63), _RGB(236, 224, 198), BF
+    Line (16, 44)-(17, 48), _RGB(214, 198, 166), BF : Line (30, 44)-(31, 48), _RGB(214, 198, 166), BF
+    Line (19, 40)-(28, 44), _RGB(62, 140, 104), BF
+    Line (18, 43)-(29, 45), _RGB(92, 108, 150), BF
     If cacMood = 0 Then
-        Line (6, 50)-(41, 55), _RGB(60, 74, 120), BF
+        Line (6, 50)-(41, 55), cacCoat, BF
+        Line (6, 55)-(41, 55), _RGB(150, 162, 196)
         CAN_Disc 8, 53, 3, cacSkin : CAN_Disc 39, 53, 3, cacSkin
     Else
         For cacI = 0 To 4
-            Line (10 + cacI, 48)-(2 + cacI, 34), _RGB(60, 74, 120)
-            Line (37 - cacI, 48)-(45 - cacI, 34), _RGB(60, 74, 120)
+            Line (10 + cacI, 48)-(2 + cacI, 34), cacCoat
+            Line (37 - cacI, 48)-(45 - cacI, 34), cacCoat
         Next cacI
         CAN_Disc 4, 32, 3, cacSkin : CAN_Disc 43, 32, 3, cacSkin
     End If
-    CAN_Disc 24, 29, 13, cacSkin
+    CAN_Disc 24, 29, 13, cacDark
+    CAN_Disc 24, 29, 12, cacSkin
     ' hat
-    CAN_Disc 15, 9, 7, _RGB(240, 244, 255)
+    CAN_Disc 15, 9, 7, _RGB(226, 232, 244)
+    CAN_Disc 33, 9, 7, _RGB(226, 232, 244)
     CAN_Disc 24, 7, 7, _RGB(250, 252, 255)
-    CAN_Disc 33, 9, 7, _RGB(240, 244, 255)
-    Line (13, 12)-(35, 19), _RGB(224, 230, 246), BF
-    Line (13, 18)-(35, 19), _RGB(150, 162, 196), BF
-    ' three eyes, a big moustache
+    Line (14, 12)-(34, 18), _RGB(238, 242, 250), BF
+    Line (14, 18)-(34, 18), _RGB(150, 162, 196)
+    ' three eyes, the middle one higher, with a plus for a pupil
     For cacI = 0 To 2
-        CAN_Disc 16 + cacI * 8, 26, 3, _RGB(255, 255, 255)
+        cacX = 16 + cacI * 8 : cacY = 26 - (cacI And 1) * 2
+        CAN_Disc cacX, cacY, 3, _RGB(255, 255, 255)
         If cacMood = 1 Then
-            Line (13 + cacI * 8, 26)-(19 + cacI * 8, 29), cacSkin, BF
-            Line (14 + cacI * 8, 25)-(18 + cacI * 8, 25), _RGB(20, 24, 40)
+            Line (cacX - 3, cacY)-(cacX + 3, cacY + 3), cacSkin, BF
+            Line (cacX - 2, cacY - 1)-(cacX + 2, cacY - 1), _RGB(20, 24, 40)
         Else
-            CAN_Disc 17 + cacI * 8, 26, 1, _RGB(20, 24, 40)
+            Line (cacX - 1, cacY)-(cacX + 1, cacY), _RGB(20, 24, 40)
+            Line (cacX, cacY - 1)-(cacX, cacY + 1), _RGB(20, 24, 40)
         End If
     Next cacI
     If cacMood = 2 Then
-        Line (12, 21)-(22, 25), _RGB(60, 24, 20) : Line (12, 20)-(22, 24), _RGB(60, 24, 20)
-        Line (36, 21)-(26, 25), _RGB(60, 24, 20) : Line (36, 20)-(26, 24), _RGB(60, 24, 20)
-        Line (20, 37)-(28, 39), _RGB(50, 14, 14), BF
+        Line (12, 20)-(21, 24), cacDark, BF : Line (12, 18)-(21, 21), cacSkin, BF
+        Line (36, 20)-(27, 24), cacDark, BF : Line (36, 18)-(27, 21), cacSkin, BF
+        Line (20, 36)-(28, 39), _RGB(50, 14, 14), BF
     ElseIf cacMood = 1 Then
-        Line (19, 37)-(29, 38), _RGB(255, 255, 255), BF
+        Line (20, 36)-(28, 38), _RGB(255, 255, 255), BF
+    Else
+        Line (22, 37)-(26, 37), cacDark
     End If
-    CAN_Disc 19, 33, 3, _RGB(96, 58, 28)
-    CAN_Disc 29, 33, 3, _RGB(96, 58, 28)
-    Line (12, 31)-(16, 33), _RGB(96, 58, 28), BF : Line (32, 31)-(36, 33), _RGB(96, 58, 28), BF
+    ' the mustache: two lobes and turned-up tips
+    For cacI = -1 To 1 Step 2
+        CAN_Disc 24 + cacI * 4, 32, 3, _RGB(104, 60, 34)
+        Line (24 + cacI * 7, 31)-(24 + cacI * 10, 34), _RGB(104, 60, 34), BF
+        Line (24 + cacI * 11, 30)-(24 + cacI * 12, 32), _RGB(104, 60, 34), BF
+        Line (24 + cacI * 2, 31)-(24 + cacI * 6, 31), _RGB(140, 86, 50)
+    Next cacI
 End Sub

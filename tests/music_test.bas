@@ -671,6 +671,34 @@ mtFref = Sqr(mtFacc / SAMPLE_RATE)
 MT_Assert mtFref > 0.01 And Abs(mtFpl - mtFref) < mtFref * 0.01, "after the fade the arrival cue is as loud as it starts from silence (rms" + Str$(mtFpl) + " vs" + Str$(mtFref) + ")"
 MT_Silence
 
+Print "--- the music held quiet ---"
+Dim mtQpos As Long, mtQstep As Single, mtQwas As Single, mtQs As Single, mtQbig As Single, mtQfull As Single
+MT_Silence : MUS_SetCue "planet"
+For mtFk = 1 To SAMPLE_RATE
+    mtQs = MUS_QuietSample!
+    If mtFk > 1 And Abs(mtQs - mtQwas) > mtQfull Then mtQfull = Abs(mtQs - mtQwas)
+    mtQwas = mtQs
+Next mtFk
+MT_Assert musCuePos = SAMPLE_RATE And musQuietAt = 0, "music that isn't quiet plays as it is"
+musQuiet = -1
+For mtFk = 1 To MUS_QUIET_SEC * SAMPLE_RATE + 2
+    mtQs = MUS_QuietSample!
+    If Abs(mtQs - mtQwas) > mtQbig Then mtQbig = Abs(mtQs - mtQwas)
+    mtQwas = mtQs
+Next mtFk
+mtQpos = musCuePos : mtQstep = 0
+For mtFk = 1 To SAMPLE_RATE : mtQstep = mtQstep + Abs(MUS_QuietSample!) : Next mtFk
+MT_Assert mtQwas = 0 And mtQstep = 0 And musCuePos = mtQpos, "quiet: it fades out and holds its place in the song"
+musQuiet = 0
+For mtFk = 1 To SAMPLE_RATE
+    mtQs = MUS_QuietSample!
+    If Abs(mtQs - mtQwas) > mtQbig Then mtQbig = Abs(mtQs - mtQwas)
+    mtQwas = mtQs
+Next mtFk
+MT_Assert musQuietAt = 0 And Abs(musCuePos - mtQpos - SAMPLE_RATE) <= 1 And musCueN$(musCurCue) = "planet", "and goes on from there"
+MT_Assert mtQbig < mtQfull * 1.5, "with no click on the way (" + LTrim$(Str$(mtQbig)) + " against " + LTrim$(Str$(mtQfull)) + ")"
+MT_Silence
+
 Print "--- cost ---"
 Dim mtT0 As Double, mtT1 As Double, mtHeavy As Integer, mtMost As Integer
 For mtC = 0 To musCueCnt - 1

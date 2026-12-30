@@ -34,7 +34,7 @@ End Function
 
 Sub CAN_LoadMouth (cvlData As String)
     CAN_FreeOne canMouthImg
-    canMouthImg = CAN_MouthStrip&(cvlData, "mouth", venMouthPx, canMouthN)
+    canMouthImg = CAN_MouthStrip&(cvlData, venId + "/mouth", venMouthPx, canMouthN)
 End Sub
 
 Function CAN_MouthStrip& (cvsData As String, cvsFile As String, cvsPx As Integer, cvsN As Integer)
@@ -43,7 +43,7 @@ Function CAN_MouthStrip& (cvsData As String, cvsFile As String, cvsPx As Integer
         cvsImg = NAR_LoadLayer&(cvsData, cvsW, cvsH)
         cvsWhy = CAN_MouthCheck$(cvsW, cvsH, cvsPx)
         If cvsWhy = "" Then cvsN = NAR_SheetCells%(cvsW, cvsH) : CAN_MouthStrip& = cvsImg : Exit Function
-        DBG_Print "CANTINA WARNING: assets/cantina/" + venId + "/" + cvsFile + ".png " + cvsWhy + "; drawing the built-in mouths"
+        DBG_Print "CANTINA WARNING: assets/cantina/" + cvsFile + ".png " + cvsWhy + "; drawing the built-in mouths"
         CAN_FreeOne cvsImg
     End If
     cvsN = NAR_MIN_CELLS

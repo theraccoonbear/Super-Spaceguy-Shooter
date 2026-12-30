@@ -1,14 +1,16 @@
-' cantinaclose.bas -- the full-screen close-up of the band (#622), from ENTER at the stage in the room
+' cantinaclose.bas -- the full-screen close-ups: the band (#622), from ENTER at the stage in the room, and
+' the cook at his bar (#627), from ENTER at the bar
 '
-' It belongs to the venue: the pictures closeup.png and, each optional, closeuplogo.png, closeuppatrons.png
-' and closeupmouth1.png, closeupmouth2.png, ... for its speakers, in its folder, placed by its closeup_* settings in assets/config/venues.ini
-' (docs/narrator.md, "The band's close-up"). No closeup.png, or one that doesn't fit: no close-up, and ENTER at the
-' stage says the singer's next line in the room. Input and lines are in cantinalogic.bas. Everything moves
+' The band's belongs to the venue: the pictures closeup.png and, each optional, closeuplogo.png,
+' closeuppatrons.png, closeupeyes.png and closeupmouth1.png, closeupmouth2.png, ... for its speakers, in its
+' folder, placed by its closeup_* settings in assets/config/venues.ini (docs/narrator.md, "The band's
+' close-up"). The bar's is made the same way and shared by every venue: VEN_BAR_SIDE. No closeup.png, or one
+' that doesn't fit: no close-up, and ENTER there says the next line in the room. Input and lines are in cantinalogic.bas. Everything moves
 ' with canBeat, the room's band clock. Nothing may flash, for photosensitive players: the lights only swell
-' and fade, taking turns, so the whole picture stays about as bright.
-'   CAN_LoadClose   the pictures of the venue in use, called by CAN_LoadArt; sets canHasClose
-'   CAN_FreeClose   free them
-'   CAN_DrawClose   one frame
+' and fade, taking turns, so the whole picture stays about as bright, and the sign fades slowly.
+'   ok = CAN_LoadClose%(p$)  the pictures of p$, a venue or VEN_BAR_SIDE, in place of any loaded before
+'   CAN_FreeClose            free them
+'   CAN_DrawClose            one frame of the one open (canClosePlace)
 ' Local variable prefix: cx*
 
 Const CAN_BEAM_STEPS = 10    ' brightnesses each light is drawn at, once, from none to CAN_BEAM_PEAK
@@ -16,35 +18,47 @@ Const CAN_BEAM_PEAK  = 50    ' opacity, 0-255
 Const CAN_LOGO_IN    = 10    ' frames of the splash the logo takes to grow, and to leave
 Const CAN_LOGO_OUT   = 20
 Const CAN_CLOSE_Y    = 199   ' the panel's top
+Const CAN_SIGN_STEPS = 24    ' darknesses the light round the sign is drawn at, once, from none to CAN_SIGN_PEAK
+Const CAN_SIGN_PEAK  = 150   ' opacity, 0-255
+Const CAN_SIGN_SOFT  = 20    ' px the light reaches out of the sign
 
 Dim Shared canCloseImg As Long, canLogoImg As Long, canHeadImg As Long
 Dim Shared canCloseMouth(1 To VEN_SPEAKERS) As Long, canCloseMouthN(1 To VEN_SPEAKERS) As Integer
 Dim Shared canBeam(1 To VEN_LAMP_MAX) As Long
+Dim Shared canEyeImg As Long, canSignImg As Long
+Dim Shared canCloseArt As String   ' whose pictures are loaded
 
-Sub CAN_LoadClose
+Function CAN_LoadClose% (cxPlace As String)
     Dim cxI As Integer, cxName As String
+    CAN_LoadClose% = 0
     CAN_FreeClose
+    canCloseArt = cxPlace
+    VEN_UseClose cxPlace
     canCloseImg = CAN_ClosePic&(VEN_CLOSE)
-    If canCloseImg = 0 Then Exit Sub
-    canHasClose = -1
+    If canCloseImg = 0 Then Exit Function
+    CAN_LoadClose% = -1
     canLogoImg = CAN_ClosePic&(VEN_CLOSE_LOGO)
     If canLogoImg Then canSplash = CAN_SPLASH
     canHeadImg = CAN_ClosePic&(VEN_CLOSE_HEADS)
+    If venEyeN > 0 Then canEyeImg = CAN_ClosePic&(VEN_CLOSE_EYES)
+    If venSign(3) > 0 Then canSignImg = CAN_SignSheet&
     For cxI = 1 To VEN_SPEAKERS
-        cxName = VEN_CLOSE_MOUTH + LTrim$(Str$(cxI))
-        If venSpk(cxI, 3) > 0 Then canCloseMouth(cxI) = CAN_MouthStrip&(VEN_File$(venId + "/" + cxName), cxName, venSpk(cxI, 3), canCloseMouthN(cxI))
+        cxName = cxPlace + "/" + VEN_CLOSE_MOUTH + LTrim$(Str$(cxI))
+        If venSpk(cxI, 3) > 0 Then canCloseMouth(cxI) = CAN_MouthStrip&(VEN_File$(cxName), cxName, venSpk(cxI, 3), canCloseMouthN(cxI))
     Next cxI
     For cxI = 1 To venLampN
         canBeam(cxI) = CAN_BeamSheet&(cxI)
     Next cxI
-End Sub
+End Function
 
 Sub CAN_FreeClose
     Dim cxfI As Integer
-    canHasClose = 0 : canSplash = 1
+    canCloseArt = "" : canSplash = 1
     CAN_FreeOne canCloseImg
     CAN_FreeOne canLogoImg
     CAN_FreeOne canHeadImg
+    CAN_FreeOne canEyeImg
+    CAN_FreeOne canSignImg
     For cxfI = 1 To VEN_SPEAKERS
         CAN_FreeOne canCloseMouth(cxfI)
     Next cxfI
@@ -56,13 +70,13 @@ End Sub
 Function CAN_ClosePic& (cxpFile As String)
     Dim cxpData As String, cxpImg As Long, cxpW As Integer, cxpH As Integer, cxpWhy As String
     CAN_ClosePic& = 0
-    cxpData = VEN_File$(venId + "/" + cxpFile)
+    cxpData = VEN_File$(canCloseArt + "/" + cxpFile)
     If Len(cxpData) = 0 Then Exit Function
     cxpImg = NAR_LoadLayer&(cxpData, cxpW, cxpH)
     cxpWhy = VEN_CloseWhy$(cxpFile, cxpW, cxpH)
     If cxpWhy = "" Then CAN_ClosePic& = cxpImg : Exit Function
     CAN_FreeOne cxpImg
-    DBG_Print "CANTINA WARNING: assets/cantina/" + venId + "/" + cxpFile + ".png " + cxpWhy + "; leaving it out"
+    DBG_Print "CANTINA WARNING: assets/cantina/" + canCloseArt + "/" + cxpFile + ".png " + cxpWhy + "; leaving it out"
 End Function
 
 ' The left and right edges of a light's beam, lamp included.
@@ -110,10 +124,63 @@ Function CAN_BeamStep% (cxlI As Integer, cxlBeat As Double)
     CAN_BeamStep% = Int((0.5 + 0.5 * Cos(3.14159265 * (cxlBeat - cxlI + 1))) * (CAN_BEAM_STEPS - 1) + 0.5)
 End Function
 
+' The dark that grows over the sign as its light goes down, at each step, side by side, at half size: full on
+' the sign, fading out round it.
+Function CAN_SignSheet&
+    Dim cxqImg As Long, cxqW As Integer, cxqH As Integer, cxqX As Integer, cxqY As Integer, cxqK As Integer
+    Dim cxqD As Single, cxqDx As Single, cxqDy As Single, cxqWas As Long
+    cxqW = (venSign(3) - venSign(1) + 2 * CAN_SIGN_SOFT) \ 2 : cxqH = (venSign(4) - venSign(2) + 2 * CAN_SIGN_SOFT) \ 2
+    cxqImg = _NewImage(cxqW * CAN_SIGN_STEPS, cxqH, 32)
+    cxqWas = _Dest
+    _Dest cxqImg
+    _DontBlend cxqImg
+    For cxqY = 0 To cxqH - 1
+        cxqDy = Abs(cxqY * 2 + 1 - cxqH) - (cxqH - CAN_SIGN_SOFT)
+        If cxqDy < 0 Then cxqDy = 0
+        For cxqX = 0 To cxqW - 1
+            cxqDx = Abs(cxqX * 2 + 1 - cxqW) - (cxqW - CAN_SIGN_SOFT)
+            If cxqDx < 0 Then cxqDx = 0
+            cxqD = Sqr(cxqDx * cxqDx + cxqDy * cxqDy) / CAN_SIGN_SOFT
+            If cxqD < 1 Then
+                cxqD = 0.5 + 0.5 * Cos(cxqD * 3.14159)
+                For cxqK = 1 To CAN_SIGN_STEPS - 1
+                    PSet (cxqK * cxqW + cxqX, cxqY), _RGBA(4, 6, 20, CAN_SIGN_PEAK * cxqD * cxqK / (CAN_SIGN_STEPS - 1))
+                Next cxqK
+            End If
+        Next cxqX
+    Next cxqY
+    _Blend cxqImg
+    _Dest cxqWas
+    CAN_SignSheet& = cxqImg
+End Function
+
+' How dark the sign is in frame cxtT, 0 to CAN_SIGN_STEPS - 1: a slow breath of 6 s over the first third, and
+' about twice a minute a dip of under a second, eased both ways.
+Function CAN_SignStep% (cxtT As Long)
+    Dim cxtD As Single, cxtF As Long
+    cxtD = 0.33 * CAN_Wave!(cxtT, 360)
+    cxtF = (cxtT + 400) Mod 1700
+    If cxtF < 50 Then cxtD = cxtD + (1 - cxtD) * CAN_Wave!(cxtF, 50)
+    CAN_SignStep% = Int(cxtD * (CAN_SIGN_STEPS - 1) + 0.5)
+End Function
+
 Sub CAN_DrawClose
     Dim cxI As Integer, cxC As Integer, cxW As Integer
+    If canCloseArt <> canClosePlace Then cxI = CAN_LoadClose%(canClosePlace) : _Dest backBuffer
     Line (0, 0)-(VEN_W - 1, VEN_H - 1), _RGB(0, 0, 0), BF   ' the picture may be see-through
     _PutImage (0, 0), canCloseImg, backBuffer
+    If canSignImg Then
+        cxW = _Width(canSignImg) \ CAN_SIGN_STEPS
+        cxC = CAN_SignStep%(canRoomT) * cxW
+        _PutImage (venSign(1) - CAN_SIGN_SOFT, venSign(2) - CAN_SIGN_SOFT)-(venSign(1) - CAN_SIGN_SOFT + cxW * 2 - 1, venSign(2) - CAN_SIGN_SOFT + _Height(canSignImg) * 2 - 1), canSignImg, backBuffer, (cxC, 0)-(cxC + cxW - 1, _Height(canSignImg) - 1)
+    End If
+    If canEyeImg Then
+        cxW = _Width(canEyeImg) \ 3
+        For cxI = 1 To venEyeN
+            cxC = NAR_EyeCell%(canRoomT + venEye(cxI, 3), 3) * cxW
+            _PutImage (venEye(cxI, 1), venEye(cxI, 2)), canEyeImg, backBuffer, (cxC, (cxI - 1) * cxW)-(cxC + cxW - 1, cxI * cxW - 1)
+        Next cxI
+    End If
     For cxI = 1 To VEN_SPEAKERS
         If canCloseMouth(cxI) Then
             cxW = venSpk(cxI, 3)

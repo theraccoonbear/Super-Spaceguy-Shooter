@@ -19,7 +19,10 @@ Dim Shared canLight As Long, canBlob(0 To 3) As Long
 Sub CAN_BandTick
     Dim crtAt As Double, crtOff As Double
     canRoomT = canRoomT + 1
-    If iscActive Or musCurCue < 0 Then canBeat = canBeat + 2 / 60 : Exit Sub
+    If iscActive Or musCurCue < 0 Then
+        If musQuiet = 0 Then canBeat = canBeat + 2 / 60
+        Exit Sub
+    End If
     crtAt = (musCuePos - _SndRawLen * SAMPLE_RATE) / (CDbl(musStepDur) * musCueDiv(musCurCue))
     If crtAt < 0 Then crtAt = 0
     crtOff = crtAt - canBeat

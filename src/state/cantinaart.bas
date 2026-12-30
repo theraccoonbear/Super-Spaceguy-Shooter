@@ -25,7 +25,8 @@ Sub CAN_LoadArt
         CAN_ArtBlob canBlob(2), 210, 120, 30
         CAN_ArtBlob canBlob(3), 80, 60, 210
     End If
-    CAN_LoadClose
+    canHasBar = CAN_LoadClose%(VEN_BAR_SIDE)
+    canHasClose = CAN_LoadClose%(venId)
     canArtVenue = venId
     _Dest backBuffer
 End Sub
@@ -41,6 +42,7 @@ Sub CAN_FreeArt
     CAN_FreeOne canLight
     CAN_FreeOne canMouthImg
     CAN_FreeClose
+    canHasClose = 0 : canHasBar = 0
     canArtVenue = ""
 End Sub
 

@@ -131,6 +131,8 @@ Dim Shared musMute(0 To 2 * MUS_VOICE_MAX - 1) As Integer   ' a dev tool's per-v
 Dim Shared musFadeN As Long, musFadeT As Long
 Dim Shared musFadeGain As Single : musFadeGain = 1
 Dim Shared musFadeCur As Single  : musFadeCur = 1
+Dim Shared musQuietAt As Single                       ' how far musQuiet has got: 0 full volume, 1 silent and standing still
+Const MUS_QUIET_SEC = 0.4
 Dim Shared musFadeK As Single
 
 Dim Shared musDkPos(0 To MUS_DK_N - 1) As Long
@@ -614,6 +616,7 @@ Sub MUS_Reset
     musXfN = 0 : musXfT = 0 : musTail = 0 : musLastVox = 0 : musOldLast = 0
     musFadeN = 0 : musFadeT = 0 : musFadeGain = 1 : musFadeCur = 1
     musBarCue = -1
+    musQuiet = 0 : musQuietAt = 0
 End Sub
 
 ' Fade the playing cue out to silence over mfoFrames game frames (a boss's death, #493), one
@@ -883,6 +886,18 @@ Function MUS_MusicSample!
     MUS_MusicSample! = musMSs * musFadeCur
 End Function
 
+' The next sample of the music, or none while musQuiet holds it.
+Function MUS_QuietSample!
+    If musQuiet Then
+        musQuietAt = musQuietAt + 1 / (MUS_QUIET_SEC * audTune)
+        If musQuietAt > 1 Then musQuietAt = 1
+    ElseIf musQuietAt > 0 Then
+        musQuietAt = musQuietAt - 1 / (MUS_QUIET_SEC * audTune)
+        If musQuietAt < 0 Then musQuietAt = 0
+    End If
+    If musQuietAt >= 1 Then MUS_QuietSample! = 0 Else MUS_QuietSample! = MUS_MusicSample! * (1 - musQuietAt)
+End Function
+
 ' musFdoSfx: 0 music, speech and UI one-shots; 1 flight, with every effect and the engine; 2 every
 ' effect but no engine, for a scene that isn't flown (the cantina, #271).
 Sub MUS_Fill(musFdoSfx As Integer)
@@ -903,7 +918,7 @@ Sub MUS_Fill(musFdoSfx As Integer)
     For musFk = 0 To musFillCnt - 1
         If musFdoSfx Then SND_EngineStep
 
-        musFsample = MUS_MusicSample!
+        musFsample = MUS_QuietSample!
 
         musFefx = 0 : musFnarBlip = 0
         musFefx = musFefx + SND_UiNext!   ' UI one-shots and the power-up chime (snd.bas)
