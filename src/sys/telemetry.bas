@@ -370,7 +370,7 @@ Sub TELEM_SessionOpen (tlsoStart As String)
     telemStart = tlsoStart
     If tlsoStart = "lazy" Then telemT0 = gameFrame
     If tlsoStart <> "new" Then tlsoScene = cliScene
-    TELEM_Row "session_start", "player_id=" + telemPlayerID + "|version=" + VERSION$ + "|build=" + BUILD_KIND$ + "|nerf=" + LTrim$(Str$(settingNerf)) + "|difficulty=" + runDifficulty + "|flags=" + telemFlags + "|scene=" + tlsoScene + "|start=" + tlsoStart + "|mode=" + TELEM_ModeName$(runMode) + "|attempt=" + LTrim$(Str$(runAttempt)) + "|resumed_from=" + LTrim$(Str$(runResumedFrom)) + "|tv=7"
+    TELEM_Row "session_start", "player_id=" + telemPlayerID + "|version=" + VERSION$ + "|build=" + BUILD_KIND$ + "|nerf=" + LTrim$(Str$(settingNerf)) + "|difficulty=" + runDifficulty + "|flags=" + telemFlags + "|scene=" + tlsoScene + "|start=" + tlsoStart + "|mode=" + TELEM_ModeName$(runMode) + "|attempt=" + LTrim$(Str$(runAttempt)) + "|resumed_from=" + LTrim$(Str$(runResumedFrom)) + "|tv=8"
     TELEM_PerfReset
     If Len(telemSysInfo) > 0 Then TELEM_Row "system_info", telemSysInfo + "|" + TELEM_Settings$
 End Sub
@@ -667,10 +667,10 @@ Sub TELEM_DockVisit (tldvExit As String, tldvIn As Long, tldvUpg As Long, tldvFu
 End Sub
 
 ' A cantina shift ended (#611): paid, or clocked out of (end quit, pay 0).
-Sub TELEM_ShiftEnd (tlseEnd As String, tlseJob As String, tlseFrom As String, tlseFrames As Long, tlseTotal As Integer, tlseBroken As Integer, tlseGap As Long, tlsePay As Long)
+Sub TELEM_ShiftEnd (tlseEnd As String, tlseJob As String, tlseFrom As String, tlseFrames As Long, tlseTotal As Integer, tlseBroken As Integer, tlseGap As Long, tlsePay As Long, tlseMore As String)
     TELEM_Row "shift_end", "chapter=" + LTrim$(Str$(levelNum)) + "|job=" + tlseJob + "|from=" + tlseFrom + "|end=" + tlseEnd _
             + "|secs=" + TELEM_N$(tlseFrames \ 60) + "|handled=" + LTrim$(Str$(tlseTotal)) + "|broken=" + LTrim$(Str$(tlseBroken)) _
-            + "|gap=" + TELEM_N$(tlseGap) + "|pay=" + TELEM_N$(tlsePay) + "|credits=" + TELEM_N$((credits))
+            + "|gap=" + TELEM_N$(tlseGap) + "|pay=" + TELEM_N$(tlsePay) + "|credits=" + TELEM_N$((credits)) + tlseMore
 End Sub
 
 ' End of a run (#268): leftover credits cashed in for score, logged once per run.

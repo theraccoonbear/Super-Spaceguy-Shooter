@@ -139,8 +139,16 @@ PNG, 32-bit with alpha; clear pixels show what is behind. A sheet is one row of 
 | `table.png` | 131x16 | 1 | Drawn under the patrons |
 | `kitchen.png` | 320x240 | 1 | Behind the dish shift. The belt, plates, keys and signs' text are drawn over it |
 | `plates.png` | 128x32 | 4 of 32x32 | Crusty, bubbly, clean, broken; each centred |
+| `street.png` | 320x240 | 1 | The delivery ride's dock (#624), seen from above. It scrolls down and repeats, so its top row must meet its bottom row. The road is x 44 to 276; y 0 to 17 is under the strip |
+| `bike.png` | 120x32 | 5 of 24x32 | The player from above, facing up: two pedalling poses, leaning left, leaning right, crashed |
+| `forklift.png` | 64x28 | 2 of 32x28 | Driving left, driving right |
+| `tug.png`, `cart.png` | 24x26, 24x24 | 1 | The baggage train, going up: one tug, two carts behind it |
+| `slick.png` | 48x20 | 1 | Oil on the floor |
+| `picket.png` | 40x28 | 2 of 20x28 | One of the picket line; the two poses take turns |
+| `customer.png` | 144x64 | 3 of 48x64 | Waiting, pleased (4 or 5 stars), cross (1 or 2) |
+| `food.png` | 24x12 | 2 of 12x12 | An item of the bag; the same one lost |
 
-`room`, `kitchen` and `plates` have fixed sizes, because the screen and the belt do. Every other size is a setting: to paint the drummer at 96x128, change his line in `venues.ini` to that size and supply a 192x128 sheet. A character can be 12x12 to 320x240 px a cell, with 1 to 8 poses.
+`room`, `kitchen`, `plates` and the ride's pictures (`street` to `food`) have fixed sizes, because the screen, the belt and the ride's rules do. Every other size is a setting: to paint the drummer at 96x128, change his line in `venues.ini` to that size and supply a 192x128 sheet. A character can be 12x12 to 320x240 px a cell, with 1 to 8 poses.
 
 The game itself nods each band member 1 or 2 px on the beat, bobs the cook by 1 px and fades the lights; the art needs none of that. Nothing in the room may flash, for photosensitive players.
 
@@ -149,7 +157,7 @@ The game itself nods each band member 1 or 2 px on the beat, bobs the cook by 1 
 All in `assets/config/venues.ini`, in px from the top left of the 320x240 room; the comments there cover every key.
 
 - **A character:** `name=x,y,width,height,poses,poses a beat,beats late`. x,y is the top left corner of a cell. `drums=59,39,48,64,2,2,0` changes pose twice a beat.
-- **Who is there:** `stage=` lists the band, back to front, with `banner` (the board with the band's name) in its place among them; `patrons=` lists the patrons. Up to 8 of each, or `none`. The name is the file's name.
+- **Who is there:** `stage=` lists the band, back to front, with `banner` (the board with the band's name) in its place among them; `patrons=` lists the patrons. Up to 8 of each, or `none`. The name is the file's name. The cook is not one of them: he is the same replicant on every planet, and his name is `cook_name` in `assets/gamevalues.ini`.
 - **`singer=`** is the member whose mouth moves, or `none`; **`mouth=x,y,cell`** is where on his cell.
 - **`cook=x,y,width,height`**, and **`cook_shift=x,y`** for his corner in the kitchen: move it when his size changes.
 - **`bar=`, `table=`, `lights=`** are `x,y,width,height` or `none`. **`banner=`, `board=`** place the band's name and the job board's paper, and the four **`_spot=`** lines are the yellow brackets: change these when a new `room.png` moves things. The brackets and their arrows pulse (`spot_frames`, `spot_breathe`, `spot_nudge` in `gigs.ini`); within 5 px of a screen edge the arrow on that side moves less.
@@ -167,10 +175,11 @@ It follows his lines with the narrator's table.
 ```
 tools/dev run --scene cantina:oilspell    # a venue by name, whichever planet has it
 tools/dev run --scene dishes:oilspell     # its kitchen, in the dish shift
+tools/dev run --scene ride:oilspell       # its street, in the delivery ride
 tools/dev run --scene cantina2            # whatever venue planet 2 has
 ```
 
-ENTER at the stage says the singer's next line; LEFT and RIGHT go to the bar and the board. New art for `oilspell` changes the render goldens: `tools/dev render --update cantina cantina_shift dishes dishes_idle`.
+ENTER at the stage says the singer's next line; LEFT and RIGHT go to the bar and the board. New art for `oilspell` changes the render goldens: `tools/dev render --update cantina cantina_shift dishes dishes_idle ride ride_idle`.
 
 ### A venue for another planet
 

@@ -11,11 +11,13 @@
 '                              unfinished shift pays nothing), CAN_SLIPPED (the payslip is up),
 '                              CAN_LEAVE (its LEAVE) or CAN_AGAIN (its ANOTHER SHIFT). In the room:
 '                              CAN_TALKED (somebody has a new line), CAN_STARTED (the board's job
-'                              begins), CAN_LEAVE (the exit or pad B). A job started from the board
+'                              begins), CAN_LEAVE (the exit or pad B). A job started from the list
 '                              returns CAN_BACK instead of CAN_OUT and CAN_LEAVE: the room is up again
 '   c$ = CAN_CueWanted$        the music cue for this moment: the room's, or the job's at its pace
-' The room is a menu of four spots, left to right CAN_SPOT_*: LEFT / RIGHT move, ENTER / pad A acts. A
-' finished shift takes the job off the board (canDone); one clocked out of early leaves it there.
+' The room is a menu of four spots, left to right CAN_SPOT_*: LEFT / RIGHT move, ENTER / pad A acts. The
+' cook and the board lead to one list of the jobs (canList, #624): a row for each of gigs.ini's, JUST TALK
+' (the cook's lines) and NOT NOW. A finished shift is done here (canDoneJobs, CAN_SetDone); one clocked
+' out of early is not. With none left (canDone) there is no list, only the cook's lines.
 ' The dock's planet has a venue (venuelogic.bas): who is there, the song and the lines. What people say
 ' is the blocks of gametext.txt it names (singer_lines, cook_lines, done_lines: the cook after a shift,
 ' quit_lines: after clocking out), in turn; canSayKey is the line up now, "" for none.
@@ -24,6 +26,9 @@
 ' The dishwasher's keys: LEFT / DOWN / RIGHT (arrows, stick, d-pad), the bound MOVE LEFT / DOWN /
 ' RIGHT keys (A S D), and pad X / A / B, which sit left, bottom and right, through their bound
 ' actions, so remapping holds. L or pad Y opens CLOCK OUT?.
+' The delivery ride's (#624): LEFT / RIGHT steer, UP / DOWN speed up and brake (arrows, stick, d-pad, the
+' bound MOVE keys), and pad A / B speed up and brake too. The customer's word at its end stays up for
+' CAN_RIDE_END frames, or until a press.
 ' Local variable prefix: cn*
 
 Const CAN_JOB  = 1
@@ -40,6 +45,11 @@ Const CAN_SAY_LEADER = 1
 Const CAN_SAY_COOK   = 2
 Const CAN_SAY_DONE   = 3
 Const CAN_SAY_QUIT   = 4
+Const CAN_SAY_GO       = 5   ' the cook hands over the bag
+Const CAN_SAY_BACK     = 6   ' after a ride
+Const CAN_SAY_RETURNED = 7   ' after a ride given up
+Const CAN_SAY_CUSTOMER = 8
+Const CAN_SAYS         = 8
 
 Const CAN_NONE     = 0
 Const CAN_PAUSED   = 1
@@ -56,6 +66,7 @@ Const CAN_STARTED  = 11
 Const CAN_BACK     = 12
 
 Const CAN_END_FRAMES  = 90   ' the finished shift stays up this long before the payslip
+Const CAN_RIDE_END    = 260
 Const CAN_SLIP_LOCK   = 30   ' the payslip ignores presses at first: the job's last ones are still coming
 Const CAN_SLIP_STEP   = 14   ' frames between two payslip lines
 
@@ -67,27 +78,59 @@ Dim Shared canBad As Integer, canTotal As Integer, canPay As Long
 Dim Shared canJobT As Long              ' frames in the shift
 Dim Shared canAtDock As Integer         ' -1 = entered from a dock of the run: real pay, and leaving goes back there (#611)
 Dim Shared canSpot As Integer, canDone As Integer, canFromRoom As Integer
+Dim Shared canDoneJobs As Integer       ' the jobs done at this dock, a GIG_Bit% each
+Dim Shared canList As Integer, canListSel As Integer, canListTalk As Integer   ' canListTalk: its last pick was JUST TALK
 ' The pulse of the spot's brackets and arrows (#617): frames since the spot was taken, the settings
 ' (gigs.ini), and what CAN_SpotShape left to draw.
 Dim Shared canSpotT As Long, canSpotFrames As Integer, canSpotBreathe As Integer, canSpotNudge As Integer
 Dim Shared canSpotGlow As Single, canSpotX1 As Integer, canSpotY1 As Integer, canSpotX2 As Integer, canSpotY2 As Integer
 Dim Shared canSpotTipL As Integer, canSpotTipR As Integer, canSpotArrowY As Integer
 Dim Shared canSayKey As String, canSaySet As Integer, canSayNew As Integer, canSayT As Long
-Dim Shared canSaid(1 To 4) As Integer   ' the line each CAN_SAY_* is at
+Dim Shared canActWas As Integer         ' the ride's keys last frame
+Dim Shared canSaid(1 To CAN_SAYS) As Integer   ' the line each CAN_SAY_* is at
 
 Sub CAN_OpenRoom (cnrG As Integer, cnrDock As Integer, cnrGap As Long)
     Dim cnrI As Integer
     canGig = cnrG : canDock = cnrDock : canGap = cnrGap
     VEN_Pick canDock
     canPhase = CAN_ROOM : canSpot = CAN_SPOT_STAGE
-    canEv = 0 : canAsk = 0 : canDone = 0 : canFromRoom = 0
+    canEv = 0 : canAsk = 0 : canFromRoom = 0
+    canList = 0 : canListTalk = 0
+    CAN_SetDone 0
     canSpotT = 0
     canSpotFrames = Val(CFG_Get$(cfgGigs, "spot_frames"))
     canSpotBreathe = Val(CFG_Get$(cfgGigs, "spot_breathe"))
     canSpotNudge = Val(CFG_Get$(cfgGigs, "spot_nudge"))
-    For cnrI = 1 To 4 : canSaid(cnrI) = 0 : Next cnrI
+    For cnrI = 1 To CAN_SAYS : canSaid(cnrI) = 0 : Next cnrI
     CAN_Say CAN_SAY_LEADER
 End Sub
+
+Sub CAN_SetDone (cneJobs As Integer)
+    canDoneJobs = cneJobs
+    canDone = (CAN_NextJob% = 0)
+End Sub
+
+Function CAN_JobOpen% (cnwG As Integer)
+    CAN_JobOpen% = ((canDoneJobs And GIG_Bit%(cnwG)) = 0)
+End Function
+
+' The first job still open here, 0 for none.
+Function CAN_NextJob%
+    Dim cnnG As Integer
+    CAN_NextJob% = 0
+    For cnnG = gigN To 1 Step -1
+        If CAN_JobOpen%(cnnG) Then CAN_NextJob% = cnnG
+    Next cnnG
+End Function
+
+' The most a job outside the set cnyDone pays, cnyGap credits short of the next jump.
+Function CAN_BestPay& (cnyDone As Integer, cnyGap As Long)
+    Dim cnyG As Integer, cnyBest As Long
+    For cnyG = 1 To gigN
+        If (cnyDone And GIG_Bit%(cnyG)) = 0 Then If GIG_Pay&(cnyG, 0, cnyGap) > cnyBest Then cnyBest = GIG_Pay&(cnyG, 0, cnyGap)
+    Next cnyG
+    CAN_BestPay& = cnyBest
+End Function
 
 Function CAN_SayBlock$ (cnbSet As Integer)
     Select Case cnbSet
@@ -95,6 +138,10 @@ Function CAN_SayBlock$ (cnbSet As Integer)
         Case CAN_SAY_COOK : CAN_SayBlock$ = VEN_Key$("cook_lines")
         Case CAN_SAY_DONE : CAN_SayBlock$ = VEN_Key$("done_lines")
         Case CAN_SAY_QUIT : CAN_SayBlock$ = VEN_Key$("quit_lines")
+        Case CAN_SAY_GO : CAN_SayBlock$ = VEN_Key$("go_lines")
+        Case CAN_SAY_BACK : CAN_SayBlock$ = VEN_Key$("back_lines")
+        Case CAN_SAY_RETURNED : CAN_SayBlock$ = VEN_Key$("returned_lines")
+        Case CAN_SAY_CUSTOMER : If rideLate Then CAN_SayBlock$ = VEN_Key$("star_late_lines") Else CAN_SayBlock$ = VEN_Key$("star_lines")
     End Select
 End Function
 
@@ -112,19 +159,24 @@ Sub CAN_Hush
     canSayKey = "" : canSayT = 0 : canSayNew = -1
 End Sub
 
-' The line up now, as one line of text; "" for none.
+' The line up now; "" for none.
 Function CAN_SayText$
+    CAN_SayText$ = ""
+    If canSayKey <> "" Then CAN_SayText$ = CAN_Line$(canSayKey)
+End Function
+
+' A block of gametext.txt as one line of text.
+Function CAN_Line$ (cntKey As String)
     Dim cntT As String, cntI As Integer
-    If canSayKey = "" Then CAN_SayText$ = "" : Exit Function
-    cntT = GTEXT_Get$(canSayKey)
+    cntT = GTEXT_Get$(cntKey)
     For cntI = 1 To Len(cntT)
         If Asc(cntT, cntI) < 32 Then Mid$(cntT, cntI, 1) = " "
     Next cntI
-    CAN_SayText$ = LTrim$(RTrim$(cntT))
+    CAN_Line$ = LTrim$(RTrim$(cntT))
 End Function
 
 ' What the panel says about the spot while nobody speaks (the venue's, and gigs.ini's
-' room_board*; # is the job's best pay).
+' room_board*; # is the best pay of the jobs left).
 Function CAN_SpotText$
     Dim cnxT As String, cnxP As Integer
     Select Case canSpot
@@ -135,8 +187,8 @@ Function CAN_SpotText$
             If canDone Then cnxT = CFG_Get$(cfgGigs, "room_board_done") Else cnxT = CFG_Get$(cfgGigs, "room_board")
     End Select
     cnxP = InStr(cnxT, "#")
-    If cnxP > 0 Then cnxT = Left$(cnxT, cnxP - 1) + LTrim$(Str$(GIG_Pay&(canGig, 0, canGap))) + Mid$(cnxT, cnxP + 1)
-    CAN_SpotText$ = cnxT
+    If cnxP > 0 Then cnxT = Left$(cnxT, cnxP - 1) + LTrim$(Str$(CAN_BestPay&(canDoneJobs, canGap))) + Mid$(cnxT, cnxP + 1)
+    CAN_SpotText$ = GTEXT_Render$(cnxT)
 End Function
 
 ' Where in the pulse frame cwvT is: 0 at the start of a cycle of cwvFrames, 1 half way, back to 0.
@@ -170,11 +222,47 @@ Sub CAN_SpotShape (cssS As Integer, cssT As Long)
     canSpotArrowY = (venSpot(cssS, 2) + venSpot(cssS, 4)) \ 2
 End Sub
 
+' The list of jobs, on the first one open, or on JUST TALK again while the talk goes on.
+Sub CAN_OpenList
+    canList = -1
+    canListSel = CAN_NextJob% - 1
+    If canListTalk And canSpot = CAN_SPOT_BAR Then canListSel = gigN
+    canListTalk = 0
+End Sub
+
+Function CAN_ListRows%
+    CAN_ListRows% = gigN + 2
+End Function
+
+Function CAN_ListFrame%
+    Dim cniPick As Integer
+    CAN_ListFrame% = CAN_NONE
+    If KEY_Pressed%(E3D_KEY_PAD_B) Then canList = 0 : uiSfx = SND_UI_BACK : Exit Function
+    cniPick = MENU_Input%(canListSel, CAN_ListRows%)
+    If cniPick < 0 Then Exit Function
+    canList = 0
+    If cniPick = gigN + 1 Then uiSfx = SND_UI_BACK : Exit Function
+    If cniPick = gigN Then
+        canListTalk = -1
+        CAN_Say CAN_SAY_COOK
+        CAN_ListFrame% = CAN_TALKED
+    ElseIf CAN_JobOpen%(cniPick + 1) = 0 Then
+        CAN_Say CAN_SAY_DONE
+        CAN_ListFrame% = CAN_TALKED
+    Else
+        CAN_Hush
+        CAN_OpenJob cniPick + 1, canDock, canGap
+        canFromRoom = -1
+        CAN_ListFrame% = CAN_STARTED
+    End If
+End Function
+
 Function CAN_RoomFrame%
     Dim cnmWas As Integer, cnmPick As Integer
     CAN_RoomFrame% = CAN_NONE
     canSayT = canSayT + 1
     canSpotT = canSpotT + 1
+    If canList Then CAN_RoomFrame% = CAN_ListFrame% : Exit Function
     If KEY_Pressed%(E3D_KEY_PAD_B) Then
         uiSfx = SND_UI_BACK
         CAN_RoomFrame% = CAN_LEAVE
@@ -182,7 +270,7 @@ Function CAN_RoomFrame%
     End If
     cnmWas = canSpot
     cnmPick = MENU_Nav%(canSpot, CAN_SPOTS, KEY_Pressed%(E3D_KEY_LEFT), KEY_Pressed%(E3D_KEY_RIGHT), KEY_Confirm%)
-    If canSpot <> cnmWas Then CAN_Hush : canSpotT = 0
+    If canSpot <> cnmWas Then CAN_Hush : canSpotT = 0 : canListTalk = 0
     Select Case cnmPick
         Case CAN_SPOT_EXIT
             CAN_RoomFrame% = CAN_LEAVE
@@ -190,24 +278,25 @@ Function CAN_RoomFrame%
             CAN_Say CAN_SAY_LEADER
             CAN_RoomFrame% = CAN_TALKED
         Case CAN_SPOT_BAR
-            CAN_Say CAN_SAY_COOK
-            CAN_RoomFrame% = CAN_TALKED
+            If canDone Then
+                CAN_Say CAN_SAY_COOK
+                CAN_RoomFrame% = CAN_TALKED
+            Else
+                CAN_OpenList
+            End If
         Case CAN_SPOT_BOARD
             If canDone Then
                 CAN_Say CAN_SAY_DONE
                 CAN_RoomFrame% = CAN_TALKED
             Else
-                CAN_Hush
-                CAN_OpenJob canGig, canDock, canGap
-                canFromRoom = -1
-                CAN_RoomFrame% = CAN_STARTED
+                CAN_OpenList
             End If
     End Select
 End Function
 
-' Back from a job, at the board, with what the cook makes of it.
+' Back from a job, where it was asked for, with what the cook makes of it.
 Sub CAN_ToRoom (cnzSet As Integer)
-    canPhase = CAN_ROOM : canSpot = CAN_SPOT_BOARD
+    canPhase = CAN_ROOM
     canFromRoom = 0 : canAsk = 0 : canSpotT = 0
     CAN_Say cnzSet
 End Sub
@@ -228,6 +317,7 @@ Function CAN_CueWanted$
     cnqN = 1
     Select Case gigId(canGig)
         Case "dishes" : cnqN = DISH_Pace%(dishT)
+        Case "ride" : cnqN = RIDE_Pace%
     End Select
     If cnqN > GIG_Parts%(CAN_JobCues$, ",") Then cnqN = GIG_Parts%(CAN_JobCues$, ",")
     CAN_CueWanted$ = GIG_Part$(CAN_JobCues$, ",", cnqN)
@@ -243,6 +333,11 @@ Sub CAN_OpenJob (cnoG As Integer, cnoDock As Integer, cnoGap As Long)
     canBad = 0 : canTotal = 0 : canPay = 0
     Select Case gigId(canGig)
         Case "dishes" : DISH_Open cnoDock
+        Case "ride"
+            RIDE_Open cnoDock
+            canActWas = 0
+            canSaid(CAN_SAY_GO) = cnoDock - 1   ' a line per dock
+            CAN_Say CAN_SAY_GO
     End Select
 End Sub
 
@@ -266,6 +361,22 @@ Function CAN_DishAct%
     End If
 End Function
 
+Function CAN_RideAct%
+    Dim cngA As Integer
+    If held(E3D_KEY_LEFT) Or held(E3D_KEY_A) Then cngA = cngA Or RIDE_GO_LEFT
+    If held(E3D_KEY_RIGHT) Or held(E3D_KEY_D) Then cngA = cngA Or RIDE_GO_RIGHT
+    If held(E3D_KEY_UP) Or held(E3D_KEY_W) Or held(E3D_KEY_PAD_A) Then cngA = cngA Or RIDE_GO_FAST
+    If held(E3D_KEY_DOWN) Or held(E3D_KEY_S) Or held(E3D_KEY_PAD_B) Then cngA = cngA Or RIDE_GO_BRAKE
+    CAN_RideAct% = cngA
+End Function
+
+' The ride is over: the customer has a word, the line of his rating.
+Sub CAN_Greet
+    canSaid(CAN_SAY_CUSTOMER) = 0
+    If rideLate = 0 Then canSaid(CAN_SAY_CUSTOMER) = RIDE_Stars% - 1
+    CAN_Say CAN_SAY_CUSTOMER
+End Sub
+
 ' One frame of the job; -1 once its shift is over. Leaves what happened in canEv, and the mistakes
 ' and the number of things handled in canBad and canTotal.
 Function CAN_JobStep% (cnjAct As Integer)
@@ -275,6 +386,12 @@ Function CAN_JobStep% (cnjAct As Integer)
             canEv = DISH_Step%(cnjAct)
             canBad = dishBroken : canTotal = dishCount
             CAN_JobStep% = dishOver
+        Case "ride"
+            If rideT = -1 Then CAN_Hush
+            canEv = RIDE_Step%(cnjAct)
+            canBad = RIDE_Bad% : canTotal = rideItems
+            CAN_JobStep% = rideOver
+            If rideOver Then CAN_Greet
     End Select
 End Function
 
@@ -282,11 +399,26 @@ Function CAN_JobAct%
     CAN_JobAct% = 0
     Select Case gigId(canGig)
         Case "dishes" : CAN_JobAct% = CAN_DishAct%
+        Case "ride" : CAN_JobAct% = CAN_RideAct%
     End Select
 End Function
 
+' The end of a job stays up for its frames; the ride's also ends on a press, once the last ones are over.
+Function CAN_EndOver%
+    If gigId(canGig) <> "ride" Then CAN_EndOver% = (canEndT > CAN_END_FRAMES) : Exit Function
+    CAN_EndOver% = (canEndT > CAN_RIDE_END) Or (canEndT > CAN_END_FRAMES And KEY_Confirm%)
+End Function
+
+' The payslip's lines for the kinds of mistake a ride has.
+Sub CAN_SetWhy
+    GIG_NoWhy
+    If gigId(canGig) <> "ride" Then Exit Sub
+    GIG_Why gigBadWord(canGig) + " x" + LTrim$(Str$(rideLost)), rideLost * rideItemBad
+    If rideLate Then GIG_Why CFG_Get$(cfgGigs, "ride_late"), rideLateBad Else GIG_Why CFG_Get$(cfgGigs, "ride_cold"), RIDE_Cold%
+End Sub
+
 Function CAN_JobFrame%
-    Dim cnfL As Integer, cnfGo As Integer, cnfPick As Integer, cnfAct As Integer
+    Dim cnfL As Integer, cnfGo As Integer, cnfPick As Integer, cnfAct As Integer, cnfMoved As Integer
     CAN_JobFrame% = CAN_NONE
     cnfL = KEY_Down%(76) Or KEY_Down%(108)
     cnfGo = (cnfL And canLWas = 0) Or KEY_Pressed%(E3D_KEY_PAD_Y)
@@ -302,8 +434,9 @@ Function CAN_JobFrame%
     End If
     If canEndT > 0 Then
         canEndT = canEndT + 1
-        If canEndT > CAN_END_FRAMES Then
+        If CAN_EndOver% Then
             canPay = GIG_Pay&(canGig, canBad, canGap)
+            CAN_SetWhy
             GIG_MakeSlip canGig, canDock, canBad, canGap
             canPhase = CAN_SLIP : canSlipT = 0 : canSlipSel = 0
             CAN_JobFrame% = CAN_SLIPPED
@@ -312,7 +445,9 @@ Function CAN_JobFrame%
     End If
     canJobT = canJobT + 1
     cnfAct = CAN_JobAct%
-    If cnfGo And cnfAct = 0 Then   ' a movement key bound to L keeps its job
+    cnfMoved = cnfAct
+    If gigId(canGig) = "ride" Then cnfMoved = (cnfAct And Not canActWas) : canActWas = cnfAct   ' keys held for a while don't stand in its way
+    If cnfGo And cnfMoved = 0 Then   ' a movement key bound to L keeps its job
         canAsk = -1 : canAskSel = 0 : uiSfx = SND_UI_MOVE
         Exit Function
     End If
@@ -369,9 +504,13 @@ Function CAN_Frame%
     End Select
     If canFromRoom Then
         Select Case cnRes
-            Case CAN_SLIPPED : canDone = -1
-            Case CAN_OUT : CAN_ToRoom CAN_SAY_QUIT : cnRes = CAN_BACK
-            Case CAN_LEAVE : CAN_ToRoom CAN_SAY_DONE : cnRes = CAN_BACK
+            Case CAN_SLIPPED : CAN_SetDone canDoneJobs Or GIG_Bit%(canGig)
+            Case CAN_OUT
+                If gigId(canGig) = "ride" Then CAN_ToRoom CAN_SAY_RETURNED Else CAN_ToRoom CAN_SAY_QUIT
+                cnRes = CAN_BACK
+            Case CAN_LEAVE
+                If gigId(canGig) = "ride" Then CAN_ToRoom CAN_SAY_BACK Else CAN_ToRoom CAN_SAY_DONE
+                cnRes = CAN_BACK
         End Select
     End If
     CAN_Frame% = cnRes

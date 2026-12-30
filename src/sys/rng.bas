@@ -10,10 +10,12 @@
 '   RNG_AIM     which asteroid-field rocks are aimed at the ship (#578), so the share can be
 '               tuned without moving the field's layout or later waves
 '   RNG_AUDIO   sound tables, speech, blips
+'   RNG_RIDE    the delivery ride's route (#624), seeded with the dock as each ride starts
 '   RNG_UNIQUE  telemetry session ids, auto pilot names: always clock-seeded, even with
 '               --seed, so two seeded runs never share an id
 '
 '   RNG_Seed master     seed GAME/FX/AUDIO/STARS/BELT/AIM from master (UNIQUE from the clock)
+'   RNG_SeedStream s, n one stream alone, from seed n
 '   x = RNG!(stream)    next value in [0, 1), like Rnd
 '
 ' A stream that was never seeded starts from a fixed default, so a test that includes a
@@ -28,7 +30,8 @@ Const RNG_UNIQUE = 4
 Const RNG_STARS  = 5
 Const RNG_BELT   = 6
 Const RNG_AIM    = 7
-Const RNG_COUNT  = 7
+Const RNG_RIDE   = 8
+Const RNG_COUNT  = 8
 
 Dim Shared rngState(1 To RNG_COUNT) As _Unsigned Long
 
@@ -72,6 +75,10 @@ Sub RNG_Seed(rngSeed As _Unsigned Long)
     rngState(RNG_BELT) = RNG_StreamState~&(rngSeed, RNG_BELT)
     rngState(RNG_AIM) = RNG_StreamState~&(rngSeed, RNG_AIM)
     rngState(RNG_UNIQUE) = RNG_StreamState~&(RNG_ClockSeed~&, RNG_UNIQUE)
+End Sub
+
+Sub RNG_SeedStream(rngStream As Integer, rngSeed As _Unsigned Long)
+    rngState(rngStream) = RNG_StreamState~&(rngSeed, rngStream)
 End Sub
 
 ' Next value of stream rngStream in [0, 1). The top 24 bits only, so the Single result

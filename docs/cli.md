@@ -39,8 +39,8 @@ sss [options]
   --ships N              Start every run with N ships (testing)
   --shields N            Start every run with N shield points (testing, e.g. damaged shields at the dock)
   --fuel N               Start every run with N fuel (testing, e.g. a nearly empty tank at the dock)
-  --scene cantina:<venue>, dishes:<venue>  A cantina of `assets/config/venues.ini` by name, or its dish shift, whichever planet has it (#615); `cantinaN` and `dishesN` are dock N's
-  --gig-gap N            With --scene dishes or cantina: pay as if stranded, N credits short of the next jump (testing, #271)
+  --scene cantina:<venue>, dishes:<venue>, ride:<venue>  A cantina of `assets/config/venues.ini` by name, its dish shift or its delivery ride (#624), whichever planet has it (#615); `cantinaN`, `dishesN` and `rideN` are dock N's
+  --gig-gap N            With --scene dishes, ride or cantina: pay as if stranded, N credits short of the next jump (testing, #271)
   --pup K,K,K            Place power-ups (shield, fuel, points, oneup) when play starts: in your path, beside it, off-screen. --pup gallery instead puts one of every kind in a row across the path, 14 ahead and 6 apart, to see how power-ups look (#510; render scene pup_gallery)
   --screenshot-at N,N    Save frames N,... as shot-N.png in the launch folder
   --settings-dir <path>  Keep sss_settings.ini in this folder instead of the per-user one (--input-script runs use the launch folder)

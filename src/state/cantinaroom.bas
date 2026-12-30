@@ -158,11 +158,12 @@ Sub CAN_DrawPanel
     ElseIf canSaySet = CAN_SAY_LEADER Then
         crpWho = VEN_Key$("singer_name")
     Else
-        crpWho = VEN_Key$("cook_name")
+        crpWho = GTEXT_Var$("cook_name")
     End If
     Select Case canSpot
         Case CAN_SPOT_EXIT : crpAct = " LEAVE"
         Case CAN_SPOT_BOARD : If canDone Then crpAct = " ASK" Else crpAct = " WORK"
+        Case CAN_SPOT_BAR : If canDone Then crpAct = " TALK" Else crpAct = " ASK"
         Case Else : crpAct = " TALK"
     End Select
     UI_Text 11, crpWho, 12, 180, 255
