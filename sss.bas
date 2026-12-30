@@ -173,7 +173,9 @@ cfgBosses    = CFG_Parse$(_EMBEDDED$("CFGBOSSES"))
 cfgSlingshot = CFG_Parse$(_EMBEDDED$("CFGSLINGSHOT"))
 cfgGigs      = CFG_Parse$(_EMBEDDED$("CFGGIGS"))
 IF GIG_Load% = 0 THEN GAME_Usage gigLoadErr
+shiftJobsAll = GIG_Bit%(gigN + 1) - 1
 IF DISH_Load% = 0 THEN GAME_Usage dishLoadErr
+IF RIDE_Load% = 0 THEN GAME_Usage rideLoadErr
 IF VEN_Load%(_EMBEDDED$("CFGVENUES")) = 0 THEN GAME_Usage venLoadErr
 IF CAM_Load%(_EMBEDDED$("CFGCAMERA")) = 0 THEN GAME_Usage camLoadErr
 cfgThruster  = CFG_Parse$(_EMBEDDED$("CFGTHRUSTER"))
@@ -243,9 +245,10 @@ ELSEIF cliSceneType = "consent" THEN
     gameState = GS_CONSENT
 ELSEIF cliSceneType = "username" THEN
     GS_USERNAME_Init : gameState = GS_USERNAME
-ELSEIF cliSceneType = "dishes" OR cliSceneType = "cantina" OR cliSceneType = "closeup" THEN
-    ' the cantina's room (#538), the close-up of its band (#622) or its dishwasher shift on its own (#271): cantinaN and dishesN are the
-    ' ones at dock N, plain ones at dock 1; cantina:<venue> is that venue at dock 1 (#615)
+ELSEIF cliSceneType = "dishes" OR cliSceneType = "ride" OR cliSceneType = "cantina" OR cliSceneType = "closeup" THEN
+    ' the cantina's room (#538), the close-up of its band (#622), its dishwasher shift (#271) or its delivery
+    ' ride (#624) on their own: cantinaN, dishesN and rideN are the ones at dock N, plain ones at dock 1;
+    ' cantina:<venue> is that venue at dock 1 (#615). The jobs' scenes have their names in gigs.ini.
     GAME_ResetState
     IF VAL(MID$(cliScene, LEN(cliSceneType) + 1)) > PLANET_COUNT - 1 THEN GAME_Usage "--scene " + cliSceneType + ": no dock " + MID$(cliScene, LEN(cliSceneType) + 1)
     levelNum = VAL(MID$(cliScene, LEN(cliSceneType) + 1))
@@ -254,7 +257,7 @@ ELSEIF cliSceneType = "dishes" OR cliSceneType = "cantina" OR cliSceneType = "cl
         venForce = LCASE$(MID$(cliScene, INSTR(cliScene, ":") + 1))
         IF VEN_Exists%(venForce) = 0 THEN GAME_Usage "--scene " + cliScene + ": assets/config/venues.ini has no such venue (" + VEN_List$ + ")"
     END IF
-    IF cliSceneType = "dishes" THEN CAN_Enter GIG_Find%("dishes"), levelNum, cliGigGap ELSE CAN_EnterRoom GIG_Find%("dishes"), levelNum, cliGigGap
+    IF cliSceneType = "dishes" OR cliSceneType = "ride" THEN CAN_Enter GIG_Find%(cliSceneType), levelNum, cliGigGap ELSE CAN_EnterRoom GIG_Find%("dishes"), levelNum, cliGigGap
     IF cliSceneType = "closeup" THEN
         CAN_LoadArt
         IF canHasClose = 0 THEN GAME_Usage "--scene " + cliScene + ": assets/cantina/" + venId + "/ has no " + VEN_CLOSE + ".png that fits"

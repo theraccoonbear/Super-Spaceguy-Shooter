@@ -10,6 +10,8 @@
 '   p = GIG_Pay&(g, bad, gap)           the pay: normal, or at least gap + tip when gap > 0
 '   GIG_MakeSlip g, dock, bad, gap      fills gigSlipTxt$() / gigSlipAmt&() 1..gigSlipN: the gross,
 '                                       the made-up deductions, the mistakes' real cost, the net
+'   GIG_NoWhy / GIG_Why txt$, n         before it, for a job with several kinds of mistake: a line for
+'                                       n of the mistakes; each kind takes the place of a made-up line
 '   s$ = GIG_Grade$(bad, total)         the verdict line
 '   s$ = GIG_Part$(list$, sep$, n)      part n (from 1) of a separated list, "" past its end
 '   n = GIG_Parts%(list$, sep$)         how many parts
@@ -19,6 +21,7 @@
 Const GIG_MAX      = 8
 Const GIG_CUT_MAX  = 16
 Const GIG_SLIP_MAX = 12
+Const GIG_WHY_MAX  = 3
 Const GIG_SALT     = 271
 
 Dim Shared cfgGigs As String, gigLoadErr As String
@@ -30,6 +33,7 @@ Dim Shared gigCutN As Integer, gigCuts As Integer
 Dim Shared gigCutTxt(1 To GIG_CUT_MAX) As String, gigCutLo(1 To GIG_CUT_MAX) As Long, gigCutHi(1 To GIG_CUT_MAX) As Long
 Dim Shared gigSlipN As Integer
 Dim Shared gigSlipTxt(1 To GIG_SLIP_MAX) As String, gigSlipAmt(1 To GIG_SLIP_MAX) As Long
+Dim Shared gigWhyN As Integer, gigWhyTxt(1 To GIG_WHY_MAX) As String, gigWhyBad(1 To GIG_WHY_MAX) As Integer
 
 Function GIG_Part$ (ggpSrc As String, ggpSep As String, ggpN As Integer)
     Dim ggpAt As Integer, ggpTo As Integer, ggpI As Integer
@@ -129,19 +133,43 @@ Sub GIG_SlipLine (ggslTxt As String, ggslAmt As Long)
     gigSlipAmt(gigSlipN) = ggslAmt
 End Sub
 
+' Job ggbG's bit in a set of jobs (shiftPaidJobs, story_shiftN).
+Function GIG_Bit% (ggbG As Integer)
+    GIG_Bit% = 2 ^ (ggbG - 1)
+End Function
+
+Sub GIG_NoWhy
+    gigWhyN = 0
+End Sub
+
+Sub GIG_Why (ggwTxt As String, ggwBad As Integer)
+    If gigWhyN >= GIG_WHY_MAX Then Exit Sub
+    gigWhyN = gigWhyN + 1
+    gigWhyTxt(gigWhyN) = ggwTxt : gigWhyBad(gigWhyN) = ggwBad
+End Sub
+
 ' Built from the net up: gross = net + every deduction. The mistakes' line is what they really cost
 ' this shift (the same shift without them, less this one), so it stops growing at the least pay.
+' With GIG_Why lines, each is what its mistakes add to the ones before it; together they are the same.
 Sub GIG_MakeSlip (ggmG As Integer, ggmDock As Integer, ggmBad As Integer, ggmGap As Long)
-    Dim ggmNet As Long, ggmGross As Long, ggmI As Integer, ggmC As Integer, ggmFirst As Integer
+    Dim ggmNet As Long, ggmGross As Long, ggmI As Integer, ggmC As Integer, ggmFirst As Integer, ggmCuts As Integer, ggmSum As Integer, ggmWas As Integer
     gigSlipN = 0
     ggmNet = GIG_Pay&(ggmG, ggmBad, ggmGap)
     GIG_SlipLine "GROSS PAY", 0
     If gigCutN > 0 Then ggmFirst = (ggmDock * 3) Mod gigCutN
-    For ggmI = 1 To gigCuts
+    ggmCuts = gigCuts
+    If gigWhyN > 1 Then ggmCuts = ggmCuts + 1 - gigWhyN
+    For ggmI = 1 To ggmCuts
         ggmC = ((ggmFirst + ggmI - 1) Mod gigCutN) + 1
         GIG_SlipLine gigCutTxt(ggmC), -(gigCutLo(ggmC) + Int(BD_Hash!(ggmDock, GIG_SALT, 1 + ggmI) * (gigCutHi(ggmC) - gigCutLo(ggmC) + 1)))
     Next ggmI
-    GIG_SlipLine gigBadWord(ggmG) + " x" + LTrim$(Str$(ggmBad)), ggmNet - GIG_Pay&(ggmG, 0, ggmGap)
+    If gigWhyN = 0 Then GIG_SlipLine gigBadWord(ggmG) + " x" + LTrim$(Str$(ggmBad)), ggmNet - GIG_Pay&(ggmG, 0, ggmGap)
+    For ggmI = 1 To gigWhyN
+        ggmWas = ggmSum
+        ggmSum = ggmSum + gigWhyBad(ggmI)
+        If ggmSum > ggmBad Or ggmI = gigWhyN Then ggmSum = ggmBad
+        GIG_SlipLine gigWhyTxt(ggmI), GIG_Pay&(ggmG, ggmSum, ggmGap) - GIG_Pay&(ggmG, ggmWas, ggmGap)
+    Next ggmI
     ggmGross = ggmNet
     For ggmI = 2 To gigSlipN
         ggmGross = ggmGross - gigSlipAmt(ggmI)

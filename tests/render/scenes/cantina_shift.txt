@@ -1,10 +1,13 @@
 # From the cantina's board to the shift and back (#538) on a pad: the board (25), an idle shift's
-# payslip with its one way on (3390), and the room again with SHIFT DONE (3420).
+# payslip with its one way on (3398), the room again (3428), and the list with that job done and the
+# delivery open (3450, #624).
 #! group: ui
 #! seed: 1
 #! args: --no-telem --scene cantina
-#! shots: 25,3390,3420
+#! shots: 25,3398,3428,3450
 10 10 PAD_DPAD_RIGHT
 18 18 PAD_DPAD_RIGHT
 30 30 PAD_A
-3400 3400 PAD_A
+38 38 PAD_A
+3408 3408 PAD_A
+3440 3440 PAD_A

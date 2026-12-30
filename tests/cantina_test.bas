@@ -30,6 +30,7 @@ Sub DBG_Print (ctDbg As String) : End Sub
 '$INCLUDE:'../src/2d/backdrop.bas'
 '$INCLUDE:'../src/gameplay/giglogic.bas'
 '$INCLUDE:'../src/gameplay/dishlogic.bas'
+'$INCLUDE:'../src/gameplay/ridelogic.bas'
 '$INCLUDE:'../src/state/venuelogic.bas'
 '$INCLUDE:'../src/state/cantinalogic.bas'
 
@@ -84,6 +85,7 @@ CT_Assert DLV_Load% <> 0, "difficulty levels load"
 DLV_Use "normal"
 CT_Assert GIG_Load% <> 0, "gigs.ini loads (" + gigLoadErr + ")"
 CT_Assert DISH_Load% <> 0, "its dish_* keys load (" + dishLoadErr + ")"
+CT_Assert RIDE_Load% <> 0, "its ride_* keys load (" + rideLoadErr + ")"
 CT_Assert VEN_Load%(_Embedded$("CFGVENUES")) <> 0, "venues.ini loads (" + venLoadErr + ")"
 Dim ctG As Integer, ctI As Integer, ctSet As Integer, ctLong As Integer, ctN As Integer, ctFirst As String
 ctG = GIG_Find%("dishes")
@@ -110,9 +112,27 @@ CT_Assert canSpot = CAN_SPOT_BAR, "the d-pad moves too"
 
 Print "--- talking ---"
 CT_Press "ENTER"
-CT_Assert ctLast = CAN_TALKED And canSayKey = "cantina_cook1", "ENTER at the bar: the cook speaks"
+CT_Assert canList And canListSel = 0 And CAN_ListRows% = 4, "ENTER at the bar: the jobs, JUST TALK and NOT NOW"
+CT_Press "DOWN"
+CT_Press "DOWN"
+CT_Press "ENTER"
+CT_Assert ctLast = CAN_TALKED And canList = 0 And canSayKey = "cantina_cook1", "JUST TALK: the cook speaks"
 CT_Press "PAD_A"
-CT_Assert ctLast = CAN_TALKED And canSayKey = "cantina_cook2", "pad A: his next line"
+CT_Assert canList And canListSel = 2, "pad A opens it again, now on JUST TALK"
+CT_Press "PAD_A"
+CT_Assert ctLast = CAN_TALKED And canSayKey = "cantina_cook2", "so his next line is two presses away"
+CT_Press "ENTER"
+CT_Press "DOWN"
+CT_Press "ENTER"
+CT_Assert canList = 0 And canPhase = CAN_ROOM And canSpot = CAN_SPOT_BAR, "NOT NOW closes it"
+CT_Press "ENTER"
+CT_Assert canList And canListSel = 0, "the next time it is on the first job"
+CT_Press "PAD_B"
+CT_Assert canList = 0 And canPhase = CAN_ROOM And ctLast <> CAN_LEAVE, "pad B closes the list, not the visit"
+CT_Press "ENTER"
+CT_Press "LEFT"
+CT_Assert canList And canSpot = CAN_SPOT_BAR, "LEFT and RIGHT stay in the list"
+CT_Press "PAD_B"
 For ctSet = CAN_SAY_LEADER To CAN_SAY_QUIT
     canSaid(ctSet) = 0 : ctN = 0
     Do
@@ -130,7 +150,7 @@ Print "--- the panel's own lines ---"
 ctLong = 0
 CAN_OpenRoom ctG, 1, 9999
 For ctI = 0 To CAN_SPOTS
-    If ctI = CAN_SPOTS Then canSpot = CAN_SPOT_BOARD : canDone = -1 Else canSpot = ctI
+    If ctI = CAN_SPOTS Then canSpot = CAN_SPOT_BOARD : CAN_SetDone 3 Else canSpot = ctI
     If CAN_SpotText$ = "" Or Len(CAN_SpotText$) > 37 Or InStr(CAN_SpotText$, "#") > 0 Then ctLong = ctLong + 1 : Print "      bad line: " + CAN_SpotText$
 Next ctI
 CT_Assert ctLong = 0, "every spot has a line of at most 37 characters, even with a long price"
@@ -140,7 +160,9 @@ CT_Assert InStr(CAN_SpotText$, "$" + LTrim$(Str$(GIG_Pay&(ctG, 0, 0)))) > 0, "th
 
 Print "--- a shift from the board ---"
 CT_Press "ENTER"
-CT_Assert ctLast = CAN_STARTED And canPhase = CAN_JOB And canFromRoom And CAN_SayText$ = "", "ENTER at the board starts the shift"
+CT_Assert canList And canListSel = 0 And canPhase = CAN_ROOM, "ENTER at the board: the same list"
+CT_Press "ENTER"
+CT_Assert ctLast = CAN_STARTED And canPhase = CAN_JOB And canGig = ctG And canFromRoom And CAN_SayText$ = "", "ENTER on the first job starts the shift"
 CT_Assert CAN_CueWanted$ = GIG_Part$(gigCue(ctG), ",", 1), "it starts on the slow cue"
 ctFirst = ""
 For ctI = 1 To 6000
@@ -149,7 +171,7 @@ For ctI = 1 To 6000
     If canPhase = CAN_SLIP Then Exit For
 Next ctI
 CT_Assert ctFirst = gigCue(ctG) + ",", "the two speed-ups ask for the faster cues in turn (" + ctFirst + ")"
-CT_Assert canPhase = CAN_SLIP And ctLast = CAN_SLIPPED And canDone, "the shift ends in a payslip and the job is done"
+CT_Assert canPhase = CAN_SLIP And ctLast = CAN_SLIPPED And canDoneJobs = 1 And canDone = 0, "the shift ends in a payslip; that job is done, the other is open"
 Do While CAN_SlipReady% = 0 And ctFrame < 20000 : CT_Idle 1 : Loop
 CT_Idle CAN_SLIP_LOCK + 2
 CT_Press "DOWN"
@@ -158,17 +180,42 @@ CT_Press "ENTER"
 CT_Assert ctLast = CAN_BACK And canPhase = CAN_ROOM And canSpot = CAN_SPOT_BOARD And canFromRoom = 0, "ENTER on the payslip: back in the room, at the board"
 CT_Assert canSayKey = "cantina_done1" And CAN_CueWanted$ = CFG_Get$(cfgVenues, "oilspell.cue"), "the cook has a word, and the slow cue is wanted again"
 CT_Press "ENTER"
-CT_Assert ctLast = CAN_TALKED And canPhase = CAN_ROOM And canSayKey = "cantina_done2", "the board gives no second shift, only the cook's next line"
+CT_Press "UP"
+CT_Press "ENTER"
+CT_Assert ctLast = CAN_TALKED And canPhase = CAN_ROOM And canSayKey = "cantina_done2", "the job done gives no second shift, only the cook's next line"
+
+Print "--- a delivery from the bar ---"
+CT_Press "LEFT"
+CT_Press "ENTER"
+CT_Assert canList And canListSel = 1, "the list is on the job still open"
+CT_Press "ENTER"
+CT_Assert ctLast = CAN_STARTED And canPhase = CAN_JOB And gigId(canGig) = "ride" And canSayKey = "cantina_go1", "the cook hands over the bag"
+For ctI = 1 To 6000
+    CT_Idle 1
+    If canPhase = CAN_SLIP Then Exit For
+Next ctI
+CT_Assert canPhase = CAN_SLIP And canDone, "with both done there is no work left"
+Do While CAN_SlipReady% = 0 And ctFrame < 40000 : CT_Idle 1 : Loop
+CT_Idle CAN_SLIP_LOCK + 2
+CT_Press "ENTER"
+CT_Assert ctLast = CAN_BACK And canSpot = CAN_SPOT_BAR And canSayKey = "cantina_back1", "back at the bar, with a word about the bike"
+CT_Press "ENTER"
+CT_Assert ctLast = CAN_TALKED And canList = 0 And Left$(canSayKey, 12) = "cantina_cook", "the bar then has only his talk"
+CT_Press "RIGHT"
+CT_Press "ENTER"
+CT_Assert ctLast = CAN_TALKED And canList = 0 And Left$(canSayKey, 12) = "cantina_done", "and the board only the news that nothing is left"
 
 Print "--- clocking out early ---"
 CAN_OpenRoom ctG, 1, 0
 canSpot = CAN_SPOT_BOARD
+CT_Press "ENTER"
 CT_Press "ENTER"
 CT_Idle 200
 CT_Press "PAD_Y"
 CT_Press "DOWN"
 CT_Press "ENTER"
 CT_Assert ctLast = CAN_BACK And canPhase = CAN_ROOM And canDone = 0 And canSayKey = "cantina_quit1", "CLOCK OUT returns to the room and leaves the job on the board"
+CT_Press "ENTER"
 CT_Press "ENTER"
 CT_Assert canPhase = CAN_JOB, "it can be started again"
 
@@ -210,7 +257,7 @@ CT_Idle 5
 CT_Assert canClose = 0 And canPhase = CAN_ROOM And canSpot = CAN_SPOT_STAGE And canSayKey = "cantina_leader4" And escConfirm = 0, "ESC: the room, at the stage, his line still up, no menu"
 CT_Press "RIGHT"
 CT_Press "ENTER"
-CT_Assert canClose = 0 And canSayKey = "cantina_cook1", "only the stage opens it"
+CT_Assert canClose = 0 And canList, "only the stage opens it; the bar opens the list of jobs"
 canHasClose = 0
 
 Print "--- the pulse of the spot (#617) ---"

@@ -47,6 +47,7 @@ Sub UI_PanelFade (cmX1 As Integer, cmY1 As Integer, cmX2 As Integer, cmY2 As Int
 '$INCLUDE:'../src/2d/backdrop.bas'
 '$INCLUDE:'../src/gameplay/giglogic.bas'
 '$INCLUDE:'../src/gameplay/dishlogic.bas'
+'$INCLUDE:'../src/gameplay/ridelogic.bas'
 '$INCLUDE:'../src/state/venuelogic.bas'
 '$INCLUDE:'../src/state/venueart.bas'
 '$INCLUDE:'../src/state/cantinalogic.bas'

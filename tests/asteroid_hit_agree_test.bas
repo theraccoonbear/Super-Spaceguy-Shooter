@@ -35,6 +35,7 @@ Sub TELEM_NoteFire (ahnfM As Integer) : End Sub
 Sub TELEM_NoteDodge : End Sub
 Sub TELEM_NoteArmour (ahnaN As Integer) : End Sub
 Sub TELEM_PlayerDamaged : End Sub
+Sub TELEM_BossDamage (ahbdD As Integer, ahbdL As Integer) : End Sub
 Sub TELEM_PlayerDeath : End Sub
 Sub TELEM_SessionEnd : End Sub
 Sub TELEM_UpgradeBought (ahuItem As String, ahuLevel As Integer, ahuPrice As Long) : End Sub

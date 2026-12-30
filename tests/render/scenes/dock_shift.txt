@@ -1,16 +1,17 @@
 # Stranded on the last ship, and a shift to get out of it (#611): the dialog with WORK A SHIFT and EKE
-# (60), the payslip of an idle shift paying the gap and a tip (3420), the room with SHIFT DONE (3440),
-# the dock with the wages in its credits (3470). The laser spends them, so L asks again, this time with
-# YES alone: the dock's one shift is worked (3560).
+# (60), the jobs it leads to with the gap in their pay (74, #624), the payslip of an idle dish shift paying
+# the gap and a tip (3428), the room (3448), the dock with the wages in its credits (3478). The laser spends
+# them, so L asks again: WORK A SHIFT is still there, for the delivery (3568).
 #! group: ui
 #! seed: 1
 #! args: --no-telem --scene dock2 --credits 0 --fuel 10 --ships 1
-#! shots: 60,3420,3440,3470,3560
+#! shots: 60,74,3428,3448,3478,3568
 30 30 L
 70 70 ENTER
-3430 3430 ENTER
-3450 3450 PAD_B
-3500 3500 DOWN
-3506 3506 DOWN
-3512 3512 ENTER
-3530 3530 L
+78 78 ENTER
+3438 3438 ENTER
+3458 3458 PAD_B
+3508 3508 DOWN
+3514 3514 DOWN
+3520 3520 ENTER
+3538 3538 L

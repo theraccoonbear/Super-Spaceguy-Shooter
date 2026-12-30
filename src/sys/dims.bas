@@ -283,6 +283,8 @@ DIM SHARED waveStageN AS INTEGER   ' waves spawned so far in this combat stage (
 DIM SHARED stageClearT AS LONG    ' frames into the clear-out after a combat stage's kill target (0 = not clearing)
 DIM SHARED bossCfgHp AS INTEGER, bossMaxHP AS INTEGER, bossShieldT AS LONG
 DIM SHARED bossModel AS STRING, bossMeshIdx AS INTEGER   ' the fight model= key (sequence.txt) and the mesh slot it picks (BHP_ModelMesh%)
+DIM SHARED bossCfgIdx AS INTEGER   ' the fight's block in assets/config/bosses.ini (BCF_BossIdx%: 1 bastion, 2 hydra, 3 orbiter)
+DIM SHARED bossAiNew AS INTEGER : bossAiNew = -1   ' the NEW boss behaviour (#432: station orbit, telegraphed line-up and burst, the charge); 0 = the OLD hunt and darts (--boss-dev B / --boss-dev old)
 DIM SHARED held(0 TO 32767) AS INTEGER
 DIM SHARED fireTimer AS SINGLE
 
@@ -292,7 +294,9 @@ DIM SHARED credits       AS LONG
 DIM SHARED creditsEarned AS LONG
 DIM SHARED creditsSpent  AS LONG
 DIM SHARED creditsWages  AS LONG       ' cantina wages not yet spent: never cashed in for score (credits.bas, #611)
-DIM SHARED shiftPaidDock AS INTEGER    ' the dock (levelNum) that last paid a shift, 0 = none: one paid shift per dock (#611)
+DIM SHARED shiftPaidDock AS INTEGER    ' the dock (levelNum) that last paid a shift, 0 = none (#611)
+DIM SHARED shiftPaidJobs AS INTEGER    ' the jobs it paid, a GIG_Bit% each: one paid shift of each per dock (#624)
+DIM SHARED shiftJobsAll AS INTEGER     ' every job there is, the same way
 DIM SHARED shieldMax  AS INTEGER : shieldMax  = 100
 DIM SHARED laserMax   AS SINGLE  : laserMax   = 100.0
 DIM SHARED laserRegen AS SINGLE  : laserRegen = 0.30
@@ -407,6 +411,7 @@ DIM SHARED cliPupDev      AS INTEGER  ' --pup-dev (dev): P spawns the selected k
 DIM SHARED pupSfxOld      AS INTEGER  ' -1 while --pup-dev has pickups play the old UI chime
 DIM SHARED pupDevKind     AS INTEGER  ' the kind --pup-dev previews
 DIM SHARED cliEnemyDev AS INTEGER  '--enemy-dev (dev): T picks an enemy type, F a value, - and = nudge it, L reloads assets/config/enemies.ini, in play
+DIM SHARED cliBossDev AS INTEGER  ' --boss-dev [old] (dev): in a boss fight B switches the NEW/OLD boss behaviour, R reloads assets/config/bosses.ini (#432)
 DIM SHARED cliCamDev AS INTEGER    ' --cam-dev (dev): the camera readout in play (view yaw, pitch, roll, FOV, frame jump, the ship's screen offset); L reloads assets/config/camera.ini (#541)
 DIM SHARED cliSpeechDev    AS INTEGER  ' --speech-dev (dev): live A/B toggles for the voice (#236), I G B H M O [ toggle, U says the test line, J cycles the preset
 DIM SHARED cliNarDialogue  AS INTEGER  ' --narrator-dev (dev): crawl paragraphs alternate between the narrator characters (#501)

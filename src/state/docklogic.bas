@@ -68,7 +68,7 @@ Dim Shared dockMsg As String, dockMsgTimer As Integer, dockMsgBad As Integer
 Dim Shared dockAmt(1 To 2) As Integer   ' amount on the REFUEL / SHIELDS rows (SUP_FUEL / SUP_SHIELD)
 Dim Shared dockAsk As Integer          ' -1 = the stranded dialog is up
 Dim Shared dockAskTwo As Integer       ' -1 = it offers BURN (a spare ship)
-Dim Shared dockAskWork As Integer      ' -1 = it offers WORK A SHIFT (none paid at this dock yet, #611)
+Dim Shared dockAskWork As Integer      ' -1 = it offers WORK A SHIFT (this dock has a job left, #611)
 Dim Shared dockAskSel As Integer       ' its highlighted answer, from 0 (DOCK_AskAct%)
 Dim Shared dockBurnFuel As Single      ' the fuel the burned ship had, for the ship_burned telemetry row
 ' Per-visit tallies for the dock_visit telemetry row (#387); dock.bas reads them when the visit ends.
@@ -274,7 +274,7 @@ End Function
 Function DOCK_TryLeave%
     Dim dktlShort As Integer, dktlMiss As Integer
     If SUP_Stranded% Then
-        dockAsk = -1 : dockAskTwo = (shipLives >= 2) : dockAskWork = (shiftPaidDock <> levelNum) : dockAskSel = 0
+        dockAsk = -1 : dockAskTwo = (shipLives >= 2) : dockAskWork = CR_WorkLeft%(levelNum) : dockAskSel = 0
         DOCK_TryLeave% = DOCK_ASK
         Exit Function
     End If

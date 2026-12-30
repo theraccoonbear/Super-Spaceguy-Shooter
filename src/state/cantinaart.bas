@@ -11,6 +11,7 @@
 Sub CAN_LoadArt
     Dim czP As Integer
     CAN_FreeArt
+    rideDressed = 0
     For czP = 1 To venPieceN
         If venPiece(czP).w > 0 Then canSheet(czP) = CAN_Sheet&(czP)
     Next czP
@@ -81,11 +82,13 @@ Function CAN_StandIn& (cziP As Integer, cziCell As Integer)
         Case VEN_BAR : cziW = 176 : cziH = 24
         Case VEN_TABLE : cziW = 131 : cziH = 16
     End Select
+    If cziP >= venRide Then cziW = venPiece(cziP).w : cziH = venPiece(cziP).h
     For cziI = 1 To venPatronN
         If venPatron(cziI) = cziP Then cziW = 32 : cziH = 52 : Exit For
     Next cziI
     cziImg = _NewImage(cziW, cziH, 32)
     CAN_StandIn& = cziImg
+    If cziP >= venRide Then RIDE_Art cziImg, cziP - venRide, cziCell : Exit Function
     Select Case cziP
         Case VEN_ROOM : CAN_ArtRoom cziImg
         Case VEN_KITCHEN : CAN_ArtKitchen cziImg

@@ -34,5 +34,6 @@
 --screenshot-at
 --enemy-dev
 --pilot-dev
+--boss-dev
 --cam-dev
 --gig-gap

@@ -71,6 +71,7 @@ spk_gburst_test
 slingshot_test
 fuel_phase_test
 rebase_test
+boss_ai_test
 sysinfo_test
 telem_flush_test
 camrig_test
@@ -86,6 +87,7 @@ multi_hit_test
 levelcost_test
 gig_test
 dish_test
+ride_test
 cantina_test
 cantina_dock_test
 cantina_mouth_test

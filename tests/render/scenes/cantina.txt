@@ -1,11 +1,14 @@
 # The cantina's room (#538, --scene cantina): the leader's greeting at the stage (40), later in the song
-# with the lights drifted on (400), the bar with the cook talking (440), the job board (480) and the
+# with the lights drifted on (400), the cook's list of jobs at the bar (440), JUST TALK (458), the job board (480) and the
 # exit (520).
 #! group: ui
 #! seed: 1
 #! args: --no-telem --scene cantina
-#! shots: 40,400,440,480,520
+#! shots: 40,400,440,458,480,520
 410 410 RIGHT
 420 420 ENTER
+446 446 DOWN
+450 450 DOWN
+454 454 ENTER
 460 460 RIGHT
 500 500 RIGHT

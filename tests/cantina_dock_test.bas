@@ -21,7 +21,7 @@ $EMBED:'assets/config/venues.ini':'CFGVENUES'
 $EMBED:'assets/gametext.txt':'GAMETEXT'
 $EMBED:'assets/gamevalues.ini':'GAMEVALUES'
 
-Dim Shared cdLogs As Integer, cdLog As String, cdLeftSeen As Long, cdSaves As Integer
+Dim Shared cdLogs As Integer, cdLog As String, cdMore As String, cdLeftSeen As Long, cdSaves As Integer
 Sub DBG_Print (cdDbg As String) : End Sub
 Sub TELEM_UpgradeBought (cduItem As String, cduLevel As Integer, cduPrice As Long) : End Sub
 Sub TELEM_ShipBonus (cdsS As Integer, cdsR As Long, cdsP As Long) : End Sub
@@ -33,9 +33,10 @@ Sub TELEM_NoteDodge : End Sub
 Sub TELEM_NoteArmour (cdnN As Integer) : End Sub
 Sub TELEM_PlayerDamaged : End Sub
 Sub TELEM_PlayerDeath : End Sub
+Sub TELEM_BossDamage (cdbdD As Integer, cdbdL As Integer) : End Sub
 Sub TELEM_SessionEnd : End Sub
-Sub TELEM_ShiftEnd (cdtEnd As String, cdtJob As String, cdtFrom As String, cdtFrames As Long, cdtTotal As Integer, cdtBroken As Integer, cdtGap As Long, cdtPay As Long)
-    cdLogs = cdLogs + 1
+Sub TELEM_ShiftEnd (cdtEnd As String, cdtJob As String, cdtFrom As String, cdtFrames As Long, cdtTotal As Integer, cdtBroken As Integer, cdtGap As Long, cdtPay As Long, cdtMore As String)
+    cdLogs = cdLogs + 1 : cdMore = cdtMore
     cdLog = cdtJob + " " + cdtFrom + " " + cdtEnd + Str$(cdtTotal) + Str$(cdtBroken) + Str$(cdtGap) + Str$(cdtPay)
 End Sub
 Sub SND_Hit : End Sub
@@ -66,6 +67,7 @@ Function LVC_Least! (cdmN As Integer) : LVC_Least! = cdLeast : End Function
 '$INCLUDE:'../src/2d/backdrop.bas'
 '$INCLUDE:'../src/gameplay/giglogic.bas'
 '$INCLUDE:'../src/gameplay/dishlogic.bas'
+'$INCLUDE:'../src/gameplay/ridelogic.bas'
 '$INCLUDE:'../src/state/venuelogic.bas'
 '$INCLUDE:'../src/state/cantinalogic.bas'
 '$INCLUDE:'../src/state/cantinadock.bas'
@@ -162,6 +164,15 @@ Sub CD_Work (cdwGood As Integer)
     Next cdwI
 End Sub
 
+' The ride to its payslip with no key pressed: straight on, into whatever is in the way.
+Sub CD_Ride
+    Dim cdrI As Integer
+    For cdrI = 1 To 6000
+        If canPhase = CAN_SLIP Then Exit For
+        CD_Frame ""
+    Next cdrI
+End Sub
+
 ' From the payslip back to the room and out to the dock.
 Sub CD_GoBack
     Dim cdbI As Integer
@@ -200,7 +211,8 @@ cfgGigs = CFG_Parse$(_Embedded$("CFGGIGS"))
 CD_Assert DLV_Load% <> 0, "difficulty levels load"
 DLV_Use "normal"
 CD_Assert VEN_Load%(_Embedded$("CFGVENUES")) <> 0, "venues.ini loads (" + venLoadErr + ")"
-CD_Assert UPG_Load% <> 0 And SUP_Load% <> 0 And GIG_Load% <> 0 And DISH_Load% <> 0, "the config files load"
+CD_Assert UPG_Load% <> 0 And SUP_Load% <> 0 And GIG_Load% <> 0 And DISH_Load% <> 0 And RIDE_Load% <> 0, "the config files load"
+shiftJobsAll = GIG_Bit%(gigN + 1) - 1
 cdQuote = 72.9 : cdLeast = 36.3
 Dim cdI As Integer, cdJ As Integer, cdK As Integer, cdG As Integer, cdN As Long, cdBad As Long, cdPay As Long, cdText As String, cdOk As Integer
 cdG = GIG_Find%("dishes")
@@ -223,60 +235,82 @@ CD_Assert InStr(DOCK_TallyStr$(3), "cantina") = 0 And cdLogs = 0, "the row is no
 
 Print "--- the pay reaches the credits, once ---"
 CD_Press "ENTER RIGHT RIGHT ENTER"
-CD_Assert canPhase = CAN_JOB, "the board starts the shift"
+CD_Assert canPhase = CAN_ROOM And canList And canListSel = 0, "the board has the list of jobs, on the first"
+CD_Press "ENTER"
+CD_Assert canPhase = CAN_JOB And gigId(canGig) = "dishes", "which starts the shift"
 CD_Work 0
 CD_Assert canPhase = CAN_SLIP And canPay = 75 And credits = 475 And creditsEarned = 75, "every plate broken: the payslip says 75 and the credits go from 400 to 475"
 CD_Assert cdLogs = 1 And cdLog = "dishes board done 46 46 0 75", "logged once (" + cdLog + ")"
 For cdI = 1 To 300 : CD_Frame "" : Next cdI
 CD_Assert credits = 475 And cdLogs = 1, "the payslip staying up pays no more"
 CD_Press "ENTER"
-CD_Assert canPhase = CAN_ROOM And canDone And credits = 475, "back in the room, the job is off the board"
+CD_Assert canPhase = CAN_ROOM And CAN_JobOpen%(1) = 0 And CAN_JobOpen%(2) And canDone = 0 And credits = 475, "back in the room, the dishes are done and the delivery is open"
 CD_Press "ENTER"
-CD_Assert canPhase = CAN_ROOM And credits = 475, "the board gives no second shift"
+CD_Assert canList And canListSel = 1, "the list opens on the job left"
+CD_Press "UP ENTER"
+CD_Assert canPhase = CAN_ROOM And canList = 0 And Left$(canSayKey, 12) = "cantina_done" And credits = 475, "the dishes give no second shift, only the cook's word"
 CD_Press "PAD_B"
 CD_Assert gameState = GS_DOCK And credits = 475 And dockMsg = "SHIFT PAID $75" And dockMsgBad = 0, "the dock says " + dockMsg
 CD_Assert dockAmt(SUP_FUEL) = 70, "the amounts are reckoned again, as after a purchase"
 
-Print "--- one paid shift per dock ---"
-CD_Assert CAN_DockText$ = CFG_Get$(cfgGigs, "dock_done") And Len(CAN_DockText$) <= 25 And Len(CAN_DockText$) > 0, "the row says so: " + CAN_DockText$
+Print "--- one paid shift of each job per dock ---"
+cdOk = CR_PayShift%(75, 2, 1)
+CD_Assert cdOk = 0 And credits = 475 And InStr(CAN_DockText$, "$150") > 0, "a second pay for the dishes is refused; the row still has work: " + CAN_DockText$
 CD_Press "ENTER"
-CD_Assert canPhase = CAN_ROOM And canDone, "coming back in, the board is still empty"
+CD_Assert canPhase = CAN_ROOM And CAN_JobOpen%(1) = 0 And CAN_JobOpen%(2), "coming back in, the dishes are still done"
+CD_Press "RIGHT ENTER ENTER"
+CD_Assert canPhase = CAN_JOB And gigId(canGig) = "ride" And canSayKey <> "", "the cook at the bar hands over the delivery"
+CD_Ride
+cdPay = canPay
+CD_Assert canPhase = CAN_SLIP And cdPay = GIG_Pay&(2, RIDE_Bad%, 0) And credits = 475 + cdPay, "it pays too: $" + LTrim$(Str$(cdPay))
+CD_Assert cdLogs = 2 And cdLog = "ride board done 6" + Str$(rideLost) + " 0" + Str$(cdPay) And InStr(cdMore, "|warm=") = 1 And InStr(cdMore, "|crashes=") > 0 And InStr(cdMore, "|skids=") > 0 And InStr(cdMore, "|late=") > 0 And InStr(cdMore, "|stars=") > 0, "logged with its own keys (" + cdLog + cdMore + ")"
+CD_GoBack
+CD_Assert gameState = GS_DOCK And dockMsg = "SHIFT PAID $" + LTrim$(Str$(cdPay)), "the dock says " + dockMsg
+CD_Assert CAN_DockText$ = CFG_Get$(cfgGigs, "dock_done") And Len(CAN_DockText$) <= 25 And Len(CAN_DockText$) > 0, "and that nothing is left: " + CAN_DockText$
+CD_Press "ENTER"
+CD_Assert canPhase = CAN_ROOM And canDone, "coming back in, no job is open"
 CD_Press "RIGHT RIGHT ENTER"
-CD_Assert canPhase = CAN_ROOM And credits = 475, "and starts nothing"
+CD_Assert canPhase = CAN_ROOM And canList = 0 And credits = 475 + cdPay, "and the board starts nothing"
 CD_Press "PAD_B"
-cdOk = CR_PayShift%(75, 2)
-CD_Assert dockMsg = "" And cdOk = 0 And credits = 475, "a second pay for this dock is refused"
+cdOk = CR_PayShift%(75, 2, 1) Or CR_PayShift%(75, 2, 2)
+CD_Assert dockMsg = "" And cdOk = 0 And credits = 475 + cdPay, "a second pay for either is refused"
+credits = 475
 
 Print "--- the next dock has a shift again ---"
 CD_Dock 3, credits, 30
 CD_Press "UP UP ENTER"
-CD_Assert gameState = GS_CANTINA And canDone = 0, "dock 3: the job is on the board"
-CD_Press "RIGHT RIGHT ENTER"
+CD_Assert gameState = GS_CANTINA And canDoneJobs = 0, "dock 3: both jobs are open"
+CD_Press "RIGHT RIGHT ENTER ENTER"
 CD_Work -1
 CD_Assert canBad = 0 And canPay = 150 And credits = 625, "a perfect shift pays 150"
 CD_GoBack
 CD_Assert gameState = GS_DOCK And shiftPaidDock = 3, "and dock 3 has paid"
 CR_ResetRun
-CD_Assert shiftPaidDock = 0 And creditsWages = 0, "a new run starts with no shift worked"
+CD_Assert shiftPaidDock = 0 And shiftPaidJobs = 0 And creditsWages = 0, "a new run starts with no shift worked"
 CD_NewRun "hard"
 CD_Dock 1, 0, 100
-CD_Press "UP UP ENTER RIGHT RIGHT ENTER"
+CD_Press "UP UP ENTER RIGHT RIGHT ENTER ENTER"
 CD_Work 0
 CD_Assert credits = DLV_Round&(75, DLV_M!("credits")), "on hard the pay is x the credits multiplier ($" + LTrim$(Str$(credits)) + ")"
 
 Print "--- clocking out ---"
 CD_NewRun "normal"
 CD_Dock 2, 100, 50
-CD_Press "UP UP ENTER RIGHT RIGHT ENTER"
+CD_Press "UP UP ENTER RIGHT RIGHT ENTER ENTER"
 For cdI = 1 To 200 : CD_Frame "" : Next cdI
 CD_Press "PAD_Y DOWN ENTER"
 CD_Assert canPhase = CAN_ROOM And canDone = 0 And credits = 100 And shiftPaidDock = 0, "CLOCK OUT pays nothing and leaves the job on the board"
 CD_Assert cdLogs = 1 And Left$(cdLog, 17) = "dishes board quit" And Right$(cdLog, 2) = " 0", "logged as quit, pay 0 (" + cdLog + ")"
 CD_Press "PAD_B"
 CD_Assert gameState = GS_DOCK And dockMsg = "", "the dock has nothing to say"
-CD_Press "ENTER RIGHT RIGHT ENTER"
+CD_Press "ENTER RIGHT ENTER DOWN ENTER"
+For cdI = 1 To 400 : CD_Frame "" : Next cdI
+CD_Press "PAD_Y DOWN ENTER"
+CD_Assert canPhase = CAN_ROOM And CAN_JobOpen%(2) And credits = 100 And canSayKey = "cantina_returned1", "a ride given up pays nothing and stays open; the cook gets his bag back"
+CD_Assert cdLogs = 2 And Left$(cdLog, 15) = "ride board quit" And Right$(cdLog, 2) = " 0" And Right$(cdMore, 8) = "|stars=0", "and is logged as quit (" + cdLog + cdMore + ")"
+CD_Press "RIGHT ENTER ENTER"
 CD_Work 0
-CD_Assert credits = 175 And cdLogs = 2, "a later shift at the same dock is still paid"
+CD_Assert credits = 175 And cdLogs = 3, "a later shift at the same dock is still paid"
 
 Print "--- stranded: WORK A SHIFT ---"
 CD_NewRun "normal"
@@ -288,10 +322,15 @@ CD_Assert dockAskSel = 2, "UP from the first goes round to the last"
 CD_Press "DOWN DOWN"
 CD_Assert dockAskSel = 1, "DOWN twice: BURN"
 CD_Press "UP ENTER"
-CD_Assert gameState = GS_CANTINA And canPhase = CAN_JOB And canFromRoom And canGap = 76, "WORK A SHIFT starts the shift at once: 27 fuel at $2.80 is a gap of 76 (" + LTrim$(Str$(canGap)) + ")"
+CD_Assert gameState = GS_CANTINA And canPhase = CAN_ROOM And canList And canListSel = 0, "WORK A SHIFT opens the list of jobs at once"
+CD_Press "ENTER"
+CD_Assert canPhase = CAN_JOB And canFromRoom And canGap = 76, "the job covers the gap: 27 fuel at $2.80 is a gap of 76 (" + LTrim$(Str$(canGap)) + ")"
 CD_Work 0
 CD_Assert canPay = 86 And credits = 86 And cdLog = "dishes stranded done 46 46 76 86", "every plate broken still pays the gap and a tip of 10 (" + cdLog + ")"
-CD_GoBack
+For cdI = 1 To 200 : CD_Frame "" : Next cdI
+CD_Press "ENTER ENTER"
+CD_Assert canPhase = CAN_ROOM And canList And canListSel = 1 And canGap = 0, "the gap is covered, so the other job would pay the plain wage"
+CD_Press "PAD_B PAD_B"
 CD_Assert gameState = GS_DOCK And dockAsk = 0 And SUP_Stranded% = 0, "back at the dock, no longer stranded, the dialog closed"
 CD_Press "L"
 CD_Assert cdRes = DOCK_SHORT And dockSel = DOCK_REFUEL And dockAmt(SUP_FUEL) = 27, "LAUNCH points at the fuel to buy"
@@ -302,7 +341,15 @@ CD_Press "L"
 CD_Assert cdRes = DOCK_LEAVE, "and the ship leaves"
 CD_Dock 2, 0, 10
 CD_Press "L"
-CD_Assert dockAsk And dockAskWork = 0 And DOCK_AskRows% = 2 And DOCK_AskAct%(0) = DOCK_ANS_BURN, "stranded again where the shift is worked: BURN and EKE only"
+CD_Assert dockAsk And dockAskWork, "stranded again with the delivery open: WORK A SHIFT is still there"
+CD_Press "ENTER"
+CD_Assert canList And canListSel = 1, "and leads to it"
+CD_Press "ENTER"
+CD_Ride
+CD_Assert canPay >= 86 And cdLogs = 2 And InStr(cdLog, "ride stranded done") = 1, "it covers the gap as well: $" + LTrim$(Str$(canPay))
+CD_Dock 2, 0, 10
+CD_Press "L"
+CD_Assert dockAsk And dockAskWork = 0 And DOCK_AskRows% = 2 And DOCK_AskAct%(0) = DOCK_ANS_BURN, "stranded with both jobs worked: BURN and EKE only"
 shipLives = 1
 CD_Dock 2, 0, 10
 CD_Press "L"
@@ -312,19 +359,19 @@ shipLives = 1
 CD_Dock 2, 0, 10
 CD_Press "L"
 CD_Assert DOCK_AskRows% = 2 And DOCK_AskAct%(0) = DOCK_ANS_WORK And DOCK_AskAct%(1) = DOCK_ANS_EKE, "the last ship with a shift to work: WORK A SHIFT, EKE"
-CD_Press "ENTER"
+CD_Press "ENTER ENTER"
 For cdI = 1 To 200 : CD_Frame "" : Next cdI
 CD_Press "PAD_Y DOWN ENTER PAD_B L"
 CD_Assert dockAsk And dockAskWork And credits = 0, "clocked out of: the dialog offers the shift again"
 
 Print "--- each dock has its own planet's venue ---"
 ' a venue of this test's own at planet 2; planet 3 names none and planet 4 one that isn't there
-cdOk = VEN_Load%(_Embedded$("CFGVENUES") + Chr$(10) + "[planets]" + Chr$(10) + "planet2=testbar" + Chr$(10) + "planet4=nowhere" + Chr$(10) + "[testbar]" + Chr$(10) + "cue=title" + Chr$(10) + "singer=none" + Chr$(10) + "cook_name=THE TESTER" + Chr$(10))
+cdOk = VEN_Load%(_Embedded$("CFGVENUES") + Chr$(10) + "[planets]" + Chr$(10) + "planet2=testbar" + Chr$(10) + "planet4=nowhere" + Chr$(10) + "[testbar]" + Chr$(10) + "cue=title" + Chr$(10) + "singer=none" + Chr$(10) + "customer_name=THE TESTER" + Chr$(10))
 CD_Assert cdOk And VEN_Default$ <> "testbar", "a second venue joins the shipped file"
 CD_NewRun "normal"
 CD_Dock 2, 400, 50
 CD_Press "UP UP ENTER"
-CD_Assert canPhase = CAN_ROOM And venId = "testbar" And VEN_Key$("cook_name") = "THE TESTER" And CAN_CueWanted$ = "title" And canSayKey = "", "the CANTINA row at dock 2 opens planet 2's, with its people and song"
+CD_Assert canPhase = CAN_ROOM And venId = "testbar" And VEN_Key$("customer_name") = "THE TESTER" And CAN_CueWanted$ = "title" And canSayKey = "", "the CANTINA row at dock 2 opens planet 2's, with its people and song"
 CD_Press "PAD_B"
 CD_Dock 3, 400, 50
 CD_Press "UP UP ENTER"
@@ -335,13 +382,13 @@ CD_Press "UP UP ENTER"
 CD_Assert venId = VEN_Default$, "so is one that names no venue in the file"
 CD_Press "PAD_B"
 CD_Dock 2, 0, 10
-CD_Press "L ENTER"
+CD_Press "L ENTER ENTER"
 CD_Assert canPhase = CAN_JOB And venId = "testbar" And CAN_CueWanted$ = "title", "a stranded shift at dock 2 is in planet 2's kitchen"
 CD_Press "PAD_Y DOWN ENTER"
 CD_Assert canPhase = CAN_ROOM And venId = "testbar", "and comes out in its room"
 CD_Press "PAD_B"
 CD_Dock 3, 0, 10
-CD_Press "L ENTER"
+CD_Press "L ENTER ENTER"
 CD_Assert canPhase = CAN_JOB And venId = VEN_Default$, "a stranded shift at dock 3: the default's"
 CD_Press "PAD_Y DOWN ENTER PAD_B"
 venForce = "testbar"
@@ -357,7 +404,7 @@ CD_Dock 2, 80, 10
 CD_Assert SUP_Stranded% = 0, "$80 covers the 27 fuel at first"
 CD_Press "DOWN DOWN ENTER L"
 CD_Assert upgLevel(UPG_LASER) = 1 And credits = 0 And dockAsk And dockAskWork, "spent on the laser: stranded, and a shift is on offer"
-CD_Press "ENTER"
+CD_Press "ENTER ENTER"
 CD_Work 0
 CD_Assert credits = 86, "it pays the gap plus the tip"
 
@@ -389,14 +436,14 @@ cdLeast = 36.3
 Print "--- wages never become score ---"
 CD_NewRun "normal"
 CR_Add 300
-cdOk = CR_PayShift%(150, 2)
+cdOk = CR_PayShift%(75, 2, 1) And CR_PayShift%(75, 2, 2)
 CD_Assert cdOk And credits = 450 And CR_WagesLeft& = 150, "300 credits and 150 wages"
 CR_CashOut
 CD_Assert score = 300 And crBonusCredits = 300 And credits = 0 And creditsWages = 0, "cashed in: +300"
 CD_Assert cdLeftSeen = 450, "telemetry sees all 450 left over"
 CD_NewRun "normal"
 CR_Add 300
-cdOk = CR_PayShift%(150, 2)
+cdOk = CR_PayShift%(150, 2, 1)
 credits = credits - 200
 CD_Assert CR_WagesLeft& = 150, "spending 200 takes other credits first"
 credits = credits - 150
@@ -406,7 +453,7 @@ CD_Assert credits = 600 And CR_WagesLeft& = 100, "later earnings are not wages"
 CR_CashOut
 CD_Assert score = 500, "cashed in: +500"
 CD_NewRun "normal"
-cdOk = CR_PayShift%(75, 1)
+cdOk = CR_PayShift%(75, 1, 2)
 CR_CashOutWin
 CD_Assert score = 0 And crBonusCredits = 0 And crTallyTimer = 0, "nothing but wages left: no points and no tally"
 
@@ -416,7 +463,7 @@ runMode = MODE_STORY
 STORY_New "normal"
 CD_Dock 2, 100, 40
 CD_Assert InStr(STORY_Lines$, "story_dock2") = 0, "arriving saves nothing"
-CD_Press "DOWN DOWN ENTER UP UP UP UP ENTER RIGHT RIGHT ENTER"
+CD_Press "DOWN DOWN ENTER UP UP UP UP ENTER RIGHT RIGHT ENTER ENTER"
 CD_Assert credits = 20 And canPhase = CAN_JOB, "80 spent on the laser, then a shift"
 CD_Work 0
 CD_Assert credits = 95 And cdSaves = 1 And InStr(STORY_Lines$, "story_dock2=175,") > 0 And InStr(STORY_Lines$, "story_shift2=1,75" + Chr$(10)) > 0, "the payslip saves the dock: the 100 on arrival plus 75"
@@ -426,12 +473,21 @@ cdOk = STORY_Apply%(2)
 CD_Assert STORY_Furthest% = 2 And cdOk And credits = 175 And CR_WagesLeft& = 75 And upgLevel(UPG_LASER) = 0, "quit before launching and resumed: the wages are there, the shopping undone"
 CD_Dock 2, credits, fuelLevel
 CD_Press "UP UP ENTER"
-CD_Assert canDone, "and dock 2 has no second shift"
-CD_Press "RIGHT RIGHT ENTER PAD_B"
-CD_Assert credits = 175 And cdLogs = 0 And gameState = GS_DOCK, "its board starts nothing"
+CD_Assert CAN_JobOpen%(1) = 0 And CAN_JobOpen%(2), "and dock 2 has no second dish shift, but the delivery"
+CD_Press "RIGHT RIGHT ENTER UP ENTER"
+CD_Assert credits = 175 And cdLogs = 0 And canPhase = CAN_ROOM, "the dishes start nothing"
+CD_Press "ENTER ENTER"
+CD_Ride
+cdPay = canPay
+CD_Assert cdSaves = 1 And InStr(STORY_Lines$, "story_dock2=" + LTrim$(Str$(175 + cdPay)) + ",") > 0 And InStr(STORY_Lines$, "story_shift2=3," + LTrim$(Str$(75 + cdPay)) + Chr$(10)) > 0, "the delivery is saved too: both jobs, both wages"
+CD_Reload
+CD_NewRun "normal"
+cdOk = STORY_Apply%(2)
+CD_Assert cdOk And credits = 175 + cdPay And CR_WagesLeft& = 75 + cdPay And CR_WorkLeft%(2) = 0 And CR_WorkLeft%(3), "resumed: all the wages, and nothing left to work at dock 2"
+CD_Dock 2, credits, fuelLevel
 fuelLevel = 5 : credits = 0
 CD_Press "L"
-CD_Assert dockAsk And dockAskWork = 0, "nor does the stranded dialog offer one"
+CD_Assert dockAsk And dockAskWork = 0, "nor does the stranded dialog offer anything"
 cdText = STORY_Lines$
 cdOk = STORY_Commit%
 CD_Assert cdOk And STORY_Lines$ = cdText, "launching from there saves the same dock"
@@ -440,7 +496,7 @@ runMode = MODE_STORY
 STORY_New "normal"
 CD_NewRun "normal"
 CD_Dock 2, 100, 40
-CD_Press "UP UP ENTER RIGHT RIGHT ENTER"
+CD_Press "UP UP ENTER RIGHT RIGHT ENTER ENTER"
 CD_Work 0
 cdText = STORY_Lines$
 cdOk = STORY_Commit%
@@ -451,7 +507,7 @@ CD_Assert InStr(STORY_Lines$, "story_dock3=375,") > 0 And InStr(STORY_Lines$, "s
 CD_Reload
 CD_NewRun "normal"
 cdOk = STORY_Apply%(3)
-CD_Assert cdOk And shiftPaidDock = 0, "resumed there: dock 3's shift is still to be had"
+CD_Assert cdOk And shiftPaidDock = 0 And CR_ShiftJobs%(3) = 0, "resumed there: dock 3's jobs are still to be had"
 CR_CashOut
 CD_Assert score = storyScore(3) + 300, "and the 75 still earn no points"
 STORY_New "normal"
@@ -461,6 +517,29 @@ cdOk = STORY_Commit%
 CD_Assert InStr(STORY_Lines$, "story_dock1=50,") > 0 And InStr(STORY_Lines$, "story_shift") = 0, "a dock without a shift is saved as before"
 cdOk = STORY_ParseKey%("story_shift1", "x,5") : cdOk = STORY_ParseKey%("story_shift1", "1") : cdOk = STORY_ParseKey%("story_shift0", "1,5") : cdOk = STORY_ParseKey%("story_shift", "1,5")
 CD_Assert storyShift(1) = 0 And storyWages(1) = 0, "broken shift lines read as none"
+
+Print "--- Story: a save from before the delivery ---"
+CD_NewRun "normal"
+STORY_ParseBegin
+cdOk = STORY_ParseKey%("story_v", "1") And STORY_ParseKey%("story_difficulty", "normal") And STORY_ParseKey%("story_dock2", "852,4000,40,3") And STORY_ParseKey%("story_shift2", "1,75")
+STORY_ParseDone
+CD_Assert storyActive And InStr(STORY_Lines$, "story_shift2=1,75" + Chr$(10)) > 0, "1 is kept as it is"
+cdOk = STORY_Apply%(2)
+CD_Assert cdOk And credits = 852 And CR_WagesLeft& = 75 And CR_ShiftJobs%(2) = 1 And CR_WorkLeft%(2), "a dock marked as worked: dishes done, delivery open, the wages kept"
+CD_Dock 2, credits, fuelLevel
+CD_Press "UP UP ENTER RIGHT ENTER"
+CD_Assert canList And canListSel = 1 And CAN_JobOpen%(1) = 0, "its cook offers the delivery"
+CD_Press "PAD_B PAD_B"
+cdOk = STORY_ParseKey%("story_shift2", "2,80")
+cdOk = STORY_Apply%(2)
+CD_Assert CR_ShiftJobs%(2) = 2 And CR_WorkLeft%(2), "2: the delivery done, the dishes open"
+cdOk = STORY_ParseKey%("story_shift2", "0,75")
+cdOk = STORY_Apply%(2)
+CD_Assert CR_ShiftJobs%(2) = 0 And shiftPaidDock = 0 And CR_WagesLeft& = 75, "0 with wages: earned earlier, nothing worked here"
+cdOk = STORY_ParseKey%("story_shift2", "-1,75")
+cdOk = STORY_ParseKey%("story_shift2", "99999,75")
+cdOk = STORY_Apply%(2)
+CD_Assert storyShift(2) = STORY_MAX_JOBS And CR_WorkLeft%(2) = 0, "numbers out of range are clamped"
 runMode = MODE_ARCADE
 
 Print ""

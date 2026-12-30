@@ -31,5 +31,6 @@
 --enemy-dev
 --telem
 --pilot-dev
+--boss-dev
 --cam-dev
 --gig-gap

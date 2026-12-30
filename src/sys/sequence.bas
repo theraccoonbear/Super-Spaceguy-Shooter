@@ -79,18 +79,19 @@ Dim Shared seqJumpCrawl$   ' set by SEQ_JumpToScene when --scene names a code-st
 
 ' Every --scene type (#334). CLI_Parse accepts exactly these (plus crawl:<key>) and
 ' SEQ_SceneList$ can only list these, so --help and the parser cannot drift apart.
-' consent, username, dishes, cantina and closeup are started by sss.bas itself, not by the sequence.
+' consent, username, dishes, ride, cantina and closeup are started by sss.bas itself, not by the sequence.
 Const SEQ_TUTORIAL_LABEL = "tutorial"   ' the secret block GAME_StartTutorial enters
-Const SEQ_SCENE_TYPES =" crawl playing slingshot boss dock title emperor consent username tutorial dishes cantina closeup "
+Const SEQ_SCENE_TYPES =" crawl playing slingshot boss dock title emperor consent username tutorial dishes ride cantina closeup "
 
 ' The scene type of a --scene name: trailing digits stripped, lowercased; "crawl:" for crawl:<key>, and
-' "cantina", "closeup" or "dishes" for one with a :<venue>.
+' "cantina", "closeup", "dishes" or "ride" for one with a :<venue>.
 Function SEQ_SceneType$(sstSpec As String)
     Dim sstI As Integer
     If LCase$(Left$(sstSpec, 6)) = "crawl:" Then SEQ_SceneType$ = "crawl:" : Exit Function
     If LCase$(Left$(sstSpec, 8)) = "cantina:" Then SEQ_SceneType$ = "cantina" : Exit Function
     If LCase$(Left$(sstSpec, 8)) = "closeup:" Then SEQ_SceneType$ = "closeup" : Exit Function
     If LCase$(Left$(sstSpec, 7)) = "dishes:" Then SEQ_SceneType$ = "dishes" : Exit Function
+    If LCase$(Left$(sstSpec, 5)) = "ride:" Then SEQ_SceneType$ = "ride" : Exit Function
     sstI = Len(sstSpec)
     Do While sstI > 0
         If Mid$(sstSpec, sstI, 1) >= "0" And Mid$(sstSpec, sstI, 1) <= "9" Then sstI = sstI - 1 Else Exit Do
@@ -829,8 +830,9 @@ Sub SEQ_Advance()
                     ' per-phase CSV lists (one entry per boss phase); music cue applied in boss.bas at spawn
                     SEQ_SplitCSV SEQ_GetKV$(seqSval$(seqIdx), "mus"), bossMusList$(), bossMusCnt
                     SEQ_SplitCSV SEQ_GetKV$(seqSval$(seqIdx), "speech"), bossSpeechList$(), bossSpeechCnt
-                    bossSeekStr = Val(SEQ_GetKV$(seqSval$(seqIdx), "seek"))   ' bullet homing strength
-                    bossCfgHp   = Val(SEQ_GetKV$(seqSval$(seqIdx), "hp"))     ' 0 = bosses.ini boss_hp_default
+                    ' bullet homing; -1 = none given here: boss.bas takes the boss's own seek from bosses.ini at spawn
+                    If Len(SEQ_GetKV$(seqSval$(seqIdx), "seek")) > 0 Then bossSeekStr = Val(SEQ_GetKV$(seqSval$(seqIdx), "seek")) Else bossSeekStr = -1
+                    bossCfgHp   = Val(SEQ_GetKV$(seqSval$(seqIdx), "hp"))     ' 0 = the boss's own hp in bosses.ini
                     bossModel   = SEQ_GetKV$(seqSval$(seqIdx), "model")      ' bastion (none), hydra or orbiter
                     SEQ_SplitCSV UCase$(SEQ_GetKV$(seqSval$(seqIdx), "attack")), bossAttackList$(), bossAttackCnt
                 Case "slingshot"
