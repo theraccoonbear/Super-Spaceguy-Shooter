@@ -12,7 +12,7 @@
 ' Local variable prefix: cx*
 
 Const CAN_BEAM_STEPS = 10    ' brightnesses each light is drawn at, once, from none to CAN_BEAM_PEAK
-Const CAN_BEAM_PEAK  = 72    ' opacity, 0-255
+Const CAN_BEAM_PEAK  = 50    ' opacity, 0-255
 Const CAN_LOGO_IN    = 10    ' frames of the splash the logo takes to grow, and to leave
 Const CAN_LOGO_OUT   = 20
 Const CAN_CLOSE_Y    = 199   ' the panel's top

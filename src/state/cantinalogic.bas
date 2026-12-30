@@ -80,6 +80,7 @@ Dim Shared canSpotTipL As Integer, canSpotTipR As Integer, canSpotArrowY As Inte
 Dim Shared canSayKey As String, canSaySet As Integer, canSayNew As Integer, canSayT As Long
 Dim Shared canSaid(1 To 4) As Integer   ' the line each CAN_SAY_* is at
 Dim Shared canHasClose As Integer, canClose As Integer, canCloseT As Long, canSplash As Integer
+Dim Shared canCloseSet As Integer       ' whose lines are said in it, CAN_SAY_*
 
 Sub CAN_OpenRoom (cnrG As Integer, cnrDock As Integer, cnrGap As Long)
     Dim cnrI As Integer
@@ -194,7 +195,7 @@ Function CAN_RoomFrame%
             CAN_RoomFrame% = CAN_LEAVE
         Case CAN_SPOT_STAGE
             If canHasClose Then
-                CAN_OpenClose
+                CAN_OpenClose CAN_SAY_LEADER
             Else
                 CAN_Say CAN_SAY_LEADER
                 CAN_RoomFrame% = CAN_TALKED
@@ -215,8 +216,9 @@ Function CAN_RoomFrame%
     End Select
 End Function
 
-Sub CAN_OpenClose
+Sub CAN_OpenClose (cnvSet As Integer)
     CAN_Hush
+    canCloseSet = cnvSet
     canClose = -1 : canCloseT = 0
 End Sub
 
@@ -225,9 +227,9 @@ Function CAN_Speaker%
     CAN_Speaker% = VEN_Speaker%(canSaid(CAN_SAY_LEADER))
 End Function
 
-' Whether the singer has no line after this one before the first comes round again.
+' Whether there is no line after this one in the close-up before the first comes round again.
 Function CAN_LastLine%
-    CAN_LastLine% = (canSayKey = "" Or GTEXT_Get$(CAN_SayBlock$(CAN_SAY_LEADER) + LTrim$(Str$(canSaid(CAN_SAY_LEADER) + 1))) = "")
+    CAN_LastLine% = (canSayKey = "" Or GTEXT_Get$(CAN_SayBlock$(canCloseSet) + LTrim$(Str$(canSaid(canCloseSet) + 1))) = "")
 End Function
 
 Function CAN_CloseFrame%
@@ -244,7 +246,7 @@ Function CAN_CloseFrame%
     End If
     If cnuOk Then uiSfx = SND_UI_OK
     If cnuOk And canCloseT < canSplash Then canCloseT = canSplash
-    If cnuOk Or canCloseT = canSplash Then CAN_Say CAN_SAY_LEADER : CAN_CloseFrame% = CAN_TALKED
+    If cnuOk Or canCloseT = canSplash Then CAN_Say canCloseSet : CAN_CloseFrame% = CAN_TALKED
 End Function
 
 ' Back from a job, at the board, with what the cook makes of it.

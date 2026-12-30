@@ -258,7 +258,7 @@ ELSEIF cliSceneType = "dishes" OR cliSceneType = "cantina" OR cliSceneType = "cl
     IF cliSceneType = "closeup" THEN
         CAN_LoadArt
         IF canHasClose = 0 THEN GAME_Usage "--scene " + cliScene + ": assets/cantina/" + venId + "/ has no " + VEN_CLOSE + ".png that fits"
-        CAN_OpenClose
+        CAN_OpenClose CAN_SAY_LEADER
     END IF
 ELSEIF cliScene <> "" THEN
     IF SEQ_JumpToScene(cliScene) < 0 THEN GAME_Usage(seqLastError)
