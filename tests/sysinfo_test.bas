@@ -89,6 +89,7 @@ stS = SYS_InfoOf$("[LINUX][64BIT][ARM]", "other", "false", "abc", "qbooster", 0,
 TC_Assert ST_Val$(stS, "arm") = "1" And ST_Val$(stS, "ci") = "0" And ST_Val$(stS, "container") = "other", "2.08  ARM, CI=false is not CI, another container"
 TC_Assert ST_Val$(stS, "cc") = "qbooster" And ST_Val$(stS, "snd_rate") = "0" And ST_Val$(stS, "pad_layout") = "bt", "2.09  another toolchain, no audio device, a Bluetooth pad"
 TC_Assert SYS_PadLayout$(2, E3D_LAYOUT_UNKNOWN) = "unknown", "2.10  a pad with no known layout"
+TC_Assert SYS_PadLayout$(2, E3D_LAYOUT_WEB) = "web", "2.11  a browser's standard pad"
 
 Print "--- 3. values are cleaned ---"
 stS = SYS_InfoOf$("[LINUX][64BIT]", "a|b=c,d/e f", "", "", "qb64pe 4.5,0|x", 0, 1, 1, 1, 1, 1, 1, 0, 0, "", "", "", "")

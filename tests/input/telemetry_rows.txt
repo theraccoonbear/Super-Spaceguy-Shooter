@@ -14,6 +14,7 @@ session_end/quit exit score kills wave boss shots hits misses escapes secs chapt
 credits_earned earned spent left
 dock_visit chapter credits_in spent_upg spent_fuel spent_shield credits_out secs exit bought denied afford seen lv quote
 ship_burned chapter fuel need credits ships_left
+shift_end chapter job from end secs handled broken gap pay credits
 run_flag reason loops score
 fuel_exhausted score shield wave chapter stage_kills stage_target phase frames_into_phase boost_frames
 phase_end chapter phase seq end fuel_start fuel_end fuel_used frames boost_frames kills

@@ -209,8 +209,74 @@ RT_Frame 0
 RMP_OpenWizard GS_TITLE
 For rtF = 1 To 20 : RT_GameFrame rtF : Next rtF
 RT_Assert gameState = GS_TITLE, "cancelled first-run setup goes back to the title"
-RT_Assert padSetupDue = 0 And E3D_PadSavedIdx%("Acme Joypad") > 0, "and the pad counts as seen (no prompt next launch)"
+RT_Assert padSetupDue = 0 And E3D_PadSavedIdx%(E3D_PadKey$("Acme Joypad", 12, 6)) > 0, "and the pad counts as seen (no prompt next launch)"
 RT_Assert padBind(E3D_ACT_FIRE) = E3D_CTRL_BTN_FIRE, "with its bindings unchanged"
+
+' ---- browser pad (#598, #599) ----
+Print ""
+Print "--- browser pad ---"
+Dim rtFox As String
+rtFox = "1949-0402-Gamepad"
+RT_Reset
+E3D_PadSelect rtFox, 20, 8
+RT_Assert ctrlLayout = E3D_LAYOUT_WEB And padSetupDue = 0, "a browser pad is recognised: no first-run setup"
+RT_Assert padBind(E3D_ACT_ROLL) = 4 And padBind(E3D_ACT_NOVA) = 3 And padBind(E3D_ACT_PAUSE) = 10 And padBind(E3D_ACT_CAMERA) = 9, "its defaults: roll on X (4), nova on Y (3), Start 10, Back 9"
+RT_Assert E3D_PadBtnFixed%(13) And E3D_PadBtnFixed%(14) And E3D_PadBtnFixed%(15) And E3D_PadBtnFixed%(16) And E3D_PadBtnFixed%(17), "d-pad buttons and Home can't be bound"
+RT_Assert E3D_PadBtnFixed%(7) = 0 And E3D_PadBtnFixed%(8) = 0, "the triggers can"
+' setup: Home is ignored, a d-pad push skips a prompt like the stick; the right trigger
+' (button 8, and axis 7 at 1) is taken
+gameState = GS_TITLE
+RT_Script "2 2 PADBTN17/4 4 PADBTN8 PADAXIS7+/5 90 PADAXIS7-/6 6 PADBTN15/8 8 PADBTN13/10 10 PADBTN16/12 12 PADBTN14/14 14 PADBTN9/16 16 PADBTN1/18 24 PADBTN15"
+RT_Frame 0
+RMP_OpenWizard GS_TITLE
+For rtF = 1 To 3 : RT_GameFrame rtF : Next rtF
+RT_Assert rmpWizAct = E3D_ACT_FIRE, "Home is ignored"
+For rtF = 4 To 5 : RT_GameFrame rtF : Next rtF
+RT_Assert rmpWizAct = E3D_ACT_FIRE2 And rmpWizWork(E3D_ACT_FIRE) = 8, "FIRE takes the right trigger; its release is not a push"
+For rtF = 6 To 13 : RT_GameFrame rtF : Next rtF
+RT_Assert rmpWizAct = E3D_ACT_CAMERA, "four d-pad pushes skip four prompts"
+RT_Assert rmpWizWork(E3D_ACT_FIRE2) = 2 And rmpWizWork(E3D_ACT_ROLL) = 4 And rmpWizWork(E3D_ACT_NOVA) = 3 And rmpWizWork(E3D_ACT_PAUSE) = 10, "and bind nothing"
+For rtF = 14 To 24 : RT_GameFrame rtF : Next rtF
+RT_Assert gameState = GS_REMAP, "a held d-pad keeps setup on screen until it is let go"
+For rtF = 25 To 40 : RT_GameFrame rtF : Next rtF
+RT_Assert gameState = GS_TITLE, "then setup returns to the title"
+RT_Assert held(E3D_KEY_LEFT) = 0 And held(E3D_KEY_RIGHT) = 0 And held(E3D_KEY_UP) = 0 And held(E3D_KEY_DOWN) = 0 And RMP_AllUp%, "with a trigger released, nothing is held after setup"
+rtOk = -1
+For rtI = 1 To E3D_ACT_PAD_COUNT
+    If padBind(rtI) >= 13 And padBind(rtI) <= 17 Then rtOk = 0
+Next rtI
+RT_Assert rtOk And padBind(E3D_ACT_FIRE) = 8 And padBind(E3D_ACT_CAMERA) = 9 And padBind(E3D_ACT_CONFIRM) = 1, "no action is on the d-pad or Home"
+
+' saved keys carry the counts
+RT_Assert E3D_PadSavedIdx%(rtFox + "#20b8a") > 0 And E3D_PadSavedIdx%(rtFox) = 0, "saved under the name and its counts"
+E3D_PadSelect rtFox, 11, 8
+RT_Assert padBind(E3D_ACT_FIRE) = 1 And padBind(E3D_ACT_PAUSE) = 8, "the same pad renumbered to 11 buttons doesn't use them"
+E3D_PadSelect rtFox, 20, 8
+RT_Assert padBind(E3D_ACT_FIRE) = 8, "and with 20 buttons gets them back"
+RT_Reset
+rtOk = E3D_BindsLoadLine%("padbind", rtFox + "|3,2,13,14,8,7,1,2,0,0,0,0")
+E3D_PadSelect rtFox, 20, 8
+RT_Assert rtOk And padSavedN = 0 And padBind(E3D_ACT_FIRE) = 1, "a browser pad's bindings saved without counts are dropped"
+rtOk = E3D_BindsLoadLine%("padbind", rtFox + "#20b8a|6,2,4,3,10,9,1,2,0,0,0,0")
+E3D_PadSelect rtFox, 20, 8
+RT_Assert padSavedN = 1 And padBind(E3D_ACT_FIRE) = 6, "saved with counts, they load"
+RT_Reset
+rtOk = E3D_BindsLoadLine%("padbind", "Gamepad|7,2,4,5,12,11,1,2,0,0,0,0")
+E3D_PadSelect "Gamepad", 16, 8
+RT_Assert padBind(E3D_ACT_FIRE) = 7, "a native pad's bindings saved without counts still load"
+padBind(E3D_ACT_FIRE) = 8
+E3D_PadRemember
+E3D_PadSelect "Gamepad", 16, 8
+RT_Assert padSavedN = 2 And padBind(E3D_ACT_FIRE) = 8, "once changed, the entry with counts is used"
+RT_Reset
+For rtI = 1 To E3D_PAD_SAVED_MAX
+    rtOk = E3D_BindsLoadLine%("padbind", "Pad" + LTrim$(Str$(rtI)) + "|7,2,3,4,8,9,1,2")
+Next rtI
+E3D_PadSelect "Pad5", 12, 6
+padBind(E3D_ACT_FIRE) = 6
+E3D_PadRemember
+E3D_PadSelect "Pad5", 12, 6
+RT_Assert padSavedN = E3D_PAD_SAVED_MAX And padBind(E3D_ACT_FIRE) = 6, "with the table full, the old entry is replaced"
 
 ' ---- pause -> Controls -> rebind -> resume ----
 Print ""

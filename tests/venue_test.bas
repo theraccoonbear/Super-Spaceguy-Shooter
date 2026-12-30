@@ -7,6 +7,8 @@
 '   3. the song in the room and in the shift, and lines a venue does not have
 '   4. a picture file for one piece; missing, unreadable and wrong-sized files; a sprite over 48x64
 '   5. in and out of venues many times: no image is left behind
+'   6. the same from docks (cantinadock.bas, #611), and the dock's music back afterwards
+' What cantinadock.bas asks of the run is stubbed; tests/cantina_dock_test.bas has the real dock, pay and save.
 ' VEN_File$ is this test's own (venueart.bas is not included), so no test picture is in the game.
 '
 ' Build: ./tools/buildqb tests/venue_test.bas
@@ -64,6 +66,13 @@ End Function
 '$INCLUDE:'../src/gameplay/dishlogic.bas'
 '$INCLUDE:'../src/state/venuelogic.bas'
 '$INCLUDE:'../src/state/cantinalogic.bas'
+Dim Shared vtGap As Long, vtBack As Integer, vtPaid As Long
+Function SUP_GapCredits& : SUP_GapCredits& = vtGap : End Function
+Function CR_PayShift% (vtpN As Long, vtpDock As Integer) : shiftPaidDock = vtpDock : CR_PayShift% = -1 : End Function
+Sub TELEM_ShiftEnd (vtsEnd As String, vtsJob As String, vtsFrom As String, vtsFrames As Long, vtsTotal As Integer, vtsBroken As Integer, vtsGap As Long, vtsPay As Long) : End Sub
+Sub GAME_StoryShiftPaid (vtsPay As Long) : End Sub
+Sub DOCK_Resume (vtrPaid As Long) : vtBack = vtBack + 1 : vtPaid = vtrPaid : End Sub
+'$INCLUDE:'../src/state/cantinadock.bas'
 '$INCLUDE:'../src/2d/narratorlogic.bas'
 Const UI_SHIP_W = 9, UI_SHIP_H = 10, UI_SHIP_STEP = 10
 '$INCLUDE:'../src/2d/prompttext.bas'
@@ -342,6 +351,52 @@ VT_Run "", 3
 VT_Assert canArtVenue = "big" And canPhase = CAN_JOB, "a shift on its own loads its planet's pictures"
 CAN_FreeArt
 VT_Assert VT_Images& = vtWas, "and they are freed too"
+
+Print "--- from a dock ---"
+MUS_Load
+vtQuits = 0 : vtOk = -1
+MUS_SetCue "dock"
+levelNum = 2
+CAN_EnterFromDock 0
+VT_Run "", 3
+VT_Assert canArtVenue = "big" And musCueN$(musCurCue) = "cantina", "the row at dock 2: planet 2's pictures, the cantina's song"
+VT_Run "PAD_B", 2
+VT_Assert gameState = GS_DOCK And vtBack = 1 And vtQuits = 0 And canArtVenue = "" And canSheet(VEN_ROOM) = 0 And canMouthImg = 0 And canLight = 0, "leaving goes to the dock and frees them"
+VT_Assert musCueN$(musCurCue) = "dock", "the dock's music is back"
+vtWas = VT_Images&
+For vtI = 1 To 60
+    levelNum = (vtI Mod 3) + 1
+    vtGap = (vtI Mod 2) * 76
+    shiftPaidDock = 0
+    MUS_SetCue "dock"
+    CAN_EnterFromDock (vtGap > 0)
+    VT_Run "", 3
+    If canArtVenue <> VEN_ForPlanet$(levelNum) Then vtOk = 0
+    ' every other visit is a stranded shift, clocked out of
+    If vtGap > 0 Then VT_Run "PAD_Y", 2 : VT_Run "DOWN", 2 : VT_Run "ENTER", 2
+    VT_Run "PAD_B", 2
+    If gameState <> GS_DOCK Or musCueN$(musCurCue) <> "dock" Then vtOk = 0
+Next vtI
+VT_Assert vtOk And vtBack = 61 And vtQuits = 0 And canArtVenue = "", "60 visits from three docks, by the row and stranded, each with its planet's pictures and back to the dock's music"
+VT_Assert VT_Images& = vtWas, "and no picture is left behind"
+MUS_SetCue "dock"
+levelNum = 1 : vtGap = 76 : shiftPaidDock = 0
+CAN_EnterFromDock -1
+vtI = 0
+Do While canPhase = CAN_JOB And vtI < 6000
+    vtI = vtI + 1
+    VT_Run "", 1
+Loop
+VT_Assert canPhase = CAN_SLIP And musBarCue >= 0, "a stranded shift worked to its end, with a faster version of the song waiting for its bar"
+Do While CAN_SlipReady% = 0 And vtI < 7000
+    vtI = vtI + 1
+    VT_Run "", 1
+Loop
+VT_Run "ENTER", 2
+VT_Run "PAD_B", 2
+VT_Assert gameState = GS_DOCK And vtPaid = canPay And vtPaid >= 76, "paid, and back at the dock"
+VT_Assert musCueN$(musCurCue) = "dock" And musBarCue = -1, "its music is back, and nothing waits to replace it"
+VT_Assert VT_Images& = vtWas, "with no picture left behind"
 
 _Dest _Console
 Print ""

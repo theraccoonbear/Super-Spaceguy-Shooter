@@ -143,6 +143,8 @@ Sub ENEMY_Update
                         SND_Boom
                         scorePopTimer = 30 : scorePopY = scrH * 0.45 : scorePopVal = SCORE_ENEMY
                         XP_Spawn xpIdEnemy, enemies(enI).px, enemies(enI).py, enemies(enI).pz, enemies(enI).vx, enemies(enI).vy, enemies(enI).vz, 1
+                        ' one enemy is one kill: another bullet landing this same frame flies on (#590)
+                        Exit For
                     ElseIf diffScale > 0.1 Then
                         ' near-miss break: bullet passed close without hitting
                         If Abs(bullets(enJ).px - enemies(enI).px) < 3.0 Then
@@ -156,6 +158,7 @@ Sub ENEMY_Update
                     End If
                 End If
             Next enJ
+            If enemies(enI).active = 0 Then _Continue
 
             ' player vs enemy
             E3D_AABBOverlap player.px, player.py, player.pz, boxLib(MESH_PLAYER), _

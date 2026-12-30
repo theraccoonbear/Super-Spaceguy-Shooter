@@ -292,6 +292,8 @@ DIM SHARED fireTimer AS SINGLE
 DIM SHARED credits       AS LONG
 DIM SHARED creditsEarned AS LONG
 DIM SHARED creditsSpent  AS LONG
+DIM SHARED creditsWages  AS LONG       ' cantina wages not yet spent: never cashed in for score (credits.bas, #611)
+DIM SHARED shiftPaidDock AS INTEGER    ' the dock (levelNum) that last paid a shift, 0 = none: one paid shift per dock (#611)
 DIM SHARED shieldMax  AS INTEGER : shieldMax  = 100
 DIM SHARED laserMax   AS SINGLE  : laserMax   = 100.0
 DIM SHARED laserRegen AS SINGLE  : laserRegen = 0.30
@@ -338,6 +340,7 @@ DIM SHARED telemBatch        AS STRING  ' accumulates JSON objects for bulk HTTP
 DIM SHARED telemBatchRows    AS LONG    ' rows in telemBatch, flushed at TELEM_MAX_ROWS
 DIM SHARED telemT0           AS LONG    ' gameFrame at session start: ev_time and secs count frames from here, so scripted runs agree
 DIM SHARED telemFlags        AS STRING  ' dev flags in use, comma-separated (empty in a release build)
+DIM SHARED cliScoreBlock     AS STRING  ' the launch flag that keeps every score of this process off the online leaderboard (#619), "" = none
 DIM SHARED telemRule          AS STRING  'the rule that decided telemOn when a flag was involved (#418), else empty
 DIM SHARED telemExitReason   AS STRING  ' "death", "quit", "win", "stranded", "frames" or "restart" -- set before TELEM_SessionEnd
 DIM SHARED telemStart        AS STRING  ' how the open session began: "new" (New Game), "scene" (--scene) or "lazy" (a row with no session, #548)

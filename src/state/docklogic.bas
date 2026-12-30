@@ -1,7 +1,8 @@
 ' docklogic.bas -- the upgrade dock's list and input, without drawing (#268)
 '
 ' Row DOCK_REFUEL and DOCK_SHIELDS sell fuel and shields by the amount (supplies.bas, #277),
-' rows DOCK_UPG0 + 1 .. DOCK_UPG0 + UPG_COUNT are the upgrades, row DOCK_LAUNCH leaves.
+' rows DOCK_UPG0 + 1 .. DOCK_UPG0 + UPG_COUNT are the upgrades, row
+' DOCK_CANTINA opens the cantina (cantinadock.bas, #611), row DOCK_LAUNCH leaves.
 ' dock.bas draws it and calls DOCK_Input% once per frame; tests call DOCK_Input% (scripted
 ' input) or DOCK_Step% (plain flags) directly.
 '   DOCK_Open                      entering the dock: cursor on the first row, per-visit refills
@@ -17,24 +18,26 @@
 ' A supply row's amount (dockAmt) starts at what the credits fill, and goes back there after
 ' every purchase; LEFT / RIGHT change it by SUP_Step% within 1..what's missing.
 ' Leaving (the LAUNCH row or its key) when even every credit spent on fuel won't reach the launch minimum
-' (SUP_Stranded%) opens the stranded dialog instead (dockAsk, DOCK_ASK). With a spare ship
-' (shipLives >= 2, dockAskTwo) it has two answers, BURN (the default) and EKE: up / down pick,
-' ENTER / pad A answer. BURN gives up a ship for a fresh one (PLAYER_NewShip: full tank and
+' (SUP_Stranded%) opens the stranded dialog instead (dockAsk, DOCK_ASK). Its answers
+' (DOCK_AskAct%), the first the default; up / down pick, ENTER / pad A answer: WORK A SHIFT while this
+' dock has not paid one (dockAskWork, DOCK_SHIFT), BURN with a spare ship (shipLives >= 2, dockAskTwo),
+' and EKE. BURN gives up a ship for a fresh one (PLAYER_NewShip: full tank and
 ' shields, credits and upgrades kept) and stays docked on LAUNCH (DOCK_BURNED); EKE ends the run
-' (DOCK_STRANDED). On the last ship its one answer is YES, which ends the run. ESC and pad Start
+' (DOCK_STRANDED). On the last ship with no shift left, EKE is the only answer and reads YES. ESC and pad Start
 ' open the in-run menu as anywhere in the dock; pad B does nothing there.
 ' Leaving when the tank is short of that minimum but the credits cover the rest (SUP_Short%, #497)
 ' doesn't leave: the cursor goes to REFUEL with the shortfall as its amount (DOCK_SHORT).
 ' Between the minimum and the quote (SUP_Low%, #592) the LAUNCH row warns and launches; the key
 ' pressed on another row first moves the cursor there, so the warning is read (DOCK_LOW).
 ' Results: DOCK_NONE, DOCK_MOVED, DOCK_BOUGHT, DOCK_NOFUNDS, DOCK_MAXED, DOCK_FULL, DOCK_LEAVE,
-'          DOCK_ASK, DOCK_STRANDED, DOCK_SHORT, DOCK_BURNED, DOCK_LOW, and from DOCK_Frame% DOCK_PAUSED, DOCK_QUIT, DOCK_CONTROLS, DOCK_REMAP, DOCK_SETTINGS
+'          DOCK_ASK, DOCK_STRANDED, DOCK_SHORT, DOCK_BURNED, DOCK_LOW, DOCK_VISIT, DOCK_SHIFT, and from DOCK_Frame% DOCK_PAUSED, DOCK_QUIT, DOCK_CONTROLS, DOCK_REMAP, DOCK_SETTINGS
 ' Local variable prefix: dk*
 
 Const DOCK_REFUEL  = 1
 Const DOCK_SHIELDS = 2
 Const DOCK_UPG0    = 2     ' upgrade id = row - DOCK_UPG0
-Const DOCK_LAUNCH  = DOCK_UPG0 + UPG_COUNT + 1
+Const DOCK_CANTINA = DOCK_UPG0 + UPG_COUNT + 1
+Const DOCK_LAUNCH  = DOCK_CANTINA + 1
 Const DOCK_VISIBLE = 8     ' list rows on screen; the list scrolls to keep the cursor in view
 Const DOCK_NONE    = 0
 Const DOCK_MOVED   = 1
@@ -53,14 +56,20 @@ Const DOCK_SETTINGS = 13  ' the menu's SETTINGS
 Const DOCK_SHORT   = 14   ' LAUNCH refused: the tank is short of the minimum and the credits cover it (#497)
 Const DOCK_BURNED  = 15   ' the stranded dialog's BURN: a ship given up for a fresh one, still docked (#497)
 Const DOCK_LOW     = 16   ' the launch key on another row with less fuel than the quote: the cursor goes to LAUNCH (#592)
+Const DOCK_VISIT   = 17   ' the CANTINA row: into the cantina's room (#611)
+Const DOCK_SHIFT   = 18   ' the stranded dialog's WORK A SHIFT (#611)
+Const DOCK_ANS_WORK = 1
+Const DOCK_ANS_BURN = 2
+Const DOCK_ANS_EKE  = 3
 Const DOCK_TANKWARN_FRAMES = 90   ' a quote above the tank: the quote and the tank warning take turns this long
 
 Dim Shared dockSel As Integer, dockTop As Integer, dockLWas As Integer
 Dim Shared dockMsg As String, dockMsgTimer As Integer, dockMsgBad As Integer
 Dim Shared dockAmt(1 To 2) As Integer   ' amount on the REFUEL / SHIELDS rows (SUP_FUEL / SUP_SHIELD)
 Dim Shared dockAsk As Integer          ' -1 = the stranded dialog is up
-Dim Shared dockAskTwo As Integer       ' -1 = it offers BURN and EKE (a spare ship), 0 = only YES (the last ship)
-Dim Shared dockAskSel As Integer       ' its highlighted answer: 0 BURN, 1 EKE
+Dim Shared dockAskTwo As Integer       ' -1 = it offers BURN (a spare ship)
+Dim Shared dockAskWork As Integer      ' -1 = it offers WORK A SHIFT (none paid at this dock yet, #611)
+Dim Shared dockAskSel As Integer       ' its highlighted answer, from 0 (DOCK_AskAct%)
 Dim Shared dockBurnFuel As Single      ' the fuel the burned ship had, for the ship_burned telemetry row
 ' Per-visit tallies for the dock_visit telemetry row (#387); dock.bas reads them when the visit ends.
 ' Indexed by list row. Spend is the credits actually taken, so a price change can't skew it.
@@ -69,7 +78,7 @@ Dim Shared dockBoughtN(1 To DOCK_LAUNCH) As Integer, dockDeniedN(1 To DOCK_LAUNC
 
 Sub DOCK_Open
     dockSel = 1 : dockTop = 1
-    dockMsg = "" : dockMsgTimer = 0 : dockMsgBad = 0 : dockAsk = 0 : dockAskTwo = 0 : dockAskSel = 0 : dockLWas = -1
+    dockMsg = "" : dockMsgTimer = 0 : dockMsgBad = 0 : dockAsk = 0 : dockAskTwo = 0 : dockAskWork = 0 : dockAskSel = 0 : dockLWas = -1
     DOCK_ResetTally
     UPG_DockVisit
     DOCK_ResetAmts
@@ -86,13 +95,39 @@ Sub DOCK_ResetTally
     dockSpentUpg = 0 : dockSpentFuel = 0 : dockSpentShield = 0
 End Sub
 
+' Back from the cantina (#611): the same visit goes on, with the amounts reckoned again when a shift
+' paid dkrsPaid credits.
+Sub DOCK_Resume (dkrsPaid As Long)
+    dockAsk = 0 : dockAskTwo = 0 : dockAskWork = 0 : dockAskSel = 0 : dockLWas = -1
+    dockMsg = ""
+    If dkrsPaid <= 0 Then Exit Sub
+    DOCK_ResetAmts
+    DOCK_Say "SHIFT PAID $" + LTrim$(Str$(dkrsPaid)), 0
+End Sub
+
+' How many answers the stranded dialog has, and which one is on its row (from 0).
+Function DOCK_AskRows%
+    DOCK_AskRows% = 1 - (dockAskWork <> 0) - (dockAskTwo <> 0)
+End Function
+
+Function DOCK_AskAct% (dkaaRow As Integer)
+    If dkaaRow = DOCK_AskRows% - 1 Then
+        DOCK_AskAct% = DOCK_ANS_EKE
+    ElseIf dkaaRow = 0 And dockAskWork Then
+        DOCK_AskAct% = DOCK_ANS_WORK
+    Else
+        DOCK_AskAct% = DOCK_ANS_BURN
+    End If
+End Function
+
 ' Short name of a list row in the dock_visit lists: refuel and repair for the supply rows (the
 ' tank and shield upgrades keep their own names), the upgrade's key otherwise, "" for LAUNCH.
 Function DOCK_RowKey$ (dkrkRow As Integer)
     DOCK_RowKey$ = ""
     If dkrkRow = DOCK_REFUEL Then DOCK_RowKey$ = "refuel" : Exit Function
     If dkrkRow = DOCK_SHIELDS Then DOCK_RowKey$ = "repair" : Exit Function
-    If dkrkRow > DOCK_UPG0 And dkrkRow < DOCK_LAUNCH Then DOCK_RowKey$ = UPG_KeyOf$(dkrkRow - DOCK_UPG0)
+    If dkrkRow = DOCK_CANTINA Then DOCK_RowKey$ = "cantina" : Exit Function
+    If dkrkRow > DOCK_UPG0 And dkrkRow < DOCK_CANTINA Then DOCK_RowKey$ = UPG_KeyOf$(dkrkRow - DOCK_UPG0)
 End Function
 
 ' A tally shown in a dock_visit list tops out at 99, so the row stays short however long the visit.
@@ -115,7 +150,7 @@ Function DOCK_TallyStr$ (dktsWhich As Integer)
             Case 2
                 If dockSeen(dktsRow) Then dktsAdd = DOCK_RowKey$(dktsRow)
             Case 3
-                If dktsRow > DOCK_UPG0 Then
+                If dktsRow > DOCK_UPG0 And dktsRow < DOCK_CANTINA Then
                     If dockBoughtN(dktsRow) = 0 And UPG_Price&(dktsRow - DOCK_UPG0) > 0 Then
                         If UPG_Price&(dktsRow - DOCK_UPG0) <= credits Then dktsAdd = DOCK_RowKey$(dktsRow)
                     End If
@@ -159,15 +194,16 @@ Function DOCK_Step% (dkUp As Integer, dkDn As Integer, dkLf As Integer, dkRt As 
     If dockMsgTimer > 0 Then dockMsgTimer = dockMsgTimer - 1
     If dockAsk Then
         DOCK_Step% = DOCK_NONE
-        If dockAskTwo Then
-            If dkUp Or dkDn Then
-                dockAskSel = 1 - dockAskSel
-                DOCK_Step% = DOCK_MOVED
-            ElseIf dkBuy Then
-                If dockAskSel = 0 Then DOCK_BurnShip : DOCK_Step% = DOCK_BURNED Else DOCK_Step% = DOCK_STRANDED
-            End If
+        If (dkUp Or dkDn) And DOCK_AskRows% > 1 Then
+            If dkUp Then dockAskSel = dockAskSel + DOCK_AskRows% - 1 Else dockAskSel = dockAskSel + 1
+            dockAskSel = dockAskSel Mod DOCK_AskRows%
+            DOCK_Step% = DOCK_MOVED
         ElseIf dkBuy Then
-            DOCK_Step% = DOCK_STRANDED
+            Select Case DOCK_AskAct%(dockAskSel)
+                Case DOCK_ANS_WORK : DOCK_Step% = DOCK_SHIFT
+                Case DOCK_ANS_BURN : DOCK_BurnShip : DOCK_Step% = DOCK_BURNED
+                Case DOCK_ANS_EKE : DOCK_Step% = DOCK_STRANDED
+            End Select
         End If
         Exit Function
     End If
@@ -189,6 +225,7 @@ Function DOCK_Step% (dkUp As Integer, dkDn As Integer, dkLf As Integer, dkRt As 
         If dkAmt <> dockAmt(dkKind) Then dockAmt(dkKind) = dkAmt : dkRes = DOCK_MOVED
     ElseIf dkBuy Then
         If dockSel = DOCK_LAUNCH Then DOCK_Step% = DOCK_TryLeave% : Exit Function
+        If dockSel = DOCK_CANTINA Then DOCK_Step% = DOCK_VISIT : Exit Function
         If dkKind > 0 Then
             dkAmt = dockAmt(dkKind)
             dkBuyRes = SUP_Buy%(dkKind, dkAmt, levelNum)
@@ -237,7 +274,7 @@ End Function
 Function DOCK_TryLeave%
     Dim dktlShort As Integer, dktlMiss As Integer
     If SUP_Stranded% Then
-        dockAsk = -1 : dockAskTwo = (shipLives >= 2) : dockAskSel = 0
+        dockAsk = -1 : dockAskTwo = (shipLives >= 2) : dockAskWork = (shiftPaidDock <> levelNum) : dockAskSel = 0
         DOCK_TryLeave% = DOCK_ASK
         Exit Function
     End If
@@ -266,7 +303,7 @@ Sub DOCK_BurnShip
     dockBurnFuel = fuelLevel
     shipLives = shipLives - 1
     PLAYER_NewShip
-    dockAsk = 0 : dockAskTwo = 0 : dockAskSel = 0
+    dockAsk = 0 : dockAskTwo = 0 : dockAskWork = 0 : dockAskSel = 0
     DOCK_ResetAmts
     dockSel = DOCK_LAUNCH
     If dockSel > dockTop + DOCK_VISIBLE - 1 Then dockTop = dockSel - DOCK_VISIBLE + 1
@@ -368,13 +405,13 @@ Function DOCK_ArtOfUpgrade% (daouId As Integer)
 End Function
 
 ' Picture for a list row: twin cannons until the next level buys the three-way spread, then
-' (and when maxed) spread shot; LAUNCH and any other row 0.
+' (and when maxed) spread shot; CANTINA, LAUNCH and any other row 0.
 Function DOCK_ArtOf% (daoRow As Integer)
     Dim daoU As Integer
     DOCK_ArtOf% = 0
     If daoRow = DOCK_REFUEL Then DOCK_ArtOf% = DOCK_ART_REFUEL : Exit Function
     If daoRow = DOCK_SHIELDS Then DOCK_ArtOf% = DOCK_ART_SHIELDS : Exit Function
-    If daoRow <= DOCK_UPG0 Or daoRow >= DOCK_LAUNCH Then Exit Function
+    If daoRow <= DOCK_UPG0 Or daoRow >= DOCK_CANTINA Then Exit Function
     daoU = daoRow - DOCK_UPG0
     DOCK_ArtOf% = DOCK_ArtOfUpgrade%(daoU)
     If daoU = UPG_CANNON Then

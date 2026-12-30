@@ -376,7 +376,7 @@ Sub TELEM_SessionOpen (tlsoStart As String)
     telemStart = tlsoStart
     If tlsoStart = "lazy" Then telemT0 = gameFrame
     If tlsoStart <> "new" Then tlsoScene = cliScene
-    TELEM_Row "session_start", "player_id=" + telemPlayerID + "|version=" + VERSION$ + "|build=" + BUILD_KIND$ + "|nerf=" + LTrim$(Str$(settingNerf)) + "|difficulty=" + runDifficulty + "|flags=" + telemFlags + "|scene=" + tlsoScene + "|start=" + tlsoStart + "|mode=" + TELEM_ModeName$(runMode) + "|attempt=" + LTrim$(Str$(runAttempt)) + "|resumed_from=" + LTrim$(Str$(runResumedFrom)) + "|tv=6"
+    TELEM_Row "session_start", "player_id=" + telemPlayerID + "|version=" + VERSION$ + "|build=" + BUILD_KIND$ + "|nerf=" + LTrim$(Str$(settingNerf)) + "|difficulty=" + runDifficulty + "|flags=" + telemFlags + "|scene=" + tlsoScene + "|start=" + tlsoStart + "|mode=" + TELEM_ModeName$(runMode) + "|attempt=" + LTrim$(Str$(runAttempt)) + "|resumed_from=" + LTrim$(Str$(runResumedFrom)) + "|tv=8"
     TELEM_PerfReset
     If Len(telemSysInfo) > 0 Then TELEM_Row "system_info", telemSysInfo + "|" + TELEM_Settings$
 End Sub
@@ -720,9 +720,16 @@ Sub TELEM_DockVisit (tldvExit As String, tldvIn As Long, tldvUpg As Long, tldvFu
     TELEM_FlushPoint TELEM_NET_GAP_SECS
 End Sub
 
+' A cantina shift ended (#611): paid, or clocked out of (end quit, pay 0).
+Sub TELEM_ShiftEnd (tlseEnd As String, tlseJob As String, tlseFrom As String, tlseFrames As Long, tlseTotal As Integer, tlseBroken As Integer, tlseGap As Long, tlsePay As Long)
+    TELEM_Row "shift_end", "chapter=" + LTrim$(Str$(levelNum)) + "|job=" + tlseJob + "|from=" + tlseFrom + "|end=" + tlseEnd _
+            + "|secs=" + TELEM_N$(tlseFrames \ 60) + "|handled=" + LTrim$(Str$(tlseTotal)) + "|broken=" + LTrim$(Str$(tlseBroken)) _
+            + "|gap=" + TELEM_N$(tlseGap) + "|pay=" + TELEM_N$(tlsePay) + "|credits=" + TELEM_N$((credits))
+End Sub
+
 ' End of a run (#268): leftover credits cashed in for score, logged once per run.
 Sub TELEM_CreditBonus(tlcbCredits As Long, tlcbRate As Double, tlcbPts As Long)
-    telemCashedOut = -1 : telemCashedLeft = tlcbCredits
+    telemCashedOut = -1 : telemCashedLeft = credits   ' wages (#611) are left over too, but earn no points
     TELEM_Row "credit_bonus", "credits=" + LTrim$(Str$(tlcbCredits)) + "|rate=" + LTrim$(Str$(tlcbRate)) _
             + "|points=" + LTrim$(Str$(tlcbPts)) + "|score=" + LTrim$(Str$(score))
 End Sub
@@ -766,7 +773,7 @@ Sub TELEM_SessionEnd()
     DBG_Print "TELEM: SessionEnd rows=" + LTrim$(Str$(Len(telemBatch))) + " bytes"
     TELEM_FlushBatch
     TELEM_FlushCsv
-    tlSkip = TELEM_ScoreSkip$(runMode, telemOn, (Len(DB_URL) > 0 And Len(DB_KEY) > 0), telemConsent, telemStart, telemExitReason, score)
+    tlSkip = TELEM_ScoreSkip$(runMode, telemOn, (Len(DB_URL) > 0 And Len(DB_KEY) > 0), telemConsent, telemStart, telemExitReason, score, cliScoreBlock)
     If Len(tlSkip) > 0 Then
         DBG_Print "LBRD: score POST skipped -- " + tlSkip
     Else
@@ -792,10 +799,13 @@ Function TELEM_ModeName$ (tlmnMode As Integer)
 End Function
 
 ' Why a run's score is not posted to /scores, "" to post it. Story runs never post (#559): a resumed
-' attempt's score isn't comparable with a one-sitting run, and Arcade stays the competitive mode.
-Function TELEM_ScoreSkip$ (tlssMode As Integer, tlssOn As Integer, tlssCreds As Integer, tlssConsent As Integer, tlssStart As String, tlssExit As String, tlssScore As Long)
+' attempt's score isn't comparable with a one-sitting run, and Arcade stays the competitive mode. Nor
+' does any run of a process launched with a flag that can affect play (tlssBlock, CLI_ScoreBlock$, #619).
+Function TELEM_ScoreSkip$ (tlssMode As Integer, tlssOn As Integer, tlssCreds As Integer, tlssConsent As Integer, tlssStart As String, tlssExit As String, tlssScore As Long, tlssBlock As String)
     If tlssMode = MODE_STORY Then
         TELEM_ScoreSkip$ = "story"
+    ElseIf Len(tlssBlock) > 0 Then
+        TELEM_ScoreSkip$ = "launched with " + tlssBlock
     ElseIf tlssOn = 0 Then
         TELEM_ScoreSkip$ = "telemetry off"
     ElseIf tlssCreds = 0 Then

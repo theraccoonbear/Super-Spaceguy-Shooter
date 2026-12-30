@@ -83,9 +83,11 @@ alert_test
 asteroid_hit_agree_test
 impact_lead_test
 asteroid_aim_test
+multi_hit_test
 levelcost_test
 gig_test
 dish_test
 cantina_test
+cantina_dock_test
 cantina_mouth_test
 venue_test

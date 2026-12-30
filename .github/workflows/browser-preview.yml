@@ -5,8 +5,12 @@ name: Browser preview
 # pr-<N>/. Hosting follows theraccoonbear/exprforge (deploy-pr-preview.yml,
 # deploy-pages.yml). It is separate from build.yml and not part of its gate
 # job, so it never blocks a PR. Settings -> Pages -> Source must be
-# "Deploy from a branch" (gh-pages, /root). No telemetry or score
-# credentials are passed to the build.
+# "Deploy from a branch" (gh-pages, /root).
+#
+# The master build gets the telemetry and leaderboard credentials the desktop
+# builds use (#619), so its page can be read for the key; docs/testing.md
+# says what the key allows. PR previews, and manual runs from any other branch, get
+# empty values and send nothing.
 
 on:
   pull_request:
@@ -43,6 +47,9 @@ jobs:
     uses: theraccoonbear/QBooster/.github/workflows/sss-web.yml@1af6d5dd53099870ec2cbb7b7039f7fa9d34b70d
     with:
       sss_ref: ${{ github.event.pull_request.head.sha || github.sha }}
+    secrets:
+      SSS_DB_URL: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/master' && secrets.DB_URL || '' }}
+      SSS_DB_KEY: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/master' && secrets.DB_KEY || '' }}
 
   deploy:
     needs: build

@@ -57,6 +57,7 @@ Sub XP_Spawn (xsId As Integer, xsX As Single, xsY As Single, xsZ As Single, xsVX
 
 '$INCLUDE:'../src/gameplay/difficulty.bas'
 '$INCLUDE:'../src/sys/telemetry.bas'
+'$INCLUDE:'../src/sys/cliflags.bas'
 '$INCLUDE:'../src/gameplay/credits.bas'
 '$INCLUDE:'../src/sys/config.bas'
 '$INCLUDE:'../src/3d/camrig.bas'
@@ -81,6 +82,26 @@ Sub DT_NewGame (dtShips As Integer)
     dtEnds = 0 : dtScorePosts = 0 : dtPostBody = ""
     CR_ResetRun : credits = 0
     TELEM_SessionStart
+End Sub
+
+' A New Game run to its death in a process launched with dtLine$: the scores it posted.
+Function DT_PostsWith% (dtLine As String)
+    cliScoreBlock = CLI_ScoreBlock$(dtLine)
+    dtBatchN = 0
+    DT_NewGame 1
+    telemExitReason = "death"
+    TELEM_SessionEnd
+    DT_PostsWith% = dtScorePosts
+End Function
+
+Sub DT_Posts (dtLine As String, dtWant As Integer)
+    Dim dtGot As Integer
+    dtGot = DT_PostsWith%(dtLine)
+    If dtWant Then
+        TC_Assert dtGot = 1, "26  posts: '" + dtLine + "'"
+    Else
+        TC_Assert dtGot = 0 And dtBatchN = 1, "26  no score, telemetry still sent: '" + dtLine + "'"
+    End If
 End Sub
 
 DB_URL = "https://example.test/rest/v1" : DB_KEY = "key" : telemConsent = -1
@@ -240,7 +261,7 @@ DT_Telem
 TC_Assert InStr(telemBatch, "|flags=god,fuel,script") > 0, "9.01  flags= carries the list"
 telemFlags = ""
 DT_Telem
-TC_Assert InStr(telemBatch, "|flags=|scene=|start=new|mode=arcade|attempt=0|resumed_from=0|tv=6") > 0, "9.02  no flags: the field is empty"
+TC_Assert InStr(telemBatch, "|flags=|scene=|start=new|mode=arcade|attempt=0|resumed_from=0|tv=8") > 0, "9.02  no flags: the field is empty"
 TELEM_SessionEnd
 Print ""
 
@@ -403,6 +424,9 @@ DT_Shape "phase_end/slingshot", "phase_end"
 TELEM_ShipBurned 2, 10.6, 62.2, 147, 2
 DT_Shape "ship_burned", "ship_burned"
 TC_Assert InStr(DT_Data$("ship_burned"), "chapter=2|fuel=10|need=") = 1 And InStr(DT_Data$("ship_burned"), "|credits=147|ships_left=2") > 0, "14.09  ship_burned carries the burned ship's fuel and the ships left (" + DT_Data$("ship_burned") + ")"
+TELEM_ShiftEnd "done", "dishes", "stranded", 3290, 46, 12, 76, 89
+DT_Shape "shift_end", "shift_end"
+TC_Assert InStr(DT_Data$("shift_end"), "|job=dishes|from=stranded|end=done|secs=54|handled=46|broken=12|gap=76|pay=89|credits=") > 0, "14.14  shift_end carries the shift and its pay (#611: " + DT_Data$("shift_end") + ")"
 TELEM_RunFlag "wormhole_1up", 5
 DT_Shape "run_flag", "run_flag"
 TC_Assert InStr(DT_Data$("run_flag"), "reason=wormhole_1up|loops=5|score=") = 1, "14.10  run_flag says why and on which wormhole loop (#378: " + DT_Data$("run_flag") + ")"
@@ -441,7 +465,7 @@ TELEM_SessionEnd
 DT_Shape "session_end/quit", "session_end"
 TC_Assert Right$(DT_Data$("session_end"), 6) = "|egg=1", "14.12  session_end of an easter-egg run ends egg=1 (#378)"
 runEgg = 0
-TC_Assert InStr(DT_AllRows$, "|start=new|mode=arcade|attempt=0|resumed_from=0|tv=6") > 0, "14.08  session_start carries the schema version tv=6"
+TC_Assert InStr(DT_AllRows$, "|start=new|mode=arcade|attempt=0|resumed_from=0|tv=8") > 0, "14.08  session_start carries the schema version tv=8"
 Print ""
 
 Print "--- 15. starved frames and episodes come from PLAYER_Fire (#387) ---"
@@ -597,6 +621,16 @@ TELEM_SessionEnd
 TC_Assert InStr(DT_Data$("credits_earned"), "|left=5") > 0, "20.03  a later session starts clean of an earlier cash-out"
 Print ""
 
+Print "--- 20b. unspent wages are left over but earn no points (#611) ---"
+DT_Telem
+CR_ResetRun
+credits = 300 : creditsWages = 100 : score = 0 : telemExitReason = "death"
+CR_CashOut
+TELEM_SessionEnd
+TC_Assert score = 200 And credits = 0 And InStr(DT_Data$("credit_bonus"), "credits=200|") = 1, "20.04  300 credits, 100 of them wages: 200 cashed in (" + DT_Data$("credit_bonus") + ")"
+TC_Assert InStr(DT_Data$("credits_earned"), "|left=300") > 0, "20.05  left counts the wages too"
+Print ""
+
 Print "--- 21. dock_visit: shape, fields and size at the maximum (#387) ---"
 DT_Telem
 levelNum = 3 : credits = 20
@@ -608,7 +642,7 @@ TC_Assert telemLegQuote > 129.3 And telemLegQuote < 129.4, "21.04  and keeps it 
 Dim dtDk As Integer, dtDkN As String, dtDkB As String, dtDkS As String, dtDkU As String, dtDkL As String
 dtDkN = "refuel,repair,laser,cannon,rapid,shield,regen,armour,nova,thrust,roll,tractor,fuel"
 dtDkU = "laser,cannon,rapid,shield,regen,armour,nova,thrust,roll,tractor,fuel"
-dtDkS = dtDkN
+dtDkS = dtDkN + ",cantina"
 For dtDk = 1 To Len(dtDkN)
     If Mid$(dtDkN, dtDk, 1) = "," Then dtDkB = dtDkB + ":99," Else dtDkB = dtDkB + Mid$(dtDkN, dtDk, 1)
 Next dtDk
@@ -679,7 +713,7 @@ TELEM_EnemyKilled
 TELEM_BossReached
 TC_Assert Len(telemSession) = 14, "22.01  a --scene start has a real id (" + telemSession + ")"
 TC_Assert InStr(telemBatch, "event:session_start,") > 0 And InStr(telemBatch, "event:session_start,") < InStr(telemBatch, "event:enemy_killed,"), "22.02  session_start comes before the scene's first row"
-TC_Assert InStr(DT_Data$("session_start"), "|flags=scene,boss|scene=boss6|start=scene|mode=arcade|attempt=0|resumed_from=0|tv=6") > 0, "22.03  session_start names the scene and how it began (" + DT_Data$("session_start") + ")"
+TC_Assert InStr(DT_Data$("session_start"), "|flags=scene,boss|scene=boss6|start=scene|mode=arcade|attempt=0|resumed_from=0|tv=8") > 0, "22.03  session_start names the scene and how it began (" + DT_Data$("session_start") + ")"
 TC_Assert DT_Count&(telemBatch, "session:,") = 0, "22.04  no row in the batch has an empty session"
 TC_Assert DT_CsvFirst$(telemCsvBuf) = "session_start" And DT_CsvBlank&(telemCsvBuf) = 0, "22.05  the CSV starts with session_start and no line has an empty session"
 telemCsvBuf = "" : telemCsvDir = ""
@@ -704,14 +738,14 @@ dtBatchN = 0 : dtEnds = 0 : telemCsvDir = "unused" : telemCsvBuf = "" : gameFram
 TELEM_EnemyKilled
 TC_Assert Len(telemSession) = 14 And telemStart = "lazy", "22.09  a row with no session opens one (lazy)"
 TC_Assert InStr(telemBatch, "event:session_start,") > 0 And InStr(telemBatch, "event:session_start,") < InStr(telemBatch, "event:enemy_killed,"), "22.10  the lazy session_start comes before the row that opened it"
-TC_Assert InStr(DT_Data$("session_start"), "|scene=|start=lazy|mode=arcade|attempt=0|resumed_from=0|tv=6") > 0, "22.11  and says it began lazily (" + DT_Data$("session_start") + ")"
+TC_Assert InStr(DT_Data$("session_start"), "|scene=|start=lazy|mode=arcade|attempt=0|resumed_from=0|tv=8") > 0, "22.11  and says it began lazily (" + DT_Data$("session_start") + ")"
 TC_Assert DT_Count&(telemBatch, "session:,") = 0 And DT_CsvBlank&(telemCsvBuf) = 0 And DT_CsvFirst$(telemCsvBuf) = "session_start", "22.12  no empty session in the batch or the CSV"
 TC_Assert telemT0 = 5000, "22.13  its elapsed time counts from the row that opened it"
 telemCsvBuf = "" : telemCsvDir = ""
 TELEM_EndOpen "restart"   ' what GAME_NewGame does first
 TC_Assert dtEnds = 1 And dtScorePosts = 0 And InStr(DT_Data$("session_end"), "exit=restart|") = 1, "22.14  the next New Game ends it as exit=restart, with no score post"
 TELEM_SessionStart
-TC_Assert telemStart = "new" And InStr(DT_Data$("session_start"), "|scene=|start=new|mode=arcade|attempt=0|resumed_from=0|tv=6") > 0, "22.15  a New Game session says start=new and no scene"
+TC_Assert telemStart = "new" And InStr(DT_Data$("session_start"), "|scene=|start=new|mode=arcade|attempt=0|resumed_from=0|tv=8") > 0, "22.15  a New Game session says start=new and no scene"
 telemExitReason = "quit" : TELEM_SessionEnd
 telemOn = 0 : ioReadOnly = 0
 Print ""
@@ -788,7 +822,7 @@ Print ""
 Print "--- 25. Story mode: session_start says so, story_saved, and no score post (#559) ---"
 runMode = MODE_STORY : runAttempt = 3 : runResumedFrom = 2
 DT_NewGame 1
-TC_Assert InStr(DT_Data$("session_start"), "|start=new|mode=story|attempt=3|resumed_from=2|tv=6") > 0, "25.01  a resumed Story attempt: mode=story|attempt=3|resumed_from=2 (" + DT_Data$("session_start") + ")"
+TC_Assert InStr(DT_Data$("session_start"), "|start=new|mode=story|attempt=3|resumed_from=2|tv=8") > 0, "25.01  a resumed Story attempt: mode=story|attempt=3|resumed_from=2 (" + DT_Data$("session_start") + ")"
 TELEM_StorySaved 3, 450, 12000, 61.7, 80, "1,0,2,0,0,0,0,0,0,0,0"
 DT_Shape "story_saved", "story_saved"
 TC_Assert DT_Data$("story_saved") = "chapter=3|credits=450|score=12000|fuel=61|shields=80|lv=1,0,2,0,0,0,0,0,0,0,0", "25.02  story_saved carries the snapshot (" + DT_Data$("story_saved") + ")"
@@ -796,17 +830,75 @@ telemExitReason = "death"
 TELEM_SessionEnd
 TC_Assert dtScorePosts = 0, "25.03  a Story run's end posts no score"
 runMode = MODE_ARCADE : runAttempt = 0 : runResumedFrom = 0
-TC_Assert TELEM_ScoreSkip$(MODE_STORY, -1, -1, -1, "new", "death", 500) = "story", "25.04  the skip reason is story"
-TC_Assert TELEM_ScoreSkip$(MODE_STORY, 0, 0, 0, "scene", "frames", 0) = "story", "25.05  story comes first, whatever else holds"
-TC_Assert TELEM_ScoreSkip$(MODE_ARCADE, -1, -1, -1, "new", "death", 500) = "", "25.06  a whole Arcade run with telemetry, credentials and consent posts"
-TC_Assert TELEM_ScoreSkip$(MODE_ARCADE, 0, -1, -1, "new", "death", 500) = "telemetry off", "25.07  Arcade: telemetry off"
-TC_Assert TELEM_ScoreSkip$(MODE_ARCADE, -1, 0, -1, "new", "death", 500) = "DB_URL/DB_KEY not set in .env", "25.08  Arcade: no credentials"
-TC_Assert TELEM_ScoreSkip$(MODE_ARCADE, -1, -1, 0, "new", "death", 500) = "no consent", "25.09  Arcade: no consent"
-TC_Assert TELEM_ScoreSkip$(MODE_ARCADE, -1, -1, -1, "scene", "death", 500) = "not a whole run (start=scene, exit=death)", "25.10  Arcade: a --scene run"
-TC_Assert TELEM_ScoreSkip$(MODE_ARCADE, -1, -1, -1, "new", "death", 0) = "score=0", "25.11  Arcade: score 0"
+TC_Assert TELEM_ScoreSkip$(MODE_STORY, -1, -1, -1, "new", "death", 500, "") = "story", "25.04  the skip reason is story"
+TC_Assert TELEM_ScoreSkip$(MODE_STORY, 0, 0, 0, "scene", "frames", 0, "") = "story", "25.05  story comes first, whatever else holds"
+TC_Assert TELEM_ScoreSkip$(MODE_ARCADE, -1, -1, -1, "new", "death", 500, "") = "", "25.06  a whole Arcade run with telemetry, credentials and consent posts"
+TC_Assert TELEM_ScoreSkip$(MODE_ARCADE, 0, -1, -1, "new", "death", 500, "") = "telemetry off", "25.07  Arcade: telemetry off"
+TC_Assert TELEM_ScoreSkip$(MODE_ARCADE, -1, 0, -1, "new", "death", 500, "") = "DB_URL/DB_KEY not set in .env", "25.08  Arcade: no credentials"
+TC_Assert TELEM_ScoreSkip$(MODE_ARCADE, -1, -1, 0, "new", "death", 500, "") = "no consent", "25.09  Arcade: no consent"
+TC_Assert TELEM_ScoreSkip$(MODE_ARCADE, -1, -1, -1, "scene", "death", 500, "") = "not a whole run (start=scene, exit=death)", "25.10  Arcade: a --scene run"
+TC_Assert TELEM_ScoreSkip$(MODE_ARCADE, -1, -1, -1, "new", "death", 0, "") = "score=0", "25.11  Arcade: score 0"
 DT_NewGame 1
 TELEM_SessionEnd
 TC_Assert dtScorePosts = 1, "25.12  an Arcade run still posts"
+telemOn = 0 : ioReadOnly = 0
+Print ""
+
+Print "--- 26. a launch flag that can affect play keeps every score of the process offline (#619) ---"
+DT_Posts "", -1
+DT_Posts "--debug", -1
+DT_Posts "--telem", -1
+DT_Posts "--difficulty hard", -1
+DT_Posts "--crawls", -1
+DT_Posts "--realtime --gate-tutorial --script-override", -1
+DT_Posts "--screenshot-at 60,120", -1
+DT_Posts "--leaderboard-file board.json", -1
+DT_Posts "--backdrop-dev", -1
+DT_Posts "--thruster-dev", -1
+DT_Posts "--speech-dev", -1
+DT_Posts "--narrator-dev", -1
+DT_Posts "--god", 0
+DT_Posts "--nerf", 0
+DT_Posts "--scene playing2", 0
+DT_Posts "--credits 900", 0
+DT_Posts "--ships 9", 0
+DT_Posts "--shields 200", 0
+DT_Posts "--fuel 900", 0
+DT_Posts "--gig-gap 5", 0
+DT_Posts "--pup shield", 0
+DT_Posts "--seed 1", 0
+DT_Posts "--frames 600", 0
+DT_Posts "--bench b.txt", 0
+DT_Posts "--input-script s.txt", 0
+DT_Posts "--explode boss@20", 0
+DT_Posts "--settings-dir /tmp/sss", 0
+DT_Posts "--explosion-dev", 0
+DT_Posts "--slingshot-dev", 0
+DT_Posts "--pup-dev", 0
+DT_Posts "--enemy-dev", 0
+DT_Posts "--pilot-dev clean", 0
+DT_Posts "--cam-dev", 0
+DT_Posts "--boss-dev", 0
+DT_Posts "--boss-dev old", 0
+DT_Posts "--some-new-flag", 0
+DT_Posts "--some-new-dev", 0
+DT_Posts "--debug --difficulty easy --god", 0
+' CLI_Parse finds these by substring, so they switch god mode on
+DT_Posts "--god-mode", 0
+DT_Posts "x--god", 0
+DT_Posts "--difficulty=--god", 0
+DT_Posts "--leaderboard-file --god", 0
+TC_Assert DT_PostsWith%("--god") = 0, "26.01  the first run posts nothing"
+DT_NewGame 1 : telemExitReason = "death" : TELEM_SessionEnd
+TC_Assert dtScorePosts = 0, "26.02  nor does a later run from the title in the same process"
+telemFlags = "god"
+DT_NewGame 1
+TC_Assert InStr(DT_Data$("session_start"), "|flags=god|") > 0, "26.03  its telemetry is still labelled flags=god"
+telemExitReason = "death" : TELEM_SessionEnd
+telemFlags = ""
+TC_Assert TELEM_ScoreSkip$(MODE_ARCADE, -1, -1, -1, "new", "win", 500, "--god") = "launched with --god", "26.04  the skip reason names the flag"
+TC_Assert TELEM_ScoreSkip$(MODE_STORY, -1, -1, -1, "new", "win", 500, "--god") = "story", "26.05  Story still says story"
+cliScoreBlock = ""
 telemOn = 0 : ioReadOnly = 0
 Print ""
 Print "=== " + LTrim$(Str$(tcPass + tcFail)) + " tests: " _

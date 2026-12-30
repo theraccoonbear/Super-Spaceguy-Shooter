@@ -38,6 +38,7 @@ Function SYS_PadLayout$ (siDev As Integer, siLayout As Integer)
     Select Case siLayout
         Case E3D_LAYOUT_XPAD : SYS_PadLayout$ = "xpad"
         Case E3D_LAYOUT_BT : SYS_PadLayout$ = "bt"
+        Case E3D_LAYOUT_WEB : SYS_PadLayout$ = "web"
         Case Else : SYS_PadLayout$ = "unknown"
     End Select
 End Function
