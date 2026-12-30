@@ -116,6 +116,17 @@ For cmI = 2 To cmN - 1
     If cmPiece = "mouth" Then
         CAN_LoadMouth VEN_File$(cmFile)
         CM_Assert cmLog = "", "  it fits " + cmLog
+    ElseIf Left$(cmPiece, Len(VEN_CLOSE_MOUTH)) = VEN_CLOSE_MOUTH Then
+        cmBad = Val(Mid$(cmPiece, Len(VEN_CLOSE_MOUTH) + 1))
+        CM_Assert cmBad >= 1 And cmBad <= VEN_SPEAKERS, "  it is a speaker's"
+        cmImg = CAN_MouthStrip&(VEN_File$(cmFile), cmPiece, venSpk(cmBad, 3), cmJ)
+        CM_Assert venSpk(cmBad, 3) > 0 And cmLog = "", "  it fits " + cmLog
+        CAN_FreeOne cmImg
+    ElseIf cmPiece = VEN_CLOSE Or cmPiece = VEN_CLOSE_LOGO Or cmPiece = VEN_CLOSE_HEADS Then
+        cmImg = _LoadImage(VEN_File$(cmFile), 32, "memory")
+        If cmImg < -1 Then cmBad = VEN_CloseWhy$(cmPiece, _Width(cmImg), _Height(cmImg)) = "" Else cmBad = 0
+        CM_Assert cmBad, "  it fits the close-up"
+        CAN_FreeOne cmImg
     Else
         CM_Assert VEN_Find%(cmPiece) > 0, "  it is a piece of that venue"
         If VEN_Find%(cmPiece) > 0 Then

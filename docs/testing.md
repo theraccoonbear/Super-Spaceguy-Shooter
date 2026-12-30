@@ -87,6 +87,7 @@ Golden-screenshot tests catch rendering regressions (blend state, font alpha, ov
 | `dishes`, `dishes_idle` | the dishwasher shift (#271): count-in, arrows, a stacked plate, a wrong job, a missed plate, the faster belt, the payslip filling in and complete; and on a pad, CLOCK OUT?, then an untouched shift's payslip with the stranded gap (`--gig-gap 220`) |
 | `dock_cantina`, `dock_shift` | the cantina from the dock (#611): the CANTINA row, the room, and the same dock again; and stranded on the last ship, WORK A SHIFT, the payslip covering the gap, the wages at the dock, then the dialog without a shift to offer |
 | `cantina`, `cantina_shift` | the cantina's room (#538): the leader's greeting, the lights later on, the bar, the job board and the exit; and on a pad, a shift from the board, its payslip and SHIFT DONE |
+| `closeup`, `cantina_closeup` | the close-up of the band (#622): the logo, the singer in mid-word, his mouth at rest; and from the room to it and back |
 | `crawl` | the chapter 1 crawl as shipped, with no narrator face (they ship off; the faces are covered by `narrator_dialogue`), the text scrolling (gameplay group: the speech timing moves it) |
 | `narrator_dialogue` | the same crawl with `--narrator-dev`: the pilot (bottom left) reads a paragraph, then crossfades to the narrator (bottom right) for the next: a speaker switch (gameplay group) |
 

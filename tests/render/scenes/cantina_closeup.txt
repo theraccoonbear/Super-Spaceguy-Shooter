@@ -1,0 +1,9 @@
+# From the cantina's room to the band's close-up and back (#622): ENTER at the stage, ENTER past the logo
+# to the singer's line (60), and pad B to the room, still at the stage, with the line still up (90).
+#! group: ui
+#! seed: 1
+#! args: --no-telem --scene cantina
+#! shots: 60,90
+20 20 ENTER
+35 35 ENTER
+70 70 PAD_B

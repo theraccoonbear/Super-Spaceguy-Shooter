@@ -1,0 +1,7 @@
+# The band's close-up (#622, --scene closeup): the logo over the dimmed stage (45), the singer in the
+# middle of a word, with the lights and the patrons at another beat (150), and his mouth at rest after the
+# line (420).
+#! group: ui
+#! seed: 1
+#! args: --no-telem --scene closeup
+#! shots: 45,150,420
