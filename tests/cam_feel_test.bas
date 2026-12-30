@@ -36,6 +36,7 @@ Sub TELEM_NoteFire (cfnfM As Integer) : End Sub
 Sub TELEM_NoteDodge : End Sub
 Sub TELEM_NoteArmour (cfnaN As Integer) : End Sub
 Sub TELEM_PlayerDamaged : End Sub
+Sub TELEM_BossDamage (cfbdD As Integer, cfbdL As Integer) : End Sub
 Sub TELEM_PlayerDeath : End Sub
 Sub TELEM_SessionEnd : End Sub
 Sub TELEM_UpgradeBought (cfuItem As String, cfuLevel As Integer, cfuPrice As Long) : End Sub

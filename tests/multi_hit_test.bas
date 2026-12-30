@@ -19,7 +19,7 @@ $EMBED:'assets/models.e3d':'MODELS'
 $EMBED:'assets/models_ships_v2.e3d':'SHIPMODELS'
 $EMBED:'assets/models_enemies_v2.e3d':'ENEMYMODELS'
 
-Dim Shared mhBooms As Long, mhBlasts As Long, mhKillRows As Long, mhHurt As Long
+Dim Shared mhBooms As Long, mhBlasts As Long, mhKillRows As Long, mhHurt As Long, mhBossTally As Long
 
 Sub DBG_Print (mhDbg As String) : End Sub
 Sub TELEM_EnemyKilled : mhKillRows = mhKillRows + 1 : End Sub
@@ -29,6 +29,7 @@ Sub TELEM_NoteDodge : End Sub
 Sub TELEM_NoteArmour (mhnaN As Integer) : End Sub
 Sub TELEM_PlayerDamaged : mhHurt = mhHurt + 1 : End Sub
 Sub TELEM_PlayerDeath : End Sub
+Sub TELEM_BossDamage (mhbdD As Integer, mhbdL As Integer) : mhBossTally = mhBossTally + 1 : End Sub
 Sub TELEM_SessionEnd : End Sub
 Sub TELEM_UpgradeBought (mhuItem As String, mhuLevel As Integer, mhuPrice As Long) : End Sub
 Sub TELEM_CreditBonus (mhcC As Long, mhcR As Double, mhcP As Long) : End Sub
@@ -89,7 +90,7 @@ Sub MH_Clear
     gameState = GS_PLAYING : levelType = LEVEL_COMBAT : levelNum = 1 : stageClearT = 0
     lives = shieldMax : deathTimer = 0 : invTimer = 0 : rollTimer = 0 : diffScale = 0 : tt = 0
     score = 0 : credits = 0 : creditsEarned = 0 : stageKills = 0 : telemShotsHit = 0
-    mhBooms = 0 : mhBlasts = 0 : mhKillRows = 0 : mhHurt = 0
+    mhBooms = 0 : mhBlasts = 0 : mhKillRows = 0 : mhHurt = 0 : mhBossTally = 0
 End Sub
 
 Sub MH_Enemy (mheI As Integer, mheMesh As Integer, mheX As Single, mheY As Single, mheZ As Single)
@@ -238,12 +239,14 @@ MH_Clear
 MH_Enemy 1, MESH_ENEMY, 1, 0, 0
 ENEMY_Update
 MH_AssertN mhHurt, 1, "not shot: it rams the ship"
+MH_AssertN mhBossTally, 1, "not shot: one hit in a boss fight's tally"
 MH_AssertN stageKills, 0, "not shot: ramming is not a kill"
 MH_Clear
 MH_Enemy 1, MESH_ENEMY, 1, 0, 0
 MH_Bullet 1, 1, 0, 0
 ENEMY_Update
 MH_AssertN mhHurt, 0, "shot down: no damage to the ship"
+MH_AssertN mhBossTally, 0, "shot down: no hit in a boss fight's tally"
 MH_Paid 1, "shot down at the ship"
 
 Print ""

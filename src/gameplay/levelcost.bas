@@ -3,7 +3,7 @@
 ' Walks the PLAY tasks of a "levelN" block of assets/sequence.txt and gives its seconds, fuel and
 ' credits for three pilots: the minimum (every enemy shot down as soon as a shot can reach it, no
 ' steering), the typical one and a high one. Every rule comes from the module that owns it
-' (wavetiming.bas, roster.bas, slingshot.bas, bosshp.bas, player.bas, sequence.bas, credits.bas) at
+' (wavetiming.bas, roster.bas, slingshot.bas, bosshp.bas, bosscfg.bas, player.bas, sequence.bas, credits.bas) at
 ' the difficulty level in use; what depends on the player is lvc_* in assets/config/economy.ini.
 ' No drawing and no input; it writes only its own lvc* results.
 '   ok = LVC_Load%          read the lvc_* keys (after CFG_Parse$ of economy.ini); 0 + lvcLoadErr
@@ -121,7 +121,7 @@ End Sub
 
 Sub LVC_Level (lvcvLvl As Integer)
     Dim lvcvB As Integer, lvcvI As Integer, lvcvC As Integer, lvcvFr(1 To 3) As Single
-    Dim lvcvKills As Long, lvcvGrace As Single, lvcvB0 As Single, lvcvB1 As Single, lvcvMask As Integer, lvcvDebut As Integer
+    Dim lvcvKills As Long, lvcvGrace As Single, lvcvB0 As Single, lvcvB1 As Single, lvcvMask As Integer, lvcvDebut As Integer, lvcvHp As Integer
     lvcPhN = 0 : lvcCr = 0
     For lvcvC = LVC_MIN To LVC_HIGH
         lvcCrNear(lvcvC) = 0
@@ -158,8 +158,10 @@ Sub LVC_Level (lvcvLvl As Integer)
                         lvcCrNear(lvcvC) = lvcCrNear(lvcvC) + CLng(lvcNear(lvcvC) * WVT_AstTicks!(settingNerf) / WVT_AstTicks!(0)) * crAstNear
                     Next lvcvC
                 Case "boss"
+                    lvcvHp = Val(SEQ_GetKV$(seqSval$(lvcvI), "hp"))
+                    If lvcvHp <= 0 Then lvcvHp = BCF_Get!(BCF_BossIdx%(SEQ_GetKV$(seqSval$(lvcvI), "model")), BCF_HP, 1)
                     For lvcvC = LVC_MIN To LVC_HIGH
-                        lvcvFr(lvcvC) = LVC_BossFrames!(lvcvC, CInt(Val(SEQ_GetKV$(seqSval$(lvcvI), "hp"))), Val(SEQ_GetKV$(seqSval$(lvcvI), "secs")))
+                        lvcvFr(lvcvC) = LVC_BossFrames!(lvcvC, lvcvHp, Val(SEQ_GetKV$(seqSval$(lvcvI), "secs")))
                     Next lvcvC
                     LVC_Add "boss", lvcvFr(), lvcSteer(), lvcvB0, lvcvB1, 0
                     lvcCr = lvcCr + crBoss

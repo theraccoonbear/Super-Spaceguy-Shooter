@@ -16,7 +16,9 @@ Const ATK_SPORE  = 2
 Const ATK_CUT    = 3
 Const ATK_DEVOUR = 4
 Const ATK_COUNT  = 4
-Const ATK_COOL_FRAMES = 240   ' 4 s before the same special can fire again
+Const ATK_COOL_FRAMES = 240   ' default: 4 s before the same special can fire again (a boss sets atkCoolLen, special_cool in bosses.ini)
+
+Dim Shared atkCoolLen As Integer : atkCoolLen = ATK_COOL_FRAMES
 
 Dim Shared atkCool(1 To ATK_COUNT) As Integer
 
@@ -58,7 +60,7 @@ Function ATK_Pick%(atkPool() As String, atkPoolCnt As Integer, atkR As Single)
 End Function
 
 Sub ATK_Fired(atkF As Integer)
-    If atkF > ATK_LASER And atkF <= ATK_COUNT Then atkCool(atkF) = ATK_COOL_FRAMES
+    If atkF > ATK_LASER And atkF <= ATK_COUNT Then atkCool(atkF) = atkCoolLen
 End Sub
 
 Sub ATK_Tick
