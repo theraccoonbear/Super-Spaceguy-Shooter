@@ -165,13 +165,13 @@ Sub PM_RunFixture (pmfPath As String, pmfFile As String)
                     PM_Assert 0, pmfName + ": " + pmfCtl + " row needs btn= then axes="
                     _Continue
                 End If
+                ' the pad's built-in layout, chosen from its name and counts as the game does
+                If pmfSel = 0 Then padSavedN = 0 : E3D_PadSelect E3D_PadNameOf$(pmfDevice), pmfBtnCount, pmfAxes : pmfSel = -1
                 pmfN = PM_SetRaw%(Mid$(pmfLine, pmfBP + 5, pmfAP - pmfBP - 5), Mid$(pmfLine, pmfAP + 6))
                 If pmfN <> pmfAxes Then
                     PM_Assert 0, pmfName + ": " + pmfCtl + " has" + Str$(pmfN) + " axis values, header says" + Str$(pmfAxes)
                     _Continue
                 End If
-                ' the pad's built-in layout, chosen from its name and counts as the game does
-                If pmfSel = 0 Then padSavedN = 0 : E3D_PadSelect E3D_PadNameOf$(pmfDevice), pmfBtnCount, pmfAxes : pmfSel = -1
                 For pmfI = 0 To 32767 : pmHeld(pmfI) = 0 : Next pmfI
                 E3D_PadMap pmHeld()
                 pmfWant = PM_Expected$(pmfCtl)
@@ -225,6 +225,28 @@ Sub PM_RunFixture (pmfPath As String, pmfFile As String)
     pmfN = E3D_CtrlPick%(pmfNames(), 3)
     PM_Assert pmfN = 3, pmfName + ": its DEVICE string is picked as a gamepad"
 End Sub
+
+' The held() slots pressed by raw buttons pmoBtns and axes pmoAxes on the current pad, by name.
+Function PM_Of$ (pmoBtns As String, pmoAxes As String)
+    Dim pmoI As Long
+    pmoI = PM_SetRaw%(pmoBtns, pmoAxes)
+    For pmoI = 0 To 32767 : pmHeld(pmoI) = 0 : Next pmoI
+    E3D_PadMap pmHeld()
+    PM_Of$ = PM_Names$(PM_Pressed$)
+End Function
+
+Sub PM_Is (pmiGot As String, pmiWant As String, pmiName As String)
+    PM_Assert pmiGot = pmiWant, pmiName + " (" + pmiGot + ")"
+End Sub
+
+' The names of buttons 1 to pmbN of the current pad.
+Function PM_BtnNames$ (pmbN As Integer)
+    Dim pmbI As Integer, pmbS As String
+    For pmbI = 1 To pmbN
+        pmbS = pmbS + E3D_PadBtnName$(pmbI, ctrlLayout) + " "
+    Next pmbI
+    PM_BtnNames$ = RTrim$(pmbS)
+End Function
 
 Print "=== pad_map_test ==="
 Print ""
@@ -357,6 +379,102 @@ E3D_PadMap pmHeld()
 PM_Assert PM_Pressed$ = "", "custom: B, now unbound, presses nothing"
 E3D_PadSelect "Microsoft X-Box 360 pad", 11, 8
 PM_Assert padBind(E3D_ACT_FIRE) = E3D_CTRL_BTN_FIRE, "re-selecting the pad restores its layout defaults"
+
+' ---- browser pads (#598, #599) ----
+Print ""
+Print "--- browser pads ---"
+Dim pmFox As String, pmCr As String
+pmFox = "1949-0402-Gamepad"
+pmCr = "Xbox 360 Controller (STANDARD GAMEPAD Vendor: 045e Product: 028e)"
+PM_Assert E3D_PadLayoutFor%(pmFox, 20, 8) = E3D_LAYOUT_WEB, "Firefox id, 20 buttons -> browser layout"
+PM_Assert E3D_PadLayoutFor%(pmFox, 11, 8) = E3D_LAYOUT_XPAD, "the same id translated to 11 buttons, 8 axes -> xpad layout"
+PM_Assert E3D_PadLayoutFor%(pmFox, 12, 8) = E3D_LAYOUT_UNKNOWN, "a browser id with other counts -> unknown"
+PM_Assert E3D_PadLayoutFor%(pmCr, 17, 4) = E3D_LAYOUT_WEB And E3D_PadLayoutFor%(pmCr, 16, 4) = E3D_LAYOUT_WEB, "Chrome standard id, with and without a Home button -> browser layout"
+PM_Assert E3D_PadLayoutFor%("xinput", 17, 4) = E3D_LAYOUT_WEB, "Firefox on Windows 'xinput' -> browser layout"
+PM_Assert E3D_PadLayoutFor%("Microsoft X-Box 360 pad", 20, 8) = E3D_LAYOUT_UNKNOWN, "a native name with 20 buttons -> not a browser pad"
+PM_Assert E3D_PadLayoutFor%("Gamepad", 20, 8) = E3D_LAYOUT_UNKNOWN, "native 'Gamepad' with 20 buttons -> not a browser pad"
+
+' the readings of #598, in order: idle twice, then steering right
+padSavedN = 0
+E3D_PadSelect pmFox, 20, 8
+PM_Is PM_Of$("", "0.0039215686274509665 0.0039215686274509665 0 0 0 0 -1 0"), "", "reading 1, idle: no direction"
+PM_Is PM_Of$("", "0.0039215686274509665 0.0039215686274509665 0 0 0 0 -1 0"), "", "reading 2, idle: no direction"
+PM_Is PM_Of$("", "1 0.0039215686274509665 0 0 0 0 -1 0"), "RIGHT", "reading 3, steering right: right only"
+PM_Is PM_Of$("", "0.5 0.0039 0 0 0 0 -1 -1"), "RIGHT", "half right with both triggers released: right"
+PM_Is PM_Of$("8", "0 0 0 0 0 0 1 0"), "", "right trigger pulled: no direction"
+PM_Is PM_Of$("7", "0 0 0 0 0 0 -1 1"), "", "left trigger pulled: no direction"
+PM_Is PM_Of$("", "0 0 0 0 0 0 -1 -1"), "", "both triggers released: no direction"
+Dim pmHold As Integer, pmBad As Integer
+For pmHold = 1 To 600
+    If PM_Of$("15", "0.0039 0.0039 0 0 0 0 -1 -1") <> "LEFT" Then pmBad = pmBad + 1
+Next pmHold
+PM_Assert pmBad = 0, "d-pad left held for 600 frames stays left"
+PM_Is PM_Of$("13,16", "0 0 0 0 0 0 -1 -1"), "UP, RIGHT", "d-pad up and right together"
+PM_Is PM_Of$("17", "0 0 0 0 0 0 -1 -1"), "", "Home presses nothing"
+PM_Is PM_BtnNames$(18), "A B Y X LB RB LT RT BACK START LS RS UP DOWN LEFT RIGHT HOME BTN18", "1949-0402 button names, X and Y swapped"
+inpLastDev = INP_DEV_KEYS
+PM_Is PM_Of$("", "0 0 0 0 0 0 -1 0"), "", "a released trigger"
+PM_Assert inpLastDev = INP_DEV_KEYS, "doesn't count as using the pad"
+
+' an action on a trigger, however the trigger arrives
+padBind(E3D_ACT_FIRE) = 8 : padBind(E3D_ACT_FIRE2) = 0 : padBind(E3D_ACT_NOVA) = 7
+PM_Is PM_Of$("8", "0 0 0 0 0 0 0 0"), "SPACE", "right trigger as a button fires"
+PM_Is PM_Of$("", "0 0 0 0 0 0 1 0"), "SPACE", "right trigger as an axis fires"
+PM_Is PM_Of$("", "0 0 0 0 0 0 0 1"), "PAD_Y", "left trigger as an axis works too"
+PM_Is PM_Of$("7,8", "0 0 0 0 0 0 -1 -1"), "", "released axes win over trigger buttons the right stick left down"
+E3D_PadSelect pmCr, 17, 4
+padBind(E3D_ACT_FIRE) = 8
+PM_Is PM_Of$("8", "0 0 0 0"), "SPACE", "Chrome: the trigger button fires"
+
+E3D_PadSelect pmCr, 17, 4
+PM_Is PM_BtnNames$(17), "A B X Y LB RB LT RT BACK START LS RS UP DOWN LEFT RIGHT HOME", "Chrome button names in the standard order"
+PM_Is PM_Of$("3", "0 0 0 0"), "PAD_X", "Chrome: X rolls"
+PM_Is PM_Of$("14", "0 0 0 0"), "DOWN", "Chrome: d-pad down"
+
+' translated to 11 buttons and 8 axes: the d-pad is on axes 7 and 8 again
+E3D_PadSelect pmFox, 11, 8
+PM_Is PM_Of$("", "0 0 -1 0 0 -1 -1 0"), "LEFT", "11 buttons, 8 axes: axis 7 is the d-pad"
+PM_Is PM_Of$("", "0 0 -1 0 0 -1 0 1"), "DOWN", "11 buttons, 8 axes: axis 8 is the d-pad"
+PM_Is PM_Of$("8", "0 0 -1 0 0 -1 0 0"), "PAD_START, ESCAPE", "11 buttons, 8 axes: Start is button 8"
+PM_Is PM_BtnNames$(11), "A B Y X LB RB BACK START GUIDE LS RS", "11 buttons, 8 axes: the pad's X and Y stay swapped"
+PM_Assert padSetupDue = 0, "11 buttons, 8 axes: setup doesn't open"
+E3D_PadSelect pmFox, 11, 8
+PM_Assert padBind(E3D_ACT_ROLL) = 4 And padBind(E3D_ACT_NOVA) = 3, "11 buttons, 8 axes: roll and nova swapped once, also after selecting again"
+PM_Is PM_Of$("", "0 0 1 0 0 -1 0 0"), "", "11 buttons, 8 axes: left trigger pulled steers nothing"
+PM_Is PM_Of$("", "0 0 -1 0 0 1 0 0"), "", "11 buttons, 8 axes: right trigger pulled steers nothing"
+PM_Is PM_Of$("", "0 0 1 0 0 1 0 0"), "", "11 buttons, 8 axes: both triggers pulled steer nothing"
+PM_Is PM_Of$("", "0 0 -1 0 0 -1 0 0"), "", "11 buttons, 8 axes: both triggers released steer nothing"
+PM_Is PM_Of$("", "1 0 -1 0 0 -1 0 0"), "RIGHT", "11 buttons, 8 axes: the stick steers with triggers released"
+
+' native pads with many buttons keep their d-pad on axes 7 and 8 and all buttons free
+E3D_PadSelect "Acme Mega Pad", 20, 8
+PM_Is PM_Of$("", "0 0 0 0 0 0 -1 0"), "LEFT", "native, 20 buttons: axis 7 is the d-pad"
+PM_Is PM_Of$("13,14,15,16", "0 0 0 0 0 0 0 0"), "", "native, 20 buttons: buttons 13 to 16 are no d-pad"
+PM_Assert E3D_PadBtnFixed%(13) = 0 And E3D_PadBtnFixed%(16) = 0, "native, 20 buttons: and can be bound"
+PM_Is PM_BtnNames$(3), "BTN1 BTN2 BTN3", "native, unknown: numbered"
+E3D_PadSelect "Microsoft X-Box 360 pad", 11, 8
+PM_Is PM_BtnNames$(11), "A B X Y LB RB BACK START GUIDE LS RS", "native xpad names unchanged"
+E3D_PadSelect "Gamepad", 16, 8
+PM_Is PM_BtnNames$(15), "A B C X Y Z LB RB LT RT BACK START HOME LS RS", "native Bluetooth names unchanged"
+
+' ---- unplugging ----
+Print ""
+Print "--- unplugged or replaced ---"
+E3D_PadSelect pmFox, 20, 8
+PM_Is PM_Of$("1,15", "-1 0 0 0 0 0 0 0"), "PAD_A, SPACE, LEFT", "a pad held left with A"
+E3D_PadSelect pmFox, 20, 8
+PM_Assert padRawBtn(15) = 1, "selecting the same pad again keeps its state"
+E3D_PadSelect pmFox, 11, 8
+PM_Assert padRawBtn(1) = 0 And padRawBtn(15) = 0 And padRawAxis(1) = 0, "a pad with another identity starts with nothing held"
+E3D_PadSelect pmFox, 20, 8
+PM_Is PM_Of$("1,15", "-1 0 0 0 0 0 0 0"), "PAD_A, SPACE, LEFT", "held again"
+PM_Assert E3D_CtrlGone%("[CONTROLLER][[NAME][" + pmFox + "]][BUTTON][AXIS]") = 0 And E3D_CtrlGone%("[CONTROLLER][[NAME][" + pmFox + "]][BUTTON][AXIS][DISCONNECTED]") <> 0, "[DISCONNECTED] marks the pad as gone"
+ctrlDev = 3
+E3D_PadDrop
+For pmI = 0 To 32767 : pmHeld(pmI) = 0 : Next pmI
+E3D_PadMap pmHeld()
+PM_Is PM_Names$(PM_Pressed$), "", "nothing stays held after it is unplugged"
+PM_Assert ctrlDev = 0 And E3D_CtrlRescanDue%(E3D_CTRL_RESCAN_TICKS, 3, -1, ctrlDev) <> 0, "and the devices are scanned again with their count unchanged"
 
 Print ""
 Print "=== " + LTrim$(Str$(pmPassed + pmFailed)) + " tests: " + LTrim$(Str$(pmPassed)) + " passed, " + LTrim$(Str$(pmFailed)) + " failed ==="

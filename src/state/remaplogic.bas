@@ -10,7 +10,7 @@
 ' The wizard, one prompt per action from rmpWizFirst to rmpWizLast:
 ' RMP_WizStart kind, first, last
 ' res = RMP_WizStep%(escDown, skipDown, keyHit)  RMP_RUNNING / RMP_FINISHED / RMP_CANCELLED
-' It takes the first new press (pad: a padRawBtn edge, never the Guide button; keyboard:
+' It takes the first new press (pad: an E3D_PadBtn% edge, never an E3D_PadBtnFixed% one; keyboard:
 ' keyHit), refuses one already given to a clashing action this run (rmpMsg$), skips on a
 ' stick / d-pad / arrow push or after RMP_TIMEOUT frames, and keyboard ESC cancels it.
 ' A binding taken from an action not yet set this run leaves that action unbound.
@@ -88,7 +88,7 @@ Function RMP_AllUp%
     Dim rauI As Integer
     RMP_AllUp% = 0
     For rauI = 1 To E3D_PAD_MAX_BTNS
-        If padRawBtn(rauI) <> 0 Then Exit Function
+        If E3D_PadBtn%(rauI) <> 0 Then Exit Function
     Next rauI
     For rauI = 1 To 6
         If held(rauI) <> 0 Then Exit Function
@@ -195,7 +195,7 @@ Sub RMP_WizStart (rwsKind As Integer, rwsFirst As Integer, rwsLast As Integer)
         rmpWizSet(rwsI) = 0
         If rwsKind = E3D_BIND_PAD Then rmpWizWork(rwsI) = padBind(rwsI) Else rmpWizWork(rwsI) = keyBind(rwsI)
     Next rwsI
-    For rwsI = 1 To E3D_PAD_MAX_BTNS : rmpWizPrev(rwsI) = padRawBtn(rwsI) : Next rwsI
+    For rwsI = 1 To E3D_PAD_MAX_BTNS : rmpWizPrev(rwsI) = E3D_PadBtn%(rwsI) : Next rwsI
     rmpWizEscWas = KEY_Down%(27)
     rmpWizSkipWas = (held(E3D_KEY_LEFT) <> 0) Or (held(E3D_KEY_RIGHT) <> 0) Or (held(E3D_KEY_UP) <> 0) Or (held(E3D_KEY_DOWN) <> 0)
     Do While KEY_Hit& <> 0 : Loop
@@ -228,8 +228,8 @@ Function RMP_WizStep% (rwEsc As Integer, rwSkip As Integer, rwHit As Long)
     rwGot = 0
     If rmpWizKind = E3D_BIND_PAD Then
         For rwI = 1 To E3D_PAD_MAX_BTNS
-            If rwGot = 0 And padRawBtn(rwI) <> 0 And rmpWizPrev(rwI) = 0 And rwI <> ctrlGuideBtn Then rwGot = rwI
-            rmpWizPrev(rwI) = padRawBtn(rwI)
+            If rwGot = 0 And E3D_PadBtn%(rwI) <> 0 And rmpWizPrev(rwI) = 0 And E3D_PadBtnFixed%(rwI) = 0 Then rwGot = rwI
+            rmpWizPrev(rwI) = E3D_PadBtn%(rwI)
         Next rwI
     ElseIf rwHit > 0 Then
         rwGot = rwHit

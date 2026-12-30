@@ -31,6 +31,7 @@ Every row carries a session id, and every session opens with `session_start` and
 - **The tutorial** logs nothing and opens no session (`tutorialRun`).
 - **Ends:** death, a win, stranded and a pause-menu quit end the session as before. A session still open when the window closes or the title quits (`GAME_Quit`), when `--frames` runs out, or when a New Game or the tutorial begins, ends there through `TELEM_EndOpen` as `exit=quit`, `exit=frames` or `exit=restart`.
 - **No score post** for a session that did not start as `new`, or that ended as `frames` or `restart`: a scene run never reaches the leaderboard. Its rows still go into the network batch when `DB_URL` is set, telemetry is on and the player has consented, marked by `flags` and `start`.
+- **No score post from dev-flag launches** (#619): when the launch line holds a flag that can affect play (`CLI_ScoreBlock$`, kept in `cliScoreBlock` for the whole process), no run of that process posts to `/scores`. Its telemetry rows are sent as usual.
 - **No score post in Story** (#559): a Story attempt (`mode=story`) never posts to `/scores`, and never sets the local best (`SEQ_SaveHighScore`); Arcade stays the only competitive mode. `TELEM_ScoreSkip$` decides every skip and returns the reason the `--debug` line names (`story` first).
 
 Before #548 the `--scene` starts logged their rows with an empty session column and no `session_start` or `session_end`.
@@ -125,7 +126,7 @@ Build keys (#555): QBooster's `_OS$` says `[LINUX][64BIT]` on every non-Windows 
 | `snd_rate` | the audio device's sample rate (`_SNDRATE`); 0 when no audio device opened |
 | `devices` | input devices `_DEVICES` reports (keyboard and mouse included) |
 | `pad` | 1 when a gamepad was picked at startup |
-| `pad_layout` | its button layout: `xpad`, `bt`, `unknown`, or `none` with no pad |
+| `pad_layout` | its button layout: `xpad`, `bt`, `web` (a browser's standard numbering), `unknown`, or `none` with no pad |
 | `fs` | the fullscreen setting (1 on, 0 windowed) |
 | `vol_music`, `vol_sfx`, `vol_speech` | the volumes, in percent |
 | `narr`, `narr_speed` | the narration setting and its speed (1 slow, 2 normal, 3 fast) |

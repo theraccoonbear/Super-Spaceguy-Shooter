@@ -200,6 +200,15 @@ LT_Assert LBRD_DisplayName$(1, lbrdName(1), lbrdDiff(1)) = "~EOLD ~8S", "and its
 LT_Assert LT_LoadIni%(_EMBEDDED$("CFGDIFFICULTY")), "real difficulty.ini reloads"
 
 Print ""
+Print "--- the game-over card's rank row (#619) ---"
+LBRD_Parse "[" + LT_Row$("ACE", 900) + "," + LT_Row$("BOB", 500) + "]"
+LT_Assert LBRD_RankLine$(600, "") = "RANK:   #2", "a clean run shows its rank"
+LT_Assert LBRD_RankLine$(100, "") = "RANK:   --", "below the board"
+LT_Assert LBRD_RankLine$(600, "--god") = "NO RANK: DEV FLAGS", "a run that is never posted claims no rank"
+LBRD_Parse "[]"
+LT_Assert LBRD_RankLine$(600, "") = "" And LBRD_RankLine$(600, "--god") = "", "no board loaded: no row"
+
+Print ""
 Print "Passed:"; ltPassed; "  Failed:"; ltFailed
 If ltFailed > 0 Then System 1
 System 0

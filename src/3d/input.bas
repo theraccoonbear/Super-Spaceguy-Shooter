@@ -51,7 +51,7 @@ Dim Shared ctrlDev As Integer
 
 ' Remappable actions (#266). Each has a keyboard key (keyBind) and a pad button (padBind);
 ' E3D_InputUpdate / E3D_PadMap turn them into the held() slots the game reads. The sticks
-' and d-pad (axes 1/2, 7/8) are not remappable.
+' and d-pad (E3D_PadHatX! / E3D_PadHatY!) are not remappable.
 Const E3D_ACT_FIRE    = 1   ' SPACE
 Const E3D_ACT_FIRE2   = 2   ' SPACE too: the default B fires as well as backing out of menus
 Const E3D_ACT_ROLL    = 3   ' E / PAD_X
@@ -71,6 +71,10 @@ Const E3D_ACT_COUNT   = 12
 Const E3D_LAYOUT_UNKNOWN = 0   ' gets the xpad defaults until the setup wizard runs
 Const E3D_LAYOUT_XPAD    = 1   ' Xbox 360 pad on Linux xpad: A=1 B=2 X=3 Y=4 LB=5 RB=6 Back=7 Start=8 Guide=9
 Const E3D_LAYOUT_BT      = 2   ' generic Bluetooth HID "Gamepad": A=1 B=2 C=3 X=4 Y=5 Z=6 LB=7 RB=8 LT=9 RT=10 Back=11 Start=12 Home=13
+Const E3D_LAYOUT_WEB     = 3   ' a browser's "standard" pad: A=1 B=2 X=3 Y=4 LB=5 RB=6 LT=7 RT=8 Back=9 Start=10 LS=11 RS=12, d-pad 13-16, Home=17
+Const E3D_WEB_BTN_UP = 13, E3D_WEB_BTN_DOWN = 14, E3D_WEB_BTN_LEFT = 15, E3D_WEB_BTN_RIGHT = 16
+' Firefox reports a trigger it can't place as an extra axis after the sticks: -1 released, 1 pulled (#598)
+Const E3D_WEB_AXIS_RT = 7, E3D_WEB_AXIS_LT = 8
 
 Const E3D_BIND_PAD = 0
 Const E3D_BIND_KEY = 1
@@ -81,6 +85,8 @@ Dim Shared keyBind(1 To E3D_ACT_COUNT) As Long
 Dim Shared padActDown(1 To E3D_ACT_COUNT) As Integer
 Dim Shared ctrlName$, ctrlBtnN As Integer, ctrlAxisN As Integer
 Dim Shared ctrlLayout As Integer, ctrlGuideBtn As Integer
+Dim Shared ctrlSwapXY As Integer    ' the current pad has X and Y the other way round (E3D_PadSwapXY%)
+Dim Shared ctrlLost As Integer      ' the pad in use was unplugged: rescan until one is found
 Dim Shared padSetupDue As Integer   ' an unknown pad with no saved bindings: the title runs the setup wizard
 Dim Shared padSavedN As Integer
 Dim Shared padSavedName$(1 To E3D_PAD_SAVED_MAX), padSavedBinds$(1 To E3D_PAD_SAVED_MAX)
@@ -138,13 +144,46 @@ Function E3D_PadNameOf$ (pnoDev As String)
     E3D_PadNameOf$ = Mid$(pnoDev, pnoP + 7, pnoE - pnoP - 7)
 End Function
 
+' A browser's name for a pad (QBooster passes the Gamepad API id): Firefox "vvvv-pppp-name" (hex
+' vendor and product) or "xinput", Chrome "name (STANDARD GAMEPAD Vendor: vvvv Product: pppp)".
+' Native pads carry the driver's plain name, so they never match.
+Function E3D_PadIsWeb% (piwName As String)
+    Dim piwI As Integer
+    E3D_PadIsWeb% = -1
+    If piwName = "xinput" Or InStr(piwName, "(STANDARD GAMEPAD") > 0 Then Exit Function
+    E3D_PadIsWeb% = 0
+    If Len(piwName) < 10 Then Exit Function
+    For piwI = 1 To 10
+        If piwI = 5 Or piwI = 10 Then
+            If Mid$(piwName, piwI, 1) <> "-" Then Exit Function
+        ElseIf InStr("0123456789abcdef", LCase$(Mid$(piwName, piwI, 1))) = 0 Then
+            Exit Function
+        End If
+    Next piwI
+    E3D_PadIsWeb% = -1
+End Function
+
+' Browser pads whose buttons 3 and 4 are Y and X instead of X and Y: one Case per pad.
+Function E3D_PadSwapXY% (psxName As String)
+    E3D_PadSwapXY% = 0
+    Select Case Left$(psxName, 10)
+        Case "1949-0402-" : E3D_PadSwapXY% = -1   ' derived from Firefox's source, not yet confirmed by pressing (#599)
+    End Select
+End Function
+
 ' Which built-in layout a pad is, from its name and button / axis counts. No hardware calls.
+' A browser pad has 16 or 17 standard buttons (Home is optional) plus any extras; with 11 buttons
+' and 8 axes QBooster has already translated it to the xpad numbering.
 Function E3D_PadLayoutFor% (plfName As String, plfBtns As Integer, plfAxes As Integer)
     Dim plfU As String
     plfU = UCase$(plfName)
     E3D_PadLayoutFor% = E3D_LAYOUT_UNKNOWN
     If (InStr(plfU, "X-BOX") > 0 Or InStr(plfU, "XBOX") > 0) And plfBtns = 11 And plfAxes = 8 Then E3D_PadLayoutFor% = E3D_LAYOUT_XPAD
     If plfU = "GAMEPAD" And plfBtns >= 15 And plfBtns <= 16 And plfAxes >= 4 Then E3D_PadLayoutFor% = E3D_LAYOUT_BT
+    If E3D_PadIsWeb%(plfName) Then
+        If plfBtns = 11 And plfAxes = 8 Then E3D_PadLayoutFor% = E3D_LAYOUT_XPAD
+        If plfAxes >= 4 And (plfBtns >= 17 Or (plfBtns = 16 And InStr(plfU, "(STANDARD GAMEPAD") > 0)) Then E3D_PadLayoutFor% = E3D_LAYOUT_WEB
+    End If
 End Function
 
 ' Home / Guide button of a layout (never captured by the setup wizard), 0 if unknown.
@@ -152,9 +191,56 @@ Function E3D_PadGuide% (pgLayout As Integer)
     Select Case pgLayout
         Case E3D_LAYOUT_XPAD : E3D_PadGuide% = 9
         Case E3D_LAYOUT_BT : E3D_PadGuide% = 13
+        Case E3D_LAYOUT_WEB : E3D_PadGuide% = 17
         Case Else : E3D_PadGuide% = 0
     End Select
 End Function
+
+' Buttons that can't be bound: Home / Guide, and a d-pad that arrives as buttons.
+Function E3D_PadBtnFixed% (pbfBtn As Integer)
+    E3D_PadBtnFixed% = (pbfBtn = ctrlGuideBtn)
+    If ctrlLayout = E3D_LAYOUT_WEB And pbfBtn >= E3D_WEB_BTN_UP And pbfBtn <= E3D_WEB_BTN_RIGHT Then E3D_PadBtnFixed% = -1
+End Function
+
+' Button n of the current pad is down. A browser pad's trigger may move an axis, a button or
+' both. An axis that has moved wins: Firefox also presses the trigger buttons from the right
+' stick of such a pad, and doesn't let go at centre.
+Function E3D_PadBtn% (pbdBtn As Integer)
+    Dim pbdAx As Single
+    E3D_PadBtn% = padRawBtn(pbdBtn)
+    If ctrlLayout <> E3D_LAYOUT_WEB Or ctrlAxisN <> 8 Then Exit Function
+    If pbdBtn = 7 Then pbdAx = padRawAxis(E3D_WEB_AXIS_LT)
+    If pbdBtn = 8 Then pbdAx = padRawAxis(E3D_WEB_AXIS_RT)
+    If pbdAx <> 0 Then E3D_PadBtn% = Abs(pbdAx > 0)
+End Function
+
+' The d-pad as -1, 0 or 1 across and down: hat axes, or a browser pad's four buttons.
+Function E3D_PadHatX!
+    If ctrlLayout = E3D_LAYOUT_WEB Then E3D_PadHatX! = padRawBtn(E3D_WEB_BTN_RIGHT) - padRawBtn(E3D_WEB_BTN_LEFT) Else E3D_PadHatX! = padRawAxis(E3D_CTRL_HAT_X)
+End Function
+
+Function E3D_PadHatY!
+    If ctrlLayout = E3D_LAYOUT_WEB Then E3D_PadHatY! = padRawBtn(E3D_WEB_BTN_DOWN) - padRawBtn(E3D_WEB_BTN_UP) Else E3D_PadHatY! = padRawAxis(E3D_CTRL_HAT_Y)
+End Function
+
+' Lets go of everything the pad held.
+Sub E3D_PadClear
+    Dim pclI As Integer
+    For pclI = 1 To E3D_PAD_MAX_AXES : padRawAxis(pclI) = 0 : Next pclI
+    For pclI = 1 To E3D_PAD_MAX_BTNS : padRawBtn(pclI) = 0 : inpPadBtnWas(pclI) = 0 : Next pclI
+    For pclI = 1 To E3D_ACT_COUNT : padActDown(pclI) = 0 : Next pclI
+    For pclI = 1 To 4 : inpPadAxWas(pclI) = 0 : Next pclI
+End Sub
+
+Function E3D_CtrlGone% (cgnDev As String)
+    E3D_CtrlGone% = (InStr(cgnDev, "[DISCONNECTED]") > 0)
+End Function
+
+' The pad in use was unplugged, or its slot was given up for a pad with another identity.
+Sub E3D_PadDrop
+    E3D_PadClear
+    ctrlDev = 0 : ctrlLost = -1
+End Sub
 
 Sub E3D_PadDefaults (pdLayout As Integer)
     If pdLayout = E3D_LAYOUT_BT Then
@@ -165,6 +251,8 @@ Sub E3D_PadDefaults (pdLayout As Integer)
         padBind(E3D_ACT_ROLL) = E3D_CTRL_BTN_X : padBind(E3D_ACT_NOVA) = E3D_CTRL_BTN_Y
         padBind(E3D_ACT_PAUSE) = E3D_CTRL_BTN_START : padBind(E3D_ACT_CAMERA) = E3D_CTRL_BTN_SELECT
         padBind(E3D_ACT_CONFIRM) = E3D_CTRL_BTN_FIRE : padBind(E3D_ACT_BACK) = E3D_CTRL_BTN_B
+        If pdLayout = E3D_LAYOUT_WEB Then padBind(E3D_ACT_PAUSE) = 10 : padBind(E3D_ACT_CAMERA) = 9
+        If ctrlSwapXY Then Swap padBind(E3D_ACT_ROLL), padBind(E3D_ACT_NOVA)
     End If
 End Sub
 
@@ -250,7 +338,10 @@ Function E3D_PadBtnName$ (pbnBtn As Integer, pbnLayout As Integer)
         pbnL = "A    B    C    X    Y    Z    LB   RB   LT   RT   BACK STARTHOME LS   RS   "
     ElseIf pbnLayout = E3D_LAYOUT_XPAD Then
         pbnL = "A    B    X    Y    LB   RB   BACK STARTGUIDELS   RS   "
+    ElseIf pbnLayout = E3D_LAYOUT_WEB Then
+        pbnL = "A    B    X    Y    LB   RB   LT   RT   BACK STARTLS   RS   UP   DOWN LEFT RIGHTHOME "
     End If
+    If ctrlSwapXY And pbnL <> "" Then Mid$(pbnL, 11, 10) = "Y    X    "
     If pbnBtn * 5 <= Len(pbnL) Then
         E3D_PadBtnName$ = RTrim$(Mid$(pbnL, pbnBtn * 5 - 4, 5))
     Else
@@ -258,15 +349,18 @@ Function E3D_PadBtnName$ (pbnBtn As Integer, pbnLayout As Integer)
     End If
 End Function
 
-' Binds the pad named psName: its layout's defaults, then any saved bindings for that name.
+' Binds the pad named psName: its layout's defaults, then any saved bindings for that name and counts.
 ' No hardware calls (E3D_CtrlScan passes the counts), so tests drive it with fixture data.
 Sub E3D_PadSelect (psName As String, psBtns As Integer, psAxes As Integer)
     Dim psIdx As Integer
+    If psName <> ctrlName$ Or psBtns <> ctrlBtnN Or psAxes <> ctrlAxisN Then E3D_PadClear
     ctrlName$ = psName : ctrlBtnN = psBtns : ctrlAxisN = psAxes
+    ctrlSwapXY = E3D_PadSwapXY%(psName)
     ctrlLayout = E3D_PadLayoutFor%(psName, psBtns, psAxes)
     ctrlGuideBtn = E3D_PadGuide%(ctrlLayout)
     E3D_PadDefaults ctrlLayout
-    psIdx = E3D_PadSavedIdx%(psName)
+    psIdx = E3D_PadSavedIdx%(E3D_PadKey$(psName, psBtns, psAxes))
+    If psIdx = 0 Then psIdx = E3D_PadSavedIdx%(psName)   ' saved before the key had counts (native pads only, see E3D_BindsLoadLine%)
     If psIdx > 0 Then E3D_BindsParse E3D_BIND_PAD, padSavedBinds$(psIdx)
     padSetupDue = (ctrlLayout = E3D_LAYOUT_UNKNOWN And psIdx = 0)
 End Sub
@@ -276,6 +370,25 @@ Sub E3D_PadReselect
     If ctrlDev > 0 Then E3D_PadSelect ctrlName$, ctrlBtnN, ctrlAxisN
 End Sub
 
+' The name pad bindings are saved under. The counts are part of it because the same browser pad
+' can arrive under two numberings: the browser's, or QBooster's translation to the xpad's.
+Function E3D_PadKey$ (pkyName As String, pkyBtns As Integer, pkyAxes As Integer)
+    E3D_PadKey$ = pkyName + "#" + LTrim$(Str$(pkyBtns)) + "b" + LTrim$(Str$(pkyAxes)) + "a"
+End Function
+
+' pkcKey ends in E3D_PadKey$'s counts.
+Function E3D_PadKeyCounted% (pkcKey As String)
+    Dim pkcI As Integer, pkcP As Integer, pkcB As Integer, pkcA As Integer, pkcT As String
+    E3D_PadKeyCounted% = 0
+    For pkcI = 1 To Len(pkcKey)
+        If Mid$(pkcKey, pkcI, 1) = "#" Then pkcP = pkcI
+    Next pkcI
+    If pkcP = 0 Then Exit Function
+    pkcT = Mid$(pkcKey, pkcP + 1)
+    pkcB = Val(pkcT) : pkcA = Val(Mid$(pkcT, InStr(pkcT, "b") + 1))
+    E3D_PadKeyCounted% = (E3D_PadKey$(Left$(pkcKey, pkcP - 1), pkcB, pkcA) = pkcKey)
+End Function
+
 Function E3D_PadSavedIdx% (psiName As String)
     Dim psiI As Integer
     E3D_PadSavedIdx% = 0
@@ -284,15 +397,21 @@ Function E3D_PadSavedIdx% (psiName As String)
     Next psiI
 End Function
 
-' Stores the current pad bindings under the current pad's name (saved by SETTINGS_Save).
+' Stores the current pad bindings under the current pad's key (saved by SETTINGS_Save). An
+' entry saved under the bare name stays for other pads of that name, unless the table is full.
 Sub E3D_PadRemember
-    Dim prmIdx As Integer
+    Dim prmIdx As Integer, prmKey As String
     If ctrlName$ = "" Then Exit Sub
-    prmIdx = E3D_PadSavedIdx%(ctrlName$)
+    prmKey = E3D_PadKey$(ctrlName$, ctrlBtnN, ctrlAxisN)
+    prmIdx = E3D_PadSavedIdx%(prmKey)
     If prmIdx = 0 Then
-        If padSavedN >= E3D_PAD_SAVED_MAX Then Exit Sub
-        padSavedN = padSavedN + 1 : prmIdx = padSavedN
-        padSavedName$(prmIdx) = ctrlName$
+        If padSavedN < E3D_PAD_SAVED_MAX Then
+            padSavedN = padSavedN + 1 : prmIdx = padSavedN
+        Else
+            prmIdx = E3D_PadSavedIdx%(ctrlName$)
+            If prmIdx = 0 Then Exit Sub
+        End If
+        padSavedName$(prmIdx) = prmKey
     End If
     padSavedBinds$(prmIdx) = E3D_BindsStr$(E3D_BIND_PAD)
     padSetupDue = 0
@@ -329,7 +448,7 @@ Sub E3D_BindsParse (bpKind As Integer, bpStr As String)
 End Sub
 
 ' The bindings as settings lines (LF-terminated): keys=<binds>, then one
-' padbind=<pad name>|<binds> line per pad seen.
+' padbind=<pad key>|<binds> line per pad seen (E3D_PadKey$).
 Function E3D_BindsLines$ ()
     Dim blnI As Integer, blnOut As String
     blnOut = "keys=" + E3D_BindsStr$(E3D_BIND_KEY) + Chr$(10)
@@ -353,6 +472,8 @@ Function E3D_BindsLoadLine% (blKey As String, blRaw As String)
         Next blI
         If blP < 2 Then Exit Function
         blName = Left$(blRaw, blP - 1)
+        ' a browser pad saved without its counts: its numbering is unknown, so it isn't used
+        If E3D_PadIsWeb%(blName) And E3D_PadKeyCounted%(blName) = 0 Then Exit Function
         blI = E3D_PadSavedIdx%(blName)
         If blI = 0 Then
             If padSavedN >= E3D_PAD_SAVED_MAX Then Exit Function
@@ -364,8 +485,7 @@ Function E3D_BindsLoadLine% (blKey As String, blRaw As String)
 End Function
 
 ' The last connected pad among _DEVICE$ names 1..ctrlPkCount, or 0. No hardware calls.
-' A pad unplugged mid-run keeps its slot (its name gains "[DISCONNECTED]"), so
-' only a pad absent at launch needs the rescan in E3D_InputUpdate.
+' A pad unplugged mid-run keeps its slot (its name gains "[DISCONNECTED]").
 Function E3D_CtrlPick% (ctrlPkNames() As String, ctrlPkCount As Integer)
     Dim ctrlPkI As Integer, ctrlPkDev As Integer
     ctrlPkDev = 0
@@ -381,7 +501,8 @@ End Function
 
 ' Late-plug check, without touching hardware: with no pad (ctrlRsDev = 0), once
 ' ctrlRsTick frames have passed, rescan when the device count (ctrlRsDevs) differs
-' from the count at the last look (ctrlRsSeen).
+' from the count at the last look (ctrlRsSeen). E3D_InputUpdate passes -1 after losing a
+' pad: one plugged back in reuses its slot, so the count doesn't change.
 Function E3D_CtrlRescanDue% (ctrlRsTick As Integer, ctrlRsDevs As Integer, ctrlRsSeen As Integer, ctrlRsDev As Integer)
     E3D_CtrlRescanDue% = 0
     If ctrlRsDev <> 0 Then Exit Function
@@ -422,16 +543,25 @@ Sub E3D_InputUpdate (held() As Integer)
     Static ctrlPlugTick As Integer
     Static ctrlPlugSeen As Integer
     Dim ctrlPlugNow As Integer, ctrlPlugDue As Integer
+    If ctrlDev > 0 Then
+        If E3D_CtrlGone%(_DEVICE$(ctrlDev)) Then
+            DBG_Print "Gamepad: device " + LTRIM$(STR$(ctrlDev)) + " disconnected"
+            E3D_PadDrop
+            ctrlPlugTick = E3D_CTRL_RESCAN_TICKS
+        End If
+    End If
     If ctrlDev = 0 Then
         ctrlPlugTick = ctrlPlugTick + 1
         If ctrlPlugTick < E3D_CTRL_RESCAN_TICKS Then Exit Sub
         ctrlPlugNow = _DEVICES
+        If ctrlLost Then ctrlPlugSeen = -1
         ctrlPlugDue = E3D_CtrlRescanDue%(ctrlPlugTick, ctrlPlugNow, ctrlPlugSeen, ctrlDev)
         ctrlPlugTick = 0
         ctrlPlugSeen = ctrlPlugNow
         If ctrlPlugDue = 0 Then Exit Sub
         E3D_CtrlScan ctrlPlugNow
         If ctrlDev = 0 Then Exit Sub
+        ctrlLost = 0
         DBG_Print "Gamepad: device " + LTRIM$(STR$(ctrlDev))
     End If
 
@@ -468,13 +598,13 @@ Sub E3D_PadMap (held() As Integer)
     Dim padMapX As Single, padMapY As Single, padMapI As Integer, padMapB As Integer
     INP_NotePad
     padMapX = padRawAxis(E3D_CTRL_AXIS_X)
-    If Abs(padRawAxis(E3D_CTRL_HAT_X)) > Abs(padMapX) Then padMapX = padRawAxis(E3D_CTRL_HAT_X)
+    If Abs(E3D_PadHatX!) > Abs(padMapX) Then padMapX = E3D_PadHatX!
     padMapY = padRawAxis(E3D_CTRL_AXIS_Y)
-    If Abs(padRawAxis(E3D_CTRL_HAT_Y)) > Abs(padMapY) Then padMapY = padRawAxis(E3D_CTRL_HAT_Y)
+    If Abs(E3D_PadHatY!) > Abs(padMapY) Then padMapY = E3D_PadHatY!
     For padMapI = 1 To E3D_ACT_COUNT
         padActDown(padMapI) = 0
         padMapB = padBind(padMapI)
-        If padMapI <= E3D_ACT_PAD_COUNT And padMapB >= 1 And padMapB <= E3D_PAD_MAX_BTNS Then padActDown(padMapI) = padRawBtn(padMapB)
+        If padMapI <= E3D_ACT_PAD_COUNT And padMapB >= 1 And padMapB <= E3D_PAD_MAX_BTNS Then padActDown(padMapI) = E3D_PadBtn%(padMapB)
     Next padMapI
     E3D_PadApply held(), padMapX, padMapY, padActDown()
 End Sub
@@ -519,15 +649,15 @@ End Sub
 ' From the raw pad state: the pad is picked when a button goes down or the stick / d-pad
 ' crosses the deadzone.
 Sub INP_NotePad
-    Dim inpI As Integer, inpOn As Integer, inpAx(1 To 4) As Integer
+    Dim inpI As Integer, inpOn As Integer, inpAx(1 To 4) As Single
     For inpI = 1 To E3D_PAD_MAX_BTNS
-        inpOn = (padRawBtn(inpI) <> 0)
+        inpOn = (E3D_PadBtn%(inpI) <> 0)
         If inpOn And inpPadBtnWas(inpI) = 0 Then inpLastDev = INP_DEV_PAD
         inpPadBtnWas(inpI) = inpOn
     Next inpI
-    inpAx(1) = E3D_CTRL_AXIS_X : inpAx(2) = E3D_CTRL_AXIS_Y : inpAx(3) = E3D_CTRL_HAT_X : inpAx(4) = E3D_CTRL_HAT_Y
+    inpAx(1) = padRawAxis(E3D_CTRL_AXIS_X) : inpAx(2) = padRawAxis(E3D_CTRL_AXIS_Y) : inpAx(3) = E3D_PadHatX! : inpAx(4) = E3D_PadHatY!
     For inpI = 1 To 4
-        inpOn = (Abs(padRawAxis(inpAx(inpI))) > E3D_AXIS_DEADZONE)
+        inpOn = (Abs(inpAx(inpI)) > E3D_AXIS_DEADZONE)
         If inpOn And inpPadAxWas(inpI) = 0 Then inpLastDev = INP_DEV_PAD
         inpPadAxWas(inpI) = inpOn
     Next inpI

@@ -56,6 +56,7 @@ Sub XP_Spawn (xsId As Integer, xsX As Single, xsY As Single, xsZ As Single, xsVX
 
 '$INCLUDE:'../src/gameplay/difficulty.bas'
 '$INCLUDE:'../src/sys/telemetry.bas'
+'$INCLUDE:'../src/sys/cliflags.bas'
 '$INCLUDE:'../src/gameplay/credits.bas'
 '$INCLUDE:'../src/sys/config.bas'
 '$INCLUDE:'../src/3d/camrig.bas'
@@ -80,6 +81,26 @@ Sub DT_NewGame (dtShips As Integer)
     dtEnds = 0 : dtScorePosts = 0 : dtPostBody = ""
     CR_ResetRun : credits = 0
     TELEM_SessionStart
+End Sub
+
+' A New Game run to its death in a process launched with dtLine$: the scores it posted.
+Function DT_PostsWith% (dtLine As String)
+    cliScoreBlock = CLI_ScoreBlock$(dtLine)
+    dtBatchN = 0
+    DT_NewGame 1
+    telemExitReason = "death"
+    TELEM_SessionEnd
+    DT_PostsWith% = dtScorePosts
+End Function
+
+Sub DT_Posts (dtLine As String, dtWant As Integer)
+    Dim dtGot As Integer
+    dtGot = DT_PostsWith%(dtLine)
+    If dtWant Then
+        TC_Assert dtGot = 1, "26  posts: '" + dtLine + "'"
+    Else
+        TC_Assert dtGot = 0 And dtBatchN = 1, "26  no score, telemetry still sent: '" + dtLine + "'"
+    End If
 End Sub
 
 DB_URL = "https://example.test/rest/v1" : DB_KEY = "key" : telemConsent = -1
@@ -757,17 +778,73 @@ telemExitReason = "death"
 TELEM_SessionEnd
 TC_Assert dtScorePosts = 0, "25.03  a Story run's end posts no score"
 runMode = MODE_ARCADE : runAttempt = 0 : runResumedFrom = 0
-TC_Assert TELEM_ScoreSkip$(MODE_STORY, -1, -1, -1, "new", "death", 500) = "story", "25.04  the skip reason is story"
-TC_Assert TELEM_ScoreSkip$(MODE_STORY, 0, 0, 0, "scene", "frames", 0) = "story", "25.05  story comes first, whatever else holds"
-TC_Assert TELEM_ScoreSkip$(MODE_ARCADE, -1, -1, -1, "new", "death", 500) = "", "25.06  a whole Arcade run with telemetry, credentials and consent posts"
-TC_Assert TELEM_ScoreSkip$(MODE_ARCADE, 0, -1, -1, "new", "death", 500) = "telemetry off", "25.07  Arcade: telemetry off"
-TC_Assert TELEM_ScoreSkip$(MODE_ARCADE, -1, 0, -1, "new", "death", 500) = "DB_URL/DB_KEY not set in .env", "25.08  Arcade: no credentials"
-TC_Assert TELEM_ScoreSkip$(MODE_ARCADE, -1, -1, 0, "new", "death", 500) = "no consent", "25.09  Arcade: no consent"
-TC_Assert TELEM_ScoreSkip$(MODE_ARCADE, -1, -1, -1, "scene", "death", 500) = "not a whole run (start=scene, exit=death)", "25.10  Arcade: a --scene run"
-TC_Assert TELEM_ScoreSkip$(MODE_ARCADE, -1, -1, -1, "new", "death", 0) = "score=0", "25.11  Arcade: score 0"
+TC_Assert TELEM_ScoreSkip$(MODE_STORY, -1, -1, -1, "new", "death", 500, "") = "story", "25.04  the skip reason is story"
+TC_Assert TELEM_ScoreSkip$(MODE_STORY, 0, 0, 0, "scene", "frames", 0, "") = "story", "25.05  story comes first, whatever else holds"
+TC_Assert TELEM_ScoreSkip$(MODE_ARCADE, -1, -1, -1, "new", "death", 500, "") = "", "25.06  a whole Arcade run with telemetry, credentials and consent posts"
+TC_Assert TELEM_ScoreSkip$(MODE_ARCADE, 0, -1, -1, "new", "death", 500, "") = "telemetry off", "25.07  Arcade: telemetry off"
+TC_Assert TELEM_ScoreSkip$(MODE_ARCADE, -1, 0, -1, "new", "death", 500, "") = "DB_URL/DB_KEY not set in .env", "25.08  Arcade: no credentials"
+TC_Assert TELEM_ScoreSkip$(MODE_ARCADE, -1, -1, 0, "new", "death", 500, "") = "no consent", "25.09  Arcade: no consent"
+TC_Assert TELEM_ScoreSkip$(MODE_ARCADE, -1, -1, -1, "scene", "death", 500, "") = "not a whole run (start=scene, exit=death)", "25.10  Arcade: a --scene run"
+TC_Assert TELEM_ScoreSkip$(MODE_ARCADE, -1, -1, -1, "new", "death", 0, "") = "score=0", "25.11  Arcade: score 0"
 DT_NewGame 1
 TELEM_SessionEnd
 TC_Assert dtScorePosts = 1, "25.12  an Arcade run still posts"
+telemOn = 0 : ioReadOnly = 0
+Print ""
+
+Print "--- 26. a launch flag that can affect play keeps every score of the process offline (#619) ---"
+DT_Posts "", -1
+DT_Posts "--debug", -1
+DT_Posts "--telem", -1
+DT_Posts "--difficulty hard", -1
+DT_Posts "--crawls", -1
+DT_Posts "--realtime --gate-tutorial --script-override", -1
+DT_Posts "--screenshot-at 60,120", -1
+DT_Posts "--leaderboard-file board.json", -1
+DT_Posts "--backdrop-dev", -1
+DT_Posts "--thruster-dev", -1
+DT_Posts "--speech-dev", -1
+DT_Posts "--narrator-dev", -1
+DT_Posts "--god", 0
+DT_Posts "--nerf", 0
+DT_Posts "--scene playing2", 0
+DT_Posts "--credits 900", 0
+DT_Posts "--ships 9", 0
+DT_Posts "--shields 200", 0
+DT_Posts "--fuel 900", 0
+DT_Posts "--gig-gap 5", 0
+DT_Posts "--pup shield", 0
+DT_Posts "--seed 1", 0
+DT_Posts "--frames 600", 0
+DT_Posts "--bench b.txt", 0
+DT_Posts "--input-script s.txt", 0
+DT_Posts "--explode boss@20", 0
+DT_Posts "--settings-dir /tmp/sss", 0
+DT_Posts "--explosion-dev", 0
+DT_Posts "--slingshot-dev", 0
+DT_Posts "--pup-dev", 0
+DT_Posts "--enemy-dev", 0
+DT_Posts "--pilot-dev clean", 0
+DT_Posts "--cam-dev", 0
+DT_Posts "--some-new-flag", 0
+DT_Posts "--some-new-dev", 0
+DT_Posts "--debug --difficulty easy --god", 0
+' CLI_Parse finds these by substring, so they switch god mode on
+DT_Posts "--god-mode", 0
+DT_Posts "x--god", 0
+DT_Posts "--difficulty=--god", 0
+DT_Posts "--leaderboard-file --god", 0
+TC_Assert DT_PostsWith%("--god") = 0, "26.01  the first run posts nothing"
+DT_NewGame 1 : telemExitReason = "death" : TELEM_SessionEnd
+TC_Assert dtScorePosts = 0, "26.02  nor does a later run from the title in the same process"
+telemFlags = "god"
+DT_NewGame 1
+TC_Assert InStr(DT_Data$("session_start"), "|flags=god|") > 0, "26.03  its telemetry is still labelled flags=god"
+telemExitReason = "death" : TELEM_SessionEnd
+telemFlags = ""
+TC_Assert TELEM_ScoreSkip$(MODE_ARCADE, -1, -1, -1, "new", "win", 500, "--god") = "launched with --god", "26.04  the skip reason names the flag"
+TC_Assert TELEM_ScoreSkip$(MODE_STORY, -1, -1, -1, "new", "win", 500, "--god") = "story", "26.05  Story still says story"
+cliScoreBlock = ""
 telemOn = 0 : ioReadOnly = 0
 Print ""
 Print "=== " + LTrim$(Str$(tcPass + tcFail)) + " tests: " _
