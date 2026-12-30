@@ -175,14 +175,14 @@ The workflows in `.github/workflows/` hold no long inline shell: each non-trivia
 - **Label:** add `playtest` to a PR that needs hand play-testing. Adding the label, or pushing to a labelled PR, builds and deploys; an unlabelled PR gets no build. A bot comment on the PR carries the URL, `https://theraccoonbear.github.io/Super-Spaceguy-Shooter/pr-<N>/`, and is rewritten when the PR closes (the `pr-<N>/` directory is removed). Fork PRs are never published.
 - **Master:** every push to master publishes to the root, `https://theraccoonbear.github.io/Super-Spaceguy-Shooter/`.
 - **Pin:** the QBooster commit lives only in the `uses: theraccoonbear/QBooster/.github/workflows/sss-web.yml@<sha>` line of `.github/workflows/browser-preview.yml`. To bump it, change that SHA. Anything else that needs the pin reads it from that line: `grep -o 'sss-web.yml@[0-9a-f]*' .github/workflows/browser-preview.yml | cut -d@ -f2`.
-- **No telemetry:** the build gets no `DB_URL`/`DB_KEY`, so previews, master included, send no telemetry or scores.
+- **Telemetry and scores:** the master build gets the same `DB_URL`/`DB_KEY` as the desktop builds, so it sends telemetry (with consent), posts scores and shows the online leaderboard (#619). PR previews, and manual runs from any other branch, get empty values and send nothing. The key can be read from the public page: it allows rate-limited fake scores and telemetry, but no reading of telemetry, deletion or deployment.
 - **Setup:** Settings -> Pages -> Source is "Deploy from a branch", `gh-pages`, `/ (root)`.
 
 ### Passing flags
 
 - **`?args=`** replaces the page's default arguments. The value is split on spaces, written as `+` or `%20`. There is no quoting, so an argument cannot contain a space. A literal `+` is `%2B` and a literal `&` is `%26`.
 - **Other page params** combine with `&`: `touch=1|0`, `console=1` (shows printed output, e.g. for `--help`), `scale=N`, `wasm=jspi|asyncify`.
-- **Dev flags work.** Previews and the master page are dev builds (QBooster does not set `SSS_RELEASE`): `--scene`, `--god`, `--nerf`, `--difficulty`, `--credits`, `--ships`, `--shields`, `--fuel`, `--pup`, `--seed`, `--frames`, `--crawls`, `--explode` and the `--*-dev` viewers such as `--cam-dev`.
+- **Dev flags work.** Previews and the master page are dev builds (QBooster does not set `SSS_RELEASE`): `--scene`, `--god`, `--nerf`, `--difficulty`, `--credits`, `--ships`, `--shields`, `--fuel`, `--pup`, `--seed`, `--frames`, `--crawls`, `--explode` and the `--*-dev` viewers such as `--cam-dev`. A page opened with a flag that can affect play posts no score, on master too (see [Command-line options](cli.md)).
 - **Not useful in the browser:** `--input-script` and `--leaderboard-file` (files under `tests/` are not embedded, only `assets/`), `--screenshot-at` and `--bench` (they write to an in-memory filesystem nobody can reach), and `--settings-dir`.
 - **Persistence:** settings persist per preview path in browser storage. Args persist only in the URL.
 

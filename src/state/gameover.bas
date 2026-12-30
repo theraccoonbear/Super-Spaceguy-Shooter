@@ -38,11 +38,11 @@ Sub GS_GAMEOVER_Update ()
     ELSE
         FONT_PrintCenteredAlpha fontPalette(8),  backBuffer, "BEST:   " + LTRIM$(STR$(highScore)), gsgY + gsgStep, scrW, 255
     END IF
-    Dim gsgRank As Integer : gsgRank = LBRD_Rank%(score)
-    IF gsgRank > 0 THEN
-        FONT_PrintCenteredAlpha fontPalette(14), backBuffer, "RANK:   #" + LTRIM$(STR$(gsgRank)), gsgY + gsgStep * 2, scrW, 255
-    ELSEIF lbrdCount > 0 THEN
-        FONT_PrintCenteredAlpha fontPalette(8),  backBuffer, "RANK:   --", gsgY + gsgStep * 2, scrW, 200
+    Dim gsgRank As String : gsgRank = LBRD_RankLine$(score, cliScoreBlock)
+    IF INSTR(gsgRank, "#") > 0 THEN
+        FONT_PrintCenteredAlpha fontPalette(14), backBuffer, gsgRank, gsgY + gsgStep * 2, scrW, 255
+    ELSEIF gsgRank <> "" THEN
+        FONT_PrintCenteredAlpha fontPalette(8),  backBuffer, gsgRank, gsgY + gsgStep * 2, scrW, 200
     END IF
     IF gameOverDelay <= 0 THEN
         gsgThrobBright = INT(170 + 85 * SIN(tt * 5))

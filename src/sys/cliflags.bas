@@ -44,6 +44,30 @@ Function CLI_DevFlags$ (cliLine As String)
     CLI_DevFlags$ = Mid$(cnOut, 2)
 End Function
 
+' The launch option that keeps this process's scores off the online leaderboard (#619), "" when none does.
+' Only the options listed here still post: they change logging, display, sound, file locations or the
+' player's own difficulty choice, never play or the score. Anything else holding "--" blocks, so a new
+' flag blocks until it is added here. A "--" anywhere in the word counts, because CLI_Parse finds most
+' flags by substring: "--god-mode" and "x--god" turn god mode on too.
+Function CLI_ScoreBlock$ (cliLine As String)
+    Dim csbRest As String, csbTok As String, csbPos As Integer
+    CLI_ScoreBlock$ = ""
+    csbRest = LTrim$(cliLine)
+    Do While csbRest <> ""
+        csbPos = InStr(csbRest, " ")
+        If csbPos = 0 Then csbPos = Len(csbRest) + 1
+        csbTok = Left$(csbRest, csbPos - 1)
+        csbRest = LTrim$(Mid$(csbRest, csbPos + 1))
+        Select Case csbTok
+            Case "--debug", "--telem", "--no-telem", "--difficulty", "--settings-dir", "--crawls", _
+                 "--realtime", "--gate-tutorial", "--script-override", "--screenshot-at", "--leaderboard-file", _
+                 "--backdrop-dev", "--thruster-dev", "--speech-dev", "--narrator-dev"
+            Case Else
+                If InStr(csbTok, "--") > 0 Then CLI_ScoreBlock$ = csbTok : Exit Function
+        End Select
+    Loop
+End Function
+
 ' Whether telemetry runs this session (-1 on, 0 off), with in why$ the rule that decided it
 ' for the --debug line (empty for a plain run). --no-telem turns it off; nothing else does.
 ' --telem is accepted and changes nothing (telemetry is on by default). Consent still applies:

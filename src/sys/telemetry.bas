@@ -718,7 +718,7 @@ Sub TELEM_SessionEnd()
     DBG_Print "TELEM: SessionEnd rows=" + LTrim$(Str$(Len(telemBatch))) + " bytes"
     TELEM_FlushBatch
     TELEM_FlushCsv
-    tlSkip = TELEM_ScoreSkip$(runMode, telemOn, (Len(DB_URL) > 0 And Len(DB_KEY) > 0), telemConsent, telemStart, telemExitReason, score)
+    tlSkip = TELEM_ScoreSkip$(runMode, telemOn, (Len(DB_URL) > 0 And Len(DB_KEY) > 0), telemConsent, telemStart, telemExitReason, score, cliScoreBlock)
     If Len(tlSkip) > 0 Then
         DBG_Print "LBRD: score POST skipped -- " + tlSkip
     Else
@@ -744,10 +744,13 @@ Function TELEM_ModeName$ (tlmnMode As Integer)
 End Function
 
 ' Why a run's score is not posted to /scores, "" to post it. Story runs never post (#559): a resumed
-' attempt's score isn't comparable with a one-sitting run, and Arcade stays the competitive mode.
-Function TELEM_ScoreSkip$ (tlssMode As Integer, tlssOn As Integer, tlssCreds As Integer, tlssConsent As Integer, tlssStart As String, tlssExit As String, tlssScore As Long)
+' attempt's score isn't comparable with a one-sitting run, and Arcade stays the competitive mode. Nor
+' does any run of a process launched with a flag that can affect play (tlssBlock, CLI_ScoreBlock$, #619).
+Function TELEM_ScoreSkip$ (tlssMode As Integer, tlssOn As Integer, tlssCreds As Integer, tlssConsent As Integer, tlssStart As String, tlssExit As String, tlssScore As Long, tlssBlock As String)
     If tlssMode = MODE_STORY Then
         TELEM_ScoreSkip$ = "story"
+    ElseIf Len(tlssBlock) > 0 Then
+        TELEM_ScoreSkip$ = "launched with " + tlssBlock
     ElseIf tlssOn = 0 Then
         TELEM_ScoreSkip$ = "telemetry off"
     ElseIf tlssCreds = 0 Then
