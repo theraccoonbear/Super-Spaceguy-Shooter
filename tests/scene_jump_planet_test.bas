@@ -130,7 +130,7 @@ Print ""
 
 ' ── every scene --help lists is one --scene accepts (#334) ───────────────────
 ' Mirrors CLI_Parse (SEQ_SceneType$ + SEQ_SceneTypeOk%) and sss.bas (SEQ_JumpToScene
-' for everything but consent/username/dishes/ride/cantina, which sss.bas starts itself).
+' for everything but consent/username/dishes/ride/cantina/closeup, which sss.bas starts itself).
 Print "--- --help scene list vs --scene ---"
 Dim slList As String, slLine As String, slPos As Integer, slName As String
 Dim slType As String, slCount As Integer, slSawEmp As Integer
@@ -155,14 +155,14 @@ Do While slList <> ""
     slCount = slCount + 1
     If slName = "emperor" Then slSawEmp = -1
     ST_Assert SEQ_SceneTypeOk%(slType), "--help lists '" + slLine + "': CLI accepts type '" + slType + "'"
-    If slType <> "consent" And slType <> "username" And slType <> "dishes" And slType <> "ride" And slType <> "cantina" Then
+    If slType <> "consent" And slType <> "username" And slType <> "dishes" And slType <> "ride" And slType <> "cantina" And slType <> "closeup" Then
         ST_Assert SEQ_JumpToScene(slName) >= 0, "--help lists '" + slLine + "': --scene " + slName + " resolves"
     End If
 Loop
 ST_Assert slCount > 0, "--help scene list is not empty"
 ST_Assert slSawEmp, "--help lists emperor"
 ST_Assert SEQ_SceneTypeOk%(SEQ_SceneType$("Emperor")), "--scene Emperor: type accepted (case-insensitive)"
-ST_Assert SEQ_SceneType$("cantina:moon2") = "cantina" And SEQ_SceneType$("Dishes:moon2") = "dishes" And SEQ_SceneType$("ride:moon2") = "ride" And SEQ_SceneType$("cantina2") = "cantina", "--scene cantina:<venue> and dishes:<venue> are the cantina's scenes"
+ST_Assert SEQ_SceneType$("cantina:moon2") = "cantina" And SEQ_SceneType$("Dishes:moon2") = "dishes" And SEQ_SceneType$("ride:moon2") = "ride" And SEQ_SceneType$("closeup:moon2") = "closeup" And SEQ_SceneType$("cantina2") = "cantina", "--scene cantina:<venue>, closeup:<venue> and dishes:<venue> are the cantina's scenes"
 ST_Assert SEQ_SceneTypeOk%(SEQ_SceneType$("nope")) = 0, "--scene nope: unknown type rejected"
 ST_Assert SEQ_SceneTypeOk%(SEQ_SceneType$("42")) = 0, "--scene 42: empty type rejected"
 

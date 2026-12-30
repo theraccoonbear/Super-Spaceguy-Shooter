@@ -143,7 +143,13 @@ Sub CAN_Draw
     If canArtVenue <> venId Then CAN_LoadArt
     _Dest backBuffer
     _Blend backBuffer
-    If canPhase = CAN_ROOM Then CAN_DrawRoom Else CAN_DrawJob
+    If canClose Then
+        CAN_DrawClose
+    ElseIf canPhase = CAN_ROOM Then
+        CAN_DrawRoom
+    Else
+        CAN_DrawJob
+    End If
     If canPhase = CAN_SLIP Then CAN_DrawSlip
     If canAsk Then CAN_DrawAsk
     If canPhase = CAN_ROOM And canList Then CAN_DrawList

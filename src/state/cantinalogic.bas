@@ -18,6 +18,10 @@
 ' cook and the board lead to one list of the jobs (canList, #624): a row for each of gigs.ini's, JUST TALK
 ' (the cook's lines) and NOT NOW. A finished shift is done here (canDoneJobs, CAN_SetDone); one clocked
 ' out of early is not. With none left (canDone) there is no list, only the cook's lines.
+' ENTER at the stage of a venue with a close-up of its band (canHasClose, set by CAN_LoadClose) goes to it,
+' still in the room's phase (canClose), so the song plays on. The logo is up for canSplash frames, then
+' the singer has his next line; ENTER says the next, and after the last one goes back to the room, as ESC
+' and pad B do at any time. ESC opens no menu there. A line still up stays up in the room.
 ' The dock's planet has a venue (venuelogic.bas): who is there, the song and the lines. What people say
 ' is the blocks of gametext.txt it names (singer_lines, cook_lines, done_lines: the cook after a shift,
 ' quit_lines: after clocking out), in turn; canSayKey is the line up now, "" for none.
@@ -69,6 +73,7 @@ Const CAN_END_FRAMES  = 90   ' the finished shift stays up this long before the 
 Const CAN_RIDE_END    = 260
 Const CAN_SLIP_LOCK   = 30   ' the payslip ignores presses at first: the job's last ones are still coming
 Const CAN_SLIP_STEP   = 14   ' frames between two payslip lines
+Const CAN_SPLASH      = 100  ' frames the close-up's logo takes to come and go
 
 Dim Shared canPhase As Integer, canGig As Integer, canDock As Integer, canGap As Long
 Dim Shared canEv As Integer, canEndT As Integer
@@ -88,13 +93,15 @@ Dim Shared canSpotTipL As Integer, canSpotTipR As Integer, canSpotArrowY As Inte
 Dim Shared canSayKey As String, canSaySet As Integer, canSayNew As Integer, canSayT As Long
 Dim Shared canActWas As Integer         ' the ride's keys last frame
 Dim Shared canSaid(1 To CAN_SAYS) As Integer   ' the line each CAN_SAY_* is at
+Dim Shared canHasClose As Integer, canClose As Integer, canCloseT As Long, canSplash As Integer
+Dim Shared canCloseSet As Integer       ' whose lines are said in it, CAN_SAY_*
 
 Sub CAN_OpenRoom (cnrG As Integer, cnrDock As Integer, cnrGap As Long)
     Dim cnrI As Integer
     canGig = cnrG : canDock = cnrDock : canGap = cnrGap
     VEN_Pick canDock
     canPhase = CAN_ROOM : canSpot = CAN_SPOT_STAGE
-    canEv = 0 : canAsk = 0 : canFromRoom = 0
+    canEv = 0 : canAsk = 0 : canFromRoom = 0 : canClose = 0
     canList = 0 : canListTalk = 0
     CAN_SetDone 0
     canSpotT = 0
@@ -275,8 +282,12 @@ Function CAN_RoomFrame%
         Case CAN_SPOT_EXIT
             CAN_RoomFrame% = CAN_LEAVE
         Case CAN_SPOT_STAGE
-            CAN_Say CAN_SAY_LEADER
-            CAN_RoomFrame% = CAN_TALKED
+            If canHasClose Then
+                CAN_OpenClose CAN_SAY_LEADER
+            Else
+                CAN_Say CAN_SAY_LEADER
+                CAN_RoomFrame% = CAN_TALKED
+            End If
         Case CAN_SPOT_BAR
             If canDone Then
                 CAN_Say CAN_SAY_COOK
@@ -292,6 +303,39 @@ Function CAN_RoomFrame%
                 CAN_OpenList
             End If
     End Select
+End Function
+
+Sub CAN_OpenClose (cnvSet As Integer)
+    CAN_Hush
+    canCloseSet = cnvSet
+    canClose = -1 : canCloseT = 0
+End Sub
+
+' Who has the singer's line up now: a venue's band can take turns (VEN_Speaker%).
+Function CAN_Speaker%
+    CAN_Speaker% = VEN_Speaker%(canSaid(CAN_SAY_LEADER))
+End Function
+
+' Whether there is no line after this one in the close-up before the first comes round again.
+Function CAN_LastLine%
+    CAN_LastLine% = (canSayKey = "" Or GTEXT_Get$(CAN_SayBlock$(canCloseSet) + LTrim$(Str$(canSaid(canCloseSet) + 1))) = "")
+End Function
+
+Function CAN_CloseFrame%
+    Dim cnuOk As Integer
+    CAN_CloseFrame% = CAN_NONE
+    canSayT = canSayT + 1
+    canCloseT = canCloseT + 1
+    escWas = held(E3D_KEY_ESCAPE)   ' or the ESC that goes back would open the room's menu
+    cnuOk = KEY_Confirm%
+    If KEY_Back% Or (cnuOk And canCloseT > canSplash And CAN_LastLine%) Then
+        uiSfx = SND_UI_BACK
+        canClose = 0 : canSpotT = 0
+        Exit Function
+    End If
+    If cnuOk Then uiSfx = SND_UI_OK
+    If cnuOk And canCloseT < canSplash Then canCloseT = canSplash
+    If cnuOk Or canCloseT = canSplash Then CAN_Say canCloseSet : CAN_CloseFrame% = CAN_TALKED
 End Function
 
 ' Back from a job, where it was asked for, with what the cook makes of it.
@@ -326,7 +370,7 @@ End Function
 Sub CAN_OpenJob (cnoG As Integer, cnoDock As Integer, cnoGap As Long)
     canGig = cnoG : canDock = cnoDock : canGap = cnoGap
     VEN_Pick canDock
-    canPhase = CAN_JOB
+    canPhase = CAN_JOB : canClose = 0
     canEv = 0 : canEndT = 0 : canJobT = 0
     canAsk = 0 : canAskSel = 0 : canLWas = -1
     canSlipT = 0 : canSlipSel = 0
@@ -489,6 +533,11 @@ Function CAN_Frame%
     Dim cnWasOpen As Integer, cnRes As Integer
     cnWasOpen = escConfirm
     canEv = 0
+    If canClose Then
+        pauseShown = 0 : spkHold = 0
+        CAN_Frame% = CAN_CloseFrame%
+        Exit Function
+    End If
     Select Case PAUSE_Input%
         Case PAUSE_QUIT : CAN_Frame% = CAN_QUIT : Exit Function
         Case PAUSE_CONTROLS : CAN_Frame% = CAN_CONTROLS : Exit Function

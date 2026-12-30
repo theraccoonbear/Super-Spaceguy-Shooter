@@ -8,6 +8,8 @@
 '   4. a picture file for one piece; missing, unreadable and wrong-sized files; a sprite over 48x64
 '   5. in and out of venues many times: no image is left behind
 '   6. the same from docks (cantinadock.bas, #611), and the dock's music back afterwards
+'   7. the band's close-up (#622): opened at the stage of a venue that has one, and back; its lines, mouth,
+'      lights and patrons, the song's place, files that don't fit, and no image left behind
 ' What cantinadock.bas asks of the run is stubbed; tests/cantina_dock_test.bas has the real dock, pay and save.
 ' VEN_File$ is this test's own (venueart.bas is not included), so no test picture is in the game.
 '
@@ -90,6 +92,7 @@ Sub PAUSE_Draw : End Sub
 '$INCLUDE:'../src/state/ride.bas'
 '$INCLUDE:'../src/state/cantinamouth.bas'
 '$INCLUDE:'../src/state/cantinaroom.bas'
+'$INCLUDE:'../src/state/cantinaclose.bas'
 '$INCLUDE:'../src/state/cantinaart.bas'
 
 Dim Shared vtPassed As Integer, vtFailed As Integer, vtFrame As Long
@@ -178,7 +181,7 @@ Sub VT_Run (vtrKey As String, vtrN As Integer)
 End Sub
 
 ' Grows by one for every image in use: the furthest handle once more images than there can be freed
-' handles to reuse are made (a venue has at most 28).
+' handles to reuse are made (a venue has at most 45).
 Function VT_Images&
     Dim vthImg(1 To 100) As Long, vthI As Integer, vthMin As Long
     For vthI = 1 To 100
@@ -402,6 +405,173 @@ VT_Run "PAD_B", 2
 VT_Assert gameState = GS_DOCK And vtPaid = canPay And vtPaid >= 76, "paid, and back at the dock"
 VT_Assert musCueN$(musCurCue) = "dock" And musBarCue = -1, "its music is back, and nothing waits to replace it"
 VT_Assert VT_Images& = vtWas, "with no picture left behind"
+
+Print "--- the band's close-up ---"
+Dim vtPos As Double, vtBeat As Double, vtN As Integer, vtMoved As Integer, vtSum As Integer, vtLow As Integer, vtHigh As Integer, vtStep As Integer, vtWho As Integer
+SPK_Init
+VT_NoFiles
+vtOk = VT_Load%("[planets]|planet2=moonbar|planet3=quiet|[moonbar]|cook_name=THE MIXER|[quiet]|stage=none|singer=none|closeup_speaker1=10,10,12")
+VT_File 1, "oilspell/closeup", VT_Png$(320, 240, 1)
+VT_File 2, "oilspell/closeuplogo", VT_Png$(100, 50, 1)
+VT_File 3, "oilspell/closeupmouth1", VT_Png$(60, 12, 5)
+VT_File 4, "oilspell/closeuppatrons", VT_Png$(320, 240, 1)
+VT_File 5, "quiet/closeup", VT_Png$(320, 240, 1)
+CAN_EnterRoom vtG, 1, 0
+VT_Run "", 3
+VT_Assert canHasClose And canClose = 0 And canSpot = CAN_SPOT_STAGE And vtLog = "", "a venue with the files has a close-up, and opens in its room"
+VT_Assert canCloseMouth(1) < -1 And canLogoImg < -1 And canHeadImg < -1 And venLampN = 3 And canBeam(3) < -1, "  with its logo, mouth, patrons and lights"
+MUS_SetCue "cantina"
+musCuePos = 123456
+vtPos = musCuePos : vtBeat = canBeat : vtN = canSaid(CAN_SAY_LEADER)
+VT_Run "ENTER", 2
+VT_Assert canClose And canSayKey = "" And canPhase = CAN_ROOM, "ENTER at the stage opens it; the room's line stops"
+VT_Assert VT_Px~&(backBuffer, 300, 20) <> _RGB32(100, 50, 200), "the logo is up, over a dimmed stage"
+VT_Run "", CAN_SPLASH - 2
+VT_Assert canSayKey = "", "  and he waits for it"
+VT_Assert CAN_MouthNow%(1, canCloseMouthN(1)) = NAR_IDLE, "  with his mouth at rest"
+VT_Run "", 1
+VT_Assert canSaid(CAN_SAY_LEADER) = vtN + 1 And canSayKey <> "", "the logo gone, he says his next line: " + CAN_SayText$
+vtMoved = 0 : vtI = 0
+Do While SPK_IsPlaying% And vtI < 3000
+    vtI = vtI + 1
+    SPK_Tick
+    VT_Run "", 1
+    If CAN_MouthNow%(1, canCloseMouthN(1)) <> NAR_IDLE Then vtMoved = vtMoved + 1
+Loop
+VT_Assert vtMoved > 20 And vtI < 3000, "his mouth moves with it (" + LTrim$(Str$(vtMoved)) + " of" + Str$(vtI) + " frames)"
+venLampN = 0   ' their light changes the colours under it
+VT_Run "", 1
+venLampN = 3
+VT_Assert CAN_MouthNow%(1, canCloseMouthN(1)) = NAR_IDLE And VT_Px~&(backBuffer, venSpk(1, 1) + 6, venSpk(1, 2) + 6) = VT_Px~&(canCloseMouth(1), 6, 6), "after it the resting mouth is drawn at its place"
+vtBeat = canBeat
+VT_Run "LEFT", 2
+VT_Run "RIGHT", 2
+VT_Assert canClose And canSpot = CAN_SPOT_STAGE, "LEFT and RIGHT do nothing there"
+VT_Run "ESC", 5
+VT_Assert canClose = 0 And canPhase = CAN_ROOM And canSpot = CAN_SPOT_STAGE And pauseShown = 0 And escConfirm = 0 And gameState = GS_CANTINA, "ESC goes back to the room, at the stage, and opens no menu"
+VT_Assert Abs(canBeat - vtBeat - 9 * 2 / 60) < 0.0001, "  the band keeps its place in the song"
+VT_Run "ENTER", 2
+VT_Run "PAD_B", 5
+VT_Assert canClose = 0 And canPhase = CAN_ROOM And gameState = GS_CANTINA, "pad B goes back too, while the logo is up, and only to the room"
+VT_Assert musCuePos = vtPos And musCueN$(musCurCue) = "cantina" And musBarCue = -1, "the song was never restarted or changed"
+VT_Run "ENTER", 2
+VT_Run "ENTER", 2
+VT_Assert canClose And canSayKey <> "" And canCloseT > CAN_SPLASH, "ENTER at the logo goes to his line"
+vtN = 0
+Do While canClose And vtN < 50
+    vtN = vtN + 1
+    vtHome = canSayKey : vtOk = CAN_LastLine%
+    VT_Run "ENTER", 2
+    If canClose Then If canSayKey = vtHome Or vtOk Then VT_Assert 0, "ENTER says the next line"
+Loop
+VT_Assert vtN > 1 And vtN < 50 And vtOk And canClose = 0 And canSpot = CAN_SPOT_STAGE, "ENTER goes through his lines (" + LTrim$(Str$(vtN)) + "), and after the last goes back"
+VT_Run "ESC", 2
+VT_Assert escConfirm = 1, "in the room ESC opens the menu as before"
+VT_Run "ESC", 2
+VT_Run "PAD_B", 2
+VT_Assert canArtVenue = "" And canHasClose = 0 And canCloseImg = 0 And canLogoImg = 0 And canHeadImg = 0 And canCloseMouth(1) = 0 And canBeam(1) = 0, "leaving the cantina frees its pictures"
+
+vtLow = 99 : vtHigh = 0 : vtStep = 0 : vtSum = 0
+For vtI = 0 To 239
+    vtN = CAN_BeamStep%(1, vtI / 30)
+    If vtI > 0 And Abs(vtN - vtMoved) > vtStep Then vtStep = Abs(vtN - vtMoved)
+    vtMoved = vtN
+    If vtN < vtLow Then vtLow = vtN
+    If vtN > vtHigh Then vtHigh = vtN
+    If Abs(vtN + CAN_BeamStep%(2, vtI / 30) - CAN_BEAM_STEPS + 1) > vtSum Then vtSum = Abs(vtN + CAN_BeamStep%(2, vtI / 30) - CAN_BEAM_STEPS + 1)
+Next vtI
+VT_Assert vtLow = 0 And vtHigh = CAN_BEAM_STEPS - 1 And vtStep = 1, "a light swells and fades through every step, one a frame at most"
+VT_Assert vtSum <= 1, "and two neighbours together stay as bright"
+
+CAN_EnterRoom vtG, 2, 0
+VT_Run "", 3
+VT_Assert canArtVenue = "moonbar" And canHasClose = 0 And venLampN = 0 And venSpk(1, 3) = 0, "a venue without a picture has no close-up, and none of the default's settings for it"
+vtHome = canSayKey
+VT_Run "ENTER", 2
+VT_Assert canClose = 0 And canSayKey <> vtHome And canSayKey <> "", "  ENTER at its stage says the singer's next line, in the room"
+CAN_EnterRoom vtG, 3, 0
+VT_Run "", 3
+VT_Assert canHasClose And canCloseMouth(1) = 0 And canLogoImg = 0, "one with the picture alone, and no singer, has one"
+VT_Run "ENTER", 3
+VT_Assert canClose And canSayKey = "" And CAN_LastLine%, "  it opens, with nobody to speak"
+VT_Assert VT_Px~&(backBuffer, 300, 20) = _RGB32(100, 50, 200), "  and no logo"
+VT_Run "ENTER", 2
+VT_Assert canClose = 0, "  and ENTER goes back"
+VT_File 1, "oilspell/closeup", VT_Png$(300, 240, 1)
+CAN_EnterRoom vtG, 1, 0
+VT_Run "", 3
+VT_Assert canHasClose = 0 And canLogoImg = 0 And InStr(vtLog, "oilspell/closeup.png is 300x240, not 320x240") > 0, "a picture of the wrong size: a warning, and no close-up"
+VT_File 1, "oilspell/closeup", "not a picture"
+vtLog = ""
+CAN_LoadArt
+VT_Assert canHasClose = 0 And InStr(vtLog, "closeup.png is not a readable image") > 0, "so does one that is no picture"
+VT_File 1, "oilspell/closeup", VT_Png$(320, 240, 1)
+VT_File 2, "oilspell/closeuplogo", VT_Png$(330, 50, 1)
+VT_File 3, "oilspell/closeupmouth1", VT_Png$(60, 20, 3)
+VT_File 4, "oilspell/closeuppatrons", VT_Png$(32, 24, 1)
+vtLog = ""
+CAN_LoadArt
+VT_Assert canHasClose And canLogoImg = 0 And canHeadImg = 0 And canCloseMouthN(1) = NAR_MIN_CELLS And _Height(canCloseMouth(1)) = venSpk(1, 3), "a logo, mouth or patrons that don't fit are left out, the mouth for the built-in ones"
+VT_Assert InStr(vtLog, "closeuplogo.png is 330x50") > 0 And InStr(vtLog, "closeupmouth1.png is 20 px tall") > 0 And InStr(vtLog, "closeuppatrons.png is 32x24") > 0, "  each with a warning"
+VT_Run "ENTER", 3
+VT_Assert canClose And canSayKey <> "", "  and with no logo he speaks at once"
+vtLog = ""
+VT_Assert VEN_Load%("[planets]" + Chr$(10) + "default=odd" + Chr$(10) + "[odd]" + Chr$(10) + "closeup_light1=10,90,10,40,20,1,2,3" + Chr$(10) + "closeup_light2=10,20,10,140,20,1,999,3" + Chr$(10) + "closeup_patron1=300,200,99,99") <> 0, "odd settings load"
+CAN_FreeArt
+VEN_Use "odd"
+VT_Assert venLampN = 1 And venLamp(1, 7) = 255 And InStr(vtLog, "closeup_light1") > 0, "a light upside down is left out, a colour out of range is put in it"
+VT_Assert venHead(1, 3) = 20 And venHead(1, 4) = 40, "a patron stays on the picture"
+
+' two who take turns, each with a mouth of his own
+VT_NoFiles
+vtOk = VT_Load%("[planets]|planet2=duo|[duo]|closeup_speaker1=100,60,12,ONE|closeup_speaker2=200,60,16,TWO|closeup_says=1,2")
+VT_File 1, "duo/closeup", VT_Png$(320, 240, 1)
+VT_File 2, "duo/closeupmouth1", VT_Png$(60, 12, 5)
+VT_File 3, "duo/closeupmouth2", VT_Png$(112, 16, 7)
+CAN_EnterRoom vtG, 2, 0
+VT_Run "", 3
+VT_Assert vtLog = "" And canCloseMouthN(1) = 5 And canCloseMouthN(2) = 7 And canCloseMouth(3) = 0, "two speakers, each with a strip and a size of his own"
+VT_Run "ENTER", 2
+For vtN = 2 To 5
+    vtWho = 2 - (vtN And 1)
+    VT_Assert canSaid(CAN_SAY_LEADER) = vtN And CAN_Speaker% = vtWho And VEN_SpeakerName$(CAN_Speaker%) = GIG_Part$("ONE,TWO", ",", vtWho), "line" + Str$(vtN) + " is " + VEN_SpeakerName$(CAN_Speaker%) + "'s"
+    vtMoved = 0 : vtSum = 0 : vtI = 0
+    Do While SPK_IsPlaying% And vtI < 3000
+        vtI = vtI + 1
+        SPK_Tick
+        If CAN_MouthNow%(vtWho, canCloseMouthN(vtWho)) <> NAR_IDLE Then vtMoved = vtMoved + 1
+        If CAN_MouthNow%(3 - vtWho, canCloseMouthN(3 - vtWho)) <> NAR_IDLE Then vtSum = vtSum + 1
+    Loop
+    VT_Assert vtMoved > 20 And vtSum = 0 And vtI < 3000, "  his mouth moves and the other rests"
+    VT_Run "ENTER", 2
+Next vtN
+VT_Assert VT_Px~&(backBuffer, 206, 68) = VT_Px~&(canCloseMouth(2), CAN_MouthNow%(2, 7) * 16 + 6, 8), "each mouth is drawn at its place"
+VT_Assert VEN_Speaker%(1) = 1 And VEN_Speaker%(2) = 2 And VEN_Speaker%(9) = 1, "the list of who speaks goes round again"
+VEN_Use "oilspell"
+VT_Assert VEN_Speaker%(2) = 1 And VEN_SpeakerName$(1) = VEN_Key$("singer_name"), "with no list every line is the singer's, under his name"
+
+vtOk = VT_Load%("[planets]|planet2=moonbar")
+VT_File 1, "oilspell/closeup", VT_Png$(320, 240, 1)
+VT_File 2, "oilspell/closeuplogo", VT_Png$(100, 50, 1)
+VT_File 3, "oilspell/closeupmouth1", VT_Png$(60, 12, 5)
+VT_File 4, "oilspell/closeuppatrons", VT_Png$(320, 240, 1)
+vtGap = 0 : vtOk = -1
+levelNum = 1
+CAN_EnterFromDock 0
+VT_Run "", 3 : VT_Run "ENTER", 4 : VT_Run "PAD_B", 2 : VT_Run "PAD_B", 2
+vtWas = VT_Images&
+For vtI = 1 To 60
+    levelNum = (vtI Mod 3) + 1
+    shiftPaidDock = 0
+    MUS_SetCue "dock"
+    If vtI Mod 2 Then CAN_EnterFromDock 0 Else CAN_EnterRoom vtG, levelNum, 0
+    VT_Run "", 3
+    VT_Run "ENTER", 4
+    If canClose = 0 Then vtOk = 0
+    If vtI Mod 5 <> 0 Then VT_Run "PAD_B", 2 : VT_Run "PAD_B", 2 Else CAN_FreeArt
+Next vtI
+CAN_FreeArt
+VT_Assert vtOk And VT_Images& = vtWas, "60 visits to the close-up, half of them from docks: no picture is left behind"
 
 _Dest _Console
 Print ""

@@ -81,11 +81,15 @@ Sub CAN_DrawBoardName
     UI_Text 14, crnName, venBannerX + 1 - Len(crnName) * 4, venBannerY + 1, 255
 End Sub
 
-' A member sinks up to 2 px just after each beat: a nod that lands on it.
+' Up to 2 px down just after each beat, and back: a nod that lands on it.
+Function CAN_Nod% (crnBeat As Double)
+    Dim crnF As Double
+    crnF = crnBeat - Int(crnBeat)
+    CAN_Nod% = Int(2.99 * (1 - crnF) * (1 - crnF))
+End Function
+
 Sub CAN_DrawMember (crmP As Integer)
-    Dim crmF As Double
-    crmF = canBeat - Int(canBeat)
-    CAN_DrawPiece crmP, VEN_Pose%(crmP, canBeat), venPiece(crmP).x, venPiece(crmP).y + Int(2.99 * (1 - crmF) * (1 - crmF))
+    CAN_DrawPiece crmP, VEN_Pose%(crmP, canBeat), venPiece(crmP).x, venPiece(crmP).y + CAN_Nod%(canBeat)
 End Sub
 
 Sub CAN_DrawBar
@@ -156,7 +160,7 @@ Sub CAN_DrawPanel
             Case CAN_SPOT_BOARD : crpWho = "THE JOB BOARD"
         End Select
     ElseIf canSaySet = CAN_SAY_LEADER Then
-        crpWho = VEN_Key$("singer_name")
+        crpWho = VEN_SpeakerName$(CAN_Speaker%)
     Else
         crpWho = GTEXT_Var$("cook_name")
     End If

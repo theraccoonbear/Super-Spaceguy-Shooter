@@ -6,9 +6,12 @@
 ' docs/narrator.md, "The singer's mouth".
 '   CAN_LoadMouth data$           the strip from its bytes, for the venue in use; with no strip, or one
 '                                 that doesn't fit the settings, built-in mouths
+'   i& = CAN_MouthStrip&(data$, file$, c, n)  the same for cells of c px, for CAN_LoadMouth and the
+'                                 close-up's mouth (cantinaclose.bas): the picture, and n, its cells
 '   w$ = CAN_MouthCheck$(w, h, c) "" when a w x h strip fits cells of c px, else why not
 '   CAN_Speak                     say the line up now
-'   m = CAN_LeaderMouth%          the cell to draw this frame: IDLE unless he is the one speaking
+'   m = CAN_MouthNow%(s, n)       the cell of an n-cell strip for speaker s of the venue (1 is the singer) to draw this frame: IDLE unless he is the one speaking
+'   m = CAN_LeaderMouth%          the same for the room's strip
 '   CAN_DrawMouth dest, x, y      that cell over his sprite at (x, y)
 ' Local variable prefix: cv*
 
@@ -30,19 +33,24 @@ Function CAN_MouthCheck$ (cvcW As Integer, cvcH As Integer, cvcCell As Integer)
 End Function
 
 Sub CAN_LoadMouth (cvlData As String)
-    Dim cvlW As Integer, cvlH As Integer, cvlWhy As String
     CAN_FreeOne canMouthImg
-    If Len(cvlData) > 0 Then
-        canMouthImg = NAR_LoadLayer&(cvlData, cvlW, cvlH)
-        cvlWhy = CAN_MouthCheck$(cvlW, cvlH, venMouthPx)
-        If cvlWhy = "" Then canMouthN = NAR_SheetCells%(cvlW, cvlH) : Exit Sub
-        DBG_Print "CANTINA WARNING: assets/cantina/" + venId + "/mouth.png " + cvlWhy + "; drawing the built-in mouths"
-        CAN_FreeOne canMouthImg
-    End If
-    canMouthN = NAR_MIN_CELLS
-    canMouthImg = _NewImage(venMouthPx * canMouthN, venMouthPx, 32)
-    CAN_ArtMouths canMouthImg, venMouthPx
+    canMouthImg = CAN_MouthStrip&(cvlData, "mouth", venMouthPx, canMouthN)
 End Sub
+
+Function CAN_MouthStrip& (cvsData As String, cvsFile As String, cvsPx As Integer, cvsN As Integer)
+    Dim cvsImg As Long, cvsW As Integer, cvsH As Integer, cvsWhy As String
+    If Len(cvsData) > 0 Then
+        cvsImg = NAR_LoadLayer&(cvsData, cvsW, cvsH)
+        cvsWhy = CAN_MouthCheck$(cvsW, cvsH, cvsPx)
+        If cvsWhy = "" Then cvsN = NAR_SheetCells%(cvsW, cvsH) : CAN_MouthStrip& = cvsImg : Exit Function
+        DBG_Print "CANTINA WARNING: assets/cantina/" + venId + "/" + cvsFile + ".png " + cvsWhy + "; drawing the built-in mouths"
+        CAN_FreeOne cvsImg
+    End If
+    cvsN = NAR_MIN_CELLS
+    cvsImg = _NewImage(cvsPx * cvsN, cvsPx, 32)
+    CAN_ArtMouths cvsImg, cvsPx
+    CAN_MouthStrip& = cvsImg
+End Function
 
 ' The built-in mouths, 12 px each, centred in cells of cvaCell px.
 Sub CAN_ArtMouths (cvaImg As Long, cvaCell As Integer)
@@ -79,10 +87,14 @@ End Sub
 
 ' The speech clock stands still at a sound while the pause menu is up (spkHold), and Settings, opened
 ' from that menu, can put its own sample line in the queue while his line is still on the panel.
-Function CAN_LeaderMouth%
+Function CAN_MouthNow% (cvmWho As Integer, cvmCells As Integer)
     Dim cvmOn As Integer
-    cvmOn = (canSaySet = CAN_SAY_LEADER And canSayKey <> "" And spkHold = 0 And spkPhoneCount = canVoiceN)
-    CAN_LeaderMouth% = NAR_MouthCell%(cvmOn And SPK_IsPlaying%, SPK_CurPhone%, canMouthN)
+    cvmOn = (canSaySet = CAN_SAY_LEADER And canSayKey <> "" And spkHold = 0 And spkPhoneCount = canVoiceN And CAN_Speaker% = cvmWho)
+    CAN_MouthNow% = NAR_MouthCell%(cvmOn And SPK_IsPlaying%, SPK_CurPhone%, cvmCells)
+End Function
+
+Function CAN_LeaderMouth%
+    CAN_LeaderMouth% = CAN_MouthNow%(1, canMouthN)
 End Function
 
 Sub CAN_DrawMouth (cvdDest As Long, cvdX As Integer, cvdY As Integer)

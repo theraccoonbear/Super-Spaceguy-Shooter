@@ -10,6 +10,12 @@
 '   p = VEN_Find%(id$)          the piece of that name, 0 for none
 '   c = VEN_Pose%(p, beat#)     the cell of piece p at this place in the song
 '   w$ = VEN_SheetWhy$(p, w, h) "" when a w x h picture fits piece p, else why not
+'   w$ = VEN_CloseWhy$(f, w, h) the same for a picture of the stage's close-up (cantinaclose.bas): VEN_CLOSE,
+'                               VEN_CLOSE_LOGO or VEN_CLOSE_HEADS
+'   n = VEN_Speaker%(line)      who of the venue's speakers has the singer's line of that number; 1 is the singer
+'   v$ = VEN_SpeakerName$(n)    his name on the panel
+'   v$ = VEN_OwnKey$(key$)      a setting of the venue in use, "" when it leaves it out: the close-up's
+'                               settings are places on its own picture, so the default venue's don't fit
 ' A piece is one picture file: a row of cells of the same size. Pieces VEN_ROOM to VEN_COOK are always
 ' there (w = 0 for a bar or table of "none"); the band and the patrons follow, then the VEN_RIDE_N pieces
 ' of the delivery ride (#624), number venRide + VEN_R_*.
@@ -38,7 +44,14 @@ Const VEN_CELL_MAX   = 8
 Const VEN_CAST_MIN   = 12    ' px: the smallest mouth cell must fit on the singer
 Const VEN_W          = 320
 Const VEN_H          = 240
-Const VEN_TAKEN      = " room kitchen plates bar table cook mouth banner none street bike forklift tug cart slick picket customer food "   ' names no character may have
+Const VEN_CLOSE       = "closeup"           ' the close-up's files
+Const VEN_CLOSE_LOGO  = "closeuplogo"
+Const VEN_CLOSE_MOUTH = "closeupmouth"      ' and the speaker's number
+Const VEN_CLOSE_HEADS = "closeuppatrons"
+Const VEN_SPEAKERS   = 4
+Const VEN_LAMP_MAX   = 4
+Const VEN_HEAD_MAX   = 8
+Const VEN_TAKEN      = " room kitchen plates bar table cook mouth banner none street bike forklift tug cart slick picket customer food "   ' names no character may have, nor one that starts with closeup
 
 Type VEN_PieceT
     x As Integer
@@ -64,6 +77,9 @@ Dim Shared venLightX As Integer, venLightY As Integer, venLightW As Integer, ven
 Dim Shared venBannerX As Integer, venBannerY As Integer, venBoardX As Integer, venBoardY As Integer
 Dim Shared venShiftX As Integer, venShiftY As Integer
 Dim Shared venSpot(0 To 3, 1 To 4) As Integer                                ' CAN_SPOT_*: x1, y1, x2, y2
+Dim Shared venSpk(1 To VEN_SPEAKERS, 1 To 3) As Integer                      ' the close-up's mouths: x, y, cell's px, 0 for none
+Dim Shared venLampN As Integer, venLamp(1 To VEN_LAMP_MAX, 1 To 8) As Integer ' lamp x, y, beam's end x, y, half its width there, r, g, b
+Dim Shared venHeadN As Integer, venHead(1 To VEN_HEAD_MAX, 1 To 4) As Integer, venHeadLag(1 To VEN_HEAD_MAX) As Double
 
 Sub VEN_Warn (vewTxt As String)
     DBG_Print "CANTINA WARNING: assets/config/venues.ini: " + vewTxt
@@ -131,6 +147,10 @@ Function VEN_Key$ (veyKey As String)
     VEN_Key$ = veyV
 End Function
 
+Function VEN_OwnKey$ (vnkKey As String)
+    VEN_OwnKey$ = CFG_Get$(cfgVenues, venId + "." + vnkKey)
+End Function
+
 ' Number venI of a comma list: venDflt when it is absent, warned about and put in range when it is not.
 Function VEN_Num# (venLine As String, venI As Integer, venDflt As Double, venLo As Double, venHi As Double, venWhat As String)
     Dim venT As String, venV As Double, venC As Integer
@@ -155,7 +175,7 @@ Function VEN_Add% (veaId As String, veaLine As String, veaCells As Integer)
         For veaC = 1 To Len(veaId)
             If InStr("abcdefghijklmnopqrstuvwxyz0123456789", Mid$(veaId, veaC, 1)) = 0 Then veaMin = -1
         Next veaC
-        If veaId = "" Or veaMin Or InStr(VEN_TAKEN, " " + veaId + " ") > 0 Or VEN_Find%(veaId) > 0 Then
+        If veaId = "" Or veaMin Or InStr(VEN_TAKEN, " " + veaId + " ") > 0 Or Left$(veaId, Len(VEN_CLOSE)) = VEN_CLOSE Or VEN_Find%(veaId) > 0 Then
             VEN_Warn "[" + venId + "] '" + veaId + "' can't name a character: small letters and digits, each name once, and none of" + VEN_TAKEN
             Exit Function
         End If
@@ -268,7 +288,73 @@ Sub VEN_Use (veuId As String)
             venSpot(veuI, veuK) = VEN_Num#(VEN_Key$(veuName), veuK, 0, 0, VEN_W, veuName)
         Next veuK
     Next veuI
+    VEN_UseClose
 End Sub
+
+Sub VEN_UseClose
+    Dim velI As Integer, velK As Integer, velName As String, velLine As String, velHi As Integer
+    For velI = 1 To VEN_SPEAKERS
+        venSpk(velI, 3) = 0
+        velName = "closeup_speaker" + LTrim$(Str$(velI))
+        velLine = VEN_OwnKey$(velName)
+        If velLine <> "" And velLine <> "none" And venSinger > 0 Then
+            venSpk(velI, 3) = VEN_Num#(velLine, 3, VEN_CAST_MIN, VEN_CAST_MIN, VEN_H, velName)
+            venSpk(velI, 1) = VEN_Num#(velLine, 1, 0, 0, VEN_W - venSpk(velI, 3), velName)
+            venSpk(velI, 2) = VEN_Num#(velLine, 2, 0, 0, VEN_H - venSpk(velI, 3), velName)
+        End If
+    Next velI
+    venLampN = 0
+    For velI = 1 To VEN_LAMP_MAX
+        velName = "closeup_light" + LTrim$(Str$(velI))
+        velLine = VEN_OwnKey$(velName)
+        If velLine <> "" And velLine <> "none" Then
+            venLampN = venLampN + 1
+            For velK = 1 To 8
+                If velK > 5 Then velHi = 255 Else If velK = 2 Or velK = 4 Then velHi = VEN_H Else velHi = VEN_W
+                venLamp(venLampN, velK) = VEN_Num#(velLine, velK, 0, 0, velHi, velName)
+            Next velK
+            If venLamp(venLampN, 4) <= venLamp(venLampN, 2) Then VEN_Warn "[" + venId + "] " + velName + "=" + velLine + ": the beam must end below its lamp; left out" : venLampN = venLampN - 1
+        End If
+    Next velI
+    venHeadN = 0
+    For velI = 1 To VEN_HEAD_MAX
+        velName = "closeup_patron" + LTrim$(Str$(velI))
+        velLine = VEN_OwnKey$(velName)
+        If velLine <> "" And velLine <> "none" Then
+            venHeadN = venHeadN + 1
+            venHead(venHeadN, 1) = VEN_Num#(velLine, 1, 0, 0, VEN_W - 1, velName)
+            venHead(venHeadN, 2) = VEN_Num#(velLine, 2, 0, 0, VEN_H - 1, velName)
+            venHead(venHeadN, 3) = VEN_Num#(velLine, 3, 1, 1, VEN_W - venHead(venHeadN, 1), velName)
+            venHead(venHeadN, 4) = VEN_Num#(velLine, 4, 1, 1, VEN_H - venHead(venHeadN, 2), velName)
+            venHeadLag(venHeadN) = VEN_Num#(velLine, 5, 0, 0, 64, velName)
+        End If
+    Next velI
+End Sub
+
+Function VEN_Speaker% (vesLine As Integer)
+    Dim vesList As String, vesN As Integer
+    VEN_Speaker% = 1
+    vesList = VEN_OwnKey$("closeup_says")
+    If vesList = "" Or vesLine < 1 Then Exit Function
+    vesN = Val(GIG_Part$(vesList, ",", (vesLine - 1) Mod GIG_Parts%(vesList, ",") + 1))
+    If vesN >= 1 And vesN <= VEN_SPEAKERS Then VEN_Speaker% = vesN
+End Function
+
+Function VEN_SpeakerName$ (venmN As Integer)
+    Dim venmT As String
+    venmT = LTrim$(RTrim$(GIG_Part$(VEN_OwnKey$("closeup_speaker" + LTrim$(Str$(venmN))), ",", 4)))
+    If venmT = "" Then venmT = VEN_Key$("singer_name")
+    VEN_SpeakerName$ = venmT
+End Function
+
+Function VEN_CloseWhy$ (vecFile As String, vecW As Integer, vecH As Integer)
+    VEN_CloseWhy$ = ""
+    If vecH < 1 Then VEN_CloseWhy$ = "is not a readable image" : Exit Function
+    If vecW = VEN_W And vecH = VEN_H Then Exit Function
+    If vecFile = VEN_CLOSE_LOGO And vecW <= VEN_W And vecH <= VEN_H Then Exit Function
+    VEN_CloseWhy$ = "is" + Str$(vecW) + "x" + LTrim$(Str$(vecH)) + ", not 320x240"
+    If vecFile = VEN_CLOSE_LOGO Then VEN_CloseWhy$ = "is" + Str$(vecW) + "x" + LTrim$(Str$(vecH)) + ", more than 320x240"
+End Function
 
 ' The first vebN - 1 names of a list.
 Function VEN_Behind$ (vebList As String, vebN As Integer)

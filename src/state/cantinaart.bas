@@ -25,6 +25,7 @@ Sub CAN_LoadArt
         CAN_ArtBlob canBlob(2), 210, 120, 30
         CAN_ArtBlob canBlob(3), 80, 60, 210
     End If
+    CAN_LoadClose
     canArtVenue = venId
     _Dest backBuffer
 End Sub
@@ -39,6 +40,7 @@ Sub CAN_FreeArt
     Next czfI
     CAN_FreeOne canLight
     CAN_FreeOne canMouthImg
+    CAN_FreeClose
     canArtVenue = ""
 End Sub
 
