@@ -9,6 +9,8 @@
 Const RIDE_BIKE_Y  = 190                       ' the bike's centre on screen
 Const RIDE_TOP     = RIDE_BIKE_Y - RIDE_SIGHT  ' the road shows from here, under the strip
 
+Dim Shared rideDressed As Integer   ' the street is the stand-in, which has more drawn on it
+
 Function RIDE_Y% (rvyD As Single)
     RIDE_Y% = RIDE_BIKE_Y - Int(rvyD - rideD + 0.5)
 End Function
@@ -46,6 +48,7 @@ Sub RIDE_Draw
     rvdY = Int(rideD + 0.5) Mod VEN_H
     CAN_DrawPiece venRide + VEN_R_STREET, 0, 0, rvdY
     CAN_DrawPiece venRide + VEN_R_STREET, 0, 0, rvdY - VEN_H
+    If rideDressed Then RIDE_DrawDressing
     RIDE_DrawEnds
     For rvdH = 1 To rideHazN
         If RIDE_InView%(rvdH) Then RIDE_DrawMarks rvdH
@@ -73,7 +76,9 @@ Sub RIDE_Draw
     If rideT <= 0 Then RIDE_DrawHandover : Exit Sub
     If rideOver Then RIDE_DrawDoor : Exit Sub
     RIDE_DrawNews
-    UI_PromptsAt UI_Tok$("L", E3D_ACT_NOVA) + " CLOCK OUT   " + UI_Tok$("ESC", E3D_ACT_PAUSE) + " MENU", INP_LastDevice%, 8, 222, 8, 255, -1
+    Line (0, 220)-(VEN_W - 1, VEN_H - 1), _RGB(4, 8, 26), BF
+    Line (0, 220)-(VEN_W - 1, 220), _RGB(0, 130, 210)
+    UI_PromptsAt UI_Tok$("L", E3D_ACT_NOVA) + " CLOCK OUT   " + UI_Tok$("ESC", E3D_ACT_PAUSE) + " MENU", INP_LastDevice%, 8, 223, 9, 255, -1
 End Sub
 
 ' A hazard, or the marks on the floor ahead of it.
@@ -83,20 +88,24 @@ Function RIDE_InView% (rvvH As Integer)
     RIDE_InView% = (rvvY > -60 And rvvY < VEN_H + RIDE_ARROWS + 20)
 End Function
 
-' A forklift's zone, and the arrows that point to a picket line's gap from before it is in view.
+' Where a hazard is or will be while the bike passes, one look for all, and the arrows that point to a picket line's gap from before it is in view.
 Sub RIDE_DrawMarks (rvmH As Integer)
-    Dim rvmX1 As Integer, rvmX2 As Integer, rvmY As Integer, rvmI As Integer, rvmX As Integer, rvmC As Long
+    Dim rvmX0 As Integer, rvmHalf As Integer, rvmY As Integer, rvmI As Integer, rvmX As Integer, rvmOn As Single
     rvmY = RIDE_Y%(rideHazD0(rvmH))
-    rvmC = _RGB(236, 190, 50)
-    If rideHazKind(rvmH) = RIDE_FORK Then
-        rvmX1 = rideHazX0(rvmH) - rideHazSwing(rvmH) - rideHazHW(rvmH)
-        rvmX2 = rideHazX0(rvmH) + rideHazSwing(rvmH) + rideHazHW(rvmH)
-        Line (rvmX1, rvmY - 20)-(rvmX2, rvmY + 20), _RGBA(236, 190, 50, 40), BF
-        For rvmX = rvmX1 To rvmX2 - 5 Step 12
-            Line (rvmX, rvmY - 21)-(rvmX + 5, rvmY - 19), rvmC, BF
-            Line (rvmX, rvmY + 19)-(rvmX + 5, rvmY + 21), rvmC, BF
-        Next rvmX
-    ElseIf rideHazKind(rvmH) = RIDE_PICKET Then
+    rvmX0 = rideHazX0(rvmH)
+    rvmHalf = rideHazSwing(rvmH) + rideHazHW(rvmH) + 2
+    Select Case rideHazKind(rvmH)
+        Case RIDE_FORK : RIDE_Zone rvmX0 - rvmHalf + 2, rvmY - 20, rvmX0 + rvmHalf - 2, rvmY + 20
+        Case RIDE_SLICK : RIDE_Zone rvmX0 - rvmHalf - 1, rvmY - 14, rvmX0 + rvmHalf + 1, rvmY + 14
+        Case RIDE_TRAIN
+            ' as far as it has rolled when the bike has just passed it
+            rvmOn = (RIDE_SIGHT + rideHazHH(rvmH) + RIDE_HALF_H) / (1 - RIDE_TRAIN_LEAD) * RIDE_TRAIN_LEAD
+            RIDE_Zone rvmX0 - rvmHalf - 1, rvmY - Int(rvmOn) - rideHazHH(rvmH) - 2, rvmX0 + rvmHalf + 1, rvmY + rideHazHH(rvmH) + 2
+        Case RIDE_PICKET
+            RIDE_Zone RIDE_LEFT, rvmY - 17, rvmX0 - rideHazHW(rvmH), rvmY + 17
+            RIDE_Zone rvmX0 + rideHazHW(rvmH), rvmY - 17, RIDE_RIGHT, rvmY + 17
+    End Select
+    If rideHazKind(rvmH) = RIDE_PICKET Then
         For rvmI = 0 To 2
             rvmY = RIDE_Y%(rideHazD0(rvmH) - RIDE_ARROWS + rvmI * 40)
             For rvmX = RIDE_LEFT + 18 To RIDE_RIGHT - 18 Step 28
@@ -104,6 +113,85 @@ Sub RIDE_DrawMarks (rvmH As Integer)
             Next rvmX
         Next rvmI
     End If
+End Sub
+
+Sub RIDE_Zone (rvzX1 As Integer, rvzY1 As Integer, rvzX2 As Integer, rvzY2 As Integer)
+    Dim rvzI As Integer, rvzTo As Integer, rvzC As Long
+    If rvzX2 - rvzX1 < 6 Then Exit Sub
+    rvzC = _RGB(236, 190, 50)
+    Line (rvzX1, rvzY1)-(rvzX2, rvzY2), _RGBA(236, 190, 50, 40), BF
+    For rvzI = rvzX1 To rvzX2 Step 12
+        rvzTo = rvzI + 5 : If rvzTo > rvzX2 Then rvzTo = rvzX2
+        Line (rvzI, rvzY1 - 1)-(rvzTo, rvzY1 + 1), rvzC, BF
+        Line (rvzI, rvzY2 - 1)-(rvzTo, rvzY2 + 1), rvzC, BF
+    Next rvzI
+    For rvzI = rvzY1 To rvzY2 Step 12
+        rvzTo = rvzI + 5 : If rvzTo > rvzY2 Then rvzTo = rvzY2
+        Line (rvzX1, rvzI)-(rvzX1 + 1, rvzTo), rvzC, BF
+        Line (rvzX2 - 1, rvzI)-(rvzX2, rvzTo), rvzC, BF
+    Next rvzI
+End Sub
+
+' Things to pass by, none of them in the way: faint paint on the floor; signs, crates and dock workers only
+' on the walkways outside the road's edges.
+Sub RIDE_DrawDressing
+    Dim rvxK As Integer, rvxH As Integer, rvxY As Integer, rvxX As Integer, rvxI As Integer, rvxC As Long, rvxSide As Integer, rvxSay As String
+    rvxC = _RGB(60, 65, 85)
+    For rvxI = Int((rideD - 60) / 40) To Int((rideD + RIDE_SIGHT + 20) / 40)
+        rvxY = RIDE_Y%(rvxI * 40)
+        Line (RIDE_LEFT + 77, rvxY - 15)-(RIDE_LEFT + 78, rvxY), rvxC, BF
+        Line (RIDE_RIGHT - 78, rvxY - 15)-(RIDE_RIGHT - 77, rvxY), rvxC, BF
+    Next rvxI
+    For rvxK = Int((rideD - 60) / 120) To Int((rideD + RIDE_SIGHT + 40) / 120)
+        rvxH = Abs(rvxK * 37 + rideDock * 11)
+        rvxY = RIDE_Y%(rvxK * 120)
+        rvxX = RIDE_LEFT + 39 + (rvxH Mod 3) * 77
+        Select Case rvxK And 3
+            Case 0
+                rvxSay = CFG_Get$(cfgGigs, "ride_floor") + " " + LTrim$(Str$(rvxH Mod 9 + 1))
+                If rvxK > 0 Then UI_Text 8, rvxSay, rvxX - Len(rvxSay) * 4, rvxY, 90
+            Case 1
+                Line (rvxX - 14, rvxY - 8)-(rvxX + 14, rvxY + 8), rvxC, B
+                For rvxI = -10 To 10 Step 4 : Line (rvxX + rvxI, rvxY - 5)-(rvxX + rvxI, rvxY + 5), rvxC : Next rvxI
+            Case 2
+                Circle (rvxX, rvxY), 15, rvxC : Circle (rvxX, rvxY), 14, rvxC
+                Line (rvxX - 5, rvxY)-(rvxX + 5, rvxY), rvxC : Line (rvxX, rvxY - 5)-(rvxX, rvxY + 5), rvxC
+        End Select
+        For rvxSide = 0 To 1
+            Select Case (rvxH + rvxSide * 2) And 3
+                Case 0
+                    If rvxSide Then rvxX = 283 Else rvxX = 7
+                    Line (rvxX, rvxY)-(rvxX + 29, rvxY + 17), _RGB(8, 14, 34), BF
+                    Line (rvxX, rvxY)-(rvxX + 29, rvxY + 17), _RGB(0, 130, 160), B
+                    UI_Text 11, GIG_Part$(CFG_Get$(cfgGigs, "ride_signs"), ",", rvxH Mod 6 + 1), rvxX + 3, rvxY + 1, 255
+                Case 1, 3
+                    If rvxSide Then rvxX = 283 Else rvxX = 23
+                    RIDE_DrawCrate rvxX, rvxY + 20
+                    If rvxH Mod 3 = 0 Then RIDE_DrawCrate rvxX, rvxY + 36
+                Case 2
+                    If rvxSide Then rvxX = 286 Else rvxX = 34
+                    RIDE_DrawWorker rvxX, rvxY + Int(Sin(rideT / 50 + rvxK) * 8), rvxH Mod 3
+            End Select
+        Next rvxSide
+    Next rvxK
+End Sub
+
+Sub RIDE_DrawCrate (rvjX As Integer, rvjY As Integer)
+    Line (rvjX, rvjY)-(rvjX + 14, rvjY + 14), _RGB(104, 80, 56), BF
+    Line (rvjX, rvjY)-(rvjX + 14, rvjY + 14), _RGB(52, 38, 28), B
+    Line (rvjX + 2, rvjY + 5)-(rvjX + 12, rvjY + 5), _RGB(76, 57, 40)
+    Line (rvjX + 2, rvjY + 9)-(rvjX + 12, rvjY + 9), _RGB(76, 57, 40)
+End Sub
+
+Sub RIDE_DrawWorker (rvlX As Integer, rvlY As Integer, rvlN As Integer)
+    Dim rvlC As Long
+    Select Case rvlN
+        Case 0 : rvlC = _RGB(70, 110, 130)
+        Case 1 : rvlC = _RGB(110, 90, 140)
+        Case Else : rvlC = _RGB(90, 120, 90)
+    End Select
+    Line (rvlX - 6, rvlY - 2)-(rvlX + 6, rvlY + 3), rvlC, BF
+    CAN_Disc rvlX, rvlY, 3, _RGB(170, 160, 150)
 End Sub
 
 ' A chevron on the floor: across toward the gap, or up where it is.
@@ -232,16 +320,16 @@ End Sub
 ' The count-in: the cook with the bag, his line, and the keys.
 Sub RIDE_DrawHandover
     Dim rvhN As Integer, rvhTxt As String
-    UI_Panel 4, 60, 315, 146
-    CAN_DrawPiece VEN_COOK, 1, 14, 66
-    CAN_DrawPiece venRide + VEN_R_FOOD, 0, 58, 100
-    UI_Text 11, GTEXT_Var$("cook_name"), 80, 72, 255
+    RIDE_Panel 50, 162
+    CAN_DrawPiece VEN_COOK, 1, 14, 56
+    CAN_DrawPiece venRide + VEN_R_FOOD, 0, 58, 90
+    UI_Text 11, GTEXT_Var$("cook_name"), 80, 64, 255
     rvhN = (-rideT - 1) \ (rideCountIn \ 4) + 1
     If rvhN > 3 Then rvhTxt = "GET READY" Else rvhTxt = LTrim$(Str$(rvhN))
     If rideT = 0 Then rvhTxt = "GO!"
-    UI_Text 14, rvhTxt, 80, 92, 255
-    UI_TextCentered 15, CAN_SayText$, 112, 255
-    UI_TextCentered 10, CAN_Line$("cantina_ride_how"), 128, 255
+    UI_Text 14, rvhTxt, 80, 86, 255
+    UI_TextCentered 15, CAN_SayText$, 124, 255
+    UI_TextCentered 10, CAN_Line$("cantina_ride_how"), 142, 255
 End Sub
 
 Sub RIDE_DrawNews
@@ -257,15 +345,20 @@ Sub RIDE_DrawNews
     If rvnTxt <> "" Then CAN_Banner rvnTxt, 40, rvnPal
 End Sub
 
-' At the door: the rating and what the customer says.
+Sub RIDE_Panel (rvqY1 As Integer, rvqY2 As Integer)
+    Line (4, rvqY1)-(315, rvqY2), _RGBA(4, 8, 26, 200), BF   ' or the road shows through the text
+    UI_Panel 4, rvqY1, 315, rvqY2
+End Sub
+
+' At the door: the rating and what the customer says, over his head.
 Sub RIDE_DrawDoor
     Dim rvoTxt As String
-    UI_Panel 4, 150, 315, 214
-    UI_Text 11, VEN_Key$("customer_name"), 12, 156, 255
+    RIDE_Panel 30, 94
+    UI_Text 11, VEN_Key$("customer_name"), 12, 36, 255
     If rideLate Then rvoTxt = "TOO LATE" Else rvoTxt = "DELIVERED"
-    UI_Text 14, rvoTxt, 304 - Len(rvoTxt) * 8, 156, 255
-    RIDE_DrawStars 160, 180, RIDE_Stars%
-    UI_TextCentered 15, CAN_SayText$, 192, 255
+    UI_Text 14, rvoTxt, 304 - Len(rvoTxt) * 8, 36, 255
+    RIDE_DrawStars 160, 60, RIDE_Stars%
+    UI_TextCentered 15, CAN_SayText$, 72, 255
 End Sub
 
 Sub RIDE_DrawStars (rvrX As Integer, rvrY As Integer, rvrN As Integer)
@@ -303,6 +396,7 @@ Sub RIDE_Art (rviImg As Long, rviWhich As Integer, rviCell As Integer)
     _Dest rviImg
     Select Case rviWhich
         Case VEN_R_STREET
+            rideDressed = -1
             ' floor plates, walls with shop fronts; its top edge meets its bottom one
             Line (0, 0)-(319, 239), _RGB(46, 50, 66), BF
             For rviY = 0 To 239 Step 40
@@ -391,7 +485,9 @@ Sub RIDE_Art (rviImg As Long, rviWhich As Integer, rviCell As Integer)
         Case VEN_R_SLICK
             For rviY = -9 To 9
                 rviX = Int(22 * Sqr(1 - rviY * rviY / 90)) + (rviY And 3) - 1
-                Line (24 - rviX, 10 + rviY)-(23 + rviX - (rviY And 1) * 3, 10 + rviY), _RGB(14, 12, 26)
+                rviC = 23 + rviX - (rviY And 1) * 3
+                Line (24 - rviX, 10 + rviY)-(rviC, 10 + rviY), _RGB(122, 96, 170)   ' a rim, to stand out on the floor
+                If Abs(rviY) < 9 Then Line (26 - rviX, 10 + rviY)-(rviC - 2, 10 + rviY), _RGB(14, 12, 26)
             Next rviY
             Line (12, 6)-(26, 7), _RGB(110, 70, 160), BF
             Line (18, 9)-(36, 9), _RGB(60, 140, 160)

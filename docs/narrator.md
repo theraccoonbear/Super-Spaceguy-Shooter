@@ -139,7 +139,7 @@ PNG, 32-bit with alpha; clear pixels show what is behind. A sheet is one row of 
 | `table.png` | 131x16 | 1 | Drawn under the patrons |
 | `kitchen.png` | 320x240 | 1 | Behind the dish shift. The belt, plates, keys and signs' text are drawn over it |
 | `plates.png` | 128x32 | 4 of 32x32 | Crusty, bubbly, clean, broken; each centred |
-| `street.png` | 320x240 | 1 | The delivery ride's dock (#624), seen from above. It scrolls down and repeats, so its top row must meet its bottom row. The road is x 44 to 276; y 0 to 17 is under the strip |
+| `street.png` | 320x240 | 1 | The delivery ride's dock (#624), seen from above. It scrolls down and repeats, so its top row must meet its bottom row. The road is x 44 to 276; y 0 to 17 is under the strip. With a file, the built-in street's signs, crates, dock workers and floor paint are not drawn |
 | `bike.png` | 120x32 | 5 of 24x32 | The player from above, facing up: two pedalling poses, leaning left, leaning right, crashed |
 | `forklift.png` | 64x28 | 2 of 32x28 | Driving left, driving right |
 | `tug.png`, `cart.png` | 24x26, 24x24 | 1 | The baggage train, going up: one tug, two carts behind it |

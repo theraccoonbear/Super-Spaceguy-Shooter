@@ -11,6 +11,7 @@
 Sub CAN_LoadArt
     Dim czP As Integer
     CAN_FreeArt
+    rideDressed = 0
     For czP = 1 To venPieceN
         If venPiece(czP).w > 0 Then canSheet(czP) = CAN_Sheet&(czP)
     Next czP

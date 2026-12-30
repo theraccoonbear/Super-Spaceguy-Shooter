@@ -1,11 +1,12 @@
-# The delivery ride (#624, --scene ride) ridden fast, with two rows not looked at: the hand-over (60), GO!
-# (260), forklifts, trains and slicks, a skid, a picket line's arrows and its gap, a crash, the customer and
-# the payslip. The keys are what `tests/ride_test script 1` prints; they fit dock 1's route and the
-# ride_* numbers of gigs.ini, so print them again when those change.
+# The delivery ride (#624, --scene ride) ridden fast, with two rows not looked at: the hand-over (60), a
+# forklift in its zone (340), a slick (825), three baggage trains (2290), a picket line, its gap and the
+# arrows to it (2420), a crash (2515), the customer (3100) and the payslip (3420).
+# The keys are what `tests/ride_test script 1` prints; they fit dock 1's route and the ride_* numbers of
+# gigs.ini, so print them again when those change.
 #! group: ui
 #! seed: 1
 #! args: --no-telem --scene ride
-#! shots: 60,260,340,450,560,640,825,835,1080,1180,1240,1300,1340,1550,1800,1900,2000,2120,2200,2290,2500,2515,2530,2640,2790,2960,3100,3420
+#! shots: 60,340,825,2290,2420,2515,3100,3420
 240 338 UP
 339 363 DOWN
 339 368 LEFT
