@@ -17,6 +17,8 @@ Option _Explicit
 $CONSOLE:ONLY
 '$INCLUDE:'../src/sys/failfast.bi'
 $EMBED:'assets/config/gigs.ini':'CFGGIGS'
+$EMBED:'assets/payslip_deductions.txt':'SLIPCUTS'
+$EMBED:'assets/payslip_smallprint.txt':'SLIPNOTES'
 $EMBED:'assets/config/venues.ini':'CFGVENUES'
 $EMBED:'assets/config/difficulty.ini':'CFGDIFFICULTY'
 $EMBED:'assets/gametext.txt':'GAMETEXT'
@@ -216,6 +218,7 @@ cfgGigs = CFG_Parse$(_Embedded$("CFGGIGS"))
 RT_Assert DLV_Load% <> 0, "difficulty levels load"
 DLV_Use "normal"
 RT_Assert GIG_Load% <> 0, "gigs.ini loads (" + gigLoadErr + ")"
+GIG_LoadLists _Embedded$("SLIPCUTS"), _Embedded$("SLIPNOTES")
 RT_Assert RIDE_Load% <> 0, "its ride_* keys load (" + rideLoadErr + ")"
 RT_Assert VEN_Load%(_Embedded$("CFGVENUES")) <> 0, "venues.ini loads (" + venLoadErr + ")"
 If Left$(Command$, 7) = "script " Then RT_PrintScript Val(Mid$(Command$, 8)) : System 0
@@ -428,7 +431,7 @@ For rtL = 1 To DLV_Count%
                 If GIG_Pay&(rtG, canBad, rtW) < DLV_Round&(75, DLV_M!("credits")) Or (rtW = 0 And GIG_Pay&(rtG, canBad, 0) > DLV_Round&(150, DLV_M!("credits"))) Then rtOk = 0
                 If rtW > 0 And GIG_Pay&(rtG, canBad, rtW) < rtW + 10 Then rtOk2 = 0
                 CAN_SetWhy
-                GIG_MakeSlip rtG, 1 + rtI Mod 5, canBad, rtW
+                GIG_MakeSlip rtG, canBad, rtW
                 rtSum = 0
                 For rtH = 1 To gigSlipN - 1 : rtSum = rtSum + gigSlipAmt(rtH) : Next rtH
                 If rtSum <> gigSlipAmt(gigSlipN) Or gigSlipAmt(gigSlipN) <> GIG_Pay&(rtG, canBad, rtW) Or gigSlipN <> 7 Then rtOk3 = 0

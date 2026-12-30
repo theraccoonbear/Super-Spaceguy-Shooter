@@ -11,6 +11,8 @@ Option _Explicit
 $CONSOLE:ONLY
 '$INCLUDE:'../src/sys/failfast.bi'
 $EMBED:'assets/config/gigs.ini':'CFGGIGS'
+$EMBED:'assets/payslip_deductions.txt':'SLIPCUTS'
+$EMBED:'assets/payslip_smallprint.txt':'SLIPNOTES'
 $EMBED:'assets/config/venues.ini':'CFGVENUES'
 $EMBED:'assets/config/difficulty.ini':'CFGDIFFICULTY'
 $EMBED:'assets/gametext.txt':'GAMETEXT'
@@ -84,6 +86,7 @@ cfgGigs = CFG_Parse$(_Embedded$("CFGGIGS"))
 CT_Assert DLV_Load% <> 0, "difficulty levels load"
 DLV_Use "normal"
 CT_Assert GIG_Load% <> 0, "gigs.ini loads (" + gigLoadErr + ")"
+GIG_LoadLists _Embedded$("SLIPCUTS"), _Embedded$("SLIPNOTES")
 CT_Assert DISH_Load% <> 0, "its dish_* keys load (" + dishLoadErr + ")"
 CT_Assert RIDE_Load% <> 0, "its ride_* keys load (" + rideLoadErr + ")"
 CT_Assert VEN_Load%(_Embedded$("CFGVENUES")) <> 0, "venues.ini loads (" + venLoadErr + ")"
