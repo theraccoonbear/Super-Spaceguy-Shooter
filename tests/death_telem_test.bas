@@ -797,7 +797,6 @@ DT_Posts "", -1
 DT_Posts "--debug", -1
 DT_Posts "--telem", -1
 DT_Posts "--difficulty hard", -1
-DT_Posts "--settings-dir /tmp/sss", -1
 DT_Posts "--crawls", -1
 DT_Posts "--realtime --gate-tutorial --script-override", -1
 DT_Posts "--screenshot-at 60,120", -1
@@ -820,6 +819,7 @@ DT_Posts "--frames 600", 0
 DT_Posts "--bench b.txt", 0
 DT_Posts "--input-script s.txt", 0
 DT_Posts "--explode boss@20", 0
+DT_Posts "--settings-dir /tmp/sss", 0
 DT_Posts "--explosion-dev", 0
 DT_Posts "--slingshot-dev", 0
 DT_Posts "--pup-dev", 0
@@ -833,7 +833,7 @@ DT_Posts "--debug --difficulty easy --god", 0
 DT_Posts "--god-mode", 0
 DT_Posts "x--god", 0
 DT_Posts "--difficulty=--god", 0
-DT_Posts "--settings-dir --god", 0
+DT_Posts "--leaderboard-file --god", 0
 TC_Assert DT_PostsWith%("--god") = 0, "26.01  the first run posts nothing"
 DT_NewGame 1 : telemExitReason = "death" : TELEM_SessionEnd
 TC_Assert dtScorePosts = 0, "26.02  nor does a later run from the title in the same process"

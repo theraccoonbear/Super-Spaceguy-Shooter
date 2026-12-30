@@ -45,9 +45,10 @@ Function CLI_DevFlags$ (cliLine As String)
 End Function
 
 ' The launch option that keeps this process's scores off the online leaderboard (#619), "" when none does.
-' Only the options listed here still post: they change logging, display, sound, file locations or the
-' player's own difficulty choice, never play or the score. Anything else holding "--" blocks, so a new
-' flag blocks until it is added here. A "--" anywhere in the word counts, because CLI_Parse finds most
+' Only the options listed here still post: they change logging, display, sound or the player's own
+' difficulty choice, never play or the score. Anything else holding "--" blocks, so a new flag blocks
+' until it is added here; --settings-dir blocks because a file it names can hold a camera distance no
+' player can reach in the game. A "--" anywhere in the word counts, because CLI_Parse finds most
 ' flags by substring: "--god-mode" and "x--god" turn god mode on too.
 Function CLI_ScoreBlock$ (cliLine As String)
     Dim csbRest As String, csbTok As String, csbPos As Integer
@@ -59,7 +60,7 @@ Function CLI_ScoreBlock$ (cliLine As String)
         csbTok = Left$(csbRest, csbPos - 1)
         csbRest = LTrim$(Mid$(csbRest, csbPos + 1))
         Select Case csbTok
-            Case "--debug", "--telem", "--no-telem", "--difficulty", "--settings-dir", "--crawls", _
+            Case "--debug", "--telem", "--no-telem", "--difficulty", "--crawls", _
                  "--realtime", "--gate-tutorial", "--script-override", "--screenshot-at", "--leaderboard-file", _
                  "--backdrop-dev", "--thruster-dev", "--speech-dev", "--narrator-dev"
             Case Else
