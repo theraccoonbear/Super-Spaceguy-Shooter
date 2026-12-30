@@ -129,6 +129,11 @@ For cmI = 2 To cmN - 1
         If cmImg < -1 Then cmBad = VEN_CloseWhy$(cmPiece, _Width(cmImg), _Height(cmImg)) = "" Else cmBad = 0
         CM_Assert cmBad, "  it fits the close-up"
         CAN_FreeOne cmImg
+    ElseIf cmPiece = VEN_KIT_COOK Or cmPiece = VEN_KIT_EYES Or cmPiece = VEN_KIT_MOUTH Then
+        cmImg = _LoadImage(VEN_File$(cmFile), 32, "memory")
+        If cmImg < -1 Then cmBad = VEN_KitchenWhy$(cmPiece, _Width(cmImg), _Height(cmImg)) = "" Else cmBad = 0
+        CM_Assert cmBad, "  it fits the kitchen"
+        CAN_FreeOne cmImg
     Else
         CM_Assert VEN_Find%(cmPiece) > 0, "  it is a piece of that venue"
         If VEN_Find%(cmPiece) > 0 Then

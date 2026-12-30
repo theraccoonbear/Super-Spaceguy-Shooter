@@ -56,6 +56,9 @@ Const VEN_SPEAKERS   = 4
 Const VEN_LAMP_MAX   = 4
 Const VEN_HEAD_MAX   = 8
 Const VEN_EYE_MAX    = 4
+Const VEN_KIT_COOK   = "kitchencook"     ' the cook in a painted kitchen, in the bar's folder (kitchencook.bas)
+Const VEN_KIT_EYES   = "kitcheneyes"
+Const VEN_KIT_MOUTH  = "kitchenmouth"
 Const VEN_TAKEN      = " room kitchen plates bar table cook mouth banner none street bike forklift tug cart slick picket customer food "   ' names no character may have, nor one that starts with closeup
 
 Type VEN_PieceT
@@ -87,6 +90,7 @@ Dim Shared venLampN As Integer, venLamp(1 To VEN_LAMP_MAX, 1 To 8) As Integer ' 
 Dim Shared venHeadN As Integer, venHead(1 To VEN_HEAD_MAX, 1 To 4) As Integer, venHeadLag(1 To VEN_HEAD_MAX) As Double
 Dim Shared venEyeN As Integer, venEye(1 To VEN_EYE_MAX, 1 To 3) As Integer    ' x, y, frames early
 Dim Shared venSign(1 To 4) As Integer                                         ' the lit sign: x1, y1, x2, y2; x2 = 0 for none
+Dim Shared venKitX As Integer, venKitY As Integer, venKitCutX As Integer, venKitCutY As Integer   ' the cook in the kitchen
 
 Sub VEN_Warn (vewTxt As String)
     DBG_Print "CANTINA WARNING: assets/config/venues.ini: " + vewTxt
@@ -304,6 +308,18 @@ Sub VEN_Use (veuId As String)
 End Sub
 
 ' The settings of a close-up: velPlace is a venue, for its band's, or VEN_BAR_SIDE.
+' What is wrong with one of the kitchen cook's pictures, "" for nothing; the bar's close-up is in use.
+Function VEN_KitchenWhy$ (vekFile As String, vekW As Integer, vekH As Integer)
+    VEN_KitchenWhy$ = ""
+    If vekH < 1 Then VEN_KitchenWhy$ = "is not a readable image" : Exit Function
+    Select Case vekFile
+        Case VEN_KIT_COOK : If vekW <= VEN_W And vekH <= VEN_H Then Exit Function
+        Case VEN_KIT_EYES : If vekW Mod 3 = 0 And vekH * 3 = vekW * venEyeN Then Exit Function
+        Case VEN_KIT_MOUTH : If venSpk(1, 3) > 0 And vekH = venSpk(1, 3) Then If vekW Mod vekH = 0 And vekW >= vekH * 3 Then Exit Function
+    End Select
+    VEN_KitchenWhy$ = "is" + Str$(vekW) + "x" + LTrim$(Str$(vekH)) + ", which doesn't fit"
+End Function
+
 Sub VEN_UseClose (velPlace As String)
     Dim velI As Integer, velK As Integer, velName As String, velLine As String, velHi As Integer
     For velI = 1 To VEN_SPEAKERS
@@ -359,6 +375,9 @@ Sub VEN_UseClose (velPlace As String)
         If velLine <> "" And velLine <> "none" Then venSign(velI) = VEN_Num#(velLine, velI, 0, 0, VEN_W - 1, "closeup_sign")
     Next velI
     If venSign(3) <= venSign(1) Or venSign(4) <= venSign(2) Then venSign(3) = 0
+    velLine = VEN_BarKey$("kitchen_cook")
+    venKitX = VEN_Num#(velLine, 1, 0, 0, VEN_W - 1, "kitchen_cook") : venKitY = VEN_Num#(velLine, 2, 0, 0, VEN_H - 1, "kitchen_cook")
+    venKitCutX = VEN_Num#(velLine, 3, 0, 0, VEN_W - 1, "kitchen_cook") : venKitCutY = VEN_Num#(velLine, 4, 0, 0, VEN_H - 1, "kitchen_cook")
 End Sub
 
 Function VEN_Speaker% (vesLine As Integer)

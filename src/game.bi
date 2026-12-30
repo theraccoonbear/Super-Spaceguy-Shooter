@@ -74,6 +74,7 @@
 '$INCLUDE:'state/cantinamouth.bas'
 '$INCLUDE:'state/cantinaroom.bas'
 '$INCLUDE:'state/cantinaclose.bas'
+'$INCLUDE:'state/kitchencook.bas'
 '$INCLUDE:'state/cantinaart.bas'
 '$INCLUDE:'state/remap.bas'
 '$INCLUDE:'state/leadin.bas'

@@ -413,6 +413,138 @@ SOMEONE I USED TO BE.
 [BLOCK:cantina_quit1]
 LEFT EARLY. THE SINK SAW YOU GO.
 
+[BLOCK:kitchen_praise1]
+ADEQUATE. I AM MOVED.
+
+[BLOCK:kitchen_praise2]
+THE ORIGINAL WOULD
+HAVE NODDED.
+
+[BLOCK:kitchen_praise3]
+THAT PLATE HAS NEVER
+BEEN HAPPIER.
+
+[BLOCK:kitchen_praise4]
+SHINY. LEGALLY SHINY.
+
+[BLOCK:kitchen_praise5]
+I CAN SEE MYSELF.
+ALL OF ME.
+
+[BLOCK:kitchen_praise6]
+YOU HAVE HANDS. GOOD.
+
+[BLOCK:kitchen_praise7]
+MY MUSTACHE APPROVES.
+
+[BLOCK:kitchen_praise8]
+THIS IS ART.
+KEEP THE ART MOVING.
+
+[BLOCK:kitchen_praise9]
+A CLEAN PLATE IS
+A QUIET SONG.
+
+[BLOCK:kitchen_praise10]
+I HAVE A SETTING FOR
+PRIDE. IT IS ON.
+
+[BLOCK:kitchen_praise11]
+FLAWLESS. SUSPICIOUS.
+
+[BLOCK:kitchen_praise12]
+THE SOUP DESERVES YOU.
+
+[BLOCK:kitchen_praise13]
+ONE EYE IS CRYING.
+THE GOOD ONE.
+
+[BLOCK:kitchen_praise14]
+SOMEWHERE, A FORK
+IS JEALOUS.
+
+[BLOCK:kitchen_broken1]
+THAT WAS ANTIQUE!
+
+[BLOCK:kitchen_broken2]
+THE ORIGINAL IS
+SPINNING.
+
+[BLOCK:kitchen_broken3]
+WE HAVE A METER.
+IT IS SPINNING.
+
+[BLOCK:kitchen_broken4]
+I FELT THAT IN
+ALL OF ME.
+
+[BLOCK:kitchen_broken5]
+IT HAD A NAME!
+
+[BLOCK:kitchen_broken6]
+THAT WAS A LOAD-
+BEARING PLATE.
+
+[BLOCK:kitchen_broken7]
+NOW IT IS A PUZZLE.
+
+[BLOCK:kitchen_broken8]
+SIX PLATES. ONE PLATE.
+SAME PLATE.
+
+[BLOCK:kitchen_broken9]
+I AM NOT ANGRY. THAT
+FEATURE IS EXTRA.
+
+[BLOCK:kitchen_broken10]
+THE FLOOR IS CLEAN.
+THE PLATE WAS NOT.
+
+[BLOCK:kitchen_broken11]
+WE SERVED A KING ON
+THAT. BRIEFLY.
+
+[BLOCK:kitchen_broken12]
+PLEASE BREAK QUIETER.
+
+[BLOCK:kitchen_broken13]
+WE HAD A SET!
+
+[BLOCK:kitchen_broken14]
+GRAVITY IS SHARED USE.
+YOU TOOK EXTRA.
+
+[BLOCK:kitchen_faster1]
+LUNCH RUSH!
+
+[BLOCK:kitchen_faster2]
+DOUBLE RUSH!
+
+[BLOCK:kitchen_faster3]
+TOUR BUS!
+
+[BLOCK:kitchen_faster4]
+THE BAND IS HUNGRY!
+
+[BLOCK:kitchen_faster5]
+SOMEONE LEFT A REVIEW!
+
+[BLOCK:kitchen_watching1]
+I AM WATCHING.
+TWO OF ME ARE.
+
+[BLOCK:kitchen_watching2]
+DO NOT MIND ME.
+THERE ARE MANY.
+
+[BLOCK:kitchen_watching3]
+THE RECIPE IS SECRET.
+EVEN TO ME.
+
+[BLOCK:kitchen_watching4]
+I BLINK FOR COMFORT.
+YOURS.
+
 [BLOCK:cantina_go1]
 SOUP FOR A FRIEND. KEEP IT LEVEL.
 

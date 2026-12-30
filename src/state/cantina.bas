@@ -22,6 +22,8 @@ Const CAN_POP     = 34       ' frames the verdict on a plate shows
 Const CAN_KEY_Y   = 184      ' the three jobs' boxes
 
 Dim Shared canSheet(1 To VEN_PIECE_MAX) As Long   ' the venue's pictures (cantinaart.bas)
+Dim Shared canPainted As Integer, ckImg As Long    ' the kitchen is a painted picture; the cook in it (kitchencook.bas)
+Const CK_VOICE    = 0.7      ' his voice in the shift, under the sounds of the belt
 Dim Shared canArtVenue As String                   ' the venue they are of, "" when none are loaded
 Dim Shared canBeat As Double   ' the band's place in the song, in beats (cantinaroom.bas)
 Dim Shared canRoomT As Long    ' frames in the room
@@ -77,7 +79,7 @@ Sub CAN_Update
     Select Case cduRes
         Case CAN_QUIT
             CAN_FreeArt
-            musQuiet = 0
+            musQuiet = 0 : musVoice = 1
             SEQ_QuitRun
             Exit Sub
         Case CAN_CONTROLS
@@ -93,7 +95,7 @@ Sub CAN_Update
         Case CAN_OUT, CAN_LEAVE
             SPK_Say ""
             CAN_FreeArt
-            musQuiet = 0
+            musQuiet = 0 : musVoice = 1
             If canAtDock Then
                 CAN_CloseAtDock
                 If canDockCue <> "" Then MUS_SetCue canDockCue
@@ -107,7 +109,9 @@ Sub CAN_Update
             If canPhase = CAN_JOB Then CAN_JobSounds
             If canPhase = CAN_SLIP Then CAN_SlipSounds
     End Select
+    If gigId(canGig) = "dishes" Then CAN_KitchenTalk
     If canSayNew Then canSayNew = 0 : CAN_Speak
+    If canPhase = CAN_JOB And gigId(canGig) = "dishes" Then musVoice = CK_VOICE Else musVoice = 1
     musQuiet = (canSaySet = CAN_SAY_DONE_LAST And CAN_Saying%)
     CAN_Music
     If canPhase = CAN_ROOM And cduRes <> CAN_PAUSED Then CAN_BandTick
@@ -200,8 +204,8 @@ Sub CAN_DrawDishes
     Dim cddK As Integer, cddX As Single, cddT As Long, cddLive As Integer, cddI As Integer
     cddT = CAN_Clock&
     CAN_DrawPiece VEN_KITCHEN, 0, 0, 0
-    CAN_DrawCook cddT
-    CAN_DrawBelt
+    If canPainted And ckImg <> 0 Then CAN_KitchenCook cddT Else CAN_DrawCook cddT
+    If canPainted Then CAN_KitchenBelt Else CAN_DrawBelt
     If dishNext <= dishCount Then cddLive = (dishT > 0 And DISH_InWindow%(dishNext))
     CAN_DrawWindow cddLive
     CAN_DrawRack cddT
@@ -223,7 +227,7 @@ Sub CAN_DrawDishes
     CAN_DrawJobKeys
     CAN_DrawTally
     CAN_DrawVerdict cddT
-    CAN_DrawTalk cddT
+    CAN_KitchenBubble
     UI_PromptsAt UI_Tok$("L", E3D_ACT_NOVA) + " CLOCK OUT   " + UI_Tok$("ESC", E3D_ACT_PAUSE) + " MENU", INP_LastDevice%, 8, 222, 8, 255, -1
 End Sub
 
@@ -317,7 +321,8 @@ Sub CAN_DrawBelt
     CAN_Disc CAN_BELT_X2, CAN_BELT_Y + 7, 2, _RGB(20, 22, 36)
 End Sub
 
-' The window: a plate counts while its centre is between the two posts.
+' The window: a plate counts while its centre is between the two posts. A painted kitchen has the frame; only
+' the light of a plate that can be handled is added to it.
 Sub CAN_DrawWindow (cdwLive As Integer)
     Dim cdwX1 As Integer, cdwX2 As Integer, cdwC As Long, cdwAge As Long, cdwI As Integer
     cdwX1 = DISH_MID_X - dishWin / 2 : cdwX2 = DISH_MID_X + dishWin / 2
@@ -326,11 +331,9 @@ Sub CAN_DrawWindow (cdwLive As Integer)
         Line (cdwX1, 124)-(cdwX2, CAN_BELT_Y - 1), _RGBA(90, 255, 130, 46), BF
     Else
         cdwC = _RGB(0, 170, 220)
-        Line (cdwX1, 124)-(cdwX2, CAN_BELT_Y - 1), _RGBA(0, 160, 230, 26), BF
+        If canPainted = 0 Then Line (cdwX1, 124)-(cdwX2, CAN_BELT_Y - 1), _RGBA(0, 160, 230, 26), BF
     End If
-    Line (cdwX1, 124)-(cdwX1, CAN_BELT_Y + 8), cdwC : Line (cdwX2, 124)-(cdwX2, CAN_BELT_Y + 8), cdwC
-    Line (cdwX1, 124)-(cdwX1 + 6, 124), cdwC : Line (cdwX2 - 6, 124)-(cdwX2, 124), cdwC
-    Line (cdwX1, CAN_BELT_Y + 7)-(cdwX2, CAN_BELT_Y + 8), cdwC, BF
+    If canPainted = 0 Or cdwLive Then CAN_DrawPosts cdwX1, cdwX2, cdwC
     ' the job just pressed: a sponge, the tap or a lift, plate or not
     cdwAge = dishT - dishPressAt
     If cdwAge < 0 Or cdwAge >= 9 Then Exit Sub
@@ -348,6 +351,12 @@ Sub CAN_DrawWindow (cdwLive As Integer)
                 Line (cdwX1 + 8 + cdwI * 14, 150 - cdwAge * 2)-(cdwX1 + 8 + cdwI * 14, 157 - cdwAge), _RGB(255, 255, 255)
             Next cdwI
     End Select
+End Sub
+
+Sub CAN_DrawPosts (cdqX1 As Integer, cdqX2 As Integer, cdqC As Long)
+    Line (cdqX1, 124)-(cdqX1, CAN_BELT_Y + 8), cdqC : Line (cdqX2, 124)-(cdqX2, CAN_BELT_Y + 8), cdqC
+    Line (cdqX1, 124)-(cdqX1 + 6, 124), cdqC : Line (cdqX2 - 6, 124)-(cdqX2, 124), cdqC
+    Line (cdqX1, CAN_BELT_Y + 7)-(cdqX2, CAN_BELT_Y + 8), cdqC, BF
 End Sub
 
 ' Where the nth stacked plate rests: three piles, filled in turn.
@@ -424,7 +433,7 @@ End Sub
 ' Along the top: plates done and broken, and how much of the shift is left. On the wall sign: the
 ' streak.
 Sub CAN_DrawTally
-    Dim cdtF As Single, cdtS As String, cdtP As Integer
+    Dim cdtF As Single, cdtS As String, cdtP As Integer, cdtX As Integer, cdtY As Integer
     UI_Text 10, "CLEAN" + Str$(dishGood), 6, 1, 255
     UI_Text 12, "BROKEN" + Str$(dishBroken), 84, 1, 255
     UI_Text 11, "SHIFT", 176, 1, 255
@@ -438,8 +447,10 @@ Sub CAN_DrawTally
     Next cdtP
     cdtS = LTrim$(Str$(dishStreak))
     If dishStreak >= 10 Then cdtP = 14 Else cdtP = 15
-    UI_Text 11, "SMASH-FREE", 226, 30, 255
-    UI_Text cdtP, cdtS + " IN A ROW", 266 - (Len(cdtS) + 9) * 4, 46, 255
+    cdtX = 266 : cdtY = 30
+    If canPainted Then cdtX = 264 : cdtY = 33   ' the middle of the painted board
+    UI_Text 11, "SMASH-FREE", cdtX - 40, cdtY, 255
+    UI_Text cdtP, cdtS + " IN A ROW", cdtX - (Len(cdtS) + 9) * 4, cdtY + 16, 255
 End Sub
 
 ' The last plate's verdict over the window, a tick or a cross and a word; the count-in and the
@@ -505,44 +516,6 @@ Sub CAN_Banner (cdbTxt As String, cdbY As Integer, cdbPal As Integer)
     Line (DISH_MID_X - cdbW, cdbY - 2)-(DISH_MID_X + cdbW, cdbY + 15), _RGB(0, 130, 210), B
     UI_TextCentered cdbPal, cdbTxt, cdbY, 255
 End Sub
-
-' The cook has something to say about a broken plate, every fifth clean one in a row, and a faster
-' belt.
-Sub CAN_DrawTalk (cdtT As Long)
-    Dim cdtKey As String, cdtAge As Long, cdtN As Integer, cdtLine As String, cdtList As String, cdtW As Integer, cdtP As Integer
-    If dishT <= 0 Or canEndT > 0 Then Exit Sub
-    cdtP = DISH_Pace%(dishT)
-    If cdtP > 1 And dishT - (dishLen \ dishPaces) * (cdtP - 1) < 80 Then
-        cdtList = CAN_CookSays$("dish_say_fast")
-        cdtN = (cdtP - 2) Mod GIG_Parts%(cdtList, "|") + 1
-    ElseIf dishNext > 1 Then
-        cdtAge = cdtT - dishAt(dishNext - 1)
-        If cdtAge >= 80 Then Exit Sub
-        If dishRes(dishNext - 1) = DISH_OK Then
-            If dishStreak = 0 Or dishStreak Mod 5 <> 0 Then Exit Sub
-            cdtKey = "dish_say_ok" : cdtN = dishStreak \ 5
-        Else
-            cdtKey = "dish_say_bad" : cdtN = dishBroken
-        End If
-        cdtList = CAN_CookSays$(cdtKey)
-        cdtN = (cdtN - 1) Mod GIG_Parts%(cdtList, "|") + 1
-    Else
-        Exit Sub
-    End If
-    cdtLine = GIG_Part$(cdtList, "|", cdtN)
-    cdtW = Len(cdtLine) * 8 + 9
-    Line (62, 72)-(62 + cdtW, 90), _RGB(240, 244, 255), BF
-    Line (61, 73)-(61, 89), _RGB(240, 244, 255) : Line (63 + cdtW, 73)-(63 + cdtW, 89), _RGB(240, 244, 255)
-    For cdtN = 0 To 7
-        Line (64, 90 + cdtN)-(72 - cdtN, 90 + cdtN), _RGB(240, 244, 255)
-    Next cdtN
-    FONT_PrintAlpha fontPalette(0), backBuffer, cdtLine, 67, 74, 255
-End Sub
-
-Function CAN_CookSays$ (cdyKey As String)
-    CAN_CookSays$ = VEN_Key$(cdyKey)
-    If VEN_Key$(cdyKey) = "" Then CAN_CookSays$ = CFG_Get$(cfgGigs, cdyKey)
-End Function
 
 ' ---- the payslip and CLOCK OUT? ----
 

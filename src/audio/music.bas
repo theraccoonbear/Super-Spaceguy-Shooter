@@ -132,6 +132,7 @@ Dim Shared musFadeN As Long, musFadeT As Long
 Dim Shared musFadeGain As Single : musFadeGain = 1
 Dim Shared musFadeCur As Single  : musFadeCur = 1
 Dim Shared musQuiet    As Integer   ' -1: MUS_Fill fades the music out and holds its place in the song; back at 0 it fades in again from there
+Dim Shared musVoice As Single : musVoice = 1          ' how loud speech is mixed, 0 to 1, under volSpeech
 Dim Shared musQuietAt As Single                       ' how far musQuiet has got: 0 full volume, 1 silent and standing still
 Const MUS_QUIET_SEC = 0.4
 Dim Shared musFadeK As Single
@@ -617,7 +618,7 @@ Sub MUS_Reset
     musXfN = 0 : musXfT = 0 : musTail = 0 : musLastVox = 0 : musOldLast = 0
     musFadeN = 0 : musFadeT = 0 : musFadeGain = 1 : musFadeCur = 1
     musBarCue = -1
-    musQuiet = 0 : musQuietAt = 0
+    musQuiet = 0 : musQuietAt = 0 : musVoice = 1
 End Sub
 
 ' Fade the playing cue out to silence over mfoFrames game frames (a boss's death, #493), one
@@ -967,10 +968,10 @@ Sub MUS_Fill(musFdoSfx As Integer)
             musFeng = 0
             If musFdoSfx = 1 Then musFeng = (Sin(sndEnginePhase) + Sin(sndEnginePhase * 2) * 0.4 + Sin(sndEnginePhase * 3) * 0.15) * sndEngineAmp * 0.35 + SND_RumbleNext! + SND_SlgNext!
             _SNDRAW (musFeng + musFefx) * volSfx _
-                  + musFsample * volMusic + (spkSampleOut + musFnarBlip) * volSpeech
+                  + musFsample * volMusic + (spkSampleOut * musVoice + musFnarBlip) * volSpeech
         Else
             SPK_Advance
-            _SNDRAW musFsample * volMusic + musFefx * volSfx + (spkSampleOut + musFnarBlip) * volSpeech
+            _SNDRAW musFsample * volMusic + musFefx * volSfx + (spkSampleOut * musVoice + musFnarBlip) * volSpeech
         End If
     Next musFk
 End Sub

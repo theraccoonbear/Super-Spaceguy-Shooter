@@ -12,6 +12,7 @@
 '      lights and patrons, the song's place, files that don't fit, and no image left behind
 '   8. the bar's close-up (#627): the same in every venue; the greeting, the list of jobs over it, and back;
 '      the sign's light, and the music while a line is said
+'   9. the dish shift's painted kitchen (#632): its pictures, and when the cook speaks and what
 ' What cantinadock.bas asks of the run is stubbed; tests/cantina_dock_test.bas has the real dock, pay and save.
 ' VEN_File$ is this test's own (venueart.bas is not included), so no test picture is in the game.
 '
@@ -95,6 +96,7 @@ Sub PAUSE_Draw : End Sub
 '$INCLUDE:'../src/state/cantinamouth.bas'
 '$INCLUDE:'../src/state/cantinaroom.bas'
 '$INCLUDE:'../src/state/cantinaclose.bas'
+'$INCLUDE:'../src/state/kitchencook.bas'
 '$INCLUDE:'../src/state/cantinaart.bas'
 
 Dim Shared vtPassed As Integer, vtFailed As Integer, vtFrame As Long
@@ -193,6 +195,43 @@ Function VT_Images&
     For vthI = 1 To 100 : _FreeImage vthImg(vthI) : Next vthI
     VT_Images& = -vthMin
 End Function
+
+' A dish shift at dock 1, frame by frame to its end: every plate handled, or none. What the cook says is
+' counted by group, and what he must not do.
+Dim Shared vtSay(1 To CK_GROUPS) As Integer, vtCut As Integer, vtNear As Integer, vtSoon As Integer, vtAgain As Integer, vtMouth As Integer, vtSaid As String
+Sub VT_Shift (vtsGood As Integer)
+    Dim vtsI As Integer, vtsKey As String, vtsWas As String, vtsBusy As Integer, vtsG As Integer, vtsBroke As Long, vtsP As String
+    For vtsI = 1 To CK_GROUPS : vtSay(vtsI) = 0 : Next vtsI
+    vtCut = 0 : vtNear = 0 : vtSoon = 0 : vtAgain = 0 : vtMouth = 0 : vtSaid = "," : vtsBroke = -1000
+    CAN_Enter GIG_Find%("dishes"), 1, 0
+    For vtsI = 1 To 4000
+        If canPhase <> CAN_JOB Then Exit For
+        vtsKey = ""
+        If vtsGood And dishT > 0 And dishNext <= dishCount Then
+            If DISH_InWindow%(dishNext) Then vtsKey = GIG_Part$("LEFT,DOWN,RIGHT", ",", dishKind(dishNext))
+        End If
+        vtsWas = canSayKey : vtsBusy = CAN_Saying%
+        VT_Run vtsKey, 1
+        If canSayKey <> "" And canSayKey <> vtsWas Then
+            For vtsG = 1 To CK_GROUPS
+                vtsP = CAN_KitchenPrefix$(vtsG)
+                If Left$(canSayKey, Len(vtsP)) = vtsP Then vtSay(vtsG) = vtSay(vtsG) + 1 : Exit For
+            Next vtsG
+            If vtsBusy And vtsG <> CK_FASTER Then vtCut = vtCut + 1
+            If vtsG = CK_BROKEN Then
+                If dishT - vtsBroke < CK_BROKEN_GAP Then vtNear = vtNear + 1
+                vtsBroke = dishT
+            End If
+            If CAN_Clock& - dishAt(dishNext - 1) < CK_LEAD - 1 And vtsG = CK_PRAISE Then vtSoon = vtSoon + 1
+            If InStr(vtSaid, "," + canSayKey + ",") > 0 Then vtAgain = vtAgain + 1
+            vtSaid = vtSaid + canSayKey + ","
+        End If
+        If CAN_MouthNow%(VEN_SPEAKERS + 1, 7) <> NAR_IDLE Then vtMouth = vtMouth + 1
+        SPK_Tick
+        If vtsKey <> "" Then VT_Run "", 1 : SPK_Tick
+    Next vtsI
+    _Dest _Console
+End Sub
 
 Print "=== venue_test ==="
 Print ""
@@ -624,6 +663,83 @@ For vtI = 0 To 6799
 Next vtI
 VT_Assert vtLow = 0 And vtHigh = CAN_SIGN_STEPS - 1 And vtStep <= 2, "the sign fades slowly, two steps of" + Str$(CAN_SIGN_STEPS) + " a frame at most:" + Str$(vtStep)
 VT_Assert vtSum > 0 And vtSum < 200, "and is low for a moment a few times in two minutes:" + Str$(vtSum) + " frames"
+
+Print "--- the painted kitchen ---"
+Dim vtLine As String, vtRow As Integer, vtSeen As String
+VT_NoFiles
+vtOk = VT_Load%("[planets]|planet2=moonbar|[moonbar]|cue=title")
+VT_File 1, "bar/kitchen", VT_Png$(320, 240, 1)
+VT_File 2, "bar/kitchencook", VT_Png$(80, 109, 1)
+VT_File 3, "bar/kitcheneyes", VT_Png$(48, 48, 3)
+VT_File 4, "bar/kitchenmouth", VT_Png$(432, 48, 9)
+VT_File 5, "bar/closeup", VT_Png$(320, 240, 1)
+VT_File 6, "bar/closeupeyes", VT_Png$(48, 48, 3)
+VT_File 7, "bar/closeupmouth1", VT_Png$(336, 48, 7)
+CAN_Enter vtG, 2, 0
+VT_Run "", 3
+VT_Assert vtLog = "" And canPainted And ckImg < -1 And ckEyeImg < -1 And ckMouthImg < -1 And canCloseArt = VEN_BAR_SIDE, "every venue's kitchen is the bar's, with the cook in it " + vtLog
+VT_Assert VT_Px~&(backBuffer, venKitX + 40, venKitY + 10) = _RGB32(100, 50, 200) And VT_Px~&(backBuffer, 160, 120) = _RGB32(100, 50, 200), "  drawn at its place"
+VT_File 8, "moonbar/kitchen", VT_Png$(64, 64, 1)
+CAN_LoadArt
+VT_Assert InStr(vtLog, "moonbar/kitchen.png is 64x64") > 0 And canPainted = 0, "a venue can have its own; one that doesn't fit gives the built-in art"
+VT_File 8, "", ""
+VT_File 2, "bar/kitchencook", "not a picture"
+vtLog = ""
+CAN_LoadArt
+VT_Run "", 2
+VT_Assert InStr(vtLog, "kitchencook.png is not a readable image") > 0 And canPainted And ckImg = 0, "without his picture he is the small figure"
+VT_File 2, "bar/kitchencook", VT_Png$(80, 109, 1)
+CAN_FreeArt
+VT_Assert ckImg = 0 And ckEyeImg = 0 And ckMouthImg = 0 And canPainted = 0, "leaving frees them"
+
+Print "--- what the cook says in the shift ---"
+For vtN = 1 To CK_GROUPS
+    vtOk = -1
+    For vtI = 1 To CAN_KitchenLines%(vtN)
+        canSayKey = CAN_KitchenPrefix$(vtN) + LTrim$(Str$(vtI))
+        For vtRow = 1 To 2
+            If Len(CAN_SayRow$(vtRow)) > 22 Or (vtRow = 1 And CAN_SayRow$(1) = "") Then vtOk = 0 : Print "      too long: " + CAN_SayRow$(vtRow)
+        Next vtRow
+        If CAN_SayRow$(3) <> "" Then vtOk = 0
+        SPK_Say CAN_SayText$
+        If spkSpelled <> "" Then vtOk = 0 : Print "      spelled out: " + spkSpelled
+    Next vtI
+    VT_Assert vtOk And vtI > 3, CAN_KitchenPrefix$(vtN) + ":" + Str$(vtI - 1) + " lines of one or two rows of 22, every word in the dictionary"
+Next vtN
+canSayKey = "" : SPK_Say ""
+For vtN = 1 To CK_GROUPS
+    ckBag(vtN) = "" : ckWas(vtN) = 0 : vtOk = -1
+    For vtStep = 1 To 3
+        vtSeen = ","
+        For vtI = 1 To CAN_KitchenLines%(vtN) + (vtStep > 1)
+            vtHome = LTrim$(Str$(CAN_KitchenPick%(vtN)))
+            If InStr(vtSeen, "," + vtHome + ",") > 0 Then vtOk = 0
+            If vtI = 1 And vtHome = vtLine Then vtOk = 0
+            vtSeen = vtSeen + vtHome + "," : vtLine = vtHome
+        Next vtI
+    Next vtStep
+    VT_Assert vtOk, CAN_KitchenPrefix$(vtN) + ": none comes twice before all have come, nor twice in a row"
+Next vtN
+Dim vtRng As _Unsigned Long, vtFlow As _Unsigned Long
+For vtI = 1 To CK_GROUPS : ckBag(vtI) = "" : ckWas(vtI) = 0 : Next vtI
+vtLog = ""
+RNG_Seed 7
+vtRng = rngState(RNG_GAME) : vtFlow = rngState(RNG_FX)
+VT_Shift 0
+VT_Assert canPhase = CAN_SLIP And dishGood = 0 And vtSay(CK_PRAISE) = 0 And vtSay(CK_BROKEN) >= 3 And vtSay(CK_BROKEN) <= 9 And vtSay(CK_FASTER) = dishPaces - 1, "every plate broken:" + Str$(vtSay(CK_BROKEN)) + " remarks about" + Str$(dishBroken) + " plates, and one for each faster belt"
+VT_Assert vtCut = 0 And vtNear = 0 And vtAgain = 0, "  seconds apart, none cut off but by a faster belt, none said twice"
+VT_Assert vtMouth > 100, "  with a moving mouth:" + Str$(vtMouth) + " frames"
+VT_Assert canSayKey = "" And musVoice = 1, "  and the payslip hides the last"
+VT_Assert rngState(RNG_GAME) = vtRng And rngState(RNG_FX) = vtFlow, "  no gameplay stream moved"
+vtSeen = vtSaid
+For vtI = 1 To CK_GROUPS : ckBag(vtI) = "" : ckWas(vtI) = 0 : Next vtI
+RNG_Seed 7
+VT_Shift 0
+VT_Assert vtSaid = vtSeen, "the same seed, the same words"
+VT_Shift -1
+VT_Assert dishBroken = 0 And vtSay(CK_BROKEN) = 0 And vtSay(CK_PRAISE) >= 3 And vtSay(CK_PRAISE) <= 5 And vtSay(CK_FASTER) = dishPaces - 1 And vtSay(CK_WATCH) <= 3, "every plate clean:" + Str$(vtSay(CK_PRAISE)) + " words of praise for" + Str$(dishGood) + " plates," + Str$(vtSay(CK_WATCH)) + " while nothing happens"
+VT_Assert vtCut = 0 And vtSoon = 0, "  each after the sound of its plate, none cut off but by a faster belt"
+CAN_FreeArt
 
 Print "--- the music under a line ---"
 CAN_EnterRoom vtG, 1, 0

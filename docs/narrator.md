@@ -133,11 +133,11 @@ PNG, 32-bit with alpha; clear pixels show what is behind. A sheet is one row of 
 | `drums.png`, `guitar.png`, `bass.png` | 96x64 | 2 of 48x64 | One per band member: the poses in the order they play, in time with the song |
 | `leader.png` | 96x64 | 2 of 48x64 | The singer. **No mouth** in either pose, and his head in the same place in both. The first cell is held while he speaks |
 | `mouth.png` | 60x12 to 84x12 | 5 to 7 of 12x12 | [The singer's mouth](#the-singers-mouth) |
-| `bar/cook.png` | 144x64 | 3 of 48x64 | The cook, in the folder `bar`: he is the same in every venue. Calm, pleased, cross. In the room (the counter covers his lower part) and in the kitchen |
+| `bar/cook.png` | 144x64 | 3 of 48x64 | The cook, in the folder `bar`: he is the same in every venue. Calm, pleased, cross. In the room (the counter covers his lower part), and in a kitchen without a painted picture |
 | `guest1.png` to `guest3.png` | 64x52 | 2 of 32x52 | The patrons, seen from behind: head up, head nodding |
 | `bar.png` | 176x24 | 1 | The counter, drawn over the cook |
 | `table.png` | 131x16 | 1 | Drawn under the patrons |
-| `kitchen.png` | 320x240 | 1 | Behind the dish shift. The belt, plates, keys and signs' text are drawn over it |
+| `kitchen.png` | 320x240 | 1 | [The kitchen](#the-kitchen) of the dish shift: wall, belt, wash station and the streak's board. The shipped one is in the folder `bar`, for every venue without its own |
 | `plates.png` | 128x32 | 4 of 32x32 | Crusty, bubbly, clean, broken; each centred |
 | `street.png` | 320x240 | 1 | The delivery ride's dock (#624), seen from above. It scrolls down and repeats, so its top row must meet its bottom row. The road is x 44 to 276; y 0 to 17 is under the strip. With a file, the built-in street's signs, crates, dock workers and floor paint are not drawn |
 | `bike.png` | 120x32 | 5 of 24x32 | The player from above, facing up: two pedalling poses, leaning left, leaning right, crashed |
@@ -208,6 +208,22 @@ ENTER at the bar opens a full-screen picture of the cook, made like a band's clo
 A band's close-up can have eyes and a sign too. y 149 and below is under the list of jobs, so keep a face above it.
 
 He greets on every visit. ENTER opens the list of jobs over the picture, or, with none left, says his next line; JUST TALK in the list says it too. ESC and pad B close the list, then go back to the room. A line has one or two rows of at most 37 characters, a row to a line of its block in `gametext.txt`.
+
+### The kitchen
+
+The dish shift's picture is `bar/kitchen.png`, 320x240, for every venue; a venue with a `kitchen.png` of its own uses that. The game draws the plates, their piles, arrows and verdicts, the job boxes, the score bar and the streak over it, so the painted parts have fixed places: the belt's top at y 162 from the left edge to x 204, with its wheels' middles at y 172; the wash station's opening from x 136 to 184, down to the belt, under the tap; the streak's board with its middle at 264,48; the floor for the clean plates from x 214; and the job boxes from y 184. The game moves the belt's links and turns its wheels, and lights the opening while the plate in it can be handled. Without the picture it draws a kitchen of its own.
+
+The cook stands behind the belt. His pictures are in `bar` too:
+
+| File | Size | Notes |
+|---|---|---|
+| `kitchencook.png` | up to 320x240 (shipped: 80x109) | Him from the waist up, cut from `closeup.png`, clear around him. The belt covers what is below its top |
+| `kitcheneyes.png` | 3 square cells across, one row per eye | Looking left, looking right, wide open |
+| `kitchenmouth.png` | the cells of `closeupmouth1.png` and 2 more | The same mouths, with nothing beside his face, then the mustache low, and high |
+
+**`kitchen_cook=x,y,cut x,cut y`** in `[bar]` is his corner on the screen, then the corner on `closeup.png` he was cut from. His eyes are the ones of the close-up; eyes and mouths have the same places relative to him. The plates pass in front of his chest: keep his face above y 131.
+
+He speaks when the belt speeds up, about a broken plate at most every six seconds, at 5, 10, 20, ... clean plates in a row, and after nine seconds without a remark. The lines are the blocks named by `praise_lines`, `broken_lines`, `faster_lines` and `watching_lines`: one or two rows of at most 22 characters, drawn at random without repeats. Only a faster belt cuts a line off.
 
 ### Look at it
 
