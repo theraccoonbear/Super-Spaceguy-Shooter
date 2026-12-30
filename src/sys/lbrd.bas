@@ -150,3 +150,14 @@ Function LBRD_Rank% (lbCheck As Long)
     Next lbR
     LBRD_Rank% = 0
 End Function
+
+' The game-over card's rank row for a score, "" for none. A run whose score is never posted because of
+' a launch flag (lbrlBlock, cliScoreBlock) says so instead of showing a rank on the online board (#619).
+Function LBRD_RankLine$ (lbrlScore As Long, lbrlBlock As String)
+    Dim lbrlRank As Integer
+    LBRD_RankLine$ = ""
+    If lbrdCount = 0 Then Exit Function
+    If Len(lbrlBlock) > 0 Then LBRD_RankLine$ = "NO RANK: DEV FLAGS" : Exit Function
+    lbrlRank = LBRD_Rank%(lbrlScore)
+    If lbrlRank > 0 Then LBRD_RankLine$ = "RANK:   #" + LTrim$(Str$(lbrlRank)) Else LBRD_RankLine$ = "RANK:   --"
+End Function
