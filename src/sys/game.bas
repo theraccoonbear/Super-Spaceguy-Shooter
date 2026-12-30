@@ -141,7 +141,16 @@ End Sub
 ' Leaving a Story dock by LAUNCH: the arrival snapshot becomes that dock's save.
 Sub GAME_StoryDockLaunch
     If runMode <> MODE_STORY Or tutorialRun Then Exit Sub
-    If STORY_Commit% = 0 Then Exit Sub
+    If STORY_Commit% Then GAME_StoryDockSaved
+End Sub
+
+' A paid cantina shift at a Story dock (#611): the dock is saved right away with the wages in it.
+Sub GAME_StoryShiftPaid (gspPay As Long)
+    If runMode <> MODE_STORY Or tutorialRun Then Exit Sub
+    If STORY_KeepShift%(gspPay) Then GAME_StoryDockSaved
+End Sub
+
+Sub GAME_StoryDockSaved
     Do While runDeaths > 0
         STORY_AddDeath
         runDeaths = runDeaths - 1

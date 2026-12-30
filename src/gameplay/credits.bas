@@ -4,9 +4,11 @@
 ' them). The balance itself (credits, creditsEarned, creditsSpent) is in dims.bas.
 '   CR_Add n                       earn n credits
 '   CR_StageClear                  a stage-clear's worth (crStage)
+'   ok = CR_PayShift%(n, dock)     a cantina shift's wages (#611): n credits, once per dock (shiftPaidDock)
+'   w = CR_WagesLeft&              the wages still in the balance: other credits are spent first
 '   pts = CR_BonusPoints&(c, rate) leftover credits -> score points, rounded down
-'   CR_CashOut                     end of a run (win or death): add the bonus to score once,
-'                                  zero the credits, log credit_bonus; later calls do nothing
+'   CR_CashOut                     end of a run (win or death): add the bonus to score once, for the credits
+'                                  that aren't wages, zero the credits, log credit_bonus; later calls do nothing
 '   CR_CashOutWin                  the same, then show the tally on the title (HUD_RunTally)
 '   CR_ShipBonusWin                a win only (#494): each ship left (shipLives) adds crShipRate to
 '                                  score once, logs ship_bonus and extends the tally; later calls do nothing
@@ -34,9 +36,24 @@ Const CR_TALLY_FRAMES = 300   ' the tally with one bonus line counting up
 Const CR_TALLY_STEP = 60      ' frames each bonus line counts up for
 
 Sub CR_Add (crN As Long)
+    creditsWages = CR_WagesLeft&   ' what spending took from the wages stays taken
     credits = credits + crN
     creditsEarned = creditsEarned + crN
 End Sub
+
+Function CR_WagesLeft&
+    CR_WagesLeft& = creditsWages
+    If creditsWages > credits Then CR_WagesLeft& = credits
+End Function
+
+Function CR_PayShift% (crpsN As Long, crpsDock As Integer)
+    CR_PayShift% = 0
+    If crpsDock = shiftPaidDock Then Exit Function
+    shiftPaidDock = crpsDock
+    CR_Add crpsN
+    creditsWages = creditsWages + crpsN
+    CR_PayShift% = -1
+End Function
 
 Sub CR_StageClear
     CR_Add crStage
@@ -50,11 +67,11 @@ End Function
 Sub CR_CashOut
     If crBonusDone Then Exit Sub
     crBonusDone = -1
-    crBonusCredits = credits
+    crBonusCredits = credits - CR_WagesLeft&
     crBonusPts = CR_BonusPoints&(crBonusCredits, crBonusRate)
     score = score + crBonusPts
-    credits = 0
-    TELEM_CreditBonus crBonusCredits, crBonusRate, crBonusPts
+    TELEM_CreditBonus crBonusCredits, crBonusRate, crBonusPts   ' before the zero: it notes what was left
+    credits = 0 : creditsWages = 0
 End Sub
 
 ' Win path (sequence.bas): cash out and keep the tally up on the title for a few seconds.
@@ -86,6 +103,7 @@ Sub CR_ResetRun
     crBonusDone = 0 : crBonusCredits = 0 : crBonusPts = 0 : crTallyTimer = 0 : crTallyLen = 0
     crShipDone = 0 : crShipCount = 0 : crShipPts = 0
     runEgg = 0
+    creditsWages = 0 : shiftPaidDock = 0
 End Sub
 
 ' --credits <n>: a whole number 0..999999999. 0 (and crpN untouched) if it isn't one.

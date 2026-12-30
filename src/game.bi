@@ -38,6 +38,7 @@
 '$INCLUDE:'state/venuelogic.bas'
 '$INCLUDE:'state/venueart.bas'
 '$INCLUDE:'state/cantinalogic.bas'
+'$INCLUDE:'state/cantinadock.bas'
 '$INCLUDE:'2d/explosion.bas'
 '$INCLUDE:'2d/explosiondraw.bas'
 '$INCLUDE:'2d/crawllayout.bas'

@@ -1,0 +1,10 @@
+# The dock's CANTINA row (#611): two UPs from REFUEL, with the job and its best pay under the list
+# (60); ENTER opens the room (100); pad B comes back to the same dock, its cursor on the row (140).
+#! group: ui
+#! seed: 1
+#! args: --god --no-telem --scene dock2 --credits 400 --fuel 30
+#! shots: 60,100,140
+30 30 UP
+36 36 UP
+70 70 ENTER
+120 120 PAD_B

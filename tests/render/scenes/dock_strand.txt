@@ -1,7 +1,7 @@
 # The stranded dialog with ships to spare (#497): the dock after chapter 2 with 10 fuel and $0,
 # so no fuel the credits buy reaches the launch minimum. L at frame 30 opens it with SHIPS LEFT and three ship icons (#494), the
-# BURN A SHIP FOR A FRESH TANK / OR EKE OUT AN EXISTENCE? question and [ BURN ] highlighted
-# (frame 60); DOWN moves the highlight to [ EKE ] (frame 90).
+# WORK FOR FUEL, BURN A SHIP / OR EKE OUT AN EXISTENCE? question and [ WORK A SHIFT ] highlighted
+# (frame 60); DOWN moves the highlight to [ BURN ] (frame 90).
 #! group: ui
 #! seed: 1
 #! args: --no-telem --scene dock2 --credits 0 --fuel 10

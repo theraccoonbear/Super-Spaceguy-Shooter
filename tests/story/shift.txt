@@ -1,0 +1,34 @@
+# Story run, case "shift" (tests/story/run.sh, #611): dock2.ini's story again. The title's CONTINUE
+# lands in dock 2 with 777 credits; two UPs reach the CANTINA row, the job board starts a shift that
+# nobody works (it still pays the least, 75), and the run is retreated from in the cantina, with dock 2
+# not launched. CONTINUE again: dock 2 opens with the wages, its board starts no second shift, and the
+# dock is launched; the retreat in level 3 ends the run.
+#! seed 1
+#! args --god --nerf --scene title --telem
+#! frames 4500
+@GS_TITLE#1 +0 P
+@GS_TITLE#1 +5 P
+@GS_TITLE#1 +10 P
+@GS_DOCK#1 +2 UP
+@GS_DOCK#1 +6 UP
+@GS_DOCK#1 +10 ENTER
+@GS_CANTINA#1 +4 RIGHT
+@GS_CANTINA#1 +8 RIGHT
+@GS_CANTINA#1 +12 ENTER
+@GS_CANTINA#1 +3400 ENTER
+@GS_CANTINA#1 +3420 ESC
+@GS_CANTINA#1 +3430 Y
+@GS_TITLE#2 +5 P
+@GS_TITLE#2 +10 P
+@GS_TITLE#2 +15 P
+@GS_DOCK#2 +2 UP
+@GS_DOCK#2 +6 UP
+@GS_DOCK#2 +10 ENTER
+@GS_CANTINA#2 +4 RIGHT
+@GS_CANTINA#2 +8 RIGHT
+@GS_CANTINA#2 +12 ENTER
+@GS_CANTINA#2 +20 PAD_B
+@GS_DOCK#3 +4 L
+@GS_CRAWL +60 FIRE ENTER
+@GS_PLAYING +30 ESC
+@GS_PLAYING +40 Y
