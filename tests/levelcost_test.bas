@@ -36,6 +36,7 @@ Sub TELEM_NoteDodge : End Sub
 Sub TELEM_NoteArmour (lctaN As Integer) : End Sub
 Sub TELEM_PlayerDamaged : End Sub
 Sub TELEM_PlayerDeath : End Sub
+Sub TELEM_BossDamage (lctdD As Integer, lctdL As Integer) : End Sub
 Sub TELEM_SessionEnd : End Sub
 Sub TELEM_PhaseEnd (lcteE As String) : End Sub
 Sub TELEM_PhaseStart (lctpN As String, lctpS As Integer) : End Sub
@@ -63,6 +64,7 @@ Function GTEXT_Get$ (lcttK As String) : GTEXT_Get$ = "" : End Function
 '$INCLUDE:'../src/gameplay/upgrades.bas'
 '$INCLUDE:'../src/gameplay/supplies.bas'
 '$INCLUDE:'../src/gameplay/wavetiming.bas'
+'$INCLUDE:'../src/gameplay/bosscfg.bas'
 '$INCLUDE:'../src/gameplay/bosshp.bas'
 '$INCLUDE:'../src/gameplay/slingshot.bas'
 '$INCLUDE:'../src/gameplay/enemyatk.bas'
@@ -244,6 +246,22 @@ LCT_Assert lvcPhKind(lcP + 1) = "exit" And lvcPhFrames(lcP + 1, 2) = 210 And lvc
 LVC_Level 4
 LCT_Assert lvcPhN = 1 And LCT_Near%(lvcPhFrames(1, 1), 4800, 0.01) And LCT_Near%(lvcPhFrames(1, 3), 4800, 0.01), "level 4 is the asteroid field alone: 4800 frames"
 LCT_Assert LCT_Near%(lvcPhMax(1), 117.6, 0.01) And LCT_Near%(LVC_Fuel!(LVC_MIN), 88.8, 0.01), "88.8 fuel without steering, at most 117.6"
+Print ""
+
+Print "--- boss fights last as long as the boss's own hit points ask (#432) ---"
+LVC_Start 0
+For lcL = 3 To 6
+    LVC_Level lcL
+    lcP = LCT_Phase%("boss")
+    If lcP > 0 Then
+        lcSum = lvcPhFrames(lcP, LVC_TYP)
+        settingNerf = -1
+        LVC_Level lcL
+        settingNerf = 0
+        lcMax = BOSS_WARN_FRAMES + 2 * BHP_ShieldFrames&(0) + BOSS_END_FRAMES
+        LCT_Assert LCT_Near%(lvcPhFrames(lcP, LVC_TYP), lcMax + (lcSum - lcMax) * 0.1, 0.5), "level" + Str$(lcL) + "'s boss:" + LCT_F$(lcSum / 60, 5) + " s, a tenth of the hits under --nerf" + LCT_F$(lvcPhFrames(lcP, LVC_TYP) / 60, 5) + " s"
+    End If
+Next lcL
 Print ""
 
 Print "--- credits without near misses ---"

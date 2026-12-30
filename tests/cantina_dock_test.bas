@@ -33,6 +33,7 @@ Sub TELEM_NoteDodge : End Sub
 Sub TELEM_NoteArmour (cdnN As Integer) : End Sub
 Sub TELEM_PlayerDamaged : End Sub
 Sub TELEM_PlayerDeath : End Sub
+Sub TELEM_BossDamage (cdbdD As Integer, cdbdL As Integer) : End Sub
 Sub TELEM_SessionEnd : End Sub
 Sub TELEM_ShiftEnd (cdtEnd As String, cdtJob As String, cdtFrom As String, cdtFrames As Long, cdtTotal As Integer, cdtBroken As Integer, cdtGap As Long, cdtPay As Long, cdtMore As String)
     cdLogs = cdLogs + 1 : cdMore = cdtMore
