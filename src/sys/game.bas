@@ -252,7 +252,7 @@ Sub GAME_Usage(guErr As String)
     $IF RELEASEBUILD = 1 THEN
     CLI_Emit guFH, "  --no-telem             Disable gameplay telemetry for this session"
     $ELSE
-    CLI_Emit guFH, "  --scene <name>         Jump to a named scene (skips normal startup); cantina:<venue> and dishes:<venue> open a venue of assets/config/venues.ini"
+    CLI_Emit guFH, "  --scene <name>         Jump to a named scene (skips normal startup); cantina:<venue>, closeup:<venue> and dishes:<venue> open a venue of assets/config/venues.ini"
     CLI_Emit guFH, "  --crawls               Crawl browser: list, play and time every named crawl"
     CLI_Emit guFH, "  --god                  God mode: shields, health, and laser never deplete"
     CLI_Emit guFH, "  --nerf                 Nerf mode: 1 kill triggers boss (was 10), boss has 10 HP (was 30), asteroid field 10% length"

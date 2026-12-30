@@ -139,6 +139,7 @@ PNG, 32-bit with alpha; clear pixels show what is behind. A sheet is one row of 
 | `table.png` | 131x16 | 1 | Drawn under the patrons |
 | `kitchen.png` | 320x240 | 1 | Behind the dish shift. The belt, plates, keys and signs' text are drawn over it |
 | `plates.png` | 128x32 | 4 of 32x32 | Crusty, bubbly, clean, broken; each centred |
+| `closeup.png` and others | 320x240 | 1 | [The band's close-up](#the-bands-close-up). Without it there is none |
 
 `room`, `kitchen` and `plates` have fixed sizes, because the screen and the belt do. Every other size is a setting: to paint the drummer at 96x128, change his line in `venues.ini` to that size and supply a 192x128 sheet. A character can be 12x12 to 320x240 px a cell, with 1 to 8 poses.
 
@@ -162,15 +163,38 @@ It follows his lines with the narrator's table.
 - **Cell size and place:** `mouth=x,y,cell` (shipped: `18,20,12`), the cell's top left corner on his sprite and its size, 12 px or more. The strip must be exactly that tall and the cell must stay inside the sprite.
 - **When it moves:** only while he is the one speaking. It shows IDLE before and after his line, while the cook speaks and while the menu is up.
 
+### The band's close-up
+
+A full-screen picture of the stage. A venue has one when `closeup.png` is in its folder: ENTER at the stage then opens it, instead of the singer talking in the room. The other files are optional.
+
+| File | Size | Notes |
+|---|---|---|
+| `closeup.png` | 320x240 | The whole picture. **Whoever speaks has no mouth.** y 199 and below is under the text panel, which is see-through |
+| `closeuplogo.png` | up to 320x240 | The band's logo, clear around the letters, with a dark outline so that it reads on any stage. It grows out of the middle, holds for about a second and leaves by the top. The stage dims behind it, and the singer waits for it |
+| `closeupmouth1.png` to `closeupmouth4.png` | 5 to 7 square cells | One per speaker: his mouth, in the order of [The singer's mouth](#the-singers-mouth), each cell clear around the mouth. A speaker without the file has the built-in mouths |
+| `closeuppatrons.png` | 320x240 | The patrons who nod, each cut out and at his place on the picture, everything else clear |
+
+A file that doesn't fit gives a `CANTINA WARNING` and is left out; when it is `closeup.png`, ENTER at the stage does what it does without a close-up.
+
+The settings are places on that picture, in the venue's section. **Unlike the others they are not taken from the default venue:** one that is left out means none.
+
+- **`closeup_speaker1=` to `closeup_speaker4=x,y,cell,name`**: who speaks. The mouth cell's top left corner on the picture, its size (12 px or more), and his name on the panel, at most 15 characters; without a name it is `singer_name`. Number 1 is the singer of the room, so the venue needs a `singer=`.
+- **`closeup_says=1,2,2,1`**: whose each of the `singer_lines` is, in the order of the blocks in `gametext.txt`; a list shorter than the lines goes round again, so `1,2` takes turns. Left out, every line is number 1's. Only the mouth of the one speaking moves. They all have the one synth voice (#516).
+- **`closeup_light1=` to `closeup_light4=lamp x,lamp y,end x,end y,half width,red,green,blue`**: a soft beam the game adds over the picture, from the lamp down to where it ends, that wide there. The lights take turns: each swells and fades over two beats of the song, a beat after the one before, so the stage as a whole stays about as bright. Keep it that way: nothing here may flash, for photosensitive players.
+- **`closeup_patron1=` to `closeup_patron8=x,y,width,height,beats late`**: a rectangle of `closeuppatrons.png` that sinks up to 2 px on each beat. Cut out only the head, leave the rest of the figure in `closeup.png`, and paint the background over the top 2 px of the head there, since the nod uncovers them. The rectangles must not share a cut-out.
+
+ENTER says the next line, and after the last line goes back to the room; ESC and pad B go back at any time. The room is as it was, at the stage, and the song plays on.
+
 ### Look at it
 
 ```
 tools/dev run --scene cantina:oilspell    # a venue by name, whichever planet has it
+tools/dev run --scene closeup:oilspell    # the close-up of its band
 tools/dev run --scene dishes:oilspell     # its kitchen, in the dish shift
 tools/dev run --scene cantina2            # whatever venue planet 2 has
 ```
 
-ENTER at the stage says the singer's next line; LEFT and RIGHT go to the bar and the board. New art for `oilspell` changes the render goldens: `tools/dev render --update cantina cantina_shift dishes dishes_idle`.
+ENTER at the stage says the singer's next line; LEFT and RIGHT go to the bar and the board. New art for `oilspell` changes the render goldens: `tools/dev render --update cantina cantina_shift cantina_closeup closeup dishes dishes_idle`.
 
 ### A venue for another planet
 
@@ -179,11 +203,12 @@ ENTER at the stage says the singer's next line; LEFT and RIGHT go to the bar and
 3. Put its PNGs in `assets/cantina/moonbar/`. Pictures are not taken from another venue's folder: a piece with no file here has the built-in art.
 4. If it has its own band name, add a key to `assets/gamevalues.ini`, name that key in `band=`, and use it in at least one line as `{{key}}`. If it has its own lines, add numbered blocks to `assets/gametext.txt` (`moonbar_singer1`, `moonbar_singer2`, at most 37 characters each) and name them without the number: `singer_lines=moonbar_singer`. Then run `bash tools/bake_speech_dict`.
 5. If it has its own song, add the `CUE` to `assets/music.mus` and name it in `cue=`.
-6. `tools/dev build`, look at it with `--scene cantina:moonbar`, and commit `src/state/venueart.bas` with the pictures.
+6. For a close-up of its band, add `closeup.png` (and the logo, mouths and patrons, if any) to its folder and the `closeup_*` lines that go with it to its section, as in [The band's close-up](#the-bands-close-up). Look at it with `--scene closeup:moonbar`.
+7. `tools/dev build`, look at it with `--scene cantina:moonbar`, and commit `src/state/venueart.bas` with the pictures.
 
 `src/state/venueart.bas` is the list of the PNGs for the compiler, which can only embed files that exist. `tools/bake_venue_art` writes it; the game build runs that, and the test suite fails when the committed list is out of date.
 
-The code is `src/state/venuelogic.bas` (the settings), `cantinaart.bas` (files or built-in art), `cantinaroom.bas` (drawing) and `cantinamouth.bas`.
+The code is `src/state/venuelogic.bas` (the settings), `cantinaart.bas` (files or built-in art), `cantinaroom.bas` (drawing), `cantinaclose.bas` (the close-up) and `cantinamouth.bas`.
 
 ## Drawing at 32 px
 

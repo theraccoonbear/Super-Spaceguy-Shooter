@@ -79,16 +79,17 @@ Dim Shared seqJumpCrawl$   ' set by SEQ_JumpToScene when --scene names a code-st
 
 ' Every --scene type (#334). CLI_Parse accepts exactly these (plus crawl:<key>) and
 ' SEQ_SceneList$ can only list these, so --help and the parser cannot drift apart.
-' consent, username, dishes and cantina are started by sss.bas itself, not by the sequence.
+' consent, username, dishes, cantina and closeup are started by sss.bas itself, not by the sequence.
 Const SEQ_TUTORIAL_LABEL = "tutorial"   ' the secret block GAME_StartTutorial enters
-Const SEQ_SCENE_TYPES =" crawl playing slingshot boss dock title emperor consent username tutorial dishes cantina "
+Const SEQ_SCENE_TYPES =" crawl playing slingshot boss dock title emperor consent username tutorial dishes cantina closeup "
 
 ' The scene type of a --scene name: trailing digits stripped, lowercased; "crawl:" for crawl:<key>, and
-' "cantina" or "dishes" for one with a :<venue>.
+' "cantina", "closeup" or "dishes" for one with a :<venue>.
 Function SEQ_SceneType$(sstSpec As String)
     Dim sstI As Integer
     If LCase$(Left$(sstSpec, 6)) = "crawl:" Then SEQ_SceneType$ = "crawl:" : Exit Function
     If LCase$(Left$(sstSpec, 8)) = "cantina:" Then SEQ_SceneType$ = "cantina" : Exit Function
+    If LCase$(Left$(sstSpec, 8)) = "closeup:" Then SEQ_SceneType$ = "closeup" : Exit Function
     If LCase$(Left$(sstSpec, 7)) = "dishes:" Then SEQ_SceneType$ = "dishes" : Exit Function
     sstI = Len(sstSpec)
     Do While sstI > 0

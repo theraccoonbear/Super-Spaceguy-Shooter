@@ -193,6 +193,26 @@ CT_Idle CAN_SLIP_LOCK + 2
 CT_Press "ENTER"
 CT_Assert ctLast = CAN_LEAVE And canPhase = CAN_SLIP, "without the room, the payslip's LEAVE still leaves"
 
+Print "--- the band's close-up (#622) ---"
+CAN_OpenRoom ctG, 1, 0
+canHasClose = 0
+CT_Press "ENTER"
+CT_Assert canClose = 0 And ctLast = CAN_TALKED And canSayKey = "cantina_leader2", "without one, ENTER at the stage says his next line"
+canHasClose = -1 : canSplash = CAN_SPLASH
+CT_Press "ENTER"
+CT_Assert canClose And canSayKey = "" And CAN_CueWanted$ = CFG_Get$(cfgVenues, "oilspell.cue"), "with one, ENTER opens it, on the same song"
+CT_Idle CAN_SPLASH
+CT_Assert canSayKey = "cantina_leader3", "his next line follows the logo"
+CT_Press "PAD_A"
+CT_Assert canClose And canSayKey = "cantina_leader4", "pad A: the one after"
+CT_Press "ESC"
+CT_Idle 5
+CT_Assert canClose = 0 And canPhase = CAN_ROOM And canSpot = CAN_SPOT_STAGE And canSayKey = "cantina_leader4" And escConfirm = 0, "ESC: the room, at the stage, his line still up, no menu"
+CT_Press "RIGHT"
+CT_Press "ENTER"
+CT_Assert canClose = 0 And canSayKey = "cantina_cook1", "only the stage opens it"
+canHasClose = 0
+
 Print "--- the pulse of the spot (#617) ---"
 CAN_OpenRoom ctG, 1, 0
 CT_Assert canSpotFrames >= 60 And canSpotFrames <= 90, "a cycle of 1 to 1.5 s:" + Str$(canSpotFrames) + " frames"

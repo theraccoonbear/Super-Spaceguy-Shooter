@@ -243,8 +243,8 @@ ELSEIF cliSceneType = "consent" THEN
     gameState = GS_CONSENT
 ELSEIF cliSceneType = "username" THEN
     GS_USERNAME_Init : gameState = GS_USERNAME
-ELSEIF cliSceneType = "dishes" OR cliSceneType = "cantina" THEN
-    ' the cantina's room (#538) or its dishwasher shift on its own (#271): cantinaN and dishesN are the
+ELSEIF cliSceneType = "dishes" OR cliSceneType = "cantina" OR cliSceneType = "closeup" THEN
+    ' the cantina's room (#538), the close-up of its band (#622) or its dishwasher shift on its own (#271): cantinaN and dishesN are the
     ' ones at dock N, plain ones at dock 1; cantina:<venue> is that venue at dock 1 (#615)
     GAME_ResetState
     IF VAL(MID$(cliScene, LEN(cliSceneType) + 1)) > PLANET_COUNT - 1 THEN GAME_Usage "--scene " + cliSceneType + ": no dock " + MID$(cliScene, LEN(cliSceneType) + 1)
@@ -254,7 +254,12 @@ ELSEIF cliSceneType = "dishes" OR cliSceneType = "cantina" THEN
         venForce = LCASE$(MID$(cliScene, INSTR(cliScene, ":") + 1))
         IF VEN_Exists%(venForce) = 0 THEN GAME_Usage "--scene " + cliScene + ": assets/config/venues.ini has no such venue (" + VEN_List$ + ")"
     END IF
-    IF cliSceneType = "cantina" THEN CAN_EnterRoom GIG_Find%("dishes"), levelNum, cliGigGap ELSE CAN_Enter GIG_Find%("dishes"), levelNum, cliGigGap
+    IF cliSceneType = "dishes" THEN CAN_Enter GIG_Find%("dishes"), levelNum, cliGigGap ELSE CAN_EnterRoom GIG_Find%("dishes"), levelNum, cliGigGap
+    IF cliSceneType = "closeup" THEN
+        CAN_LoadArt
+        IF canHasClose = 0 THEN GAME_Usage "--scene " + cliScene + ": assets/cantina/" + venId + "/ has no " + VEN_CLOSE + ".png that fits"
+        CAN_OpenClose CAN_SAY_LEADER
+    END IF
 ELSEIF cliScene <> "" THEN
     IF SEQ_JumpToScene(cliScene) < 0 THEN GAME_Usage(seqLastError)
     IF cliSceneType = "tutorial" THEN
