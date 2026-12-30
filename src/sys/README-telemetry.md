@@ -125,7 +125,7 @@ Build keys (#555): QBooster's `_OS$` says `[LINUX][64BIT]` on every non-Windows 
 | `snd_rate` | the audio device's sample rate (`_SNDRATE`); 0 when no audio device opened |
 | `devices` | input devices `_DEVICES` reports (keyboard and mouse included) |
 | `pad` | 1 when a gamepad was picked at startup |
-| `pad_layout` | its button layout: `xpad`, `bt`, `unknown`, or `none` with no pad |
+| `pad_layout` | its button layout: `xpad`, `bt`, `web` (a browser's standard numbering), `unknown`, or `none` with no pad |
 | `fs` | the fullscreen setting (1 on, 0 windowed) |
 | `vol_music`, `vol_sfx`, `vol_speech` | the volumes, in percent |
 | `narr`, `narr_speed` | the narration setting and its speed (1 slow, 2 normal, 3 fast) |

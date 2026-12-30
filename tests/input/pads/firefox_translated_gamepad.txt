@@ -1,0 +1,27 @@
+# Gamepad fixture: the bt_gamepad pad in Firefox as the browser build receives it, read by
+# tests/pad_map_test.bas. QBooster (1af6d5d, touch.js fromStandard) renumbers a standard pad to
+# 11 buttons and 8 axes: triggers are axes 3 and 6 (-1 released), the d-pad is axes 7 and 8.
+# Derived from that code and firefox_bt_gamepad.txt, not recorded. QBooster keeps the browser's
+# order of buttons 3 and 4, so they are still Y and X.
+#
+# Format: header lines, then one line per control:
+#   <CONTROL> btn=<pressed buttons, comma-separated, or empty> axes=<one value per axis>
+NAME firefox_translated_gamepad
+DEVICE [CONTROLLER][[NAME][1949-0402-Gamepad]][BUTTON][AXIS]
+BUTTONS 11
+AXES 8
+IDLE btn= axes=0.0039 0.0039 -1 0 0 -1 0 0
+STICK_UP btn= axes=0.0039 -1 -1 0 0 -1 0 0
+STICK_DOWN btn= axes=0.0039 1 -1 0 0 -1 0 0
+STICK_LEFT btn= axes=-1 0.0039 -1 0 0 -1 0 0
+STICK_RIGHT btn= axes=1 0.0039 -1 0 0 -1 0 0
+DPAD_UP btn= axes=0.0039 0.0039 -1 0 0 -1 0 -1
+DPAD_DOWN btn= axes=0.0039 0.0039 -1 0 0 -1 0 1
+DPAD_LEFT btn= axes=0.0039 0.0039 -1 0 0 -1 -1 0
+DPAD_RIGHT btn= axes=0.0039 0.0039 -1 0 0 -1 1 0
+A btn=1 axes=0.0039 0.0039 -1 0 0 -1 0 0
+B btn=2 axes=0.0039 0.0039 -1 0 0 -1 0 0
+X btn=4 axes=0.0039 0.0039 -1 0 0 -1 0 0
+Y btn=3 axes=0.0039 0.0039 -1 0 0 -1 0 0
+START btn=8 axes=0.0039 0.0039 -1 0 0 -1 0 0
+BACK btn=7 axes=0.0039 0.0039 -1 0 0 -1 0 0
