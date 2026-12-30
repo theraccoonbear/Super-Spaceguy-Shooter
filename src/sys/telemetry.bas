@@ -370,7 +370,7 @@ Sub TELEM_SessionOpen (tlsoStart As String)
     telemStart = tlsoStart
     If tlsoStart = "lazy" Then telemT0 = gameFrame
     If tlsoStart <> "new" Then tlsoScene = cliScene
-    TELEM_Row "session_start", "player_id=" + telemPlayerID + "|version=" + VERSION$ + "|build=" + BUILD_KIND$ + "|nerf=" + LTrim$(Str$(settingNerf)) + "|difficulty=" + runDifficulty + "|flags=" + telemFlags + "|scene=" + tlsoScene + "|start=" + tlsoStart + "|mode=" + TELEM_ModeName$(runMode) + "|attempt=" + LTrim$(Str$(runAttempt)) + "|resumed_from=" + LTrim$(Str$(runResumedFrom)) + "|tv=8"
+    TELEM_Row "session_start", "player_id=" + telemPlayerID + "|version=" + VERSION$ + "|build=" + BUILD_KIND$ + "|nerf=" + LTrim$(Str$(settingNerf)) + "|difficulty=" + runDifficulty + "|flags=" + telemFlags + "|scene=" + tlsoScene + "|start=" + tlsoStart + "|mode=" + TELEM_ModeName$(runMode) + "|attempt=" + LTrim$(Str$(runAttempt)) + "|resumed_from=" + LTrim$(Str$(runResumedFrom)) + "|tv=9"
     TELEM_PerfReset
     If Len(telemSysInfo) > 0 Then TELEM_Row "system_info", telemSysInfo + "|" + TELEM_Settings$
 End Sub
