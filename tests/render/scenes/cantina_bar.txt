@@ -1,0 +1,14 @@
+# From the cantina's room to the cook's close-up and back (#627), on a pad: his greeting (80), the list of
+# jobs over the picture (140), JUST TALK with a line of two rows (200), and the room again with the line
+# still up (230).
+#! group: ui
+#! seed: 1
+#! args: --no-telem --scene cantina
+#! shots: 80,140,200,230
+20 20 PAD_DPAD_RIGHT
+30 30 PAD_A
+130 130 PAD_A
+150 150 PAD_DPAD_DOWN
+156 156 PAD_DPAD_DOWN
+162 162 PAD_A
+215 215 PAD_B

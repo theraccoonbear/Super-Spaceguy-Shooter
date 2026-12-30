@@ -48,15 +48,17 @@ Sub CAN_FreeArt
 End Sub
 
 Function CAN_Sheet& (czsP As Integer)
-    Dim czsImg As Long, czsData As String, czsWhy As String, czsW As Integer, czsH As Integer, czsC As Integer, czsArt As Long
-    czsData = VEN_File$(venId + "/" + venPieceId(czsP))
+    Dim czsImg As Long, czsData As String, czsWhy As String, czsW As Integer, czsH As Integer, czsC As Integer, czsArt As Long, czsDir As String
+    czsDir = venId
+    If czsP = VEN_COOK Then czsDir = VEN_BAR_SIDE   ' he is the same everywhere
+    czsData = VEN_File$(czsDir + "/" + venPieceId(czsP))
     If Len(czsData) > 0 Then
         czsImg = UI_LoadArt&(czsData)
         If czsImg < -1 Then czsW = _Width(czsImg) : czsH = _Height(czsImg)
         czsWhy = VEN_SheetWhy$(czsP, czsW, czsH)
         If czsWhy = "" Then CAN_Sheet& = czsImg : Exit Function
         CAN_FreeOne czsImg
-        DBG_Print "CANTINA WARNING: assets/cantina/" + venId + "/" + venPieceId(czsP) + ".png " + czsWhy + "; drawing the built-in art"
+        DBG_Print "CANTINA WARNING: assets/cantina/" + czsDir + "/" + venPieceId(czsP) + ".png " + czsWhy + "; drawing the built-in art"
     End If
     czsW = venPiece(czsP).w : czsH = venPiece(czsP).h
     czsImg = _NewImage(czsW * venPiece(czsP).cells, czsH, 32)

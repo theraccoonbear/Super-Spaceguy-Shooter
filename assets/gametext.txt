@@ -354,13 +354,13 @@ Waiver filed. Orientation declined. Liability is now yours.
 ; --- the planet cantina: the band leader and the cook, one line per block, at most 37 characters (#538) ---
 
 [BLOCK:cantina_leader1]
-EVENING. WE ARE {{band_name}}. SORRY.
+SORRY ABOUT THE NOISE. THANK YOU.
 
 [BLOCK:cantina_leader2]
-GOOD EVENING. THIS ONE IS VERY LOUD.
+EVENING. WE ARE {{band_name}}. SORRY.
 
 [BLOCK:cantina_leader3]
-SORRY ABOUT THE NOISE. THANK YOU.
+GOOD EVENING. THIS ONE IS VERY LOUD.
 
 [BLOCK:cantina_leader4]
 THIS SONG IS ABOUT ENTROPY. ENJOY.

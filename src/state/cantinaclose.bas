@@ -5,8 +5,8 @@
 ' closeuppatrons.png, closeupeyes.png and closeupmouth1.png, closeupmouth2.png, ... for its speakers, in its
 ' folder, placed by its closeup_* settings in assets/config/venues.ini (docs/narrator.md, "The band's
 ' close-up"). The bar's is made the same way and shared by every venue: VEN_BAR_SIDE. No closeup.png, or one
-' that doesn't fit: no close-up, and ENTER there says the next line in the room. Input and lines are in cantinalogic.bas. Everything moves
-' with canBeat, the room's band clock. Nothing may flash, for photosensitive players: the lights only swell
+' that doesn't fit: no close-up, and ENTER there does what it does in the room. Input and lines are in cantinalogic.bas. The band
+' moves with canBeat, the room's band clock; the bar's eyes and sign with canRoomT, its frames. Nothing may flash, for photosensitive players: the lights only swell
 ' and fade, taking turns, so the whole picture stays about as bright, and the sign fades slowly.
 '   ok = CAN_LoadClose%(p$)  the pictures of p$, a venue or VEN_BAR_SIDE, in place of any loaded before
 '   CAN_FreeClose            free them
@@ -165,7 +165,8 @@ Function CAN_SignStep% (cxtT As Long)
 End Function
 
 Sub CAN_DrawClose
-    Dim cxI As Integer, cxC As Integer, cxW As Integer
+    Dim cxI As Integer, cxC As Integer, cxW As Integer, cxWho As Integer
+    If canClosePlace = VEN_BAR_SIDE Then cxWho = VEN_SPEAKERS
     If canCloseArt <> canClosePlace Then cxI = CAN_LoadClose%(canClosePlace) : _Dest backBuffer
     Line (0, 0)-(VEN_W - 1, VEN_H - 1), _RGB(0, 0, 0), BF   ' the picture may be see-through
     _PutImage (0, 0), canCloseImg, backBuffer
@@ -184,7 +185,7 @@ Sub CAN_DrawClose
     For cxI = 1 To VEN_SPEAKERS
         If canCloseMouth(cxI) Then
             cxW = venSpk(cxI, 3)
-            cxC = CAN_MouthNow%(cxI, canCloseMouthN(cxI)) * cxW
+            cxC = CAN_MouthNow%(cxWho + cxI, canCloseMouthN(cxI)) * cxW
             _PutImage (venSpk(cxI, 1), venSpk(cxI, 2)), canCloseMouth(cxI), backBuffer, (cxC, 0)-(cxC + cxW - 1, cxW - 1)
         End If
     Next cxI
@@ -199,7 +200,7 @@ Sub CAN_DrawClose
         Next cxI
     End If
     CAN_DrawLogo
-    CAN_DrawClosePanel
+    If canList = 0 Then CAN_DrawClosePanel
 End Sub
 
 ' The logo grows out of the middle of the stage, holds, then leaves by the top; the stage is dimmed
@@ -221,17 +222,26 @@ End Sub
 ' Low and shallow, so the band and the patrons' heads stay in view: the speaker's name and the keys on one
 ' line, what he says under them.
 Sub CAN_DrawClosePanel
-    Dim cxnTxt As String, cxnAct As String, cxnPal As Integer, cxnWho As String
-    Line (4, CAN_CLOSE_Y)-(315, 236), _RGBA(0, 0, 8, 120), BF   ' the tables behind it are busy
-    UI_Panel 4, CAN_CLOSE_Y, 315, 236
-    cxnTxt = CAN_SayText$ : cxnPal = 15 : cxnWho = VEN_SpeakerName$(CAN_Speaker%)
-    If cxnTxt = "" Then cxnTxt = CAN_SpotText$ : cxnPal = 9 : cxnWho = "THE STAGE"
-    UI_Text 11, cxnWho, 12, CAN_CLOSE_Y + 2, 255
-    UI_Text cxnPal, cxnTxt, 12, CAN_CLOSE_Y + 19, 255
-    If canCloseT >= canSplash And CAN_LastLine% Then
+    Dim cxnTxt As String, cxnAct As String, cxnPal As Integer, cxnWho As String, cxnY As Integer
+    cxnY = CAN_CLOSE_Y
+    If CAN_SayRow$(2) <> "" Then cxnY = cxnY - 16
+    Line (4, cxnY)-(315, 236), _RGBA(0, 0, 8, 120), BF   ' the tables behind it are busy
+    UI_Panel 4, cxnY, 315, 236
+    cxnTxt = CAN_SayRow$(1) : cxnPal = 15
+    If canCloseSet = CAN_SAY_LEADER Then cxnWho = VEN_SpeakerName$(CAN_Speaker%) Else cxnWho = GTEXT_Var$("cook_name")
+    If cxnTxt = "" Then
+        cxnTxt = CAN_SpotText$ : cxnPal = 9
+        If canCloseSet = CAN_SAY_LEADER Then cxnWho = "THE STAGE"
+    End If
+    UI_Text 11, cxnWho, 12, cxnY + 2, 255
+    UI_Text cxnPal, cxnTxt, 12, cxnY + 19, 255
+    UI_Text cxnPal, CAN_SayRow$(2), 12, cxnY + 35, 255
+    If CAN_CanAsk% Then
+        cxnAct = UI_Tok$("ENTER", E3D_ACT_CONFIRM) + " ASK   " + UI_Tok$("ESC", E3D_ACT_BACK) + " BACK"
+    ElseIf canCloseT >= canSplash And CAN_LastLine% Then
         cxnAct = UI_Tok$("ENTER", E3D_ACT_CONFIRM) + " BACK"
     Else
         cxnAct = UI_Tok$("ENTER", E3D_ACT_CONFIRM) + " TALK   " + UI_Tok$("ESC", E3D_ACT_BACK) + " BACK"
     End If
-    UI_PromptsAt cxnAct, INP_LastDevice%, 308 - UI_PromptsW%(cxnAct, INP_LastDevice%), CAN_CLOSE_Y + 2, 8, 255, -1
+    UI_PromptsAt cxnAct, INP_LastDevice%, 308 - UI_PromptsW%(cxnAct, INP_LastDevice%), cxnY + 2, 8, 255, -1
 End Sub

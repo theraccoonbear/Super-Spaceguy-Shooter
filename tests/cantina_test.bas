@@ -93,7 +93,7 @@ ctG = GIG_Find%("dishes")
 Print "--- the greeting ---"
 CAN_OpenRoom ctG, 1, 0
 CT_Assert canPhase = CAN_ROOM And canSpot = CAN_SPOT_STAGE And canSayKey = "cantina_leader1" And canSayNew, "the room opens at the stage and the leader speaks first"
-CT_Assert GTEXT_Var$("band_name") <> "" And InStr(CAN_SayText$, GTEXT_Var$("band_name")) > 0, "the first line introduces the band by name: " + CAN_SayText$
+CT_Assert GTEXT_Var$("band_name") <> "" And InStr(CAN_SayText$, GTEXT_Var$("band_name")) = 0, "the room's greeting does not name the band: " + CAN_SayText$
 CT_Assert CAN_CueWanted$ = CFG_Get$(cfgVenues, "oilspell.cue"), "the room asks for its own cue"
 CT_Assert InStr("," + gigCue(ctG) + ",", "," + CAN_CueWanted$ + ",") > 0, "the room's cue is one of the job's, so the song carries on into the shift"
 
@@ -133,18 +133,19 @@ CT_Press "ENTER"
 CT_Press "LEFT"
 CT_Assert canList And canSpot = CAN_SPOT_BAR, "LEFT and RIGHT stay in the list"
 CT_Press "PAD_B"
-For ctSet = CAN_SAY_LEADER To CAN_SAY_QUIT
+For ctSet = CAN_SAY_LEADER To CAN_SAYS
+    If ctSet = CAN_SAY_CUSTOMER Then ctSet = ctSet + 1
     canSaid(ctSet) = 0 : ctN = 0
     Do
         CAN_Say ctSet
         If (canSaid(ctSet) = 1 And ctN > 0) Or ctN > 50 Then Exit Do
         ctN = ctN + 1
-        If Len(CAN_SayText$) < 1 Or Len(CAN_SayText$) > 37 Or InStr(CAN_SayText$, "{") > 0 Then ctLong = ctLong + 1 : Print "      bad line: " + CAN_SayText$
+        If Len(CAN_SayRow$(1)) < 1 Or Len(CAN_SayRow$(1)) > 37 Or Len(CAN_SayRow$(2)) > 37 Or CAN_SayRow$(3) <> "" Or InStr(CAN_SayText$, "{") > 0 Then ctLong = ctLong + 1 : Print "      bad line: " + CAN_SayText$
     Loop
     Print "      " + CAN_SayBlock$(ctSet) + ":" + Str$(ctN) + " lines"
     CT_Assert ctN >= 1 And ctN < 50, CAN_SayBlock$(ctSet) + ": the lines come round to the first again"
 Next ctSet
-CT_Assert ctLong = 0, "every line is there and fits 37 characters"
+CT_Assert ctLong = 0, "every line is there, on one or two rows of 37 characters"
 
 Print "--- the panel's own lines ---"
 ctLong = 0
@@ -257,7 +258,14 @@ CT_Idle 5
 CT_Assert canClose = 0 And canPhase = CAN_ROOM And canSpot = CAN_SPOT_STAGE And canSayKey = "cantina_leader4" And escConfirm = 0, "ESC: the room, at the stage, his line still up, no menu"
 CT_Press "RIGHT"
 CT_Press "ENTER"
-CT_Assert canClose = 0 And canList, "only the stage opens it; the bar opens the list of jobs"
+CT_Assert canClose = 0 And canList, "only the stage opens it; the bar, with none of its own, opens the list of jobs"
+canList = 0
+CAN_OpenRoom ctG, 1, 0
+CT_Press "ENTER"
+CT_Idle CAN_SPLASH
+CT_Assert canClose And canSayKey = "cantina_leader2" And InStr(CAN_SayText$, GTEXT_Var$("band_name")) > 0, "his first line there introduces the band: " + CAN_SayText$
+CT_Press "ESC"
+CT_Assert canClose = 0 And CAN_SayText$ = "", "which is not left up in the room"
 canHasClose = 0
 
 Print "--- the pulse of the spot (#617) ---"

@@ -77,6 +77,7 @@ Sub CAN_Update
     Select Case cduRes
         Case CAN_QUIT
             CAN_FreeArt
+            musQuiet = 0
             SEQ_QuitRun
             Exit Sub
         Case CAN_CONTROLS
@@ -92,6 +93,7 @@ Sub CAN_Update
         Case CAN_OUT, CAN_LEAVE
             SPK_Say ""
             CAN_FreeArt
+            musQuiet = 0
             If canAtDock Then
                 CAN_CloseAtDock
                 If canDockCue <> "" Then MUS_SetCue canDockCue
@@ -106,6 +108,7 @@ Sub CAN_Update
             If canPhase = CAN_SLIP Then CAN_SlipSounds
     End Select
     If canSayNew Then canSayNew = 0 : CAN_Speak
+    musQuiet = (canSaySet = CAN_SAY_DONE_LAST And CAN_Saying%)
     CAN_Music
     If canPhase = CAN_ROOM And cduRes <> CAN_PAUSED Then CAN_BandTick
     CAN_Draw
@@ -583,9 +586,16 @@ End Sub
 
 ' The jobs with their best pay here, or that they are done.
 Sub CAN_DrawList
-    Dim cdlY As Integer, cdlI As Integer, cdlPal As Integer, cdlTxt As String, cdlPay As String
-    cdlY = UI_DrawDialog%(112, CAN_ListRows%, 18, 0, CFG_Get$(cfgGigs, "list_title"))
-    UI_MenuRow scrW \ 2 - 102, scrW \ 2 + 101, cdlY + canListSel * 18
+    Dim cdlY As Integer, cdlRow As Integer, cdlI As Integer, cdlPal As Integer, cdlTxt As String, cdlPay As String
+    cdlRow = 18
+    If canClose Then
+        cdlRow = 16 : cdlY = 236 - 4 - CAN_ListRows% * cdlRow
+        UI_Panel 48, cdlY - 20, 271, 236
+        UI_Text 11, CFG_Get$(cfgGigs, "list_title"), scrW \ 2 - 94, cdlY - 17, 255
+    Else
+        cdlY = UI_DrawDialog%(112, CAN_ListRows%, cdlRow, 0, CFG_Get$(cfgGigs, "list_title"))
+    End If
+    UI_MenuRow scrW \ 2 - 102, scrW \ 2 + 101, cdlY + canListSel * cdlRow
     For cdlI = 0 To CAN_ListRows% - 1
         If cdlI = canListSel Then cdlPal = 15 Else cdlPal = 9
         cdlPay = ""
@@ -602,9 +612,9 @@ Sub CAN_DrawList
         Else
             cdlTxt = CFG_Get$(cfgGigs, "list_back")
         End If
-        UI_Text cdlPal, cdlTxt, scrW \ 2 - 94, cdlY + cdlI * 18, 255
+        UI_Text cdlPal, cdlTxt, scrW \ 2 - 94, cdlY + cdlI * cdlRow, 255
         If Left$(cdlPay, 1) = "$" And cdlPal = 9 Then cdlPal = 14
-        UI_Text cdlPal, cdlPay, scrW \ 2 + 94 - Len(cdlPay) * 8, cdlY + cdlI * 18, 255
+        UI_Text cdlPal, cdlPay, scrW \ 2 + 94 - Len(cdlPay) * 8, cdlY + cdlI * cdlRow, 255
     Next cdlI
 End Sub
 

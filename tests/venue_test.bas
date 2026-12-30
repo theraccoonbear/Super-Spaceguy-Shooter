@@ -10,6 +10,8 @@
 '   6. the same from docks (cantinadock.bas, #611), and the dock's music back afterwards
 '   7. the band's close-up (#622): opened at the stage of a venue that has one, and back; its lines, mouth,
 '      lights and patrons, the song's place, files that don't fit, and no image left behind
+'   8. the bar's close-up (#627): the same in every venue; the greeting, the list of jobs over it, and back;
+'      the sign's light, and the music while a line is said
 ' What cantinadock.bas asks of the run is stubbed; tests/cantina_dock_test.bas has the real dock, pay and save.
 ' VEN_File$ is this test's own (venueart.bas is not included), so no test picture is in the game.
 '
@@ -277,9 +279,9 @@ CAN_OpenRoom vtG, 2, 0
 VT_Assert CAN_CueWanted$ = "title" And CAN_JobCues$ = "title", "a venue with one song keeps it through the shift"
 VT_Assert canSayKey = "" And CAN_SayText$ = "", "no singer: nobody greets"
 CAN_Say CAN_SAY_COOK
-VT_Assert canSayKey = "", "a cook with no lines says nothing"
+VT_Assert canSayKey = "cantina_cook1", "the cook is the same everywhere: a venue's own cook_lines is not read"
 CAN_Say CAN_SAY_DONE
-VT_Assert canSayKey = "cantina_done1" And InStr(CAN_SpotText$, "{") = 0 And GTEXT_Var$("cook_name") = "GLARPINI", "his other lines are the default's; his name is the same everywhere"
+VT_Assert canSayKey = "cantina_done1" And InStr(CAN_SpotText$, "{") = 0 And GTEXT_Var$("cook_name") = "GLARPINI", "nor are his other lines and his name a venue's"
 
 Print "--- pictures ---"
 VT_NoFiles
@@ -331,7 +333,7 @@ VT_NoFiles
 vtOk = VT_Load%("[planets]|planet2=big|planet3=empty|[big]|stage=banner,sax,leader|sax=100,20,96,128|leader=20,60,96,128|mouth=30,40,24|[empty]|stage=none|patrons=none|singer=none|lights=none|bar=none|table=none")
 VT_File 1, "big/sax", VT_Png$(192, 128, 2)
 VT_File 2, "oilspell/drums", VT_Png$(20, 20, 1)
-VT_File 3, "oilspell/cook", "not a picture"
+VT_File 3, "bar/cook", "not a picture"
 vtWas = VT_Images&
 vtLeak = _NewImage(8, 8, 32)
 VT_Assert VT_Images& = vtWas + 1, "a picture left behind is counted"
@@ -550,7 +552,105 @@ VT_Assert VEN_Speaker%(1) = 1 And VEN_Speaker%(2) = 2 And VEN_Speaker%(9) = 1, "
 VEN_Use "oilspell"
 VT_Assert VEN_Speaker%(2) = 1 And VEN_SpeakerName$(1) = VEN_Key$("singer_name"), "with no list every line is the singer's, under his name"
 
+Print "--- the bar's close-up ---"
+VT_NoFiles
+vtOk = VT_Load%("[planets]|planet2=moonbar|[moonbar]|sign=OPEN MIC")
+VT_File 1, "oilspell/closeup", VT_Png$(320, 240, 1)
+VT_File 2, "bar/closeup", VT_Png$(320, 240, 1)
+VT_File 3, "bar/closeupmouth1", VT_Png$(336, 48, 7)
+VT_File 4, "bar/closeupeyes", VT_Png$(48, 48, 3)
+CAN_EnterRoom vtG, 1, 0
+VT_Run "", 3
+VT_Assert canHasBar And canHasClose And vtLog = "" And VEN_Key$("sign") = "LIVE MUSIC!", "the bar has one of its own beside the stage's " + vtLog
+VT_Assert VEN_Exists%(VEN_BAR_SIDE) = 0 And InStr(" " + VEN_List$, " " + VEN_BAR_SIDE) = 0, "it is no venue"
+VT_Run "RIGHT", 2
+VT_Run "ENTER", 3
+VT_Assert canClose And canCloseArt = VEN_BAR_SIDE And canSayKey = "cantina_cook1" And CAN_SayText$ = "WELCOME. YOU ARE NEW HERE.", "ENTER at the bar opens it, and he greets"
+VT_Assert canEyeImg < -1 And venEyeN = 3 And canSignImg < -1 And canCloseMouthN(1) = 7 And canLogoImg = 0, "  with his eyes, mouth and sign"
+VT_Assert CAN_Speaker% = VEN_SPEAKERS + 1, "the line is his, not the singer's"
+vtMoved = 0 : vtSum = 0 : vtI = 0
+Do While SPK_IsPlaying% And vtI < 3000
+    vtI = vtI + 1
+    SPK_Tick
+    VT_Run "", 1
+    If CAN_MouthNow%(CAN_Speaker%, 7) <> NAR_IDLE Then vtMoved = vtMoved + 1
+    If CAN_MouthNow%(1, 7) <> NAR_IDLE Then vtSum = vtSum + 1
+Loop
+VT_Assert vtMoved > 20 And vtSum = 0 And vtI < 3000, "  his mouth moves with it, the singer's would not"
+VT_Run "ENTER", 2
+VT_Assert canClose And canList And canListSel = 0, "ENTER asks for work: the list, over the picture"
+VT_Run "PAD_B", 2
+VT_Assert canClose And canList = 0 And gameState = GS_CANTINA, "pad B closes the list and stays with him"
+VT_Run "ENTER", 2
+VT_Run "ESC", 2
+VT_Assert canClose And canList = 0 And escConfirm = 0, "so does ESC, and opens no menu"
+VT_Run "ENTER", 2 : VT_Run "UP", 2 : VT_Run "ENTER", 2
+VT_Assert canClose And canList = 0 And canPhase = CAN_ROOM, "so does NOT NOW"
+VT_Run "ENTER", 2 : VT_Run "DOWN", 2 : VT_Run "DOWN", 2 : VT_Run "ENTER", 2
+VT_Assert canClose And canList = 0 And canSayKey = "cantina_cook2" And CAN_SayRow$(1) <> "" And CAN_SayRow$(2) <> "", "JUST TALK: his next line, on two rows"
+VT_Run "PAD_B", 2
+VT_Assert canClose = 0 And canPhase = CAN_ROOM And canSpot = CAN_SPOT_BAR And canSayKey = "cantina_cook2", "pad B goes back to the room, at the bar"
+VT_Run "ENTER", 3
+VT_Assert canClose And canSayKey = "cantina_cook1", "the next time he greets again"
+VT_Run "PAD_B", 2 : VT_Run "LEFT", 2 : VT_Run "ENTER", 3
+VT_Assert canClose And canCloseArt = "oilspell" And canSignImg = 0 And canEyeImg = 0, "the stage still opens the band's"
+VT_Run "PAD_B", 2 : VT_Run "RIGHT", 2 : VT_Run "ENTER", 3 : VT_Run "ENTER", 2 : VT_Run "ENTER", 2
+VT_Assert canPhase = CAN_JOB And canClose = 0 And canGig = 1, "a job from the list starts the shift"
+CAN_ToRoom CAN_SAY_BACK
+VT_Run "", 2
+VT_Assert canPhase = CAN_ROOM And canClose = 0, "  and after it comes the room"
+CAN_SetDone 3
+VT_Run "ENTER", 3
+VT_Assert canClose And canSayKey = "cantina_cook1", "with no work left he still greets"
+vtN = 0
+Do While canClose And vtN < 50
+    vtN = vtN + 1
+    VT_Run "ENTER", 2
+    If canList Then VT_Assert 0, "no list with nothing on it"
+Loop
+VT_Assert vtN > 3 And vtN < 50 And canSpot = CAN_SPOT_BAR, "ENTER goes through his lines, and after the last goes back"
+CAN_EnterRoom vtG, 2, 0
+VT_Run "", 3
+VT_Assert canHasBar And canHasClose = 0 And VEN_Key$("sign") = "OPEN MIC", "a venue without a stage close-up has the same bar, and can have its own sign"
+
+vtLow = 99 : vtHigh = 0 : vtStep = 0 : vtSum = 0 : vtMoved = CAN_SignStep%(0)
+For vtI = 0 To 6799
+    vtN = CAN_SignStep%(vtI)
+    If Abs(vtN - vtMoved) > vtStep Then vtStep = Abs(vtN - vtMoved)
+    vtMoved = vtN
+    If vtN < vtLow Then vtLow = vtN
+    If vtN > vtHigh Then vtHigh = vtN
+    If vtN > CAN_SIGN_STEPS \ 2 Then vtSum = vtSum + 1
+Next vtI
+VT_Assert vtLow = 0 And vtHigh = CAN_SIGN_STEPS - 1 And vtStep <= 2, "the sign fades slowly, two steps of" + Str$(CAN_SIGN_STEPS) + " a frame at most:" + Str$(vtStep)
+VT_Assert vtSum > 0 And vtSum < 200, "and is low for a moment a few times in two minutes:" + Str$(vtSum) + " frames"
+
+Print "--- the music under a line ---"
+CAN_EnterRoom vtG, 1, 0
+VT_Run "", 3
+VT_Assert musQuiet = 0, "it plays under the band's"
+CAN_Say CAN_SAY_DONE
+VT_Run "", 1
+VT_Assert musQuiet = 0 And SPK_IsPlaying%, "and under the cook's after a shift"
+CAN_Say CAN_SAY_DONE_LAST
+VT_Run "", 1
+VT_Assert musQuiet And SPK_IsPlaying% And CAN_SayRow$(2) <> "", "it is held for done_last_lines"
+vtI = 0
+Do While SPK_IsPlaying% And vtI < 3000
+    vtI = vtI + 1
+    SPK_Tick
+    VT_Run "", 1
+Loop
+VT_Assert musQuiet = 0 And vtI < 3000 And canSayKey <> "", "until the line is said"
+CAN_Say CAN_SAY_DONE_LAST
+VT_Run "", 1
+VT_Run "PAD_B", 2
+VT_Assert musQuiet = 0, "or the cantina left"
+
 vtOk = VT_Load%("[planets]|planet2=moonbar")
+VT_NoFiles
+VT_File 5, "bar/closeup", VT_Png$(320, 240, 1)
+VT_File 6, "bar/closeupeyes", VT_Png$(48, 48, 3)
 VT_File 1, "oilspell/closeup", VT_Png$(320, 240, 1)
 VT_File 2, "oilspell/closeuplogo", VT_Png$(100, 50, 1)
 VT_File 3, "oilspell/closeupmouth1", VT_Png$(60, 12, 5)

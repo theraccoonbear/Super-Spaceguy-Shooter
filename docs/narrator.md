@@ -133,7 +133,7 @@ PNG, 32-bit with alpha; clear pixels show what is behind. A sheet is one row of 
 | `drums.png`, `guitar.png`, `bass.png` | 96x64 | 2 of 48x64 | One per band member: the poses in the order they play, in time with the song |
 | `leader.png` | 96x64 | 2 of 48x64 | The singer. **No mouth** in either pose, and his head in the same place in both. The first cell is held while he speaks |
 | `mouth.png` | 60x12 to 84x12 | 5 to 7 of 12x12 | [The singer's mouth](#the-singers-mouth) |
-| `cook.png` | 144x64 | 3 of 48x64 | Calm, pleased, cross. In the room (the counter covers his lower part) and in the kitchen |
+| `bar/cook.png` | 144x64 | 3 of 48x64 | The cook, in the folder `bar`: he is the same in every venue. Calm, pleased, cross. In the room (the counter covers his lower part) and in the kitchen |
 | `guest1.png` to `guest3.png` | 64x52 | 2 of 32x52 | The patrons, seen from behind: head up, head nodding |
 | `bar.png` | 176x24 | 1 | The counter, drawn over the cook |
 | `table.png` | 131x16 | 1 | Drawn under the patrons |
@@ -158,10 +158,11 @@ The game itself nods each band member 1 or 2 px on the beat, bobs the cook by 1 
 All in `assets/config/venues.ini`, in px from the top left of the 320x240 room; the comments there cover every key.
 
 - **A character:** `name=x,y,width,height,poses,poses a beat,beats late`. x,y is the top left corner of a cell. `drums=59,39,48,64,2,2,0` changes pose twice a beat.
-- **Who is there:** `stage=` lists the band, back to front, with `banner` (the board with the band's name) in its place among them; `patrons=` lists the patrons. Up to 8 of each, or `none`. The name is the file's name. The cook is not one of them: he is the same replicant on every planet, and his name is `cook_name` in `assets/gamevalues.ini`.
+- **Who is there:** `stage=` lists the band, back to front, with `banner` (the board over the stage) in its place among them; `patrons=` lists the patrons. Up to 8 of each, or `none`. The name is the file's name. The cook is not one of them: he is the same replicant on every planet, and his name is `cook_name` in `assets/gamevalues.ini`.
+- **`sign=`** is what the board over the stage says, at most 13 characters; it is as wide as its text. Shipped: `LIVE MUSIC!`, on every planet whose venue doesn't set its own. The room never names the band: the logo in its close-up does, and the singer's lines. Without a close-up those lines are said in the room, so keep the name out of the first one.
 - **`singer=`** is the member whose mouth moves, or `none`; **`mouth=x,y,cell`** is where on his cell.
 - **`cook=x,y,width,height`**, and **`cook_shift=x,y`** for his corner in the kitchen: move it when his size changes.
-- **`bar=`, `table=`, `lights=`** are `x,y,width,height` or `none`. **`banner=`, `board=`** place the band's name and the job board's paper, and the four **`_spot=`** lines are the yellow brackets: change these when a new `room.png` moves things. The brackets and their arrows pulse (`spot_frames`, `spot_breathe`, `spot_nudge` in `gigs.ini`); within 5 px of a screen edge the arrow on that side moves less.
+- **`bar=`, `table=`, `lights=`** are `x,y,width,height` or `none`. **`banner=`, `board=`** place the board over the stage and the job board's paper, and the four **`_spot=`** lines are the yellow brackets: change these when a new `room.png` moves things. The brackets and their arrows pulse (`spot_frames`, `spot_breathe`, `spot_nudge` in `gigs.ini`); within 5 px of a screen edge the arrow on that side moves less.
 
 ### The singer's mouth
 
@@ -193,17 +194,33 @@ The settings are places on that picture, in the venue's section. **Unlike the ot
 
 ENTER says the next line, and after the last line goes back to the room; ESC and pad B go back at any time. The room is as it was, at the stage, and the song plays on.
 
+### The bar's close-up
+
+ENTER at the bar opens a full-screen picture of the cook, made like a band's close-up and the same in every venue. Its folder is `assets/cantina/bar/` and its settings, with all the cook's lines, are the section `[bar]` of `venues.ini`; neither is a venue, and no venue can have that name. It has `closeup.png` and `closeupmouth1.png` as above (here the cell holds the mustache too, and clear cells show the picture's own), and:
+
+| File | Size | Notes |
+|---|---|---|
+| `closeupeyes.png` | 3 square cells across, one row per eye | Open, half closed, closed. A clear cell shows the picture's own eye |
+
+- **`closeup_eye1=` to `closeup_eye4=x,y,frames early`**: where each row goes, and how many frames before the usual moment that eye blinks, so that they are not quite together.
+- **`closeup_sign=left,top,right,bottom`**: a lit sign. The game darkens it slowly and lets it come back, with a deeper dip, under a second long and eased both ways, about twice a minute. It must never flash.
+
+A band's close-up can have eyes and a sign too. y 149 and below is under the list of jobs, so keep a face above it.
+
+He greets on every visit. ENTER opens the list of jobs over the picture, or, with none left, says his next line; JUST TALK in the list says it too. ESC and pad B close the list, then go back to the room. A line has one or two rows of at most 37 characters, a row to a line of its block in `gametext.txt`.
+
 ### Look at it
 
 ```
 tools/dev run --scene cantina:oilspell    # a venue by name, whichever planet has it
 tools/dev run --scene closeup:oilspell    # the close-up of its band
+tools/dev run --scene closeup:bar         # the cook's close-up
 tools/dev run --scene dishes:oilspell     # its kitchen, in the dish shift
 tools/dev run --scene ride:oilspell       # its street, in the delivery ride
 tools/dev run --scene cantina2            # whatever venue planet 2 has
 ```
 
-ENTER at the stage says the singer's next line; LEFT and RIGHT go to the bar and the board. New art for `oilspell` changes the render goldens: `tools/dev render --update cantina cantina_shift cantina_closeup closeup dishes dishes_idle ride ride_idle`.
+ENTER at the stage says the singer's next line; LEFT and RIGHT go to the bar and the board; ENTER at the bar opens the cook's close-up. New art for `oilspell` changes the render goldens: `tools/dev render --update cantina cantina_shift cantina_bar cantina_closeup closeup closeup_bar dishes dishes_idle ride ride_idle`.
 
 ### A venue for another planet
 

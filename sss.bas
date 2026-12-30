@@ -255,13 +255,15 @@ ELSEIF cliSceneType = "dishes" OR cliSceneType = "ride" OR cliSceneType = "canti
     IF levelNum < 1 THEN levelNum = 1
     IF INSTR(cliScene, ":") > 0 THEN
         venForce = LCASE$(MID$(cliScene, INSTR(cliScene, ":") + 1))
-        IF VEN_Exists%(venForce) = 0 THEN GAME_Usage "--scene " + cliScene + ": assets/config/venues.ini has no such venue (" + VEN_List$ + ")"
+        IF cliSceneType = "closeup" AND venForce = VEN_BAR_SIDE THEN venForce = ""
+        IF venForce <> "" AND VEN_Exists%(venForce) = 0 THEN GAME_Usage "--scene " + cliScene + ": assets/config/venues.ini has no such venue (" + VEN_List$ + ")"
     END IF
     IF cliSceneType = "dishes" OR cliSceneType = "ride" THEN CAN_Enter GIG_Find%(cliSceneType), levelNum, cliGigGap ELSE CAN_EnterRoom GIG_Find%("dishes"), levelNum, cliGigGap
     IF cliSceneType = "closeup" THEN
         CAN_LoadArt
-        IF canHasClose = 0 THEN GAME_Usage "--scene " + cliScene + ": assets/cantina/" + venId + "/ has no " + VEN_CLOSE + ".png that fits"
-        CAN_OpenClose CAN_SAY_LEADER
+        IF LCASE$(cliScene) = "closeup:" + VEN_BAR_SIDE THEN canSpot = CAN_SPOT_BAR
+        IF canSpot = CAN_SPOT_STAGE AND canHasClose = 0 THEN GAME_Usage "--scene " + cliScene + ": assets/cantina/" + venId + "/ has no " + VEN_CLOSE + ".png that fits"
+        IF canSpot = CAN_SPOT_BAR THEN canHasBar = CAN_LoadClose%(VEN_BAR_SIDE) : CAN_OpenClose CAN_SAY_COOK ELSE CAN_OpenClose CAN_SAY_LEADER
     END IF
 ELSEIF cliScene <> "" THEN
     IF SEQ_JumpToScene(cliScene) < 0 THEN GAME_Usage(seqLastError)

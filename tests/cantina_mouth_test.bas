@@ -70,7 +70,7 @@ End Sub
 ' The default venue with this mouth= line ("" for none) and a 48x64 singer.
 Sub CM_Mouth (cmiLine As String)
     Dim cmiOk As Integer
-    cmiOk = VEN_Load%("default=test" + Chr$(10) + "[test]" + Chr$(10) + "stage=leader" + Chr$(10) + "singer=leader" + Chr$(10) + "leader=0,0,48,64" + Chr$(10) + "singer_lines=cantina_leader" + Chr$(10) + "cook_lines=cantina_cook" + Chr$(10) + "done_lines=cantina_done" + Chr$(10) + "quit_lines=cantina_quit" + Chr$(10) + "mouth=" + cmiLine)
+    cmiOk = VEN_Load%("default=test" + Chr$(10) + "[test]" + Chr$(10) + "stage=leader" + Chr$(10) + "singer=leader" + Chr$(10) + "leader=0,0,48,64" + Chr$(10) + "singer_lines=cantina_leader" + Chr$(10) + "mouth=" + cmiLine + Chr$(10) + "[bar]" + Chr$(10) + "cook_lines=cantina_cook" + Chr$(10) + "done_lines=cantina_done" + Chr$(10) + "quit_lines=cantina_quit")
     VEN_Use "test"
 End Sub
 
@@ -112,8 +112,9 @@ cmN = GIG_Parts%(VEN_Files$, " ")
 For cmI = 2 To cmN - 1
     cmFile = GIG_Part$(VEN_Files$, " ", cmI)
     cmPiece = GIG_Part$(cmFile, "/", 2)
-    CM_Assert VEN_Exists%(GIG_Part$(cmFile, "/", 1)), cmFile + ".png: its folder is a venue of venues.ini"
-    VEN_Use GIG_Part$(cmFile, "/", 1)
+    CM_Assert VEN_Exists%(GIG_Part$(cmFile, "/", 1)) Or GIG_Part$(cmFile, "/", 1) = VEN_BAR_SIDE, cmFile + ".png: its folder is a venue of venues.ini, or the bar"
+    If GIG_Part$(cmFile, "/", 1) = VEN_BAR_SIDE Then VEN_Use VEN_Default$ Else VEN_Use GIG_Part$(cmFile, "/", 1)
+    VEN_UseClose GIG_Part$(cmFile, "/", 1)
     If cmPiece = "mouth" Then
         CAN_LoadMouth VEN_File$(cmFile)
         CM_Assert cmLog = "", "  it fits " + cmLog
@@ -123,7 +124,7 @@ For cmI = 2 To cmN - 1
         cmImg = CAN_MouthStrip&(VEN_File$(cmFile), cmPiece, venSpk(cmBad, 3), cmJ)
         CM_Assert venSpk(cmBad, 3) > 0 And cmLog = "", "  it fits " + cmLog
         CAN_FreeOne cmImg
-    ElseIf cmPiece = VEN_CLOSE Or cmPiece = VEN_CLOSE_LOGO Or cmPiece = VEN_CLOSE_HEADS Then
+    ElseIf cmPiece = VEN_CLOSE Or cmPiece = VEN_CLOSE_LOGO Or cmPiece = VEN_CLOSE_HEADS Or cmPiece = VEN_CLOSE_EYES Then
         cmImg = _LoadImage(VEN_File$(cmFile), 32, "memory")
         If cmImg < -1 Then cmBad = VEN_CloseWhy$(cmPiece, _Width(cmImg), _Height(cmImg)) = "" Else cmBad = 0
         CM_Assert cmBad, "  it fits the close-up"

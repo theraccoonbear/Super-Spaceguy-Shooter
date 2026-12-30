@@ -252,7 +252,6 @@ DIM SHARED optReturn   AS INTEGER   ' 0 = Settings opened from the title; else t
 DIM SHARED optSavedImg AS LONG      ' the frame under the pause dialog, put back when Settings closes
 DIM SHARED musHold     AS INTEGER   ' -1 while Settings is open mid-run: MUS_Fill makes only UI blips, music and narration stand still
 DIM SHARED musHoldVol  AS SINGLE    ' gain of the UI blips under musHold: the volume of the Settings row being adjusted
-DIM SHARED musQuiet    AS INTEGER   ' -1: MUS_Fill fades the music out and holds its place in the song; back at 0 it fades in again from there
 DIM SHARED spkHold     AS INTEGER   ' -1 while the pause menu is up: SPK_Advance mixes no speech and SPK_Tick stands still, so narration resumes at the sample it stopped on (music keeps playing)
 
 DIM SHARED thrusterScale AS SINGLE
@@ -296,6 +295,7 @@ DIM SHARED creditsSpent  AS LONG
 DIM SHARED creditsWages  AS LONG       ' cantina wages not yet spent: never cashed in for score (credits.bas, #611)
 DIM SHARED shiftPaidDock AS INTEGER    ' the dock (levelNum) that last paid a shift, 0 = none (#611)
 DIM SHARED shiftPaidJobs AS INTEGER    ' the jobs it paid, a GIG_Bit% each: one paid shift of each per dock (#624)
+DIM SHARED shiftJobsBefore AS INTEGER  ' the jobs paid at the docks before that one in this run, in the same way
 DIM SHARED shiftJobsAll AS INTEGER     ' every job there is, the same way
 DIM SHARED shieldMax  AS INTEGER : shieldMax  = 100
 DIM SHARED laserMax   AS SINGLE  : laserMax   = 100.0

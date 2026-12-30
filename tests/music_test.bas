@@ -674,11 +674,13 @@ MT_Silence
 Print "--- the music held quiet ---"
 Dim mtQpos As Long, mtQstep As Single, mtQwas As Single, mtQs As Single, mtQbig As Single, mtQfull As Single
 MT_Silence : MUS_SetCue "planet"
-For mtFk = 1 To SAMPLE_RATE
-    mtQs = MUS_QuietSample!
+For mtFk = 1 To 3 * SAMPLE_RATE
+    mtQs = MUS_MusicSample!
     If mtFk > 1 And Abs(mtQs - mtQwas) > mtQfull Then mtQfull = Abs(mtQs - mtQwas)
     mtQwas = mtQs
 Next mtFk
+MT_Silence : MUS_SetCue "planet"
+For mtFk = 1 To SAMPLE_RATE : mtQwas = MUS_QuietSample! : Next mtFk
 MT_Assert musCuePos = SAMPLE_RATE And musQuietAt = 0, "music that isn't quiet plays as it is"
 musQuiet = -1
 For mtFk = 1 To MUS_QUIET_SEC * SAMPLE_RATE + 2

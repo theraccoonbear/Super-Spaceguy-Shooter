@@ -131,6 +131,7 @@ Dim Shared musMute(0 To 2 * MUS_VOICE_MAX - 1) As Integer   ' a dev tool's per-v
 Dim Shared musFadeN As Long, musFadeT As Long
 Dim Shared musFadeGain As Single : musFadeGain = 1
 Dim Shared musFadeCur As Single  : musFadeCur = 1
+Dim Shared musQuiet    As Integer   ' -1: MUS_Fill fades the music out and holds its place in the song; back at 0 it fades in again from there
 Dim Shared musQuietAt As Single                       ' how far musQuiet has got: 0 full volume, 1 silent and standing still
 Const MUS_QUIET_SEC = 0.4
 Dim Shared musFadeK As Single
