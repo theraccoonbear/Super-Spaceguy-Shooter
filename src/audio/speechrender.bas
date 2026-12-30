@@ -7,6 +7,8 @@
 '   TUNE_PhraseArgs args(), n, phrases$, file$, err$   the --phrase / --phrases options of a command line
 '   TUNE_Render text$, preset render the line with the current speech.bas settings (spkPk, spkFx) into tnBuf
 '   TUNE_RenderKeep text$, preset   the same, keeping the playhead time and the loop region (clamped to the new length)
+'   TUNE_Voice$(text$), TUNE_Body$(text$)   the voice of a line "@stan IT'S A METAPHOR." and what is left of it (#623); a line
+'                             with no @ takes tnVoice, and tnVoiceOff renders everything in the default voice
 '   TUNE_WordAt%(sample&)     index of the word at a sample, -1 in a pause
 '   TUNE_Next!                the next playback sample (silence once stopped); moves the playhead, wraps the loop
 '   TUNE_Scrub secs!, TUNE_SetLoopStart, TUNE_SetLoopEnd   playhead and loop arithmetic
@@ -31,17 +33,30 @@ Dim Shared tnWordEnd(0 To SPK_MAX_WORDS - 1) As Long ' one past its last sample 
 Dim Shared tnWordTxt(0 To SPK_MAX_WORDS - 1) As String
 Dim Shared tnPos As Long                            ' playhead: next sample to play
 Dim Shared tnPlaying As Integer
+Dim Shared tnVoice As String, tnVoiceOff As Integer
 Dim Shared tnLooping As Integer
 Dim Shared tnLoopA As Long, tnLoopB As Long         ' loop region [A, B)
 Dim Shared tnLineN As Integer
 Dim Shared tnLineKey(0 To TUNE_MAX_LINES - 1) As String
 Dim Shared tnLineTxt(0 To TUNE_MAX_LINES - 1) As String
 
+Function TUNE_Voice$ (tvcText As String)
+    TUNE_Voice$ = tnVoice
+    If Left$(tvcText, 1) = "@" Then TUNE_Voice$ = Mid$(tvcText, 2, InStr(tvcText + " ", " ") - 2)
+End Function
+
+Function TUNE_Body$ (tbdText As String)
+    TUNE_Body$ = tbdText
+    If Left$(tbdText, 1) = "@" Then TUNE_Body$ = LTrim$(Mid$(tbdText, InStr(tbdText + " ", " ") + 1))
+End Function
+
 Sub TUNE_Render (tnrText As String, tnrPreset As Integer)
-    Dim tnrI As Integer, tnrAt As Long, tnrOff(0 To SPK_PHONE_MAX) As Long
+    Dim tnrI As Integer, tnrAt As Long, tnrOff(0 To SPK_PHONE_MAX) As Long, tnrBody As String
     spkHold = 0 : spkTimeScale = 1
-    If Left$(tnrText, 1) = "/" Then SPK_SayPhones Mid$(tnrText, 2) Else SPK_Say tnrText
+    tnrBody = TUNE_Body$(tnrText)
+    If Left$(tnrBody, 1) = "/" Then SPK_SayPhones Mid$(tnrBody, 2) Else SPK_Say tnrBody
     SPK_SetPreset tnrPreset
+    If tnVoiceOff = 0 Then SPK_SetVoice TUNE_Voice$(tnrText)
     tnrAt = 0
     For tnrI = 0 To spkPhoneCount - 1
         tnrOff(tnrI) = tnrAt
@@ -174,8 +189,8 @@ End Function
 ' Queues the line in speech.bas: render it again before playing.
 Function TUNE_Unknown$ (tuText As String)
     Dim tuAll As String, tuW As String, tuOut As String, tuP As Integer
-    If Left$(tuText, 1) = "/" Then Exit Function
-    SPK_Say tuText
+    If Left$(TUNE_Body$(tuText), 1) = "/" Then Exit Function
+    SPK_Say TUNE_Body$(tuText)
     tuAll = spkSpelled + " "
     Do While Len(LTrim$(tuAll)) > 0
         tuAll = LTrim$(tuAll)
