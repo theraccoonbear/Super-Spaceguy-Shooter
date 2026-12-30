@@ -192,9 +192,11 @@ VT_Assert spkVoiceN = 2 And spkVoiceId(0) = "a", "and the voices from before sta
 VT_Assert SPK_ProsodyLoad%("voice.default=3") = 0, "the default voice cannot be given a shift"
 vtOk = SPK_ProsodyLoad%(_EMBEDDED$("CFGSPEECH"))
 VT_Assert SPK_ProsodySave$(_EMBEDDED$("CFGSPEECH")) = _EMBEDDED$("CFGSPEECH"), "saving the shipped file changes nothing in it"
+vtT = Chr$(10) + "voice.stan=" + SPK_Num$(spkVoiceSemi(SPK_VoiceIdx%("stan")))
+vtK = InStr(_EMBEDDED$("CFGSPEECH"), vtT)
 SPK_VoiceSet SPK_VoiceIdx%("stan"), -2.5
 vtOut = SPK_ProsodySave$(_EMBEDDED$("CFGSPEECH"))
-VT_Assert InStr(vtOut, Chr$(10) + "voice.stan=-2.5" + Chr$(10)) > 0, "a changed shift is saved in place"
+VT_Assert vtK > 0 And vtOut = Left$(_EMBEDDED$("CFGSPEECH"), vtK) + "voice.stan=-2.5" + Mid$(_EMBEDDED$("CFGSPEECH"), vtK + Len(vtT)), "a changed shift is saved in place, and nothing else changes"
 vtOk = SPK_ProsodyLoad%(_EMBEDDED$("CFGSPEECH"))
 VT_Assert SPK_ProsodyLoad%(vtOut) And spkVoiceSemi(SPK_VoiceIdx%("stan")) = -2.5, "and read back"
 vtOk = SPK_ProsodyLoad%(_EMBEDDED$("CFGSPEECH"))
