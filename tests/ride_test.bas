@@ -4,7 +4,8 @@
 ' through RIDE_Step% like a player: he only knows rows he has been told of, starts to act RT_REACT frames
 ' after that, and has only the keys. At every dock, difficulty and many routes he arrives clean and in time
 ' at full speed without braking, and late without the speed key. One who never steers loses the bag. After
-' any one row missed, he is hit by nothing more. Then the
+' any one row missed, he is hit by nothing more. Riders who crash one to three times still arrive in time
+' when they use the speed key half the way, or most of it. Then the
 ' bag, the clock, the pay, the keys through the real input path (ISC_Apply -> held() -> CAN_Frame%),
 ' CLOCK OUT? and the payslip.
 '
@@ -46,11 +47,13 @@ Const RT_ROUTES = 20     ' routes tried at each dock
 Const RT_CRUISE = 0      ' the rider's ways: no speed key; UP all the time; UP a quarter of the way
 Const RT_FAST = 1
 Const RT_SOME = 2
-Const RT_CARELESS = 3    ' fast, and every eleventh row is not looked at
+Const RT_CARELESS = 3    ' fast, and every thirteenth row is not looked at
 Const RT_LAPSE = 4       ' fast, and row rtMiss is not looked at until it is hit; then he may brake
+Const RT_HALF = 5        ' UP half the way, and three quarters of it; both ride into rtWant hazards spread
+Const RT_MOST = 6        ' along the route, and brake after each until they are in line again
 
 Dim Shared rtPassed As Integer, rtFailed As Integer, rtLast As Integer, rtRow As Integer, rtSaw(1 To RIDE_ROW_MAX) As Long
-Dim Shared rtMiss As Integer, rtHitT As Long, rtAfter As Integer, rtTold As Single
+Dim Shared rtMiss As Integer, rtHitT As Long, rtAfter As Integer, rtTold As Single, rtWant As Integer, rtInto As Single
 
 Sub RT_Assert (rtaCond As Integer, rtaName As String)
     If rtaCond Then
@@ -93,17 +96,55 @@ Function RT_Rider% (rtrHow As Integer)
     For rtrI = rtRow To rideRowN
         If rtSaw(rtrI) < 0 And rideRowD(rtrI) - rideD <= RIDE_WARN Then rtSaw(rtrI) = rideT
     Next rtrI
-    If rtrHow <> RT_CRUISE And (rtrHow <> RT_SOME Or (Int(rideD / 440) Mod 4) = 0) Then rtrAct = RIDE_GO_FAST
+    Select Case rtrHow
+        Case RT_CRUISE
+        Case RT_SOME : If Int(rideD / 440) Mod 4 = 0 Then rtrAct = RIDE_GO_FAST
+        Case RT_HALF : If Int(rideD / 440) Mod 2 = 1 Then rtrAct = RIDE_GO_FAST
+        Case RT_MOST : If Int(rideD / 440) Mod 4 > 0 Then rtrAct = RIDE_GO_FAST
+        Case Else : rtrAct = RIDE_GO_FAST
+    End Select
     RT_Rider% = rtrAct
     If rtRow > rideRowN Then Exit Function
     If rtSaw(rtRow) < 0 Or rideT - rtSaw(rtRow) < RT_REACT Then Exit Function
-    If rtrHow = RT_CARELESS And rtRow Mod 11 = 1 Then Exit Function
+    If rtrHow = RT_CARELESS And rtRow Mod 13 = 12 Then Exit Function
     If rtrHow = RT_LAPSE Then
         If rtRow = rtMiss And rtHitT < 0 Then Exit Function
         If rtHitT >= 0 And rideT - rtHitT < RT_REACT Then Exit Function
         If rtHitT >= 0 And Abs(rideRowX(rtRow) - rideX) > 8 Then rtrAct = RIDE_GO_BRAKE
     End If
+    If rtrHow = RT_HALF Or rtrHow = RT_MOST Then
+        If rideCrashes < rtWant And rideD > rideLength * (rideCrashes + 1) / (rtWant + 1) - 400 Then
+            If RT_Solid% > 0 Then RT_Rider% = rtrAct Or RT_SteerTo%(rtInto) : Exit Function
+        End If
+        If rideT - rideBumpT < 180 And Abs(rideRowX(rtRow) - rideX) > 8 Then rtrAct = RIDE_GO_BRAKE
+    End If
     RT_Rider% = rtrAct Or RT_SteerTo%(rideRowX(rtRow))
+End Function
+
+' The nearest hazard of row rtRow that throws the rider, or 0; rtInto is where to steer to ride into it.
+Function RT_Solid%
+    Dim rtzH As Integer, rtzX As Single, rtzNear As Single
+    RT_Solid% = 0 : rtzNear = 999
+    For rtzH = 1 To rideHazN
+        If rideHazRow(rtzH) = rtRow And rideHazKind(rtzH) <> RIDE_SLICK Then
+            rtzX = RIDE_HazX!(rtzH)
+            If rideHazKind(rtzH) = RIDE_PICKET Then
+                If rtzX > (RIDE_LEFT + RIDE_RIGHT) / 2 Then rtzX = rtzX - rideHazHW(rtzH) - 15 Else rtzX = rtzX + rideHazHW(rtzH) + 15
+            End If
+            If Abs(rtzX - rideX) < rtzNear Then rtzNear = Abs(rtzX - rideX) : rtInto = rtzX : RT_Solid% = rtzH
+        End If
+    Next rtzH
+End Function
+
+' Frames an empty road takes at full speed (rtvFast) or without the speed key, after one hazard (0: none).
+Function RT_RoadTime& (rtvKind As Integer, rtvFast As Integer)
+    Dim rtvEv As Integer
+    RT_One RIDE_SLICK, 0
+    If rtvKind = 0 Then rideHazN = 0 Else rideHazKind(1) = rtvKind : rideHazD0(1) = 1000
+    Do While rideD < 3000
+        rtvEv = RIDE_Step%(rtvFast * RIDE_GO_FAST)
+    Loop
+    RT_RoadTime& = rideT
 End Function
 
 Sub RT_Ready
@@ -340,6 +381,27 @@ For rtL = 1 To DLV_Count%
         RT_Assert rtLo >= RIDE_WARN - 25, rtWas + "every row told of at least" + Str$(Int(rtLo)) + " px ahead," + Str$(Int(rtLo / rideFast)) + " frames at full speed"
     Next rtI
 Next rtL
+Print "      seconds left, least and mean over" + Str$(RT_ROUTES) + " routes"
+For rtL = 1 To DLV_Count%
+    DLV_Use DLV_LevelAt$(rtL)
+    For rtI = 1 To PLANET_COUNT - 1
+        For rtJ = 1 To 4
+            rtWant = rtJ : rtR = RT_HALF
+            If rtJ > 2 Then rtWant = rtJ - 1 : rtR = RT_MOST
+            rtOk = -1 : rtLo = 9999 : rtX = 0
+            For rtS = 0 To RT_ROUTES - 1
+                RT_RideSeed rtI, rtI + rtS * 100, rtR
+                If rideCrashes <> rtWant Or rideLate Then rtOk = 0
+                rtLeft = (rideLimit - rideT) / 60
+                rtX = rtX + rtLeft / RT_ROUTES
+                If rtLeft < rtLo Then rtLo = rtLeft
+            Next rtS
+            rtWas = "half": If rtR = RT_MOST Then rtWas = "most"
+            rtWas = DLV_LevelAt$(rtL) + ", dock" + Str$(rtI) + ": the speed key " + rtWas + " of the way, crashes:" + Str$(rtWant) + ", in time with" + Str$(Int(rtLo * 10) / 10) + " to spare," + Str$(Int(rtX * 10) / 10) + " on average"
+            RT_Assert rtOk And rtLo >= 3, rtWas
+        Next rtJ
+    Next rtI
+Next rtL
 DLV_Use "normal"
 rtOk = -1 : rtMost = 99 : rtW = 0
 For rtI = 1 To PLANET_COUNT - 1
@@ -387,6 +449,12 @@ RT_Assert Abs(rideV - rideSlow) < 0.001 And rideX = RIDE_RIGHT - RIDE_HALF_W And
 
 Print ""
 Print "--- crashes and slicks ---"
+For rtJ = 0 To 1
+    rtLo = (RT_RoadTime&(RIDE_TRAIN, rtJ) - RT_RoadTime&(0, rtJ)) / 60
+    rtHi = (RT_RoadTime&(RIDE_SLICK, rtJ) - RT_RoadTime&(0, rtJ)) / 60
+    If rtJ Then rtWas = "at full speed" Else rtWas = "without the speed key"
+    RT_Assert rtLo > 0.5 And rtLo < 1.5 And rtHi = 0, rtWas + " a crash costs" + Str$(Int(rtLo * 100) / 100) + " s, getting back up to speed included, a slick" + Str$(Int(rtHi * 100) / 100)
+Next rtJ
 RT_One RIDE_FORK, rideFast
 rtOk = RT_Until%(RIDE_EV_CRASH, RIDE_GO_FAST)
 RT_Assert rtOk And rideLost = 2 And rideCrashes = 1 And rideV = 0, "a crash at speed spills two items and stops the bike"

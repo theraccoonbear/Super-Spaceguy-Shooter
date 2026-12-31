@@ -1,54 +1,54 @@
-# The delivery ride (#624, --scene ride) ridden fast, with every eleventh row not looked at: the hand-over
-# (60), a forklift in its zone (550), a slick that spills one item (1078) and the slide on toward a picket
-# line (1100), the arrows to a line's gap (1550), a crash (1827), a wall of baggage trains (2000), the signs of
-# what is not in view yet (2150), the customer (2700) and the payslip (3060).
+# The delivery ride (#624, --scene ride) ridden fast, with every thirteenth row not looked at: the hand-over
+# (60), a forklift in its zone (550), a slick that spills one item (1094) and the slide on toward a picket
+# line (1112), the arrows to a line's gap (1550), a crash (1983), the signs of what is not in view yet (2200),
+# a wall of baggage trains (2500), the customer (2690) and the payslip (3045).
 # The keys are what `tests/ride_test script 1` prints; they fit dock 1's route and the ride_* numbers of
 # gigs.ini, so print them again when those change.
 #! group: ui
 #! seed: 1
 #! args: --no-telem --scene ride
-#! shots: 60,550,1078,1100,1550,1827,2000,2150,2700,3060
+#! shots: 60,550,1094,1112,1550,1983,2200,2500,2690,3045
+260 286 RIGHT
+293 293 RIGHT
+365 391 LEFT
+399 399 LEFT
 450 479 RIGHT
-483 483 RIGHT
-519 539 LEFT
+487 487 RIGHT
+519 538 LEFT
 584 600 RIGHT
 651 668 LEFT
+675 675 LEFT
 715 733 RIGHT
-761 781 LEFT
-785 785 LEFT
-832 847 RIGHT
-855 855 RIGHT
-900 925 LEFT
-964 985 LEFT
-1091 1123 RIGHT
-1146 1168 LEFT
-1176 1176 LEFT
-1222 1250 LEFT
-1305 1342 RIGHT
-1347 1347 RIGHT
-1381 1404 RIGHT
-1406 1406 RIGHT
-1457 1489 LEFT
-1492 1492 LEFT
-1521 1546 RIGHT
-1575 1600 LEFT
-1640 1661 LEFT
-1704 1729 RIGHT
-1735 1735 RIGHT
-1926 1928 LEFT
-1932 1932 LEFT
-1976 2002 RIGHT
-2005 2005 RIGHT
-2048 2080 LEFT
-2086 2086 LEFT
-2112 2129 RIGHT
-2168 2190 LEFT
-2229 2251 RIGHT
-2253 2253 RIGHT
-2282 2302 LEFT
-2340 2351 LEFT
-2391 2417 RIGHT
-2425 2425 RIGHT
-2462 2485 LEFT
-2488 2488 LEFT
-240 2602 UP
+739 739 RIGHT
+765 786 LEFT
+838 852 RIGHT
+857 857 RIGHT
+909 934 LEFT
+941 941 LEFT
+974 995 LEFT
+1107 1139 RIGHT
+1165 1187 LEFT
+1194 1194 LEFT
+1241 1269 LEFT
+1318 1347 RIGHT
+1391 1415 RIGHT
+1420 1420 RIGHT
+1471 1503 LEFT
+1535 1559 RIGHT
+1596 1621 LEFT
+1682 1717 RIGHT
+1723 1723 RIGHT
+1753 1778 LEFT
+1783 1783 LEFT
+1828 1851 LEFT
+1892 1914 RIGHT
+2074 2086 LEFT
+2146 2163 RIGHT
+2204 2226 LEFT
+2269 2291 RIGHT
+2294 2294 RIGHT
+2317 2336 RIGHT
+2340 2340 RIGHT
+2380 2405 LEFT
+2456 2484 LEFT
+240 2587 UP
