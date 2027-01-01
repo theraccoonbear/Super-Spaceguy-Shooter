@@ -91,3 +91,4 @@ cantina_test
 cantina_dock_test
 cantina_mouth_test
 venue_test
+spk_voice_test
