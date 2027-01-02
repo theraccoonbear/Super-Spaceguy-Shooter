@@ -10,12 +10,14 @@
 '   p = VEN_Find%(id$)          the piece of that name, 0 for none
 '   c = VEN_Pose%(p, beat#)     the cell of piece p at this place in the song
 '   w$ = VEN_SheetWhy$(p, w, h) "" when a w x h picture fits piece p, else why not
-'   w$ = VEN_CloseWhy$(f, w, h) the same for a picture of the stage's close-up (cantinaclose.bas): VEN_CLOSE,
-'                               VEN_CLOSE_LOGO or VEN_CLOSE_HEADS
+'   VEN_UseClose place$         the places of a close-up (cantinaclose.bas): a venue's, or VEN_BAR_SIDE's
+'   w$ = VEN_CloseWhy$(f, w, h) VEN_SheetWhy$ for a picture of that close-up: VEN_CLOSE, VEN_CLOSE_LOGO,
+'                               VEN_CLOSE_HEADS or VEN_CLOSE_EYES
 '   n = VEN_Speaker%(line)      who of the venue's speakers has the singer's line of that number; 1 is the singer
 '   v$ = VEN_SpeakerName$(n)    his name on the panel
 '   v$ = VEN_OwnKey$(key$)      a setting of the venue in use, "" when it leaves it out: the close-up's
 '                               settings are places on its own picture, so the default venue's don't fit
+'   v$ = VEN_BarKey$(key$)      a setting of [bar]: the cook, his lines and his close-up are the same everywhere
 ' A piece is one picture file: a row of cells of the same size. Pieces VEN_ROOM to VEN_COOK are always
 ' there (w = 0 for a bar or table of "none"); the band and the patrons follow, then the VEN_RIDE_N pieces
 ' of the delivery ride (#624), number venRide + VEN_R_*.
@@ -48,9 +50,15 @@ Const VEN_CLOSE       = "closeup"           ' the close-up's files
 Const VEN_CLOSE_LOGO  = "closeuplogo"
 Const VEN_CLOSE_MOUTH = "closeupmouth"      ' and the speaker's number
 Const VEN_CLOSE_HEADS = "closeuppatrons"
+Const VEN_CLOSE_EYES  = "closeupeyes"
+Const VEN_BAR_SIDE    = "bar"               ' the section and folder of the bar's close-up and its cook, the same in every venue; no venue's name
 Const VEN_SPEAKERS   = 4
 Const VEN_LAMP_MAX   = 4
 Const VEN_HEAD_MAX   = 8
+Const VEN_EYE_MAX    = 4
+Const VEN_KIT_COOK   = "kitchencook"     ' the cook in a painted kitchen, in the bar's folder (kitchencook.bas)
+Const VEN_KIT_EYES   = "kitcheneyes"
+Const VEN_KIT_MOUTH  = "kitchenmouth"
 Const VEN_TAKEN      = " room kitchen plates bar table cook mouth banner none street bike forklift tug cart slick picket customer food "   ' names no character may have, nor one that starts with closeup
 
 Type VEN_PieceT
@@ -80,6 +88,9 @@ Dim Shared venSpot(0 To 3, 1 To 4) As Integer                                ' C
 Dim Shared venSpk(1 To VEN_SPEAKERS, 1 To 3) As Integer                      ' the close-up's mouths: x, y, cell's px, 0 for none
 Dim Shared venLampN As Integer, venLamp(1 To VEN_LAMP_MAX, 1 To 8) As Integer ' lamp x, y, beam's end x, y, half its width there, r, g, b
 Dim Shared venHeadN As Integer, venHead(1 To VEN_HEAD_MAX, 1 To 4) As Integer, venHeadLag(1 To VEN_HEAD_MAX) As Double
+Dim Shared venEyeN As Integer, venEye(1 To VEN_EYE_MAX, 1 To 3) As Integer    ' x, y, frames early
+Dim Shared venSign(1 To 4) As Integer                                         ' the lit sign: x1, y1, x2, y2; x2 = 0 for none
+Dim Shared venKitX As Integer, venKitY As Integer, venKitCutX As Integer, venKitCutY As Integer   ' the cook in the kitchen
 
 Sub VEN_Warn (vewTxt As String)
     DBG_Print "CANTINA WARNING: assets/config/venues.ini: " + vewTxt
@@ -99,7 +110,7 @@ End Function
 
 Function VEN_Exists% (vexId As String)
     VEN_Exists% = 0
-    If vexId = "" Or vexId = "planets" Then Exit Function
+    If vexId = "" Or vexId = "planets" Or vexId = VEN_BAR_SIDE Then Exit Function
     VEN_Exists% = (InStr(Chr$(2) + cfgVenues, Chr$(2) + vexId + ".") > 0)
 End Function
 
@@ -111,7 +122,7 @@ Function VEN_List$
         veiDot = InStr(veiAt, cfgVenues, ".")
         If veiDot = 0 Then Exit Do
         veiId = Mid$(cfgVenues, veiAt, veiDot - veiAt)
-        If veiId <> "planets" And InStr("," + veiOut + ",", "," + veiId + ",") = 0 Then
+        If veiId <> "planets" And veiId <> VEN_BAR_SIDE And InStr("," + veiOut + ",", "," + veiId + ",") = 0 Then
             If veiOut <> "" Then veiOut = veiOut + ","
             veiOut = veiOut + veiId
         End If
@@ -149,6 +160,11 @@ End Function
 
 Function VEN_OwnKey$ (vnkKey As String)
     VEN_OwnKey$ = CFG_Get$(cfgVenues, venId + "." + vnkKey)
+End Function
+
+' A setting of the cook's, who is the same in every venue.
+Function VEN_BarKey$ (vbkKey As String)
+    VEN_BarKey$ = CFG_Get$(cfgVenues, VEN_BAR_SIDE + "." + vbkKey)
 End Function
 
 ' Number venI of a comma list: venDflt when it is absent, warned about and put in range when it is not.
@@ -288,16 +304,29 @@ Sub VEN_Use (veuId As String)
             venSpot(veuI, veuK) = VEN_Num#(VEN_Key$(veuName), veuK, 0, 0, VEN_W, veuName)
         Next veuK
     Next veuI
-    VEN_UseClose
+    VEN_UseClose venId
 End Sub
 
-Sub VEN_UseClose
+' The settings of a close-up: velPlace is a venue, for its band's, or VEN_BAR_SIDE.
+' What is wrong with one of the kitchen cook's pictures, "" for nothing; the bar's close-up is in use.
+Function VEN_KitchenWhy$ (vekFile As String, vekW As Integer, vekH As Integer)
+    VEN_KitchenWhy$ = ""
+    If vekH < 1 Then VEN_KitchenWhy$ = "is not a readable image" : Exit Function
+    Select Case vekFile
+        Case VEN_KIT_COOK : If vekW <= VEN_W And vekH <= VEN_H Then Exit Function
+        Case VEN_KIT_EYES : If vekW Mod 3 = 0 And vekH * 3 = vekW * venEyeN Then Exit Function
+        Case VEN_KIT_MOUTH : If venSpk(1, 3) > 0 And vekH = venSpk(1, 3) Then If vekW Mod vekH = 0 And vekW >= vekH * 3 Then Exit Function
+    End Select
+    VEN_KitchenWhy$ = "is" + Str$(vekW) + "x" + LTrim$(Str$(vekH)) + ", which doesn't fit"
+End Function
+
+Sub VEN_UseClose (velPlace As String)
     Dim velI As Integer, velK As Integer, velName As String, velLine As String, velHi As Integer
     For velI = 1 To VEN_SPEAKERS
         venSpk(velI, 3) = 0
         velName = "closeup_speaker" + LTrim$(Str$(velI))
-        velLine = VEN_OwnKey$(velName)
-        If velLine <> "" And velLine <> "none" And venSinger > 0 Then
+        velLine = CFG_Get$(cfgVenues, velPlace + "." + velName)
+        If velLine <> "" And velLine <> "none" And (venSinger > 0 Or velPlace = VEN_BAR_SIDE) Then
             venSpk(velI, 3) = VEN_Num#(velLine, 3, VEN_CAST_MIN, VEN_CAST_MIN, VEN_H, velName)
             venSpk(velI, 1) = VEN_Num#(velLine, 1, 0, 0, VEN_W - venSpk(velI, 3), velName)
             venSpk(velI, 2) = VEN_Num#(velLine, 2, 0, 0, VEN_H - venSpk(velI, 3), velName)
@@ -306,7 +335,7 @@ Sub VEN_UseClose
     venLampN = 0
     For velI = 1 To VEN_LAMP_MAX
         velName = "closeup_light" + LTrim$(Str$(velI))
-        velLine = VEN_OwnKey$(velName)
+        velLine = CFG_Get$(cfgVenues, velPlace + "." + velName)
         If velLine <> "" And velLine <> "none" Then
             venLampN = venLampN + 1
             For velK = 1 To 8
@@ -319,7 +348,7 @@ Sub VEN_UseClose
     venHeadN = 0
     For velI = 1 To VEN_HEAD_MAX
         velName = "closeup_patron" + LTrim$(Str$(velI))
-        velLine = VEN_OwnKey$(velName)
+        velLine = CFG_Get$(cfgVenues, velPlace + "." + velName)
         If velLine <> "" And velLine <> "none" Then
             venHeadN = venHeadN + 1
             venHead(venHeadN, 1) = VEN_Num#(velLine, 1, 0, 0, VEN_W - 1, velName)
@@ -329,6 +358,26 @@ Sub VEN_UseClose
             venHeadLag(venHeadN) = VEN_Num#(velLine, 5, 0, 0, 64, velName)
         End If
     Next velI
+    venEyeN = 0
+    For velI = 1 To VEN_EYE_MAX
+        velName = "closeup_eye" + LTrim$(Str$(velI))
+        velLine = CFG_Get$(cfgVenues, velPlace + "." + velName)
+        If velLine <> "" And velLine <> "none" Then
+            venEyeN = venEyeN + 1
+            venEye(venEyeN, 1) = VEN_Num#(velLine, 1, 0, 0, VEN_W - 1, velName)
+            venEye(venEyeN, 2) = VEN_Num#(velLine, 2, 0, 0, VEN_H - 1, velName)
+            venEye(venEyeN, 3) = VEN_Num#(velLine, 3, 0, 0, 9999, velName)
+        End If
+    Next velI
+    velLine = CFG_Get$(cfgVenues, velPlace + ".closeup_sign")
+    For velI = 1 To 4
+        venSign(velI) = 0
+        If velLine <> "" And velLine <> "none" Then venSign(velI) = VEN_Num#(velLine, velI, 0, 0, VEN_W - 1, "closeup_sign")
+    Next velI
+    If venSign(3) <= venSign(1) Or venSign(4) <= venSign(2) Then venSign(3) = 0
+    velLine = VEN_BarKey$("kitchen_cook")
+    venKitX = VEN_Num#(velLine, 1, 0, 0, VEN_W - 1, "kitchen_cook") : venKitY = VEN_Num#(velLine, 2, 0, 0, VEN_H - 1, "kitchen_cook")
+    venKitCutX = VEN_Num#(velLine, 3, 0, 0, VEN_W - 1, "kitchen_cook") : venKitCutY = VEN_Num#(velLine, 4, 0, 0, VEN_H - 1, "kitchen_cook")
 End Sub
 
 Function VEN_Speaker% (vesLine As Integer)
@@ -350,6 +399,10 @@ End Function
 Function VEN_CloseWhy$ (vecFile As String, vecW As Integer, vecH As Integer)
     VEN_CloseWhy$ = ""
     If vecH < 1 Then VEN_CloseWhy$ = "is not a readable image" : Exit Function
+    If vecFile = VEN_CLOSE_EYES Then
+        If vecW Mod 3 <> 0 Or vecH * 3 <> vecW * venEyeN Then VEN_CloseWhy$ = "is" + Str$(vecW) + "x" + LTrim$(Str$(vecH)) + ", not" + Str$(venEyeN) + " rows of three square cells"
+        Exit Function
+    End If
     If vecW = VEN_W And vecH = VEN_H Then Exit Function
     If vecFile = VEN_CLOSE_LOGO And vecW <= VEN_W And vecH <= VEN_H Then Exit Function
     VEN_CloseWhy$ = "is" + Str$(vecW) + "x" + LTrim$(Str$(vecH)) + ", not 320x240"

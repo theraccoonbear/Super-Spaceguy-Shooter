@@ -10,7 +10,7 @@
 '                                 close-up's mouth (cantinaclose.bas): the picture, and n, its cells
 '   w$ = CAN_MouthCheck$(w, h, c) "" when a w x h strip fits cells of c px, else why not
 '   CAN_Speak                     say the line up now
-'   m = CAN_MouthNow%(s, n)       the cell of an n-cell strip for speaker s of the venue (1 is the singer) to draw this frame: IDLE unless he is the one speaking
+'   m = CAN_MouthNow%(s, n)       the cell of an n-cell strip for speaker s (CAN_Speaker%; 1 is the singer) to draw this frame: IDLE unless he is the one speaking
 '   m = CAN_LeaderMouth%          the same for the room's strip
 '   CAN_DrawMouth dest, x, y      that cell over his sprite at (x, y)
 ' Local variable prefix: cv*
@@ -34,7 +34,7 @@ End Function
 
 Sub CAN_LoadMouth (cvlData As String)
     CAN_FreeOne canMouthImg
-    canMouthImg = CAN_MouthStrip&(cvlData, "mouth", venMouthPx, canMouthN)
+    canMouthImg = CAN_MouthStrip&(cvlData, venId + "/mouth", venMouthPx, canMouthN)
 End Sub
 
 Function CAN_MouthStrip& (cvsData As String, cvsFile As String, cvsPx As Integer, cvsN As Integer)
@@ -43,7 +43,7 @@ Function CAN_MouthStrip& (cvsData As String, cvsFile As String, cvsPx As Integer
         cvsImg = NAR_LoadLayer&(cvsData, cvsW, cvsH)
         cvsWhy = CAN_MouthCheck$(cvsW, cvsH, cvsPx)
         If cvsWhy = "" Then cvsN = NAR_SheetCells%(cvsW, cvsH) : CAN_MouthStrip& = cvsImg : Exit Function
-        DBG_Print "CANTINA WARNING: assets/cantina/" + venId + "/" + cvsFile + ".png " + cvsWhy + "; drawing the built-in mouths"
+        DBG_Print "CANTINA WARNING: assets/cantina/" + cvsFile + ".png " + cvsWhy + "; drawing the built-in mouths"
         CAN_FreeOne cvsImg
     End If
     cvsN = NAR_MIN_CELLS
@@ -80,6 +80,12 @@ Sub CAN_ArtMouths (cvaImg As Long, cvaCell As Integer)
     _Dest cvaWas
 End Sub
 
+' Whether the line up now is being spoken; another caller's speech doesn't count.
+Function CAN_Saying%
+    CAN_Saying% = 0
+    If canSayKey <> "" And spkPhoneCount = canVoiceN Then CAN_Saying% = SPK_IsPlaying%
+End Function
+
 Sub CAN_Speak
     SPK_Say CAN_SayText$
     canVoiceN = spkPhoneCount
@@ -89,7 +95,7 @@ End Sub
 ' from that menu, can put its own sample line in the queue while his line is still on the panel.
 Function CAN_MouthNow% (cvmWho As Integer, cvmCells As Integer)
     Dim cvmOn As Integer
-    cvmOn = (canSaySet = CAN_SAY_LEADER And canSayKey <> "" And spkHold = 0 And spkPhoneCount = canVoiceN And CAN_Speaker% = cvmWho)
+    cvmOn = (canSayKey <> "" And spkHold = 0 And spkPhoneCount = canVoiceN And CAN_Speaker% = cvmWho)
     CAN_MouthNow% = NAR_MouthCell%(cvmOn And SPK_IsPlaying%, SPK_CurPhone%, cvmCells)
 End Function
 

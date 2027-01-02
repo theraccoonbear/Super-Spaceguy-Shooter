@@ -295,6 +295,7 @@ DIM SHARED creditsSpent  AS LONG
 DIM SHARED creditsWages  AS LONG       ' cantina wages not yet spent: never cashed in for score (credits.bas, #611)
 DIM SHARED shiftPaidDock AS INTEGER    ' the dock (levelNum) that last paid a shift, 0 = none (#611)
 DIM SHARED shiftPaidJobs AS INTEGER    ' the jobs it paid, a GIG_Bit% each: one paid shift of each per dock (#624)
+DIM SHARED shiftJobsBefore AS INTEGER  ' the jobs paid at the docks before that one in this run, in the same way
 DIM SHARED slipDecks     AS STRING     ' which payslip jokes have had their turn, kept in the settings file (giglogic.bas, #630)
 DIM SHARED shiftJobsAll AS INTEGER     ' every job there is, the same way
 DIM SHARED shieldMax  AS INTEGER : shieldMax  = 100

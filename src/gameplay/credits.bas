@@ -61,6 +61,7 @@ End Function
 Function CR_PayShift% (crpsN As Long, crpsDock As Integer, crpsJob As Integer)
     CR_PayShift% = 0
     If CR_ShiftJobs%(crpsDock) And crpsJob Then Exit Function
+    If crpsDock <> shiftPaidDock Then shiftJobsBefore = shiftJobsBefore Or shiftPaidJobs
     shiftPaidJobs = CR_ShiftJobs%(crpsDock) Or crpsJob
     shiftPaidDock = crpsDock
     CR_Add crpsN
@@ -116,7 +117,7 @@ Sub CR_ResetRun
     crBonusDone = 0 : crBonusCredits = 0 : crBonusPts = 0 : crTallyTimer = 0 : crTallyLen = 0
     crShipDone = 0 : crShipCount = 0 : crShipPts = 0
     runEgg = 0
-    creditsWages = 0 : shiftPaidDock = 0 : shiftPaidJobs = 0
+    creditsWages = 0 : shiftPaidDock = 0 : shiftPaidJobs = 0 : shiftJobsBefore = 0
 End Sub
 
 ' --credits <n>: a whole number 0..999999999. 0 (and crpN untouched) if it isn't one.

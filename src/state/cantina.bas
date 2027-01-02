@@ -22,6 +22,8 @@ Const CAN_POP     = 34       ' frames the verdict on a plate shows
 Const CAN_KEY_Y   = 184      ' the three jobs' boxes
 
 Dim Shared canSheet(1 To VEN_PIECE_MAX) As Long   ' the venue's pictures (cantinaart.bas)
+Dim Shared canPainted As Integer, ckImg As Long    ' the kitchen is a painted picture; the cook in it (kitchencook.bas)
+Const CK_VOICE    = 0.7      ' his voice in the shift, under the sounds of the belt
 Dim Shared canArtVenue As String                   ' the venue they are of, "" when none are loaded
 Dim Shared canBeat As Double   ' the band's place in the song, in beats (cantinaroom.bas)
 Dim Shared canRoomT As Long    ' frames in the room
@@ -77,6 +79,7 @@ Sub CAN_Update
     Select Case cduRes
         Case CAN_QUIT
             CAN_FreeArt
+            musQuiet = 0 : musVoice = 1
             SEQ_QuitRun
             Exit Sub
         Case CAN_CONTROLS
@@ -92,6 +95,7 @@ Sub CAN_Update
         Case CAN_OUT, CAN_LEAVE
             SPK_Say ""
             CAN_FreeArt
+            musQuiet = 0 : musVoice = 1
             If canAtDock Then
                 CAN_CloseAtDock
                 If canDockCue <> "" Then MUS_SetCue canDockCue
@@ -105,7 +109,10 @@ Sub CAN_Update
             If canPhase = CAN_JOB Then CAN_JobSounds
             If canPhase = CAN_SLIP Then CAN_SlipSounds
     End Select
+    If gigId(canGig) = "dishes" Then CAN_KitchenTalk
     If canSayNew Then canSayNew = 0 : CAN_Speak
+    If canPhase = CAN_JOB And gigId(canGig) = "dishes" Then musVoice = CK_VOICE Else musVoice = 1
+    musQuiet = (canSaySet = CAN_SAY_DONE_LAST And CAN_Saying%)
     CAN_Music
     If canPhase = CAN_ROOM And cduRes <> CAN_PAUSED Then CAN_BandTick
     CAN_Draw
@@ -197,8 +204,8 @@ Sub CAN_DrawDishes
     Dim cddK As Integer, cddX As Single, cddT As Long, cddLive As Integer, cddI As Integer
     cddT = CAN_Clock&
     CAN_DrawPiece VEN_KITCHEN, 0, 0, 0
-    CAN_DrawCook cddT
-    CAN_DrawBelt
+    If canPainted And ckImg <> 0 Then CAN_KitchenCook cddT Else CAN_DrawCook cddT
+    If canPainted Then CAN_KitchenBelt Else CAN_DrawBelt
     If dishNext <= dishCount Then cddLive = (dishT > 0 And DISH_InWindow%(dishNext))
     CAN_DrawWindow cddLive
     CAN_DrawRack cddT
@@ -220,7 +227,7 @@ Sub CAN_DrawDishes
     CAN_DrawJobKeys
     CAN_DrawTally
     CAN_DrawVerdict cddT
-    CAN_DrawTalk cddT
+    CAN_KitchenBubble
     UI_PromptsAt UI_Tok$("L", E3D_ACT_NOVA) + " CLOCK OUT   " + UI_Tok$("ESC", E3D_ACT_PAUSE) + " MENU", INP_LastDevice%, 8, 222, 8, 255, -1
 End Sub
 
@@ -314,7 +321,8 @@ Sub CAN_DrawBelt
     CAN_Disc CAN_BELT_X2, CAN_BELT_Y + 7, 2, _RGB(20, 22, 36)
 End Sub
 
-' The window: a plate counts while its centre is between the two posts.
+' The window: a plate counts while its centre is between the two posts. A painted kitchen has the frame; only
+' the light of a plate that can be handled is added to it.
 Sub CAN_DrawWindow (cdwLive As Integer)
     Dim cdwX1 As Integer, cdwX2 As Integer, cdwC As Long, cdwAge As Long, cdwI As Integer
     cdwX1 = DISH_MID_X - dishWin / 2 : cdwX2 = DISH_MID_X + dishWin / 2
@@ -323,11 +331,9 @@ Sub CAN_DrawWindow (cdwLive As Integer)
         Line (cdwX1, 124)-(cdwX2, CAN_BELT_Y - 1), _RGBA(90, 255, 130, 46), BF
     Else
         cdwC = _RGB(0, 170, 220)
-        Line (cdwX1, 124)-(cdwX2, CAN_BELT_Y - 1), _RGBA(0, 160, 230, 26), BF
+        If canPainted = 0 Then Line (cdwX1, 124)-(cdwX2, CAN_BELT_Y - 1), _RGBA(0, 160, 230, 26), BF
     End If
-    Line (cdwX1, 124)-(cdwX1, CAN_BELT_Y + 8), cdwC : Line (cdwX2, 124)-(cdwX2, CAN_BELT_Y + 8), cdwC
-    Line (cdwX1, 124)-(cdwX1 + 6, 124), cdwC : Line (cdwX2 - 6, 124)-(cdwX2, 124), cdwC
-    Line (cdwX1, CAN_BELT_Y + 7)-(cdwX2, CAN_BELT_Y + 8), cdwC, BF
+    If canPainted = 0 Or cdwLive Then CAN_DrawPosts cdwX1, cdwX2, cdwC
     ' the job just pressed: a sponge, the tap or a lift, plate or not
     cdwAge = dishT - dishPressAt
     If cdwAge < 0 Or cdwAge >= 9 Then Exit Sub
@@ -345,6 +351,12 @@ Sub CAN_DrawWindow (cdwLive As Integer)
                 Line (cdwX1 + 8 + cdwI * 14, 150 - cdwAge * 2)-(cdwX1 + 8 + cdwI * 14, 157 - cdwAge), _RGB(255, 255, 255)
             Next cdwI
     End Select
+End Sub
+
+Sub CAN_DrawPosts (cdqX1 As Integer, cdqX2 As Integer, cdqC As Long)
+    Line (cdqX1, 124)-(cdqX1, CAN_BELT_Y + 8), cdqC : Line (cdqX2, 124)-(cdqX2, CAN_BELT_Y + 8), cdqC
+    Line (cdqX1, 124)-(cdqX1 + 6, 124), cdqC : Line (cdqX2 - 6, 124)-(cdqX2, 124), cdqC
+    Line (cdqX1, CAN_BELT_Y + 7)-(cdqX2, CAN_BELT_Y + 8), cdqC, BF
 End Sub
 
 ' Where the nth stacked plate rests: three piles, filled in turn.
@@ -421,7 +433,7 @@ End Sub
 ' Along the top: plates done and broken, and how much of the shift is left. On the wall sign: the
 ' streak.
 Sub CAN_DrawTally
-    Dim cdtF As Single, cdtS As String, cdtP As Integer
+    Dim cdtF As Single, cdtS As String, cdtP As Integer, cdtX As Integer, cdtY As Integer
     UI_Text 10, "CLEAN" + Str$(dishGood), 6, 1, 255
     UI_Text 12, "BROKEN" + Str$(dishBroken), 84, 1, 255
     UI_Text 11, "SHIFT", 176, 1, 255
@@ -435,8 +447,10 @@ Sub CAN_DrawTally
     Next cdtP
     cdtS = LTrim$(Str$(dishStreak))
     If dishStreak >= 10 Then cdtP = 14 Else cdtP = 15
-    UI_Text 11, "SMASH-FREE", 226, 30, 255
-    UI_Text cdtP, cdtS + " IN A ROW", 266 - (Len(cdtS) + 9) * 4, 46, 255
+    cdtX = 266 : cdtY = 30
+    If canPainted Then cdtX = 264 : cdtY = 33   ' the middle of the painted board
+    UI_Text 11, "SMASH-FREE", cdtX - 40, cdtY, 255
+    UI_Text cdtP, cdtS + " IN A ROW", cdtX - (Len(cdtS) + 9) * 4, cdtY + 16, 255
 End Sub
 
 ' The last plate's verdict over the window, a tick or a cross and a word; the count-in and the
@@ -503,44 +517,6 @@ Sub CAN_Banner (cdbTxt As String, cdbY As Integer, cdbPal As Integer)
     UI_TextCentered cdbPal, cdbTxt, cdbY, 255
 End Sub
 
-' The cook has something to say about a broken plate, every fifth clean one in a row, and a faster
-' belt.
-Sub CAN_DrawTalk (cdtT As Long)
-    Dim cdtKey As String, cdtAge As Long, cdtN As Integer, cdtLine As String, cdtList As String, cdtW As Integer, cdtP As Integer
-    If dishT <= 0 Or canEndT > 0 Then Exit Sub
-    cdtP = DISH_Pace%(dishT)
-    If cdtP > 1 And dishT - (dishLen \ dishPaces) * (cdtP - 1) < 80 Then
-        cdtList = CAN_CookSays$("dish_say_fast")
-        cdtN = (cdtP - 2) Mod GIG_Parts%(cdtList, "|") + 1
-    ElseIf dishNext > 1 Then
-        cdtAge = cdtT - dishAt(dishNext - 1)
-        If cdtAge >= 80 Then Exit Sub
-        If dishRes(dishNext - 1) = DISH_OK Then
-            If dishStreak = 0 Or dishStreak Mod 5 <> 0 Then Exit Sub
-            cdtKey = "dish_say_ok" : cdtN = dishStreak \ 5
-        Else
-            cdtKey = "dish_say_bad" : cdtN = dishBroken
-        End If
-        cdtList = CAN_CookSays$(cdtKey)
-        cdtN = (cdtN - 1) Mod GIG_Parts%(cdtList, "|") + 1
-    Else
-        Exit Sub
-    End If
-    cdtLine = GIG_Part$(cdtList, "|", cdtN)
-    cdtW = Len(cdtLine) * 8 + 9
-    Line (62, 72)-(62 + cdtW, 90), _RGB(240, 244, 255), BF
-    Line (61, 73)-(61, 89), _RGB(240, 244, 255) : Line (63 + cdtW, 73)-(63 + cdtW, 89), _RGB(240, 244, 255)
-    For cdtN = 0 To 7
-        Line (64, 90 + cdtN)-(72 - cdtN, 90 + cdtN), _RGB(240, 244, 255)
-    Next cdtN
-    FONT_PrintAlpha fontPalette(0), backBuffer, cdtLine, 67, 74, 255
-End Sub
-
-Function CAN_CookSays$ (cdyKey As String)
-    CAN_CookSays$ = VEN_Key$(cdyKey)
-    If VEN_Key$(cdyKey) = "" Then CAN_CookSays$ = CFG_Get$(cfgGigs, cdyKey)
-End Function
-
 ' ---- the payslip and CLOCK OUT? ----
 
 Sub CAN_DrawSlip
@@ -585,9 +561,16 @@ End Sub
 
 ' The jobs with their best pay here, or that they are done.
 Sub CAN_DrawList
-    Dim cdlY As Integer, cdlI As Integer, cdlPal As Integer, cdlTxt As String, cdlPay As String
-    cdlY = UI_DrawDialog%(112, CAN_ListRows%, 18, 0, CFG_Get$(cfgGigs, "list_title"))
-    UI_MenuRow scrW \ 2 - 102, scrW \ 2 + 101, cdlY + canListSel * 18
+    Dim cdlY As Integer, cdlRow As Integer, cdlI As Integer, cdlPal As Integer, cdlTxt As String, cdlPay As String
+    cdlRow = 18
+    If canClose Then
+        cdlRow = 16 : cdlY = 236 - 4 - CAN_ListRows% * cdlRow
+        UI_Panel 48, cdlY - 20, 271, 236
+        UI_Text 11, CFG_Get$(cfgGigs, "list_title"), scrW \ 2 - 94, cdlY - 17, 255
+    Else
+        cdlY = UI_DrawDialog%(112, CAN_ListRows%, cdlRow, 0, CFG_Get$(cfgGigs, "list_title"))
+    End If
+    UI_MenuRow scrW \ 2 - 102, scrW \ 2 + 101, cdlY + canListSel * cdlRow
     For cdlI = 0 To CAN_ListRows% - 1
         If cdlI = canListSel Then cdlPal = 15 Else cdlPal = 9
         cdlPay = ""
@@ -604,9 +587,9 @@ Sub CAN_DrawList
         Else
             cdlTxt = CFG_Get$(cfgGigs, "list_back")
         End If
-        UI_Text cdlPal, cdlTxt, scrW \ 2 - 94, cdlY + cdlI * 18, 255
+        UI_Text cdlPal, cdlTxt, scrW \ 2 - 94, cdlY + cdlI * cdlRow, 255
         If Left$(cdlPay, 1) = "$" And cdlPal = 9 Then cdlPal = 14
-        UI_Text cdlPal, cdlPay, scrW \ 2 + 94 - Len(cdlPay) * 8, cdlY + cdlI * 18, 255
+        UI_Text cdlPal, cdlPay, scrW \ 2 + 94 - Len(cdlPay) * 8, cdlY + cdlI * cdlRow, 255
     Next cdlI
 End Sub
 
@@ -726,48 +709,60 @@ Sub CAN_ArtBroken (cabImg As Long)
 End Sub
 
 Sub CAN_ArtCook (cacImg As Long, cacMood As Integer)
-    Dim cacSkin As Long, cacI As Integer
+    Dim cacSkin As Long, cacCoat As Long, cacDark As Long, cacI As Integer, cacX As Integer, cacY As Integer
     _Dest cacImg
-    If cacMood = 2 Then cacSkin = _RGB(206, 104, 84) Else cacSkin = _RGB(90, 186, 150)
-    ' body and apron, arms folded or up
-    Line (10, 44)-(37, 63), _RGB(60, 74, 120), BF
-    Line (15, 44)-(32, 63), _RGB(236, 240, 250), BF
-    Line (19, 40)-(28, 45), cacSkin, BF
+    cacSkin = _RGB(110, 192, 116) : cacCoat = _RGB(226, 232, 244) : cacDark = _RGB(31, 77, 65)
+    ' jacket and apron, arms folded or up
+    Line (10, 44)-(37, 63), cacCoat, BF
+    Line (16, 48)-(31, 63), _RGB(236, 224, 198), BF
+    Line (16, 44)-(17, 48), _RGB(214, 198, 166), BF : Line (30, 44)-(31, 48), _RGB(214, 198, 166), BF
+    Line (19, 40)-(28, 44), _RGB(62, 140, 104), BF
+    Line (18, 43)-(29, 45), _RGB(92, 108, 150), BF
     If cacMood = 0 Then
-        Line (6, 50)-(41, 55), _RGB(60, 74, 120), BF
+        Line (6, 50)-(41, 55), cacCoat, BF
+        Line (6, 55)-(41, 55), _RGB(150, 162, 196)
         CAN_Disc 8, 53, 3, cacSkin : CAN_Disc 39, 53, 3, cacSkin
     Else
         For cacI = 0 To 4
-            Line (10 + cacI, 48)-(2 + cacI, 34), _RGB(60, 74, 120)
-            Line (37 - cacI, 48)-(45 - cacI, 34), _RGB(60, 74, 120)
+            Line (10 + cacI, 48)-(2 + cacI, 34), cacCoat
+            Line (37 - cacI, 48)-(45 - cacI, 34), cacCoat
         Next cacI
         CAN_Disc 4, 32, 3, cacSkin : CAN_Disc 43, 32, 3, cacSkin
     End If
-    CAN_Disc 24, 29, 13, cacSkin
+    CAN_Disc 24, 29, 13, cacDark
+    CAN_Disc 24, 29, 12, cacSkin
     ' hat
-    CAN_Disc 15, 9, 7, _RGB(240, 244, 255)
+    CAN_Disc 15, 9, 7, _RGB(226, 232, 244)
+    CAN_Disc 33, 9, 7, _RGB(226, 232, 244)
     CAN_Disc 24, 7, 7, _RGB(250, 252, 255)
-    CAN_Disc 33, 9, 7, _RGB(240, 244, 255)
-    Line (13, 12)-(35, 19), _RGB(224, 230, 246), BF
-    Line (13, 18)-(35, 19), _RGB(150, 162, 196), BF
-    ' three eyes, a big moustache
+    Line (14, 12)-(34, 18), _RGB(238, 242, 250), BF
+    Line (14, 18)-(34, 18), _RGB(150, 162, 196)
+    ' three eyes, the middle one higher, with a plus for a pupil
     For cacI = 0 To 2
-        CAN_Disc 16 + cacI * 8, 26, 3, _RGB(255, 255, 255)
+        cacX = 16 + cacI * 8 : cacY = 26 - (cacI And 1) * 2
+        CAN_Disc cacX, cacY, 3, _RGB(255, 255, 255)
         If cacMood = 1 Then
-            Line (13 + cacI * 8, 26)-(19 + cacI * 8, 29), cacSkin, BF
-            Line (14 + cacI * 8, 25)-(18 + cacI * 8, 25), _RGB(20, 24, 40)
+            Line (cacX - 3, cacY)-(cacX + 3, cacY + 3), cacSkin, BF
+            Line (cacX - 2, cacY - 1)-(cacX + 2, cacY - 1), _RGB(20, 24, 40)
         Else
-            CAN_Disc 17 + cacI * 8, 26, 1, _RGB(20, 24, 40)
+            Line (cacX - 1, cacY)-(cacX + 1, cacY), _RGB(20, 24, 40)
+            Line (cacX, cacY - 1)-(cacX, cacY + 1), _RGB(20, 24, 40)
         End If
     Next cacI
     If cacMood = 2 Then
-        Line (12, 21)-(22, 25), _RGB(60, 24, 20) : Line (12, 20)-(22, 24), _RGB(60, 24, 20)
-        Line (36, 21)-(26, 25), _RGB(60, 24, 20) : Line (36, 20)-(26, 24), _RGB(60, 24, 20)
-        Line (20, 37)-(28, 39), _RGB(50, 14, 14), BF
+        Line (12, 20)-(21, 24), cacDark, BF : Line (12, 18)-(21, 21), cacSkin, BF
+        Line (36, 20)-(27, 24), cacDark, BF : Line (36, 18)-(27, 21), cacSkin, BF
+        Line (20, 36)-(28, 39), _RGB(50, 14, 14), BF
     ElseIf cacMood = 1 Then
-        Line (19, 37)-(29, 38), _RGB(255, 255, 255), BF
+        Line (20, 36)-(28, 38), _RGB(255, 255, 255), BF
+    Else
+        Line (22, 37)-(26, 37), cacDark
     End If
-    CAN_Disc 19, 33, 3, _RGB(96, 58, 28)
-    CAN_Disc 29, 33, 3, _RGB(96, 58, 28)
-    Line (12, 31)-(16, 33), _RGB(96, 58, 28), BF : Line (32, 31)-(36, 33), _RGB(96, 58, 28), BF
+    ' the mustache: two lobes and turned-up tips
+    For cacI = -1 To 1 Step 2
+        CAN_Disc 24 + cacI * 4, 32, 3, _RGB(104, 60, 34)
+        Line (24 + cacI * 7, 31)-(24 + cacI * 10, 34), _RGB(104, 60, 34), BF
+        Line (24 + cacI * 11, 30)-(24 + cacI * 12, 32), _RGB(104, 60, 34), BF
+        Line (24 + cacI * 2, 31)-(24 + cacI * 6, 31), _RGB(140, 86, 50)
+    Next cacI
 End Sub

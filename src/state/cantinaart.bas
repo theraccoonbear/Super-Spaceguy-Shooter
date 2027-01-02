@@ -26,7 +26,9 @@ Sub CAN_LoadArt
         CAN_ArtBlob canBlob(2), 210, 120, 30
         CAN_ArtBlob canBlob(3), 80, 60, 210
     End If
-    CAN_LoadClose
+    canHasBar = CAN_LoadClose%(VEN_BAR_SIDE)
+    CAN_LoadKitchen
+    canHasClose = CAN_LoadClose%(venId)
     canArtVenue = venId
     _Dest backBuffer
 End Sub
@@ -42,19 +44,29 @@ Sub CAN_FreeArt
     CAN_FreeOne canLight
     CAN_FreeOne canMouthImg
     CAN_FreeClose
+    CAN_FreeKitchen
+    canPainted = 0
+    canHasClose = 0 : canHasBar = 0
     canArtVenue = ""
 End Sub
 
 Function CAN_Sheet& (czsP As Integer)
-    Dim czsImg As Long, czsData As String, czsWhy As String, czsW As Integer, czsH As Integer, czsC As Integer, czsArt As Long
-    czsData = VEN_File$(venId + "/" + venPieceId(czsP))
+    Dim czsImg As Long, czsData As String, czsWhy As String, czsW As Integer, czsH As Integer, czsC As Integer, czsArt As Long, czsDir As String
+    czsDir = venId
+    If czsP = VEN_COOK Then czsDir = VEN_BAR_SIDE   ' he is the same everywhere
+    If czsP = VEN_KITCHEN Then If VEN_File$(venId + "/" + venPieceId(czsP)) = "" Then czsDir = VEN_BAR_SIDE   ' and so is his kitchen, unless a venue has its own
+    czsData = VEN_File$(czsDir + "/" + venPieceId(czsP))
     If Len(czsData) > 0 Then
         czsImg = UI_LoadArt&(czsData)
         If czsImg < -1 Then czsW = _Width(czsImg) : czsH = _Height(czsImg)
         czsWhy = VEN_SheetWhy$(czsP, czsW, czsH)
-        If czsWhy = "" Then CAN_Sheet& = czsImg : Exit Function
+        If czsWhy = "" Then
+            If czsP = VEN_KITCHEN Then canPainted = -1
+            CAN_Sheet& = czsImg
+            Exit Function
+        End If
         CAN_FreeOne czsImg
-        DBG_Print "CANTINA WARNING: assets/cantina/" + venId + "/" + venPieceId(czsP) + ".png " + czsWhy + "; drawing the built-in art"
+        DBG_Print "CANTINA WARNING: assets/cantina/" + czsDir + "/" + venPieceId(czsP) + ".png " + czsWhy + "; drawing the built-in art"
     End If
     czsW = venPiece(czsP).w : czsH = venPiece(czsP).h
     czsImg = _NewImage(czsW * venPiece(czsP).cells, czsH, 32)

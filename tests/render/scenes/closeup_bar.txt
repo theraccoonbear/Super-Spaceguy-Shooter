@@ -1,0 +1,6 @@
+# The cook's close-up (#627, --scene closeup:bar): in the middle of a word (40), a blink, the three
+# eyes not quite together (147), at rest after the line (300), and the sign's dip (1325).
+#! group: ui
+#! seed: 1
+#! args: --no-telem --scene closeup:bar
+#! shots: 40,147,300,1325

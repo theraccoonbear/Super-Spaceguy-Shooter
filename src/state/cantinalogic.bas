@@ -22,9 +22,11 @@
 ' still in the room's phase (canClose), so the song plays on. The logo is up for canSplash frames, then
 ' the singer has his next line; ENTER says the next, and after the last one goes back to the room, as ESC
 ' and pad B do at any time. ESC opens no menu there. A line still up stays up in the room.
+' ENTER at the bar goes to the cook's close-up (canHasBar, #627) in the same way: he greets, and ENTER opens
+' the list of jobs over the picture, whose NOT NOW leads back to him; with no job left ENTER says his next line.
 ' The dock's planet has a venue (venuelogic.bas): who is there, the song and the lines. What people say
-' is the blocks of gametext.txt it names (singer_lines, cook_lines, done_lines: the cook after a shift,
-' quit_lines: after clocking out), in turn; canSayKey is the line up now, "" for none.
+' is the blocks of gametext.txt it names (singer_lines; and in [bar], the same in every venue, cook_lines, done_lines: the
+' cook after a shift, quit_lines: after clocking out, and more), in turn; canSayKey is the line up now, "" for none.
 ' canEv is what the job did this frame (its own DISH_EV_* code), 0 while it stands still. The pay is
 ' canPay: cantinadock.bas credits it when the cantina was entered from a dock (canAtDock).
 ' The dishwasher's keys: LEFT / DOWN / RIGHT (arrows, stick, d-pad), the bound MOVE LEFT / DOWN /
@@ -53,7 +55,8 @@ Const CAN_SAY_GO       = 5   ' the cook hands over the bag
 Const CAN_SAY_BACK     = 6   ' after a ride
 Const CAN_SAY_RETURNED = 7   ' after a ride given up
 Const CAN_SAY_CUSTOMER = 8
-Const CAN_SAYS         = 8
+Const CAN_SAY_DONE_LAST = 9
+Const CAN_SAYS         = 9
 
 Const CAN_NONE     = 0
 Const CAN_PAUSED   = 1
@@ -95,6 +98,7 @@ Dim Shared canActWas As Integer         ' the ride's keys last frame
 Dim Shared canSaid(1 To CAN_SAYS) As Integer   ' the line each CAN_SAY_* is at
 Dim Shared canHasClose As Integer, canClose As Integer, canCloseT As Long, canSplash As Integer
 Dim Shared canCloseSet As Integer       ' whose lines are said in it, CAN_SAY_*
+Dim Shared canHasBar As Integer, canClosePlace As String   ' the pictures it shows: the venue's id, or VEN_BAR_SIDE
 
 Sub CAN_OpenRoom (cnrG As Integer, cnrDock As Integer, cnrGap As Long)
     Dim cnrI As Integer
@@ -142,12 +146,13 @@ End Function
 Function CAN_SayBlock$ (cnbSet As Integer)
     Select Case cnbSet
         Case CAN_SAY_LEADER : If venSinger > 0 Then CAN_SayBlock$ = VEN_Key$("singer_lines") Else CAN_SayBlock$ = "none"
-        Case CAN_SAY_COOK : CAN_SayBlock$ = VEN_Key$("cook_lines")
-        Case CAN_SAY_DONE : CAN_SayBlock$ = VEN_Key$("done_lines")
-        Case CAN_SAY_QUIT : CAN_SayBlock$ = VEN_Key$("quit_lines")
-        Case CAN_SAY_GO : CAN_SayBlock$ = VEN_Key$("go_lines")
-        Case CAN_SAY_BACK : CAN_SayBlock$ = VEN_Key$("back_lines")
-        Case CAN_SAY_RETURNED : CAN_SayBlock$ = VEN_Key$("returned_lines")
+        Case CAN_SAY_COOK : CAN_SayBlock$ = VEN_BarKey$("cook_lines")
+        Case CAN_SAY_DONE : CAN_SayBlock$ = VEN_BarKey$("done_lines")
+        Case CAN_SAY_QUIT : CAN_SayBlock$ = VEN_BarKey$("quit_lines")
+        Case CAN_SAY_GO : CAN_SayBlock$ = VEN_BarKey$("go_lines")
+        Case CAN_SAY_BACK : CAN_SayBlock$ = VEN_BarKey$("back_lines")
+        Case CAN_SAY_RETURNED : CAN_SayBlock$ = VEN_BarKey$("returned_lines")
+        Case CAN_SAY_DONE_LAST : CAN_SayBlock$ = VEN_BarKey$("done_last_lines")
         Case CAN_SAY_CUSTOMER : If rideLate Then CAN_SayBlock$ = VEN_Key$("star_late_lines") Else CAN_SayBlock$ = VEN_Key$("star_lines")
     End Select
 End Function
@@ -170,6 +175,12 @@ End Sub
 Function CAN_SayText$
     CAN_SayText$ = ""
     If canSayKey <> "" Then CAN_SayText$ = CAN_Line$(canSayKey)
+End Function
+
+' Row cnkN (from 1) of the line up now, as the panel shows it: a block of gametext.txt may have two.
+Function CAN_SayRow$ (cnkN As Integer)
+    CAN_SayRow$ = ""
+    If canSayKey <> "" Then CAN_SayRow$ = LTrim$(RTrim$(GIG_Part$(GTEXT_Get$(canSayKey), Chr$(10), cnkN)))
 End Function
 
 ' A block of gametext.txt as one line of text.
@@ -289,7 +300,10 @@ Function CAN_RoomFrame%
                 CAN_RoomFrame% = CAN_TALKED
             End If
         Case CAN_SPOT_BAR
-            If canDone Then
+            If canHasBar Then
+                canSaid(CAN_SAY_COOK) = 0
+                CAN_OpenClose CAN_SAY_COOK
+            ElseIf canDone Then
                 CAN_Say CAN_SAY_COOK
                 CAN_RoomFrame% = CAN_TALKED
             Else
@@ -308,12 +322,28 @@ End Function
 Sub CAN_OpenClose (cnvSet As Integer)
     CAN_Hush
     canCloseSet = cnvSet
-    canClose = -1 : canCloseT = 0
+    If cnvSet = CAN_SAY_LEADER Then canClosePlace = venId Else canClosePlace = VEN_BAR_SIDE
+    canClose = -1 : canCloseT = 0 : canListTalk = 0
 End Sub
 
-' Who has the singer's line up now: a venue's band can take turns (VEN_Speaker%).
+' Who has the line up now: 1 to VEN_SPEAKERS in the band, who can take turns (VEN_Speaker%), the cook after
+' them, 0 for the customer.
 Function CAN_Speaker%
-    CAN_Speaker% = VEN_Speaker%(canSaid(CAN_SAY_LEADER))
+    Select Case canSaySet
+        Case CAN_SAY_LEADER : CAN_Speaker% = VEN_Speaker%(canSaid(CAN_SAY_LEADER))
+        Case CAN_SAY_CUSTOMER : CAN_Speaker% = 0
+        Case Else : CAN_Speaker% = VEN_SPEAKERS + 1
+    End Select
+End Function
+
+Function CAN_DishWord%
+    CAN_DishWord% = CAN_SAY_DONE
+    If canAtDock And canDock = PLANET_COUNT - 1 And (shiftJobsBefore And GIG_Bit%(canGig)) <> 0 Then CAN_DishWord% = CAN_SAY_DONE_LAST
+End Function
+
+' Whether ENTER in the close-up asks for work: at the bar, while there is some.
+Function CAN_CanAsk%
+    CAN_CanAsk% = (canClosePlace = VEN_BAR_SIDE And canDone = 0)
 End Function
 
 ' Whether there is no line after this one in the close-up before the first comes round again.
@@ -327,13 +357,19 @@ Function CAN_CloseFrame%
     canSayT = canSayT + 1
     canCloseT = canCloseT + 1
     escWas = held(E3D_KEY_ESCAPE)   ' or the ESC that goes back would open the room's menu
+    If canList Then
+        If KEY_Back% Then canList = 0 : uiSfx = SND_UI_BACK Else CAN_CloseFrame% = CAN_ListFrame%
+        Exit Function
+    End If
     cnuOk = KEY_Confirm%
-    If KEY_Back% Or (cnuOk And canCloseT > canSplash And CAN_LastLine%) Then
+    If KEY_Back% Or (cnuOk And canCloseT > canSplash And CAN_LastLine% And CAN_CanAsk% = 0) Then
         uiSfx = SND_UI_BACK
         canClose = 0 : canSpotT = 0
+        If InStr(CAN_SayText$, GTEXT_Var$(VEN_Key$("band"))) > 0 Then CAN_Hush   ' the room doesn't name the band
         Exit Function
     End If
     If cnuOk Then uiSfx = SND_UI_OK
+    If cnuOk And canCloseT > canSplash And CAN_CanAsk% Then CAN_OpenList : Exit Function
     If cnuOk And canCloseT < canSplash Then canCloseT = canSplash
     If cnuOk Or canCloseT = canSplash Then CAN_Say canCloseSet : CAN_CloseFrame% = CAN_TALKED
 End Function
@@ -370,6 +406,7 @@ End Function
 Sub CAN_OpenJob (cnoG As Integer, cnoDock As Integer, cnoGap As Long)
     canGig = cnoG : canDock = cnoDock : canGap = cnoGap
     VEN_Pick canDock
+    canClose = 0
     canPhase = CAN_JOB : canClose = 0
     canEv = 0 : canEndT = 0 : canJobT = 0
     canAsk = 0 : canAskSel = 0 : canLWas = -1
@@ -558,7 +595,7 @@ Function CAN_Frame%
                 If gigId(canGig) = "ride" Then CAN_ToRoom CAN_SAY_RETURNED Else CAN_ToRoom CAN_SAY_QUIT
                 cnRes = CAN_BACK
             Case CAN_LEAVE
-                If gigId(canGig) = "ride" Then CAN_ToRoom CAN_SAY_BACK Else CAN_ToRoom CAN_SAY_DONE
+                If gigId(canGig) = "ride" Then CAN_ToRoom CAN_SAY_BACK Else CAN_ToRoom CAN_DishWord%
                 cnRes = CAN_BACK
         End Select
     End If

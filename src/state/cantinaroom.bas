@@ -19,7 +19,10 @@ Dim Shared canLight As Long, canBlob(0 To 3) As Long
 Sub CAN_BandTick
     Dim crtAt As Double, crtOff As Double
     canRoomT = canRoomT + 1
-    If iscActive Or musCurCue < 0 Then canBeat = canBeat + 2 / 60 : Exit Sub
+    If iscActive Or musCurCue < 0 Then
+        If musQuiet = 0 Then canBeat = canBeat + 2 / 60
+        Exit Sub
+    End If
     crtAt = (musCuePos - _SndRawLen * SAMPLE_RATE) / (CDbl(musStepDur) * musCueDiv(musCurCue))
     If crtAt < 0 Then crtAt = 0
     crtOff = crtAt - canBeat
@@ -60,7 +63,7 @@ Sub CAN_DrawBand
     For crbI = 1 To venStageN
         crbP = venStage(crbI)
         If crbP = 0 Then
-            CAN_DrawBoardName
+            CAN_DrawSign
         ElseIf crbP = venSinger Then
             crbCell = VEN_Pose%(crbP, canBeat)
             If canSaySet = CAN_SAY_LEADER And canSayKey <> "" And canSayT < Len(CAN_SayText$) * 4 Then crbCell = 0
@@ -72,9 +75,9 @@ Sub CAN_DrawBand
     Next crbI
 End Sub
 
-Sub CAN_DrawBoardName
+Sub CAN_DrawSign
     Dim crnName As String, crnW As Integer
-    crnName = GTEXT_Var$(VEN_Key$("band"))
+    crnName = VEN_Key$("sign")
     crnW = Len(crnName) * 4 + 6
     Line (venBannerX - crnW, venBannerY)-(venBannerX + crnW, venBannerY + 17), _RGB(20, 8, 24), BF
     Line (venBannerX - crnW, venBannerY)-(venBannerX + crnW, venBannerY + 17), _RGB(200, 60, 90), B
@@ -148,9 +151,11 @@ Sub CAN_DrawSpot
 End Sub
 
 Sub CAN_DrawPanel
-    Dim crpWho As String, crpTxt As String, crpAct As String, crpPal As Integer
-    UI_Panel 4, CAN_PANEL_Y, 315, 235
-    crpTxt = CAN_SayText$ : crpPal = 15
+    Dim crpWho As String, crpTxt As String, crpAct As String, crpPal As Integer, crpY As Integer
+    crpY = CAN_PANEL_Y
+    If CAN_SayRow$(2) <> "" Then crpY = crpY - 16
+    UI_Panel 4, crpY, 315, 235
+    crpTxt = CAN_SayRow$(1) : crpPal = 15
     If crpTxt = "" Then
         crpTxt = CAN_SpotText$ : crpPal = 9
         Select Case canSpot
@@ -170,8 +175,9 @@ Sub CAN_DrawPanel
         Case CAN_SPOT_BAR : If canDone Then crpAct = " TALK" Else crpAct = " ASK"
         Case Else : crpAct = " TALK"
     End Select
-    UI_Text 11, crpWho, 12, 180, 255
-    UI_Text crpPal, crpTxt, 12, 197, 255
+    UI_Text 11, crpWho, 12, crpY + 4, 255
+    UI_Text crpPal, crpTxt, 12, crpY + 21, 255
+    UI_Text crpPal, CAN_SayRow$(2), 12, crpY + 37, 255
     crpAct = UI_Tok$("ENTER", E3D_ACT_CONFIRM) + crpAct
     If INP_LastDevice% = INP_DEV_PAD Then
         crpAct = crpAct + "  " + UI_Tok$("B", E3D_ACT_BACK) + " LEAVE  " + UI_Tok$("ESC", E3D_ACT_PAUSE) + " MENU"

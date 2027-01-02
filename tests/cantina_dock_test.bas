@@ -175,6 +175,21 @@ Sub CD_Ride
     Next cdrI
 End Sub
 
+' The dish shift at the dock, from its CANTINA row, and back in the room: what the cook says.
+Function CD_DishWord$
+    Dim cddI As Integer
+    CD_Press "UP UP ENTER RIGHT RIGHT ENTER"
+    canListSel = 0
+    CD_Press "ENTER"
+    CD_Work 0
+    For cddI = 1 To 300
+        If CAN_SlipReady% Then Exit For
+        CD_Frame ""
+    Next cddI
+    CD_Press "ENTER"
+    CD_DishWord$ = canSayKey
+End Function
+
 ' From the payslip back to the room and out to the dock.
 Sub CD_GoBack
     Dim cdbI As Integer
@@ -543,7 +558,59 @@ cdOk = STORY_ParseKey%("story_shift2", "-1,75")
 cdOk = STORY_ParseKey%("story_shift2", "99999,75")
 cdOk = STORY_Apply%(2)
 CD_Assert storyShift(2) = STORY_MAX_JOBS And CR_WorkLeft%(2) = 0, "numbers out of range are clamped"
+
+Print "--- the cook's word after the dishes ---"
+STORY_New "normal"
+CD_NewRun "normal"
+CD_Dock 2, 100, 40
+CD_Assert CD_DishWord$ = "cantina_done1", "dock 2: " + CAN_SayText$
+CD_Press "PAD_B"
+cdOk = STORY_Commit%
+CD_Dock 4, 200, 40
+cdText = CD_DishWord$
+CD_Assert cdText = "cantina_done1" And shiftJobsBefore = 1, "dock 4, after the dishes at dock 2: the same (" + cdText + "," + Str$(shiftJobsBefore) + ")"
+CD_Press "PAD_B"
+cdOk = STORY_Commit%
+CD_Dock PLANET_COUNT - 1, 300, 40
+CD_Assert CD_DishWord$ = "cantina_done_last1", "the last dock: " + CAN_SayText$
+canHasBar = -1 : canSplash = 1
+CD_Press "LEFT ENTER"
+CD_Assert canClose And canSayKey = "cantina_cook1", "talked to, he greets as always"
+canHasBar = 0
+CD_Press "PAD_B PAD_B"
+CD_NewRun "normal"
+STORY_New "normal"
+CD_Dock 3, 100, 40
+cdText = CD_DishWord$
+CD_Press "PAD_B"
+cdOk = STORY_Commit%
+CD_Dock PLANET_COUNT - 1, 300, 40
+cdOk = STORY_Commit%
+CD_Reload
+CD_NewRun "normal"
+CD_Assert shiftJobsBefore = 0, "a new run has none behind it"
+cdOk = STORY_Apply%(PLANET_COUNT - 1)
+CD_Assert cdOk And shiftJobsBefore = 1, "a story resumed there knows of dock 3's"
+CD_Dock PLANET_COUNT - 1, credits, fuelLevel
+CD_Assert CD_DishWord$ = "cantina_done_last1", "  the last dock: the same line"
+CD_Press "PAD_B"
+cdOk = STORY_Apply%(3)
+CD_Assert shiftJobsBefore = 0, "resumed at dock 3 itself: none before it"
 runMode = MODE_ARCADE
+CD_NewRun "normal"
+CD_Dock PLANET_COUNT - 1, 300, 40
+CD_Assert CD_DishWord$ = "cantina_done1", "the first dishes of the run at the last dock: the usual line"
+CD_Press "PAD_B"
+CD_NewRun "normal"
+cdOk = CR_PayShift%(75, 2, 2)
+CD_Dock PLANET_COUNT - 1, 300, 40
+CD_Assert CD_DishWord$ = "cantina_done1", "a delivery before it changes nothing"
+CD_Press "PAD_B"
+CD_NewRun "normal"
+cdOk = CR_PayShift%(75, 2, 1)
+CD_Dock PLANET_COUNT - 1, 300, 40
+CD_Assert CD_DishWord$ = "cantina_done_last1", "arcade: as in a story"
+CD_Press "PAD_B"
 
 Print ""
 Print "=== " + LTrim$(Str$(cdPassed + cdFailed)) + " tests: " + LTrim$(Str$(cdPassed)) + " passed, " + LTrim$(Str$(cdFailed)) + " failed ==="

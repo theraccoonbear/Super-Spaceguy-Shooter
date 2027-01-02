@@ -12,10 +12,11 @@
 '   RNG_AUDIO   sound tables, speech, blips
 '   RNG_RIDE    the delivery ride's route (#624), seeded with the dock as each ride starts
 '   RNG_SLIP    the payslip's made-up deductions and small print (#630)
+'   RNG_COOK    which line the cook says in the dish shift (#632)
 '   RNG_UNIQUE  telemetry session ids, auto pilot names: always clock-seeded, even with
 '               --seed, so two seeded runs never share an id
 '
-'   RNG_Seed master     seed GAME/FX/AUDIO/STARS/BELT/AIM/SLIP from master (UNIQUE from the clock)
+'   RNG_Seed master     seed GAME/FX/AUDIO/STARS/BELT/AIM/SLIP/COOK from master (UNIQUE from the clock)
 '   RNG_SeedStream s, n one stream alone, from seed n
 '   x = RNG!(stream)    next value in [0, 1), like Rnd
 '
@@ -33,7 +34,8 @@ Const RNG_BELT   = 6
 Const RNG_AIM    = 7
 Const RNG_RIDE   = 8
 Const RNG_SLIP   = 9
-Const RNG_COUNT  = 9
+Const RNG_COOK   = 10
+Const RNG_COUNT  = 10
 
 Dim Shared rngState(1 To RNG_COUNT) As _Unsigned Long
 
@@ -77,6 +79,7 @@ Sub RNG_Seed(rngSeed As _Unsigned Long)
     rngState(RNG_BELT) = RNG_StreamState~&(rngSeed, RNG_BELT)
     rngState(RNG_AIM) = RNG_StreamState~&(rngSeed, RNG_AIM)
     rngState(RNG_SLIP) = RNG_StreamState~&(rngSeed, RNG_SLIP)
+    rngState(RNG_COOK) = RNG_StreamState~&(rngSeed, RNG_COOK)
     rngState(RNG_UNIQUE) = RNG_StreamState~&(RNG_ClockSeed~&, RNG_UNIQUE)
 End Sub
 

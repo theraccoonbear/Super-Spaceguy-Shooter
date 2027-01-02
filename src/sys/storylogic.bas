@@ -327,6 +327,10 @@ Function STORY_Apply% (styaLvl As Integer)
     credits = storyCredits(styaLvl) : score = storyScore(styaLvl)
     creditsWages = storyWages(styaLvl) : shiftPaidDock = 0 : shiftPaidJobs = storyShift(styaLvl)
     If storyShift(styaLvl) Then shiftPaidDock = styaLvl
+    shiftJobsBefore = 0
+    For styaU = 1 To styaLvl - 1
+        If storyHas(styaU) Then shiftJobsBefore = shiftJobsBefore Or storyShift(styaU)
+    Next styaU
     For styaU = 1 To UPG_COUNT : upgLevel(styaU) = storyUpg(styaLvl, styaU) : Next styaU
     UPG_Apply
     fuelLevel = storyFuel(styaLvl)
