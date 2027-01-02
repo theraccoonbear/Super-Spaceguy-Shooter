@@ -8,7 +8,7 @@
 '
 ' Keys: Up/Down (or Tab) pick a setting, Left/Right change it (off/on, Slow/Normal/Fast), , . scrub 1 s
 ' (< > 0.25 s), PgUp/PgDn change line, Space play/pause, Enter restart, [ ] L loop, T type a line, S, R, Q,
-' A shipped tables / candidate.
+' A shipped tables / candidate, or (no candidate) the line's voice / the default voice; - = shift the voice.
 '
 ' --formants <ini> lays a candidate speech_formants.ini over the shipped tables (a tuning run's output,
 ' tools/dev critic tune, #440) and --prosody <ini> reads a candidate speech.ini; the tool starts on the
@@ -18,11 +18,14 @@
 ' exactly those phrases, the file's first, then each --phrase in order (#472): PgUp/PgDn cycles them and
 ' the tool starts on the first. A word the dictionary does not have is spelled out letter by letter, as
 ' with T, and named on screen at startup.
+' A line "@stan <text>" (typed, or in a phrases file) speaks in voice.stan of speech.ini, and --voice <id> gives every
+' other line that voice (#623). Without a candidate, A switches between that voice and the default one; - and = move
+' its shift a half semitone, and S saves it.
 ' A setting row that has no effect under the current switches is drawn dim (SPK_PkInactive$).
 '
 ' Build: tools/buildqb tools/speechtune.bas   (in the container: tools/dev speechtune builds and opens it)
 ' Run:   builds/speechtune [--formants <ini>] [--prosody <ini>] [--phrases <file>] [--phrase <text>]...
-'        (from the repo root: it finds assets/config/speech.ini there)
+'        [--voice <id>]   (from the repo root: it finds assets/config/speech.ini there)
 Option _Explicit
 '$INCLUDE:'../src/sys/failfast.bi'
 
@@ -103,6 +106,7 @@ tkSel = SPK_PK_FALL
 tkFmPath = TK_ArgPath$("--formants")
 tkPrPath = TK_ArgPath$("--prosody")
 tkPhrMsg = TK_LoadPhrases$
+tnVoice = TK_Arg$("--voice")
 If Len(tkFmPath) > 0 Or Len(tkPrPath) > 0 Then TK_UseCand -1 Else TK_Reload
 If tnLineN > 0 Then TK_PickLine 0 Else TK_Custom "NO LINES"
 If Len(tkPhrMsg) > 0 Then TK_Say tkPhrMsg : tkMsgUntil = Timer + 20
@@ -194,14 +198,20 @@ Function TK_IniName$ ()
     If tkCand And Len(tkPrPath) > 0 Then TK_IniName$ = tkPrPath Else TK_IniName$ = TK_INI
 End Function
 
+' The word after a command-line option; "" if absent.
+Function TK_Arg$ (targOpt As String)
+    Dim targA As String, targP As Integer
+    targA = Command$ + " "
+    targP = InStr(targA, targOpt + " ")
+    If targP = 0 Then Exit Function
+    targA = LTrim$(Mid$(targA, targP + Len(targOpt) + 1))
+    TK_Arg$ = Left$(targA, InStr(targA, " ") - 1)
+End Function
+
 ' The path after a command-line option, relative to the directory the tool was started in; "" if absent.
 Function TK_ArgPath$ (tapOpt As String)
-    Dim tapA As String, tapP As Integer
-    tapA = Command$ + " "
-    tapP = InStr(tapA, tapOpt + " ")
-    If tapP = 0 Then Exit Function
-    tapA = LTrim$(Mid$(tapA, tapP + Len(tapOpt) + 1))
-    tapA = Left$(tapA, InStr(tapA, " ") - 1)
+    Dim tapA As String
+    tapA = TK_Arg$(tapOpt)
     If Len(tapA) > 0 And Left$(tapA, 1) <> "/" Then tapA = _StartDir$ + "/" + tapA
     TK_ArgPath$ = tapA
 End Function
@@ -254,6 +264,39 @@ Sub TK_UseCand (tuOn As Integer)
     End If
     TK_Say tuMsg
 End Sub
+
+' The voice of the current line (an index into spkVoiceId), or -1.
+Function TK_VoiceIdx% ()
+    TK_VoiceIdx% = SPK_VoiceIdx%(TUNE_Voice$(tkText))
+End Function
+
+Sub TK_NudgeVoice (tnvD As Single)
+    Dim tnvI As Integer
+    tnvI = TK_VoiceIdx%
+    If tnvI < 0 Then TK_Say "This line has no voice: start it with @<id>, or start with --voice <id>" : Exit Sub
+    SPK_VoiceSet tnvI, spkVoiceSemi(tnvI) + tnvD
+    tnVoiceOff = 0
+    TK_Say "Voice " + spkVoiceId(tnvI) + ": " + SPK_Num$(spkVoiceSemi(tnvI)) + " semitones (S saves it)"
+    TK_Rerender
+End Sub
+
+' A without a candidate: the line's voice / the default voice.
+Sub TK_FlipVoice
+    If Len(TUNE_Voice$(tkText)) = 0 Then TK_Say "Nothing to compare: use --voice <id>, an @<id> line, --formants <ini> or --prosody <ini>" : Exit Sub
+    tnVoiceOff = (tnVoiceOff = 0)
+    If tnVoiceOff Then TK_Say "Default voice (A: " + TUNE_Voice$(tkText) + ")" Else TK_Say "Voice " + TUNE_Voice$(tkText) + " (A: default)"
+    TK_Rerender
+End Sub
+
+' What the header says about the current line's voice; "" when it names none.
+Function TK_VoiceHead$ ()
+    Dim tvhI As Integer
+    If Len(TUNE_Voice$(tkText)) = 0 Then Exit Function
+    tvhI = TK_VoiceIdx%
+    If tvhI < 0 Then TK_VoiceHead$ = "no voice." + TUNE_Voice$(tkText) + " in speech.ini: default voice" : Exit Function
+    If tnVoiceOff Then TK_VoiceHead$ = "Voice: default (A: " + spkVoiceId(tvhI) + ")" : Exit Function
+    TK_VoiceHead$ = "Voice: " + UCase$(spkVoiceId(tvhI)) + " " + SPK_Num$(spkVoiceSemi(tvhI)) + " semitones (A: default)"
+End Function
 
 Sub TK_Rerender
     TUNE_RenderKeep tkText, tkPreset
@@ -370,8 +413,10 @@ Sub TK_Keys
     If TK_Press%(115, 18, 0) Then TK_Save
     If TK_Press%(114, 19, 0) Then TK_Reload
     If TK_Press%(97, 21, 0) Then
-        If Len(tkFmPath) > 0 Or Len(tkPrPath) > 0 Then TK_UseCand (tkCand = 0) Else TK_Say "No candidate: start with --formants <ini> and/or --prosody <ini>"
+        If Len(tkFmPath) > 0 Or Len(tkPrPath) > 0 Then TK_UseCand (tkCand = 0) Else TK_FlipVoice
     End If
+    If TK_Press%(45, 22, -1) Then TK_NudgeVoice -0.5
+    If TK_Press%(61, 23, -1) Then TK_NudgeVoice 0.5
     If TK_Press%(116, 20, 0) Then
         tkEntering = -1 : tkEntry = tkCustom
         _KeyClear
@@ -540,12 +585,14 @@ Sub TK_Draw
         If tkCand Then tdHead = "Voice: CANDIDATE" Else tdHead = "Voice: shipped"
         TK_Text TK_W - 24 - 8 * Len(tdHead), 10, tdHead, tkCol(4)
     End If
+    tdHead = TK_VoiceHead$
+    TK_Text TK_W \ 2 - 4 * Len(tdHead), 10, tdHead, tkCol(4)
     If tkEntering Then
         TK_Text 24, 30, "Type a line, Enter speaks it, Esc cancels:", tkCol(4)
         TK_Wrapped 24, 48, tkEntry + "_", 110, 3, tkCol(2)
     Else
         Line (16, 28)-(TK_W - 17, 82), tkCol(1), BF
-        TK_Wrapped 24, 32, tkText, 110, 3, tkCol(2)
+        TK_Wrapped 24, 32, TUNE_Body$(tkText), 110, 3, tkCol(2)
     End If
     ' timeline
     tdHeard = TK_Heard&
@@ -629,7 +676,7 @@ Sub TK_Draw
     TK_Text 24, TK_HELP_Y + 22, "Space play/pause   Enter restart   , . scrub 1 s (Shift: 0.25 s)   [ ] loop start/end   L loop on/off", tkCol(3)
     TK_Text 24, TK_HELP_Y + 38, "Up/Down pick a setting (or Tab)   Left/Right change it (off/on, Slow/Normal/Fast)   PgUp/PgDn line   T type a line", tkCol(3)
     TK_Text 24, TK_HELP_Y + 54, "Dim rows have no effect with the current switches   S save speech.ini   R reload speech.ini   Esc quit", tkCol(3)
-    TK_Text 24, TK_HELP_Y + 70, "A shipped voice / candidate (--formants, --prosody: a tools/dev critic tune run)   --phrase(s): own lines", tkCol(3)
+    TK_Text 24, TK_HELP_Y + 70, "A line's voice / default, or shipped / candidate (--formants, --prosody)   - = shift the voice   --phrase(s): own lines", tkCol(3)
 End Sub
 
 ' After typing, keys still held (Enter, Esc) must be let go before they act as commands.

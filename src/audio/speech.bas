@@ -217,6 +217,14 @@ DIM SHARED spkPk(0 TO SPK_PK_N - 1) AS SINGLE
 DIM SHARED spkPkDef(0 TO SPK_PK_N - 1) AS SINGLE, spkPkMin(0 TO SPK_PK_N - 1) AS SINGLE
 DIM SHARED spkPkMax(0 TO SPK_PK_N - 1) AS SINGLE, spkPkInc(0 TO SPK_PK_N - 1) AS SINGLE
 DIM SHARED spkPkKey(0 TO SPK_PK_N - 1) AS STRING
+' Voices (#623): named pitch shifts in semitones, the voice.<id> keys of speech.ini (read by speechcfg.bas).
+' The shift belongs to the queued line: SPK_SayReset puts it back to 0, the default voice.
+CONST SPK_VOICE_MAX = 16
+CONST SPK_VOICE_LO = -8
+CONST SPK_VOICE_HI = 8
+DIM SHARED spkVoiceN AS INTEGER
+DIM SHARED spkVoiceId(0 TO SPK_VOICE_MAX - 1) AS STRING, spkVoiceSemi(0 TO SPK_VOICE_MAX - 1) AS SINGLE
+DIM SHARED spkVoiceShift AS SINGLE
 DIM SHARED spkStepPrev AS SINGLE, spkStepCur AS SINGLE  ' GL with glide pitch: the step slid from, and this phoneme's
 ' Per-phoneme state SPK_BuildWave sets for SPK_AdvanceOne
 DIM SHARED spkCurLv AS INTEGER, spkCurVar AS INTEGER
@@ -377,7 +385,7 @@ SUB SPK_Init()
         SPK_PkDefine SPK_PK_LIQ, "liquid_glide", 2.5, 1, 3, 0.25
         SPK_PkDefine SPK_PK_LOUD, "stress_loudness_db", 2, 0, 6, 0.5
 
-        spkTimeScale = 1
+        spkTimeScale = 1 : spkVoiceShift = 0
         SPK_SetSpeed 1.0
         spkPhoneCount = 0 : spkPhoneIdx = 0 : spkSamplePos = 0 : spkClkIdx = 0 : spkClkPos = 0
         spkWavePhase = 0.0 : spkWaveStep = 0.0
@@ -772,15 +780,16 @@ SUB SPK_Init()
     ' Prototypes HH and P T K (#447): three noise resonators at the F1-F3 of the sound after (a vowel
     ' or sonorant; anything else leaves spkPrOn off and the shipped noise plays).
     SUB SPK_PrVowelNoise(pvPh AS INTEGER)
-        DIM pvK AS INTEGER, pvFc AS SINGLE, pvBw AS SINGLE, pvA1 AS DOUBLE, pvA2 AS DOUBLE, pvG AS DOUBLE
+        DIM pvK AS INTEGER, pvFc AS SINGLE, pvBw AS SINGLE, pvA1 AS DOUBLE, pvA2 AS DOUBLE, pvG AS DOUBLE, pvT AS SINGLE
         IF SPK_IsSon%(pvPh) = 0 THEN EXIT SUB
+        pvT = SPK_VoiceTract!(spkVoiceShift)   ' whispered through the same vocal tract the voice has (#623)
         FOR pvK = 0 TO 2
             SELECT CASE pvK
             CASE 0 : pvFc = spkF1(pvPh) : pvBw = 250 : spkPrW(pvK) = 0.5
             CASE 1 : pvFc = spkF2(pvPh) : pvBw = 300 : spkPrW(pvK) = 0.7
             CASE ELSE : pvFc = spkF3(pvPh) : pvBw = 350 : spkPrW(pvK) = 0.5
             END SELECT
-            SPK_ResoCoef pvFc, pvBw, pvA1, pvA2, pvG
+            SPK_ResoCoef pvFc * pvT, pvBw, pvA1, pvA2, pvG
             spkPrA1(pvK) = pvA1 : spkPrA2(pvK) = pvA2 : spkPrG(pvK) = pvG
             spkPrY1(pvK) = 0 : spkPrY2(pvK) = 0
         NEXT pvK
@@ -1145,6 +1154,37 @@ SUB SPK_Init()
         SPK_NearLv% = nlBest
     END FUNCTION
 
+    ' How far a voice's formants move with its pitch: 1 while the stress pitches (110 to 155 Hz) shifted by
+    ' vtSemi semitones stay inside the tables' range, else the factor by which they overshoot it. Applied to
+    ' the whole line, so one speaker keeps one vocal tract size whatever the stress.
+    FUNCTION SPK_VoiceTract!(vtSemi AS SINGLE)
+        DIM vtR AS SINGLE
+        vtR = 2 ^ (vtSemi / 12)
+        SPK_VoiceTract! = 1
+        IF spkLvF0(SPK_StressLv%(1)) * vtR > spkLvF0(SPK_NLV - 1) THEN SPK_VoiceTract! = spkLvF0(SPK_StressLv%(1)) * vtR / spkLvF0(SPK_NLV - 1)
+        IF spkLvF0(SPK_StressLv%(0)) * vtR < spkLvF0(0) THEN SPK_VoiceTract! = spkLvF0(SPK_StressLv%(0)) * vtR / spkLvF0(0)
+    END FUNCTION
+
+    ' The index of voice viName (any case), or -1.
+    FUNCTION SPK_VoiceIdx%(viName AS STRING)
+        DIM viI AS INTEGER
+        SPK_VoiceIdx% = -1
+        FOR viI = 0 TO spkVoiceN - 1
+            IF LCASE$(spkVoiceId(viI)) = LCASE$(viName) THEN SPK_VoiceIdx% = viI : EXIT FUNCTION
+        NEXT viI
+    END FUNCTION
+
+    ' Speak the queued line in voice svName; "" or "default" is the default voice. Call it right after
+    ' SPK_Say, as SPK_SetPreset is: every new line starts in the default voice.
+    SUB SPK_SetVoice(svName AS STRING)
+        DIM svI AS INTEGER
+        spkVoiceShift = 0
+        IF svName = "" OR LCASE$(svName) = "default" THEN EXIT SUB
+        svI = SPK_VoiceIdx%(svName)
+        IF svI < 0 THEN DBG_Print "SPEECH WARNING: no voice." + svName + " in speech.ini; using the default voice" : EXIT SUB
+        spkVoiceShift = spkVoiceSemi(svI)
+    END SUB
+
     ' The original pitch step for a stress level: 110 / 155 / 130 Hz.
     FUNCTION SPK_StressLv%(slSt AS INTEGER)
         SELECT CASE slSt
@@ -1199,6 +1239,9 @@ SUB SPK_Init()
             bwF0 = spkPF0(spkPhoneIdx) : bwLv = SPK_NearLv%(bwF0)
         ELSE
             bwLv = SPK_StressLv%(stress) : bwF0 = spkLvF0(bwLv)
+        END IF
+        IF spkVoiceShift <> 0 THEN
+            bwF0 = bwF0 * 2 ^ (spkVoiceShift / 12) : bwLv = SPK_NearLv%(bwF0 / SPK_VoiceTract!(spkVoiceShift))
         END IF
         bwGainWas = spkGainB : spkStepPrev = spkWaveStep
         IF spkPhoneIdx + 1 < spkPhoneCount THEN bwNx = spkPhones(spkPhoneIdx + 1) ELSE bwNx = SPK_SIL
@@ -1257,7 +1300,7 @@ SUB SPK_Init()
             IF spkFx(SPK_FX_GL) AND (phoneID = SPK_B OR phoneID = SPK_D OR phoneID = SPK_G) AND SPK_IsSon%(bwNx) THEN spkFadeOut = 0
         END IF
 
-        IF spkFx(SPK_FX_IN) THEN
+        IF spkFx(SPK_FX_IN) OR spkVoiceShift <> 0 THEN
             spkWaveStep = SPK_WAVE_LEN * bwF0 / audTune
         ELSE
             SELECT CASE stress
@@ -1557,11 +1600,11 @@ SUB SPK_Init()
         DIM stsWT(0 TO SPK_MAX_WORDS - 1) AS STRING, stsWO(0 TO SPK_MAX_WORDS - 1) AS INTEGER
         DIM stsN AS INTEGER, stsIdx AS INTEGER, stsPos AS LONG, stsWN AS INTEGER, stsI AS INTEGER
         DIM stsPhase AS SINGLE, stsPrev AS INTEGER, stsSil AS SINGLE, stsVow AS SINGLE, stsCons AS SINGLE
-        DIM stsClkIdx AS INTEGER, stsClkPos AS LONG, stsClkTotal AS LONG, stsBase AS LONG
+        DIM stsClkIdx AS INTEGER, stsClkPos AS LONG, stsClkTotal AS LONG, stsBase AS LONG, stsVoice AS SINGLE
 
         stsN = spkPhoneCount : stsIdx = spkPhoneIdx : stsPos = spkSamplePos : stsWN = spkWordCount
         stsClkIdx = spkClkIdx : stsClkPos = spkClkPos : stsClkTotal = spkClkTotal : stsBase = spkSayBase
-        stsPhase = spkWavePhase : stsPrev = spkPrevPhoneID
+        stsPhase = spkWavePhase : stsPrev = spkPrevPhoneID : stsVoice = spkVoiceShift
         stsSil = spkScaleSil : stsVow = spkScaleVow : stsCons = spkScaleCons
         FOR stsI = 0 TO stsN - 1 : stsPh(stsI) = spkPhones(stsI) : stsSt(stsI) = spkStress(stsI) : stsLv(stsI) = spkPF0(stsI) : stsBk(stsI) = spkBrk(stsI) : NEXT stsI
         FOR stsI = 0 TO stsWN - 1
@@ -1575,7 +1618,7 @@ SUB SPK_Init()
 
         spkPhoneCount = stsN : spkPhoneIdx = stsIdx : spkSamplePos = stsPos : spkWordCount = stsWN
         spkClkIdx = stsClkIdx : spkClkPos = stsClkPos : spkClkTotal = stsClkTotal : spkSayBase = stsBase
-        spkWavePhase = stsPhase : spkPrevPhoneID = stsPrev
+        spkWavePhase = stsPhase : spkPrevPhoneID = stsPrev : spkVoiceShift = stsVoice
         spkScaleSil = stsSil : spkScaleVow = stsVow : spkScaleCons = stsCons
         FOR stsI = 0 TO stsN - 1 : spkPhones(stsI) = stsPh(stsI) : spkStress(stsI) = stsSt(stsI) : spkPF0(stsI) = stsLv(stsI) : spkBrk(stsI) = stsBk(stsI) : NEXT stsI
         FOR stsI = 0 TO stsWN - 1
@@ -1709,10 +1752,10 @@ SUB SPK_Init()
     ' Do NOT call with a string literal — all spoken strings must
     ' live in gametext.txt so bake_speech_dict picks them up automatically.
     ' ============================================================
-    ' Empty the queue for a new utterance, at natural speed (the crawl applies the narration preset after).
+    ' Empty the queue for a new utterance, at natural speed in the default voice (the crawl applies the narration preset after).
     SUB SPK_SayReset()
         DIM srI AS INTEGER
-        SPK_SetSpeed 1.0
+        SPK_SetSpeed 1.0 : spkVoiceShift = 0
         spkPhoneCount = 0 : spkPhoneIdx = 0 : spkSamplePos = 0 : spkClkIdx = 0 : spkClkPos = 0 : spkClkTotal = 0 : spkSayBase = spkSynthTotal
         spkWavePhase = 0.0 : spkPrevPhoneID = SPK_SIL
         FOR srI = 0 TO SPK_PHONE_MAX - 1 : spkBrk(srI) = 0 : NEXT srI

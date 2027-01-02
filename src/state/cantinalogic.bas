@@ -481,7 +481,7 @@ Function CAN_JobFrame%
         If CAN_EndOver% Then
             canPay = GIG_Pay&(canGig, canBad, canGap)
             CAN_SetWhy
-            GIG_MakeSlip canGig, canDock, canBad, canGap
+            GIG_MakeSlip canGig, canBad, canGap
             canPhase = CAN_SLIP : canSlipT = 0 : canSlipSel = 0
             CAN_JobFrame% = CAN_SLIPPED
         End If

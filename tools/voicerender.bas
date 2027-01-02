@@ -1,9 +1,10 @@
 ' voicerender.bas -- render lines of text to WAV with the game's speech synth, for the offline
 ' voice critic (tools/voicecritic, #440). Console only, deterministic (TUNE_Render reseeds the RNG).
 '
-' Usage: voicerender [--formants <ini>] [--prosody <ini>] [--timings] <lines.txt> <outdir>
+' Usage: voicerender [--formants <ini>] [--prosody <ini>] [--voice <id>] [--timings] <lines.txt> <outdir>
 '   --formants <ini>  a speech_formants.ini laid over the shipped tables (SPK_FormantsLoadFile%)
 '   --prosody <ini>   a speech.ini read in place of the shipped one (SPK_ProsodyLoad%)
+'   --voice <id>      the voice of lines that name none (a voice.<id> of speech.ini; the default voice otherwise, #623)
 '   --timings         a fifth manifest column, timings: "start:end" in samples for each phoneme of the
 '                     phonemes column (pauses left out, so a gap between two phonemes is a pause; #447)
 '
@@ -13,6 +14,7 @@
 ' from 01); <say> is the text a reference voice reads for a phoneme line.
 ' The utterance is text for SPK_Say, or, starting with /, ARPAbet for SPK_SayPhones
 ' ("/B IH1 T | B EH1 T": | between words, vowels with a stress digit, , ; : . ! ? as breaks).
+' Before either, "@<id> " gives the line that voice ("@stan /M EH1 T"); the manifest leaves it out.
 ' <outdir>/manifest.tsv lists, per line: the WAV name, the utterance, and the ARPAbet phonemes the
 ' synth queued for it (vowels with their stress digit, pauses left out), read back from the queue,
 ' and <say> (empty when the line has none).
@@ -57,10 +59,16 @@ Do While Len(vrArgs) > 0
     If vrP = 0 Then vrTok = vrArgs : vrArgs = "" Else vrTok = Left$(vrArgs, vrP - 1) : vrArgs = LTrim$(Mid$(vrArgs, vrP + 1))
     If vrTok = "--timings" Then
         vrTim = -1
-    ElseIf vrTok = "--formants" Or vrTok = "--prosody" Then
+    ElseIf vrTok = "--formants" Or vrTok = "--prosody" Or vrTok = "--voice" Then
         vrP = InStr(vrArgs, " ")
-        If vrP = 0 Then Print "voicerender: " + vrTok + " needs a file" : System 1
-        If vrTok = "--formants" Then vrFm = VR_Abs$(Left$(vrArgs, vrP - 1)) Else vrPr = VR_Abs$(Left$(vrArgs, vrP - 1))
+        If vrP = 0 Then Print "voicerender: " + vrTok + " needs a value" : System 1
+        If vrTok = "--voice" Then
+            tnVoice = Left$(vrArgs, vrP - 1)
+        ElseIf vrTok = "--formants" Then
+            vrFm = VR_Abs$(Left$(vrArgs, vrP - 1))
+        Else
+            vrPr = VR_Abs$(Left$(vrArgs, vrP - 1))
+        End If
         vrArgs = LTrim$(Mid$(vrArgs, vrP + 1))
     ElseIf vrPos = 0 Then
         vrIn = VR_Abs$(vrTok) : vrPos = 1
@@ -70,7 +78,7 @@ Do While Len(vrArgs) > 0
         vrPos = 3
     End If
 Loop
-If vrPos <> 2 Then Print "usage: voicerender [--formants <ini>] [--prosody <ini>] [--timings] <lines.txt> <outdir>" : System 1
+If vrPos <> 2 Then Print "usage: voicerender [--formants <ini>] [--prosody <ini>] [--voice <id>] [--timings] <lines.txt> <outdir>" : System 1
 If Right$(vrDir, 1) = "/" Then vrDir = Left$(vrDir, Len(vrDir) - 1)
 If _FileExists(vrIn) = 0 Then Print "voicerender: no file " + vrIn : System 1
 VR_MkDirs vrDir
@@ -110,7 +118,9 @@ Do While Not EOF(vrF)
         vrSay = ""
         vrT = InStr(vrUtt, Chr$(9))
         If vrT > 0 Then vrSay = LTrim$(Mid$(vrUtt, vrT + 1)) : vrUtt = RTrim$(Left$(vrUtt, vrT - 1))
+        If Len(TUNE_Voice$(vrUtt)) > 0 And SPK_VoiceIdx%(TUNE_Voice$(vrUtt)) < 0 Then Print "voicerender: " + vrId + ": no voice." + TUNE_Voice$(vrUtt) + " in speech.ini" : System 1
         TUNE_Render vrUtt, VR_PRESET
+        vrUtt = TUNE_Body$(vrUtt)
         If tnCut Then Print "voicerender: " + vrId + " is longer than the render buffer" : System 1
         If Left$(vrUtt, 1) = "/" Then
             If spkPhErr <> "" Then Print "voicerender: " + vrId + ": " + spkPhErr + " is not a phoneme" : System 1

@@ -10,6 +10,8 @@
 '   SPK_PkName$(k), SPK_PkDesc$(k), SPK_FxName$(f), SPK_FxDesc$(f)   full names and one-line help
 '   SPK_Num$(v)                   a value as short text (at most two decimals)
 '   SPK_PkInactive$(k)            "" or the reason knob k has no effect under the current switches and knobs
+'   SPK_VoiceSet v, semi!         voice v's shift, clamped to SPK_VOICE_LO..SPK_VOICE_HI with a warning (#623); the
+'                                 voice.<id> keys are read by SPK_ProsodyLoad% and written back in place, never appended
 ' Needs config.bas (CFG_Parse$, CFG_Get$) and speech.bas.
 
 Dim Shared spkCfgErr As String
@@ -192,7 +194,43 @@ Function SPK_PkInactive$ (spaK As Integer)
     End If
 End Function
 
+Function SPK_VoiceClamp! (vclId As String, vclV As Single)
+    Dim vclR As Single
+    vclR = vclV
+    If vclR < SPK_VOICE_LO Then vclR = SPK_VOICE_LO
+    If vclR > SPK_VOICE_HI Then vclR = SPK_VOICE_HI
+    If vclR <> vclV Then DBG_Print "SPEECH WARNING: speech.ini voice." + vclId + "=" + SPK_Num$(vclV) + " clamped to " + SPK_Num$(vclR)
+    SPK_VoiceClamp! = vclR
+End Function
+
+Sub SPK_VoiceSet (vsI As Integer, vsV As Single)
+    If vsI >= 0 And vsI < spkVoiceN Then spkVoiceSemi(vsI) = SPK_VoiceClamp!(spkVoiceId(vsI), vsV)
+End Sub
+
+' The voice.<id>=semitones keys of parsed store svrStore; their number, or -1 and spkCfgErr.
+Function SPK_VoicesRead% (svrStore As String, svrId() As String, svrSemi() As Single)
+    Dim svrP As Long, svrQ As Long, svrE As Long, svrKey As String, svrTxt As String, svrN As Integer
+    svrP = 1
+    Do While svrP <= Len(svrStore)
+        svrQ = InStr(svrP, svrStore, Chr$(1))
+        svrE = InStr(svrQ + 1, svrStore, Chr$(2))
+        svrKey = Mid$(svrStore, svrP, svrQ - svrP) : svrTxt = Mid$(svrStore, svrQ + 1, svrE - svrQ - 1)
+        svrP = svrE + 1
+        If Left$(svrKey, 6) = "voice." Then
+            SPK_VoicesRead% = -1
+            svrKey = Mid$(svrKey, 7)
+            If svrKey = "" Or LCase$(svrKey) = "default" Then spkCfgErr = "speech.ini voice." + svrKey + ": not a voice name" : Exit Function
+            If SPK_FmIsNum%(svrTxt) = 0 Then spkCfgErr = "speech.ini voice." + svrKey + ": not a number" : Exit Function
+            If svrN >= SPK_VOICE_MAX Then spkCfgErr = "speech.ini: more than" + Str$(SPK_VOICE_MAX) + " voices" : Exit Function
+            svrId(svrN) = svrKey : svrSemi(svrN) = SPK_VoiceClamp!(svrKey, Val(svrTxt))
+            svrN = svrN + 1
+        End If
+    Loop
+    SPK_VoicesRead% = svrN
+End Function
+
 Function SPK_ProsodyLoad% (splSrc As String)
+    Dim splVn As Integer, splVid(0 To SPK_VOICE_MAX - 1) As String, splVs(0 To SPK_VOICE_MAX - 1) As Single
     Dim splStore As String, splI As Integer, splTxt As String, splV As Single, splNew(0 To SPK_PK_N - 1) As Single
     Dim splFx(0 To SPK_FX_N - 1) As Integer, splPr(0 To SPK_PR_N - 1) As Integer
     SPK_ProsodyLoad% = 0
@@ -232,6 +270,10 @@ Function SPK_ProsodyLoad% (splSrc As String)
             splPr(splI) = (splTxt = "1")
         End If
     Next splI
+    splVn = SPK_VoicesRead%(splStore, splVid(), splVs())
+    If splVn < 0 Then Exit Function
+    spkVoiceN = splVn
+    For splI = 0 To splVn - 1 : spkVoiceId(splI) = splVid(splI) : spkVoiceSemi(splI) = splVs(splI) : Next splI
     For splI = 0 To SPK_PK_N - 1 : spkPk(splI) = splNew(splI) : Next splI
     For splI = 0 To SPK_FX_N - 1 : spkFx(splI) = splFx(splI) : Next splI
     For splI = 0 To SPK_PR_N - 1 : spkProto(splI) = splPr(splI) : Next splI
@@ -239,12 +281,14 @@ Function SPK_ProsodyLoad% (splSrc As String)
     SPK_ProsodyLoad% = -1
 End Function
 
-' The line "key=value" for knob, feature or prototype slot spiI (knobs first, then the features, then the prototypes)
+' The line "key=value" for slot spiI: the knobs first, then the features, the prototypes and the voices
 Function SPK_IniLine$ (spiI As Integer)
     If spiI < SPK_PK_N Then
         SPK_IniLine$ = spkPkKey(spiI) + "=" + SPK_Num$(spkPk(spiI))
     ElseIf spiI < SPK_PK_N + SPK_FX_N Then
         SPK_IniLine$ = SPK_FxKey$(spiI - SPK_PK_N) + "=" + LTrim$(Str$(-(spkFx(spiI - SPK_PK_N) <> 0)))
+    ElseIf spiI >= SPK_PK_N + SPK_FX_N + SPK_PR_N Then
+        SPK_IniLine$ = "voice." + spkVoiceId(spiI - SPK_PK_N - SPK_FX_N - SPK_PR_N) + "=" + SPK_Num$(spkVoiceSemi(spiI - SPK_PK_N - SPK_FX_N - SPK_PR_N))
     Else
         SPK_IniLine$ = SPK_PrKey$(spiI - SPK_PK_N - SPK_FX_N) + "=" + LTrim$(Str$(-(spkProto(spiI - SPK_PK_N - SPK_FX_N) <> 0)))
     End If
@@ -259,7 +303,7 @@ End Function
 
 Function SPK_ProsodySave$ (spsSrc As String)
     Dim spsP As Long, spsQ As Long, spsL As String, spsT As String, spsE As Integer, spsI As Integer
-    Dim spsOut As String, spsKey As String, spsCr As String, spsDone(0 To SPK_PK_N + SPK_FX_N + SPK_PR_N - 1) As Integer
+    Dim spsOut As String, spsKey As String, spsCr As String, spsDone(0 To SPK_PK_N + SPK_FX_N + SPK_PR_N + SPK_VOICE_MAX - 1) As Integer
     spsP = 1
     Do While spsP <= Len(spsSrc)
         spsQ = InStr(spsP, spsSrc, Chr$(10))
@@ -272,7 +316,7 @@ Function SPK_ProsodySave$ (spsSrc As String)
         spsE = InStr(spsT, "=")
         If Left$(spsT, 1) <> ";" And spsE > 1 Then
             spsKey = RTrim$(Left$(spsT, spsE - 1))
-            For spsI = 0 To SPK_PK_N + SPK_FX_N + SPK_PR_N - 1
+            For spsI = 0 To SPK_PK_N + SPK_FX_N + SPK_PR_N + spkVoiceN - 1
                 If Left$(SPK_IniLine$(spsI), Len(spsKey) + 1) = spsKey + "=" And spsDone(spsI) = 0 Then
                     spsL = SPK_IniLine$(spsI) : spsDone(spsI) = -1
                     Exit For
