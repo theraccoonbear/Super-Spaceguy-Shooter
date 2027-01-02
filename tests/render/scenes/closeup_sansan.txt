@@ -1,0 +1,7 @@
+# The close-up of the other band (#637, --scene closeup:sansan): the logo over the dimmed stage (45), San-San
+# in the middle of a word (130), the band at rest after the line (390), and Stan in the middle of his (430).
+#! group: ui
+#! seed: 1
+#! args: --no-telem --scene closeup:sansan
+#! shots: 45,130,390,430
+400 400 ENTER

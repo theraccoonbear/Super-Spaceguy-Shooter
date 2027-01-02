@@ -15,6 +15,8 @@
 '                               VEN_CLOSE_HEADS or VEN_CLOSE_EYES
 '   n = VEN_Speaker%(line)      who of the venue's speakers has the singer's line of that number; 1 is the singer
 '   v$ = VEN_SpeakerName$(n)    his name on the panel
+'   v$ = VEN_SpeakerVoice$(n)   his voice, a voice.<id> of speech.ini; "" for the default one. n as CAN_Speaker%: after
+'                               VEN_SPEAKERS comes the cook, of [bar], and 0 is the customer
 '   v$ = VEN_OwnKey$(key$)      a setting of the venue in use, "" when it leaves it out: the close-up's
 '                               settings are places on its own picture, so the default venue's don't fit
 '   v$ = VEN_BarKey$(key$)      a setting of [bar]: the cook, his lines and his close-up are the same everywhere
@@ -394,6 +396,13 @@ Function VEN_SpeakerName$ (venmN As Integer)
     venmT = LTrim$(RTrim$(GIG_Part$(VEN_OwnKey$("closeup_speaker" + LTrim$(Str$(venmN))), ",", 4)))
     If venmT = "" Then venmT = VEN_Key$("singer_name")
     VEN_SpeakerName$ = venmT
+End Function
+
+Function VEN_SpeakerVoice$ (vevN As Integer)
+    Dim vevLine As String
+    If vevN = 0 Then VEN_SpeakerVoice$ = VEN_Key$("customer_voice") : Exit Function
+    If vevN > VEN_SPEAKERS Then vevLine = VEN_BarKey$("closeup_speaker1") Else vevLine = VEN_OwnKey$("closeup_speaker" + LTrim$(Str$(vevN)))
+    VEN_SpeakerVoice$ = LTrim$(RTrim$(GIG_Part$(vevLine, ",", 5)))
 End Function
 
 Function VEN_CloseWhy$ (vecFile As String, vecW As Integer, vecH As Integer)

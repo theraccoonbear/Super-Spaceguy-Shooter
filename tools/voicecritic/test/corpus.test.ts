@@ -40,6 +40,10 @@ describe("text the way SPK_Say reads it", () => {
     ]);
   });
 
+  it("reads an & as AND", () => {
+    expect(sayWords("SAN-SAN & THE PADS").map((w) => w.word)).toEqual(["SAN", "SAN", "AND", "THE", "PADS"]);
+  });
+
   it("adds -S by the stem's last phoneme, and finds plural stems", () => {
     expect(suffix("S")).toEqual(["IH0", "Z"]);
     expect(suffix("T")).toEqual(["S"]);

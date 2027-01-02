@@ -1861,6 +1861,8 @@ SUB SPK_Init()
                 spkPpI = spkPpI + 2
             ELSEIF MID$(text, spkPpI, 1) = "'" THEN
                 spkPpI = spkPpI + 1  ' strip bare apostrophe (contractions: don't->dont)
+            ELSEIF MID$(text, spkPpI, 1) = "&" THEN
+                spkPpOut = spkPpOut + " AND " : spkPpI = spkPpI + 1
             ELSEIF MID$(text, spkPpI, 1) = "-" AND spkPpI > 1 AND MID$(text, spkPpI - 1, 1) = " " AND spkPpI < LEN(text) AND MID$(text, spkPpI + 1, 1) = " " THEN
                 spkPpOut = spkPpOut + " CMAPAUSE " : spkPpI = spkPpI + 1  ' space-hyphen-space = dash pause
             ELSE

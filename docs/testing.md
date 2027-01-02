@@ -89,6 +89,7 @@ Golden-screenshot tests catch rendering regressions (blend state, font alpha, ov
 | `ride`, `ride_idle` | the delivery ride (#624): the hand-over, each hazard, the signs of what is coming, a slide, a crash, the customer, the payslip; and on a pad, CLOCK OUT?, the clock run out, the least pay with the stranded gap |
 | `cantina`, `cantina_shift` | the cantina's room (#538): the singer's greeting, the lights later on, the bar, the job board and the exit; and on a pad, a shift from the board, its payslip and SHIFT DONE |
 | `closeup`, `cantina_closeup` | the close-up of the band (#622): the logo, the singer in mid-word, his mouth at rest; and from the room to it and back |
+| `closeup_sansan` | the close-up of San-San's band (#637): the logo, the band at rest, San-San in mid-word, Stan in mid-word |
 | `closeup_bar`, `cantina_bar` | the cook's close-up (#627): in mid-word, at rest, the sign's dip; and from the room, on a pad, the greeting, the list of jobs over the picture, JUST TALK, and the room again |
 | `crawl` | the chapter 1 crawl as shipped, with no narrator face (they ship off; the faces are covered by `narrator_dialogue`), the text scrolling (gameplay group: the speech timing moves it) |
 | `narrator_dialogue` | the same crawl with `--narrator-dev`: the pilot (bottom left) reads a paragraph, then crossfades to the narrator (bottom right) for the next: a speaker switch (gameplay group) |

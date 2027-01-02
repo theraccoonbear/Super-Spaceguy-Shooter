@@ -11,7 +11,7 @@ Game data that isn't code lives in small `key=value` files (`;` starts a comment
 | `assets/config/narrator.ini` | The narrator faces' master switch (`enabled`, shipped `0` = off; `--narrator-dev` forces them on), whole-number scale, corner, margin and whether a listening face stays up, with per-character overrides (`<id>.scale`, `<id>.corner`); see [narrator.md](narrator.md#size-and-position) |
 | `assets/config/gigs.ini` | Odd jobs in the planet cantina (#271): each job's pay, tip and payslip word, the payslip's verdicts, how many made-up deductions it has and what they cost, the dishwasher shift's belt speeds, window, length and the cook's lines, the delivery ride's route, speeds, cooling and stars (#624), the list of jobs, the job board's panel lines (#538), and the dock row's info lines (#611). On-screen text only, never spoken |
 | `assets/payslip_deductions.txt`, `assets/payslip_smallprint.txt` | The payslip's made-up deductions and the small print at its bottom (#630): plain text, one per line, with how to add one at the top. A new line needs nothing else; `gig_test` fails on one that doesn't fit |
-| `assets/config/venues.ini` | The planets' cantinas (#615), one `[section]` each: which planet has which, the band, its song, the lines and names of its people, who stands where and how big, and the furniture; see [narrator.md](narrator.md#the-cantinas) |
+| `assets/config/venues.ini` | The planets' cantinas (#615), one `[section]` each: which planet has which, the band, its song, the lines, names and voices of its people, who stands where and how big, and the furniture; see [narrator.md](narrator.md#the-cantinas) |
 
 A new file needs an `$EMBED` line in `sss.bas` and a `CFG_Parse$` call next to the others.
 

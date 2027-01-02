@@ -10,6 +10,8 @@ TMP="$(mktemp)"
 # ---- render gametext.txt with token substitution applied ----
 # Load gamevalues.ini into bash associative array, substitute into gametext.txt,
 # then extract words — same order GTEXT_Render$ uses at runtime.
+# bash 5.2 would put the matched text in place of a & in a value.
+shopt -u patsub_replacement 2>/dev/null || true
 declare -A TOKENS
 while IFS='=' read -r key val; do
     [[ -z "$key" || "${key:0:1}" == ";" || "${key:0:1}" == " " ]] && continue
@@ -30,7 +32,7 @@ done
 # SPK_Say uses at runtime: strip possessive 's, then bare apostrophes.
 # This ensures "don't" -> "DONT" (not "DON"+"T") so missing entries fail here.
 printf '%s\n' "$rendered" \
-    | sed "s/\[BLOCK:[^]]*\]//g; s/~[0-9A-Fa-f]//g; s/'[Ss]//g; s/'//g" \
+    | sed "s/\[BLOCK:[^]]*\]//g; s/~[0-9A-Fa-f]//g; s/&/ AND /g; s/'[Ss]//g; s/'//g" \
     | tr -cs 'A-Za-z' '\n' | tr 'a-z' 'A-Z' \
     | sort -u | grep -v '^$' > "$TMP"
 

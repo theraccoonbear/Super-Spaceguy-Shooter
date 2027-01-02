@@ -175,6 +175,7 @@ SPK_Say GTEXT_Get$(key$) : SPK_SetVoice "stan"
 
 - **The default voice** is every line that names none. Its shift is 0, the voice code is skipped for it, and its samples are the shipped ones bit for bit. It cannot be given a shift.
 - **A voice ends with its line.** Every new line (and `SPK_Say ""`) starts in the default voice, as it starts at natural speed, so nothing has to be put back. `SPK_SetVoice ""` goes back sooner. A pause keeps the line's voice, `SPK_TextSamples&` leaves it alone, and the Settings sample is a new line, so it is in the default voice.
+- **In the cantinas** `assets/config/venues.ini` says who has which voice ([narrator.md](../../docs/narrator.md#the-voices), #637).
 - **An unknown name** is the default voice, with a `SPEECH WARNING` on the debug console.
 - **Only pitch changes.** Phoneme lengths, `SPK_QueueSamples&` and `SPK_CurPhone%` do not depend on the voice, and neither do the noise stream and the hiss of fricatives and bursts.
 
@@ -195,7 +196,7 @@ To compare a voice with the default: `tools/dev speechtune --voice <id>` (**A** 
 
 ```basic
 SPK_Init                          ' once at startup: builds wavetables, loads the dictionary
-SPK_Say text$                     ' queue text for speech (text$ must come from gametext.txt)
+SPK_Say text$                     ' queue text for speech (text$ must come from gametext.txt; an & is read as AND)
 SPK_SayPhones ph$                ' queue raw ARPAbet ("B IH1 T | B EH1 T ."), no dictionary; for tuning and tests
 SPK_FormantsLoadFile%(path$)      ' lay a formants ini over the shipped tables, rebuilding only what changed
 SPK_SetPreset level               ' narration speed preset: 1 SLOW, 2 NORMAL, 3 FAST
