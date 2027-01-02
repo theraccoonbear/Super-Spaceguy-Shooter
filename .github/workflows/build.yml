@@ -63,7 +63,8 @@ jobs:
         run: bash .github/scripts/check_speech_dict_fresh.sh
 
   # The QB64-PE test suite, apart from the game builds so neither waits on the other.
-  # Windows is the slowest, so it runs in two shards.
+  # Each platform runs it in two shards (QB64_TEST_SHARD in qb64test.sh); the once-only
+  # check steps run in shard 1.
   test:
     needs: changes
     if: needs.changes.outputs.game == 'true'
@@ -72,9 +73,17 @@ jobs:
       matrix:
         include:
           - os: ubuntu-24.04
-            name: Test Linux
+            name: Test Linux (1/2)
+            shard: 1/2
+          - os: ubuntu-24.04
+            name: Test Linux (2/2)
+            shard: 2/2
           - os: macos-latest
-            name: Test macOS
+            name: Test macOS (1/2)
+            shard: 1/2
+          - os: macos-latest
+            name: Test macOS (2/2)
+            shard: 2/2
           - os: windows-latest
             name: Test Windows (1/2)
             shard: 1/2
@@ -96,16 +105,17 @@ jobs:
       # tools/dev run must hand the container the display, GPU and controllers (#223);
       # tools/dev record must parse its options and refuse a build with DB_URL (#321).
       - name: Check tools/dev run and record container commands
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && matrix.shard == '1/2'
         run: bash tests/tools_dev_test.sh
 
       # tools/buildqb --check: current while input contents are unchanged, stale once they change (#233).
       - name: Check the build staleness check
+        if: matrix.shard == '1/2'
         run: bash tests/build_stale_test.sh
 
       # A runtime error must exit 1 at once, not wait on QB64-PE's "Continue? y/n" prompt (#427).
       - name: Check runtime errors fail fast
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && matrix.shard == '1/2'
         run: QB64_BIN_DIR=qb64pe-bin bash tests/failfast_test.sh
 
       # One worker per vCPU: CI runners' vCPUs aren't desktop hyperthreads, so the
