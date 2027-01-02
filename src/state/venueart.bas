@@ -14,6 +14,11 @@ $EMBED:'assets/cantina/oilspell/closeuplogo.png':'VENART9'
 $EMBED:'assets/cantina/oilspell/closeupmouth1.png':'VENART10'
 $EMBED:'assets/cantina/oilspell/closeuppatrons.png':'VENART11'
 $EMBED:'assets/cantina/oilspell/mouth.png':'VENART12'
+$EMBED:'assets/cantina/sansan/closeup.png':'VENART13'
+$EMBED:'assets/cantina/sansan/closeuplogo.png':'VENART14'
+$EMBED:'assets/cantina/sansan/closeupmouth1.png':'VENART15'
+$EMBED:'assets/cantina/sansan/closeupmouth2.png':'VENART16'
+$EMBED:'assets/cantina/sansan/closeuppatrons.png':'VENART17'
 
 Function VEN_File$ (vfName As String)
     VEN_File$ = ""
@@ -30,9 +35,14 @@ Function VEN_File$ (vfName As String)
         Case "oilspell/closeupmouth1" : VEN_File$ = _Embedded$("VENART10")
         Case "oilspell/closeuppatrons" : VEN_File$ = _Embedded$("VENART11")
         Case "oilspell/mouth" : VEN_File$ = _Embedded$("VENART12")
+        Case "sansan/closeup" : VEN_File$ = _Embedded$("VENART13")
+        Case "sansan/closeuplogo" : VEN_File$ = _Embedded$("VENART14")
+        Case "sansan/closeupmouth1" : VEN_File$ = _Embedded$("VENART15")
+        Case "sansan/closeupmouth2" : VEN_File$ = _Embedded$("VENART16")
+        Case "sansan/closeuppatrons" : VEN_File$ = _Embedded$("VENART17")
     End Select
 End Function
 
 Function VEN_Files$
-    VEN_Files$ = " bar/closeup bar/closeupeyes bar/closeupmouth1 bar/kitchen bar/kitchencook bar/kitcheneyes bar/kitchenmouth oilspell/closeup oilspell/closeuplogo oilspell/closeupmouth1 oilspell/closeuppatrons oilspell/mouth "
+    VEN_Files$ = " bar/closeup bar/closeupeyes bar/closeupmouth1 bar/kitchen bar/kitchencook bar/kitcheneyes bar/kitchenmouth oilspell/closeup oilspell/closeuplogo oilspell/closeupmouth1 oilspell/closeuppatrons oilspell/mouth sansan/closeup sansan/closeuplogo sansan/closeupmouth1 sansan/closeupmouth2 sansan/closeuppatrons "
 End Function

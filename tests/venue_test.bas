@@ -8,7 +8,7 @@
 '   4. a picture file for one piece; missing, unreadable and wrong-sized files; a sprite over 48x64
 '   5. in and out of venues many times: no image is left behind
 '   6. the same from docks (cantinadock.bas, #611), and the dock's music back afterwards
-'   7. the band's close-up (#622): opened at the stage of a venue that has one, and back; its lines, mouth,
+'   7. the band's close-up (#622): opened at the stage of a venue that has one, and back; its lines, voices, mouth,
 '      lights and patrons, the song's place, files that don't fit, and no image left behind
 '   8. the bar's close-up (#627): the same in every venue; the greeting, the list of jobs over it, and back;
 '      the sign's light, and the music while a line is said
@@ -28,6 +28,7 @@ $EMBED:'assets/config/difficulty.ini':'CFGDIFFICULTY'
 $EMBED:'assets/gametext.txt':'GAMETEXT'
 $EMBED:'assets/gamevalues.ini':'GAMEVALUES'
 $EMBED:'assets/speech_dict.txt':'SPEECHDICT'
+$EMBED:'assets/config/speech.ini':'CFGSPEECH'
 $EMBED:'assets/config/speech_formants.ini':'SPKFORMANTS'
 $EMBED:'assets/music.mus':'MUSICDATA'
 $EMBED:'assets/config/narrator.ini':'CFGNARRATOR'
@@ -62,6 +63,7 @@ End Function
 '$INCLUDE:'../src/audio/music.bas'
 '$INCLUDE:'../src/sys/inputscript.bas'
 '$INCLUDE:'../src/sys/config.bas'
+'$INCLUDE:'../src/audio/speechcfg.bas'
 '$INCLUDE:'../src/sys/gametext.bas'
 '$INCLUDE:'../src/sys/menunav.bas'
 '$INCLUDE:'../src/state/pauselogic.bas'
@@ -113,13 +115,14 @@ Sub VT_Assert (vtaCond As Integer, vtaName As String)
     End If
 End Sub
 
-' The shipped file with these lines under it; a line of its own [section] adds a venue.
+' These lines, then the shipped file with every planet at the default venue (the first of two settings counts); a
+' line with its own [section] adds a venue.
 Function VT_Load% (vtlMore As String)
     Dim vtlText As String, vtlI As Integer
-    vtlText = _Embedded$("CFGVENUES") + Chr$(10)
     For vtlI = 1 To GIG_Parts%(vtlMore, "|")
         vtlText = vtlText + GIG_Part$(vtlMore, "|", vtlI) + Chr$(10)
     Next vtlI
+    vtlText = vtlText + "[planets]" + Chr$(10) + "planet2=oilspell" + Chr$(10) + "planet4=oilspell" + Chr$(10) + _Embedded$("CFGVENUES")
     CAN_FreeArt
     VT_Load% = VEN_Load%(vtlText)
     vtLog = ""
@@ -264,12 +267,13 @@ For vtI = 1 To PLANET_COUNT
     If VEN_Exists%(VEN_ForPlanet$(vtI)) = 0 Then vtLog = vtLog + Str$(vtI)
 Next vtI
 VT_Assert vtLog = "", "every planet has a venue"
+VT_Assert VEN_ForPlanet$(1) + VEN_ForPlanet$(3) + VEN_ForPlanet$(5) = "oilspelloilspelloilspell" And VEN_ForPlanet$(2) + VEN_ForPlanet$(4) = "sansansansan", "planets 2 and 4 have San-San's band, the other docks Oil Spell"
 VEN_Use "oilspell"
 VT_Assert vtHome = "oilspell" And venStageN = 5 And venPatronN = 3 And venPieceId(venSinger) = "leader" And venPieceN = 13 + VEN_RIDE_N, "the default is Oil Spell's: a band of four with a banner, a singer, three patrons"
 
 Print "--- planet to venue ---"
 vtOk = VT_Load%("[planets]|planet2=moonbar|planet4=nowhere|[moonbar]|cue=title|stage=banner,sax,drums|sax=10,40,48,64|singer=none|patrons=none|table=none")
-VT_Assert vtOk And VEN_List$ = "oilspell,moonbar", "a second venue joins the file: " + VEN_List$
+VT_Assert vtOk And InStr("," + VEN_List$ + ",", ",moonbar,") > 0 And InStr("," + VEN_List$ + ",", ",oilspell,") > 0, "a second venue joins the file: " + VEN_List$
 CAN_OpenRoom vtG, 2, 0
 VT_Assert venId = "moonbar", "the room at dock 2 is the one planet 2 names"
 CAN_OpenRoom vtG, 1, 0
@@ -450,6 +454,7 @@ VT_Assert VT_Images& = vtWas, "with no picture left behind"
 Print "--- the band's close-up ---"
 Dim vtPos As Double, vtBeat As Double, vtN As Integer, vtMoved As Integer, vtSum As Integer, vtLow As Integer, vtHigh As Integer, vtStep As Integer, vtWho As Integer
 SPK_Init
+VT_Assert SPK_ProsodyLoad%(_Embedded$("CFGSPEECH")), "speech.ini loads (" + spkCfgErr + ")"
 VT_NoFiles
 vtOk = VT_Load%("[planets]|planet2=moonbar|planet3=quiet|[moonbar]|cook_name=THE MIXER|[quiet]|stage=none|singer=none|closeup_speaker1=10,10,12")
 VT_File 1, "oilspell/closeup", VT_Png$(320, 240, 1)
@@ -563,9 +568,9 @@ VEN_Use "odd"
 VT_Assert venLampN = 1 And venLamp(1, 7) = 255 And InStr(vtLog, "closeup_light1") > 0, "a light upside down is left out, a colour out of range is put in it"
 VT_Assert venHead(1, 3) = 20 And venHead(1, 4) = 40, "a patron stays on the picture"
 
-' two who take turns, each with a mouth of his own
+' two who take turns, each with a mouth and a voice of his own
 VT_NoFiles
-vtOk = VT_Load%("[planets]|planet2=duo|[duo]|closeup_speaker1=100,60,12,ONE|closeup_speaker2=200,60,16,TWO|closeup_says=1,2")
+vtOk = VT_Load%("[planets]|planet2=duo|[duo]|closeup_speaker1=100,60,12,ONE,stan|closeup_speaker2=200,60,16,TWO,sansan|closeup_says=1,2|customer_voice=oilspell")
 VT_File 1, "duo/closeup", VT_Png$(320, 240, 1)
 VT_File 2, "duo/closeupmouth1", VT_Png$(60, 12, 5)
 VT_File 3, "duo/closeupmouth2", VT_Png$(112, 16, 7)
@@ -576,6 +581,7 @@ VT_Run "ENTER", 2
 For vtN = 2 To 5
     vtWho = 2 - (vtN And 1)
     VT_Assert canSaid(CAN_SAY_LEADER) = vtN And CAN_Speaker% = vtWho And VEN_SpeakerName$(CAN_Speaker%) = GIG_Part$("ONE,TWO", ",", vtWho), "line" + Str$(vtN) + " is " + VEN_SpeakerName$(CAN_Speaker%) + "'s"
+    VT_Assert spkVoiceShift <> 0 And spkVoiceShift = spkVoiceSemi(SPK_VoiceIdx%(GIG_Part$("stan,sansan", ",", vtWho))), "  in his own voice"
     vtMoved = 0 : vtSum = 0 : vtI = 0
     Do While SPK_IsPlaying% And vtI < 3000
         vtI = vtI + 1
@@ -588,8 +594,37 @@ For vtN = 2 To 5
 Next vtN
 VT_Assert VT_Px~&(backBuffer, 206, 68) = VT_Px~&(canCloseMouth(2), CAN_MouthNow%(2, 7) * 16 + 6, 8), "each mouth is drawn at its place"
 VT_Assert VEN_Speaker%(1) = 1 And VEN_Speaker%(2) = 2 And VEN_Speaker%(9) = 1, "the list of who speaks goes round again"
+VT_Assert VEN_SpeakerVoice$(0) = "oilspell" And VEN_SpeakerVoice$(VEN_SPEAKERS + 1) = "", "a customer can have a voice too; the cook has none of his own"
+CAN_Say CAN_SAY_COOK : CAN_Speak
+VT_Assert spkPhoneCount > 0 And spkVoiceShift = 0, "  so he speaks in the default voice"
+SPK_Say "" : CAN_Hush
 VEN_Use "oilspell"
 VT_Assert VEN_Speaker%(2) = 1 And VEN_SpeakerName$(1) = VEN_Key$("singer_name"), "with no list every line is the singer's, under his name"
+
+Print "--- what the shipped bands say ---"
+VT_Assert VEN_Load%(_Embedded$("CFGVENUES")) <> 0, "the shipped venues"
+For vtI = 1 To GIG_Parts%(VEN_List$, ",")
+    VEN_Use GIG_Part$(VEN_List$, ",", vtI)
+    vtOk = -1 : vtN = 0 : canSaid(CAN_SAY_LEADER) = 0
+    Do
+        CAN_Say CAN_SAY_LEADER
+        If (canSaid(CAN_SAY_LEADER) = 1 And vtN > 0) Or vtN > 50 Then Exit Do
+        vtN = vtN + 1
+        vtLog = ""
+        CAN_Speak
+        If Len(CAN_SayRow$(1)) < 1 Or Len(CAN_SayRow$(1)) > 37 Or Len(CAN_SayRow$(2)) > 37 Or CAN_SayRow$(3) <> "" Or InStr(CAN_SayText$, "{") > 0 Then vtOk = 0 : Print "      bad line: " + CAN_SayText$
+        If spkSpelled <> "" Or vtLog <> "" Then vtOk = 0 : Print "      spelled out: " + spkSpelled + " " + vtLog
+        If vtN = 1 And InStr(CAN_SayText$, GTEXT_Var$(VEN_Key$("band"))) > 0 Then vtOk = 0 : Print "      the room names the band"
+        If Len(VEN_SpeakerName$(CAN_Speaker%)) > 15 Or SPK_VoiceIdx%(VEN_SpeakerVoice$(CAN_Speaker%)) < 0 Then vtOk = 0 : Print "      bad name or voice of speaker" + Str$(CAN_Speaker%)
+    Loop
+    VT_Assert vtOk And vtN > 1 And vtN < 50, "[" + venId + "]" + Str$(vtN) + " lines of one or two rows of 37, every word in the dictionary, each in a voice of speech.ini"
+    VT_Assert VEN_OwnKey$("closeup_says") = "" Or GIG_Parts%(VEN_OwnKey$("closeup_says"), ",") = vtN, "  and closeup_says names a speaker for each"
+Next vtI
+SPK_Say "THE SOUP AND THE PADS"
+vtN = spkPhoneCount
+SPK_Say "THE SOUP & THE PADS"
+VT_Assert spkPhoneCount = vtN And spkSpelled = "", "an & is spoken as AND"
+SPK_Say "" : CAN_Hush
 
 Print "--- the bar's close-up ---"
 VT_NoFiles

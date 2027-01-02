@@ -383,8 +383,8 @@ CD_Press "PAD_Y DOWN ENTER PAD_B L"
 CD_Assert dockAsk And dockAskWork And credits = 0, "clocked out of: the dialog offers the shift again"
 
 Print "--- each dock has its own planet's venue ---"
-' a venue of this test's own at planet 2; planet 3 names none and planet 4 one that isn't there
-cdOk = VEN_Load%(_Embedded$("CFGVENUES") + Chr$(10) + "[planets]" + Chr$(10) + "planet2=testbar" + Chr$(10) + "planet4=nowhere" + Chr$(10) + "[testbar]" + Chr$(10) + "cue=title" + Chr$(10) + "singer=none" + Chr$(10) + "customer_name=THE TESTER" + Chr$(10))
+' a venue of this test's own at planet 2; planet 3 names none and planet 4 one that isn't there (the first of two settings counts)
+cdOk = VEN_Load%("[planets]" + Chr$(10) + "planet2=testbar" + Chr$(10) + "planet4=nowhere" + Chr$(10) + "[testbar]" + Chr$(10) + "cue=title" + Chr$(10) + "singer=none" + Chr$(10) + "customer_name=THE TESTER" + Chr$(10) + _Embedded$("CFGVENUES"))
 CD_Assert cdOk And VEN_Default$ <> "testbar", "a second venue joins the shipped file"
 CD_NewRun "normal"
 CD_Dock 2, 400, 50

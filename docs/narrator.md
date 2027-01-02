@@ -119,7 +119,7 @@ Code picks a speaker with `NAR_Speaker "<id>"` (see [Code](#code)).
 
 ## The cantinas
 
-Each planet's cantina is a **venue**: a `[section]` of `assets/config/venues.ini` and a folder of PNGs with the same name, `assets/cantina/<venue>/`. The section says who is there and where they stand, and names the band, the song and the lines. The shipped venue is `oilspell`, and every planet has it. It is not a narrator character: no face frame, always on.
+Each planet's cantina is a **venue**: a `[section]` of `assets/config/venues.ini` and a folder of PNGs with the same name, `assets/cantina/<venue>/`. The section says who is there and where they stand, and names the band, the song and the lines. The shipped venues are `oilspell`, the default (planets 1, 3 and 5), and `sansan`, Screamin' San-San & the Pads (planets 2 and 4, #637): the same room with another band in its close-up. It is not a narrator character: no face frame, always on.
 
 **Every picture is optional.** A piece with no file is drawn by the game's own code, stretched to the size set for it, so files can arrive one at a time. Add, replace or delete PNGs and rebuild; there is nothing to register. The game never scales a file: it must be exactly the size below, or the game prints a `CANTINA WARNING` to the terminal it was started from (on Windows, with `--debug`), draws the built-in art, and `cantina_mouth_test` fails.
 
@@ -187,12 +187,22 @@ A file that doesn't fit gives a `CANTINA WARNING` and is left out; when it is `c
 
 The settings are places on that picture, in the venue's section. **Unlike the others they are not taken from the default venue:** one that is left out means none.
 
-- **`closeup_speaker1=` to `closeup_speaker4=x,y,cell,name`**: who speaks. The mouth cell's top left corner on the picture, its size (12 px or more), and his name on the panel, at most 15 characters; without a name it is `singer_name`. Number 1 is the singer of the room, so the venue needs a `singer=`.
-- **`closeup_says=1,2,2,1`**: whose each of the `singer_lines` is, in the order of the blocks in `gametext.txt`; a list shorter than the lines goes round again, so `1,2` takes turns. Left out, every line is number 1's. Only the mouth of the one speaking moves. They all have the one synth voice (#516).
+- **`closeup_speaker1=` to `closeup_speaker4=x,y,cell,name,voice`**: who speaks. The mouth cell's top left corner on the picture, its size (12 px or more), his name on the panel, at most 15 characters (without one it is `singer_name`), and his [voice](#the-voices). Number 1 is the singer of the room, so the venue needs a `singer=`.
+- **`closeup_says=1,2,2,1`**: whose each of the `singer_lines` is, in the order of the blocks in `gametext.txt`; a list shorter than the lines goes round again, so `1,2` takes turns. Left out, every line is number 1's. Only the mouth of the one speaking moves.
 - **`closeup_light1=` to `closeup_light4=lamp x,lamp y,end x,end y,half width,red,green,blue`**: a soft beam the game adds over the picture, from the lamp down to where it ends, that wide there. The lights take turns: each swells and fades over two beats of the song, a beat after the one before, so the stage as a whole stays about as bright. Keep it that way: nothing here may flash, for photosensitive players.
-- **`closeup_patron1=` to `closeup_patron8=x,y,width,height,beats late`**: a rectangle of `closeuppatrons.png` that sinks up to 2 px on each beat. Cut out only the head, leave the rest of the figure in `closeup.png`, and paint the background over the top 2 px of the head there, since the nod uncovers them. The rectangles must not share a cut-out.
+- **`closeup_patron1=` to `closeup_patron8=x,y,width,height,beats late`**: a rectangle of `closeuppatrons.png` that sinks up to 2 px on each beat. Cut out only the head, leave the rest of the figure in `closeup.png`, and paint the background over the top 2 px of the head there, since the nod uncovers them. It can be anybody's head but a speaker's: in `sansan` it is the bassist's. The rectangles must not share a cut-out.
 
 ENTER says the next line, and after the last line goes back to the room; ESC and pad B go back at any time. The room is as it was, at the stage, and the song plays on.
+
+### The voices
+
+A cantina speaker can have one of the voices of `assets/config/speech.ini`, `voice.<id>` (the synth's pitch, higher or lower; [README-speech.md](../src/sys/README-speech.md)). Shipped: `oilspell`, `stan` and `sansan`. Anybody without one has the default voice.
+
+- **The band:** the fifth part of `closeup_speakerN=x,y,cell,name,voice`; leave the name empty to keep `singer_name`, as in `54,86,12,,oilspell`. Number 1's is also the voice of the singer in the room, so it works without a close-up. A venue that leaves it out has the default voice, not the default venue's.
+- **The cook:** the same on `closeup_speaker1=` of `[bar]`. He has none.
+- **The delivery's customer:** `customer_voice=`. Nobody has one yet.
+
+In a line, an `&` is spoken as "and", and a name with a hyphen as two words. A word the dictionary doesn't have goes into `assets/custom_words.txt`.
 
 ### The bar's close-up
 
@@ -230,18 +240,19 @@ He speaks when the belt speeds up, about a broken plate at most every six second
 ```
 tools/dev run --scene cantina:oilspell    # a venue by name, whichever planet has it
 tools/dev run --scene closeup:oilspell    # the close-up of its band
+tools/dev run --scene closeup:sansan      # the other band's
 tools/dev run --scene closeup:bar         # the cook's close-up
 tools/dev run --scene dishes:oilspell     # its kitchen, in the dish shift
 tools/dev run --scene ride:oilspell       # its street, in the delivery ride
 tools/dev run --scene cantina2            # whatever venue planet 2 has
 ```
 
-ENTER at the stage says the singer's next line; LEFT and RIGHT go to the bar and the board; ENTER at the bar opens the cook's close-up. New art for `oilspell` changes the render goldens: `tools/dev render --update cantina cantina_shift cantina_bar cantina_closeup closeup closeup_bar dishes dishes_idle ride ride_idle`.
+ENTER at the stage says the singer's next line; LEFT and RIGHT go to the bar and the board; ENTER at the bar opens the cook's close-up. New art for `oilspell` changes the render goldens: `tools/dev render --update cantina cantina_shift cantina_bar cantina_closeup closeup closeup_bar dishes dishes_idle ride ride_idle`. For `sansan`: `closeup_sansan`, and `dock_cantina` for its room.
 
 ### A venue for another planet
 
 1. In `assets/config/venues.ini`, add a section, say `[moonbar]`. A key it leaves out has the default venue's value, so start with what differs; to have nobody, say `none`.
-2. Under `[planets]`, add `planet2=moonbar`. N is the planet's number, and the dock's: dock 2 is at `planet2` of `assets/gamevalues.ini`. Planets 1 to 5 have docks.
+2. Under `[planets]`, add `planet3=moonbar` (or change the line that is there: the first of two counts). N is the planet's number, and the dock's: dock 3 is at `planet3` of `assets/gamevalues.ini`. Planets 1 to 5 have docks.
 3. Put its PNGs in `assets/cantina/moonbar/`. Pictures are not taken from another venue's folder: a piece with no file here has the built-in art.
 4. If it has its own band name, add a key to `assets/gamevalues.ini`, name that key in `band=`, and use it in at least one line as `{{key}}`. If it has its own lines, add numbered blocks to `assets/gametext.txt` (`moonbar_singer1`, `moonbar_singer2`, at most 37 characters each) and name them without the number: `singer_lines=moonbar_singer`. Then run `bash tools/bake_speech_dict`.
 5. If it has its own song, add the `CUE` to `assets/music.mus` and name it in `cue=`.

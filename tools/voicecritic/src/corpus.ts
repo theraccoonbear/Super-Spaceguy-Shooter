@@ -91,6 +91,7 @@ export function sayWords(text: string): { word: string; poss: boolean }[] {
       if (i > 0 && isL(text[i - 1]) && !isL(text[i + 2])) pre += " POSSZ ";
       i += 2;
     } else if (text[i] === "'") i += 1;
+    else if (text[i] === "&") { pre += " AND "; i += 1; }
     else { pre += text[i]; i += 1; }
   }
   const out: { word: string; poss: boolean }[] = [];

@@ -9,7 +9,7 @@
 '   i& = CAN_MouthStrip&(data$, file$, c, n)  the same for cells of c px, for CAN_LoadMouth and the
 '                                 close-up's mouth (cantinaclose.bas): the picture, and n, its cells
 '   w$ = CAN_MouthCheck$(w, h, c) "" when a w x h strip fits cells of c px, else why not
-'   CAN_Speak                     say the line up now
+'   CAN_Speak                     say the line up now, in its speaker's voice
 '   m = CAN_MouthNow%(s, n)       the cell of an n-cell strip for speaker s (CAN_Speaker%; 1 is the singer) to draw this frame: IDLE unless he is the one speaking
 '   m = CAN_LeaderMouth%          the same for the room's strip
 '   CAN_DrawMouth dest, x, y      that cell over his sprite at (x, y)
@@ -87,7 +87,7 @@ Function CAN_Saying%
 End Function
 
 Sub CAN_Speak
-    SPK_Say CAN_SayText$
+    SPK_Say CAN_SayText$ : SPK_SetVoice VEN_SpeakerVoice$(CAN_Speaker%)
     canVoiceN = spkPhoneCount
 End Sub
 
