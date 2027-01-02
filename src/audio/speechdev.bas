@@ -4,7 +4,8 @@
 ' Works on every screen. I G B H M O toggle IN GL BU FR NL HB (see SPK_FX_* in speech.bas), [ turns
 ' them all off, or all on when any is off. U says the test line (two boss callouts from gametext.txt)
 ' at the chosen narration preset, and J cycles that preset (SLOW, NORMAL, FAST). A toggle applies
-' from the next phoneme on.
+' from the next phoneme on. V steps the test line through the voices (default, then each voice.<id> of speech.ini,
+' #623) and says it, so repeated presses compare them.
 ' The IN knobs (assets/config/speech.ini): ; and ' select one, , and . nudge it down / up (holding
 ' repeats), / re-reads the ini from disk. A knob re-plans the pitch of the line being spoken. Copy tuned
 ' values into speech.ini, or use tools/dev speechtune, which scrubs and replays a line and saves the ini.
@@ -15,7 +16,8 @@ Const SPKD_FILE = "assets/config/speech.ini"
 Const SPKD_HOLD = 18      ' frames a nudge key is held before it repeats
 Const SPKD_REPEAT = 3     ' frames between repeats
 
-Dim Shared spdWas(0 To 11) As Integer
+Dim Shared spdWas(0 To 12) As Integer
+Dim Shared spdVoice As Integer   ' the test line's voice: 0 the default, else 1 + its index
 Dim Shared spdSel As Integer   ' the knob the cursor is on (SPK_PK_*)
 Const SPKD_ROW_H = 8      ' pixel height of a readout row (the 8x8 font)
 Dim Shared spdPreset As Integer
@@ -63,6 +65,12 @@ Sub SPKD_Reload ()
     If SPK_ProsodyLoad%(_ReadFile$(sdrP)) Then spdMsg = "speech.ini reloaded" Else spdMsg = spkCfgErr
 End Sub
 
+Sub SPKD_Test
+    SPK_Say GTEXT_Get$("speech_boss_phase2") + " " + GTEXT_Get$("speech_boss_phase3")
+    SPK_SetPreset spdPreset
+    If spdVoice > 0 And spdVoice <= spkVoiceN Then SPK_SetVoice spkVoiceId(spdVoice - 1)
+End Sub
+
 ' The readout: two 8-pixel rows at the top-left corner on an opaque backing, which is the band the
 ' crawl fades out (CRAWL_TOP_FADE): text up there is already faded away, so the readout never
 ' covers crawl text that can still be read, wherever the crawl is.
@@ -95,9 +103,12 @@ Sub SPKD_Frame
         If sdfOn < SPK_FX_N Then sdfOn = SPK_FX_N Else sdfOn = 0
     End If
     If SPKD_Edge%(7, 74) Then spdPreset = spdPreset Mod 3 + 1
-    If SPKD_Edge%(8, 85) Then
-        SPK_Say GTEXT_Get$("speech_boss_phase2") + " " + GTEXT_Get$("speech_boss_phase3")
-        SPK_SetPreset spdPreset
+    If SPKD_Edge%(8, 85) Then SPKD_Test
+    If SPKD_Edge%(12, 86) Then
+        spdVoice = spdVoice + 1 : If spdVoice > spkVoiceN Then spdVoice = 0
+        spdMsgT = 240 : spdMsg = "Voice: default"
+        If spdVoice > 0 Then spdMsg = "Voice: " + spkVoiceId(spdVoice - 1) + " " + SPK_Num$(spkVoiceSemi(spdVoice - 1)) + " semitones"
+        SPKD_Test
     End If
 
     ' knobs: ; ' move the cursor, , . nudge the selected knob (holding repeats), / re-reads the ini

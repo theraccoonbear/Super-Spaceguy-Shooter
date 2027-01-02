@@ -523,8 +523,8 @@ Sub CAN_DrawSlip
     Dim cdsI As Integer, cdsY As Integer, cdsPal As Integer, cdsAmt As String, cdsTxt As String
     Line (0, 0)-(scrW - 1, scrH - 1), _RGBA(0, 0, 8, 150), BF
     UI_DrawPanel 12, 4, 307, 235, "PAYSLIP: " + gigTitle(canGig)
-    If gigId(canGig) = "ride" Then RIDE_DrawTotals 27 Else UI_TextCentered 8, LTrim$(Str$(canTotal)) + " PLATES  " + LTrim$(Str$(canTotal - canBad)) + " CLEAN  " + LTrim$(Str$(canBad)) + " BROKEN", 27, 255
-    cdsY = 47
+    If gigId(canGig) = "ride" Then RIDE_DrawTotals 24 Else UI_TextCentered 8, LTrim$(Str$(canTotal)) + " PLATES  " + LTrim$(Str$(canTotal - canBad)) + " CLEAN  " + LTrim$(Str$(canBad)) + " BROKEN", 24, 255
+    cdsY = 40
     For cdsI = 1 To CAN_SlipLines%
         cdsPal = 9
         If cdsI = 1 Then cdsPal = 15
@@ -539,11 +539,13 @@ Sub CAN_DrawSlip
         cdsTxt = gigSlipTxt(cdsI)
         UI_Text cdsPal, cdsTxt, 22, cdsY, 255
         UI_Text cdsPal, cdsAmt, 298 - Len(cdsAmt) * 8, cdsY, 255
-        cdsY = cdsY + 15
+        cdsY = cdsY + 12
     Next cdsI
     If CAN_SlipReady% = 0 Then Exit Sub
-    If gigId(canGig) = "ride" Then RIDE_DrawRating 160 Else UI_TextCentered 11, GTEXT_Render$(GIG_Grade$(canBad, canTotal)), 160, 255
-    If canPay > GIG_NormalPay&(canGig, canBad) Then UI_TextCentered 10, "FUEL GAP COVERED, PLUS A TIP", 175, 255
+    If gigId(canGig) = "ride" Then RIDE_DrawRating 132 Else UI_TextCentered 11, GTEXT_Render$(GIG_Grade$(canBad, canTotal)), 132, 255
+    If canPay > GIG_NormalPay&(canGig, canBad) Then UI_TextCentered 10, "FUEL GAP COVERED, PLUS A TIP", 146, 255
+    UI_TextCentered 8, gigNote(1), 163, 255
+    UI_TextCentered 8, gigNote(2), 175, 255
     If canFromRoom Then
         UI_MenuRow 78, 241, 204
         UI_TextCentered 15, "BACK TO THE CANTINA", 204, 255

@@ -41,6 +41,7 @@ The highlighted row shows the amount between ◂ ▸ arrows and its cost (red wh
 
 - **Pay:** 150 minus 5 per mistake, never below 75, times the difficulty's credits multiplier. A broken plate is one mistake; on the ride a spilled item is three, and food gone cold adds one per 2 degrees of warmth under the hot mark; a late delivery pays the least. Stranded, it is at least the credits missing for the launch minimum plus a tip of 25 minus 1 per mistake, never below 10; a second job in the same visit covers only a gap that is still there. The numbers are in `assets/config/gigs.ini`.
 - **Each job once per dock.** The pay is credited when the payslip comes up. Clocking out early pays nothing and leaves the job open. The next dock has both again.
+- **The payslip.** Its made-up deductions and small print are drawn at random from `assets/payslip_deductions.txt` and `assets/payslip_smallprint.txt` (#630), none twice before the whole list had a turn; `slip_decks` in `sss_settings.ini` keeps the place between sessions; a `--seed` run starts both lists afresh. A changed number of lines starts the list again. The gross is made up to match, so they never change the pay.
 - **Never score.** Wages left over at the end of a run do not become score. Other credits are spent first, so what is left of the wages is what the shopping did not need.
 - **Story.** A paid shift saves the dock at once: the loadout on arriving there plus the wages. Resuming has the wages, and that dock's shift stays worked (`story_shiftN` in `sss_settings.ini`).
 
