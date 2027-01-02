@@ -62,7 +62,7 @@ Sub ST_Reset
     volMusic = 0.5 : volSfx = 0.5 : volSpeech = 0.5
     settingNarration = 1 : settingNarrSpeed = 2 : settingFullscreen = 0
     settingDifficulty = DLV_Default$ : highScore = 0 : settingTutorialDone = 0
-    telemPlayerID = "" : leaderboardPlayerID = "" : telemPlayerName = "" : telemConsent = 0
+    telemPlayerID = "" : leaderboardPlayerID = "" : telemPlayerName = "" : telemConsent = 0 : slipDecks = ""
     camF.orbitTheta = 0 : camF.orbitPhi = CAM_DEFAULT_PHI : camF.orbitR = CAM_DEFAULT_R : camF.angleLocked = 0
     E3D_KeyDefaults
     For stI = 1 To padSavedN
@@ -89,7 +89,7 @@ ST_Reset
 volMusic = 0.3 : volSfx = 0.7 : volSpeech = 0.1
 settingNarration = 1 : settingNarrSpeed = 3 : settingFullscreen = 1
 settingDifficulty = "hard" : highScore = 123456 : settingTutorialDone = -1
-telemPlayerID = stId : leaderboardPlayerID = stId2 : telemPlayerName = "ACE" : telemConsent = -1
+telemPlayerID = stId : leaderboardPlayerID = stId2 : telemPlayerName = "ACE" : telemConsent = -1 : slipDecks = "7,12,107,8,3,7"
 camF.angleLocked = -1 : camF.orbitPhi = 0.25 : camF.orbitR = 9.5
 keyBind(E3D_ACT_FIRE) = E3D_KEY_ENTER
 padSavedN = 1 : padSavedName$(1) = "PAD|X" : padSavedBinds$(1) = "1,2,3"
@@ -110,11 +110,13 @@ TC_Assert E3D_BindsStr$(E3D_BIND_KEY) = stKeys, "1.09  key bindings survive"
 TC_Assert padSavedN = 1 And padSavedName$(1) = "PAD|X" And padSavedBinds$(1) = "1,2,3", "1.10  per-pad bindings survive (name may hold a |)"
 stBack = SETTINGS_Serialize$
 TC_Assert stBack = stText, "1.11  serialize -> parse -> serialize is stable"
+TC_Assert slipDecks = "7,12,107,8,3,7", "1.11a the place in the payslip lists survives (#630)"
 TC_Assert Right$(stText, 1) = stLf And InStr(stText, Chr$(13)) = 0, "1.12  LF-terminated lines"
 
 ST_Reset
 stText = SETTINGS_Serialize$
 TC_Assert InStr(stText, "cam_phi=") = 0 And InStr(stText, "cam_r=") = 0, "1.13  unlocked camera writes no cam_ lines"
+TC_Assert InStr(stText, "slip_decks") = 0, "1.13a no payslip dealt yet: no line for it"
 TC_Assert InStr(stText, "telem_consent") = 0 And InStr(stText, "player_name") = 0 And InStr(stText, "player_id") = 0, "1.14  empty id, name and consent write no lines"
 TC_Assert Left$(stText, 6) = "music=", "1.15  music comes first"
 Print ""

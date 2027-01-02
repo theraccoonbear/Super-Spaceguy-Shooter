@@ -72,6 +72,7 @@ Sub RIDE_Draw
         Next rvdH
     Next rvdPass
     RIDE_DrawBike
+    For rvdH = 1 To rideHazN : RIDE_DrawWarning rvdH : Next rvdH
     RIDE_DrawStrip
     If rideT <= 0 Then RIDE_DrawHandover : Exit Sub
     If rideOver Then RIDE_DrawDoor : Exit Sub
@@ -79,6 +80,20 @@ Sub RIDE_Draw
     Line (0, 220)-(VEN_W - 1, VEN_H - 1), _RGB(4, 8, 26), BF
     Line (0, 220)-(VEN_W - 1, 220), _RGB(0, 130, 210)
     UI_PromptsAt UI_Tok$("L", E3D_ACT_NOVA) + " CLOCK OUT   " + UI_Tok$("ESC", E3D_ACT_PAUSE) + " MENU", INP_LastDevice%, 8, 223, 9, 255, -1
+End Sub
+
+' A sign at the top of the road over a hazard that is not in view yet; a picket line has its arrows.
+Sub RIDE_DrawWarning (rvyH As Integer)
+    Dim rvyAway As Single, rvyI As Integer, rvyX As Integer
+    rvyAway = RIDE_HazD!(rvyH) - rideD
+    If rideHazKind(rvyH) = RIDE_PICKET Or rvyAway > RIDE_WARN Or rvyAway - rideHazHH(rvyH) < RIDE_SIGHT Then Exit Sub
+    rvyX = rideHazX0(rvyH)
+    For rvyI = 0 To 11
+        Line (rvyX - rvyI \ 2 - 2, RIDE_TOP + 1 + rvyI)-(rvyX + rvyI \ 2 + 2, RIDE_TOP + 1 + rvyI), _RGB(20, 16, 10)
+        If rvyI > 0 And rvyI < 11 Then Line (rvyX - rvyI \ 2 - 1, RIDE_TOP + 1 + rvyI)-(rvyX + rvyI \ 2 + 1, RIDE_TOP + 1 + rvyI), _RGB(236, 190, 50)
+    Next rvyI
+    Line (rvyX, RIDE_TOP + 4)-(rvyX, RIDE_TOP + 8), _RGB(20, 16, 10)
+    PSet (rvyX, RIDE_TOP + 10), _RGB(20, 16, 10)
 End Sub
 
 ' A hazard, or the marks on the floor ahead of it.

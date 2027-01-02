@@ -69,6 +69,8 @@ $EMBED:'assets/config/difficulty.ini':'CFGDIFFICULTY'
 $EMBED:'assets/config/narrator.ini':'CFGNARRATOR'
 $EMBED:'assets/config/gigs.ini':'CFGGIGS'
 $EMBED:'assets/config/venues.ini':'CFGVENUES'
+$EMBED:'assets/payslip_deductions.txt':'SLIPCUTS'
+$EMBED:'assets/payslip_smallprint.txt':'SLIPNOTES'
 $EMBED:'assets/speech_dict.txt':'SPEECHDICT'
 $EMBED:'assets/config/speech_formants.ini':'SPKFORMANTS'
 $EMBED:'assets/music.mus':'MUSICDATA'
@@ -173,6 +175,8 @@ cfgBosses    = CFG_Parse$(_EMBEDDED$("CFGBOSSES"))
 cfgSlingshot = CFG_Parse$(_EMBEDDED$("CFGSLINGSHOT"))
 cfgGigs      = CFG_Parse$(_EMBEDDED$("CFGGIGS"))
 IF GIG_Load% = 0 THEN GAME_Usage gigLoadErr
+GIG_LoadLists _EMBEDDED$("SLIPCUTS"), _EMBEDDED$("SLIPNOTES")
+IF gigListWarn <> "" THEN DBG_Print "PAYSLIP WARNING: " + gigListWarn
 shiftJobsAll = GIG_Bit%(gigN + 1) - 1
 IF DISH_Load% = 0 THEN GAME_Usage dishLoadErr
 IF RIDE_Load% = 0 THEN GAME_Usage rideLoadErr
@@ -231,6 +235,7 @@ IF spkFmErr <> "" THEN GAME_Usage spkFmErr
 IF SPK_ProsodyLoad%(_EMBEDDED$("CFGSPEECH")) = 0 THEN GAME_Usage spkCfgErr
 E3D_CtrlInit
 SETTINGS_Load
+IF cliSeedSet THEN slipDecks = ""   ' a seeded run repeats whatever was played before
 DIM ssDockI AS INTEGER
 FOR ssDockI = 1 TO STORY_MAX_DOCKS: STORY_SetDockExists ssDockI, SEQ_HasDock%(ssDockI): NEXT ssDockI   ' a saved dock sequence.txt no longer has is skipped (#559)
 TELEM_Init

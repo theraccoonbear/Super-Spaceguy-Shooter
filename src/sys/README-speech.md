@@ -165,6 +165,32 @@ Two **Proto:** switches, on in the shipped `speech.ini` and by `SPK_Init`, both 
 
 In the critic the two together move train PER from 37.0% to 35.8% and holdout from 37.0% to 36.6%; G from 76.6% to 53.2% wrong, G before R or L (mostly the G of Grotuk) from 21 of 23 wrong to 14, with K, D and B within 2 errors. Also tried, and left out because they did not help G or the train set: a louder or longer burst alone, two further release transients (as K's, which made K worse), a louder closure voice bar, a velar pinch (the onset F3 just above F2), a burst before R or L placed by the vowel after the liquid or at a fixed centre, an earlier or later release before R or L, and noise through the next sound's formants after the burst. The #519 PR has every attempt. `tests/spk_gburst_test.bas` covers the switches; `tools/voicecritic/experiments/519/` has the A/B files.
 
+### Voices (#623)
+
+`speech.ini` names voices, one key each: `voice.<id>=<semitones>` (-8 to 8, clamped with a warning; at most 16). `SPK_SetVoice "<id>"`, right after `SPK_Say`, speaks the line just queued in that voice:
+
+```basic
+SPK_Say GTEXT_Get$(key$) : SPK_SetVoice "stan"
+```
+
+- **The default voice** is every line that names none. Its shift is 0, the voice code is skipped for it, and its samples are the shipped ones bit for bit. It cannot be given a shift.
+- **A voice ends with its line.** Every new line (and `SPK_Say ""`) starts in the default voice, as it starts at natural speed, so nothing has to be put back. `SPK_SetVoice ""` goes back sooner. A pause keeps the line's voice, `SPK_TextSamples&` leaves it alone, and the Settings sample is a new line, so it is in the default voice.
+- **An unknown name** is the default voice, with a `SPEECH WARNING` on the debug console.
+- **Only pitch changes.** Phoneme lengths, `SPK_QueueSamples&` and `SPK_CurPhone%` do not depend on the voice, and neither do the noise stream and the hiss of fricatives and bursts.
+
+The shift multiplies every pitch of the line, so its contour keeps its shape. While the shifted stress pitches (110 to 155 Hz) stay inside the wavetables' 92.5 to 174 Hz, about -3 to +2 semitones, the nearest table is used and the formants stay put. Beyond that the tables are read faster or slower than they were built for, which moves the formants too, as a smaller or larger speaker's would be: `SPK_VoiceTract!` gives the factor, the part of the shift that does not fit (x1.19 for +5 semitones, x0.94 for -4). It is one factor for the whole line, so the vocal tract does not change size from syllable to syllable, and the noise shaped by a vowel's formants (HH, P T K aspiration) moves with it.
+
+Phoneme error rate in the critic (train / holdout; a lower rate is clearer, and the tables were tuned at the default pitch):
+
+| shift | -7 | -6 | -4 (oilspell) | -3 (stan) | -2 | 0 (default) | +3 (sansan) | +5 | +8 |
+|---|---|---|---|---|---|---|---|---|---|
+| train | 50.6% | 45.9% | 41.7% | 39.0% | 36.4% | 35.8% | 36.6% | 37.3% | 42.3% |
+| holdout | 49.9% | 45.1% | 40.7% | 38.9% | 36.2% | 36.6% | 39.3% | 38.3% | 41.9% |
+
+Taking the nearest table for each syllable instead of one factor for the line was compared with the HH and aspiration noise still unshifted: 43.0% / 45.9% against 38.7% / 39.7% at +5, but 39.8% / 39.3% against 41.5% / 40.9% at -4. Moving that noise with the formants then gave the +5 figures in the table.
+
+To compare a voice with the default: `tools/dev speechtune --voice <id>` (**A** flips, **-** and **=** move the shift), `--speech-dev` in the game (**V** steps the test line through the voices), `tools/dev voicerender --voice <id>`. `tests/spk_voice_test.bas` covers all of this.
+
 ## Public API
 
 ```basic
@@ -173,6 +199,7 @@ SPK_Say text$                     ' queue text for speech (text$ must come from 
 SPK_SayPhones ph$                ' queue raw ARPAbet ("B IH1 T | B EH1 T ."), no dictionary; for tuning and tests
 SPK_FormantsLoadFile%(path$)      ' lay a formants ini over the shipped tables, rebuilding only what changed
 SPK_SetPreset level               ' narration speed preset: 1 SLOW, 2 NORMAL, 3 FAST
+SPK_SetVoice id$                  ' right after SPK_Say: this line in voice.<id> of speech.ini ("" = the default voice)
 SPK_SetSpeed k                    ' raw speed factor (1.0 = natural table)
 SPK_QueueSamples&()               ' samples the queued utterance will take at the current speed
 SPK_TextSamples&(text$, level)   ' samples text$ would take at a preset, without disturbing current speech

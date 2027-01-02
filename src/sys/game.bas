@@ -146,8 +146,10 @@ End Sub
 
 ' A paid cantina shift at a Story dock (#611): the dock is saved right away with the wages in it.
 Sub GAME_StoryShiftPaid (gspPay As Long)
-    If runMode <> MODE_STORY Or tutorialRun Then Exit Sub
-    If STORY_KeepShift%(gspPay) Then GAME_StoryDockSaved
+    If runMode = MODE_STORY And tutorialRun = 0 Then
+        If STORY_KeepShift%(gspPay) Then GAME_StoryDockSaved : Exit Sub
+    End If
+    SETTINGS_Save   ' the payslip jokes that had their turn (slipDecks)
 End Sub
 
 Sub GAME_StoryDockSaved

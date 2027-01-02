@@ -17,6 +17,8 @@ $EMBED:'assets/config/upgrades.ini':'CFGUPGRADES'
 $EMBED:'assets/config/abilities.ini':'CFGABILITIES'
 $EMBED:'assets/config/difficulty.ini':'CFGDIFFICULTY'
 $EMBED:'assets/config/gigs.ini':'CFGGIGS'
+$EMBED:'assets/payslip_deductions.txt':'SLIPCUTS'
+$EMBED:'assets/payslip_smallprint.txt':'SLIPNOTES'
 $EMBED:'assets/config/venues.ini':'CFGVENUES'
 $EMBED:'assets/gametext.txt':'GAMETEXT'
 $EMBED:'assets/gamevalues.ini':'GAMEVALUES'
@@ -227,6 +229,7 @@ CD_Assert DLV_Load% <> 0, "difficulty levels load"
 DLV_Use "normal"
 CD_Assert VEN_Load%(_Embedded$("CFGVENUES")) <> 0, "venues.ini loads (" + venLoadErr + ")"
 CD_Assert UPG_Load% <> 0 And SUP_Load% <> 0 And GIG_Load% <> 0 And DISH_Load% <> 0 And RIDE_Load% <> 0, "the config files load"
+GIG_LoadLists _Embedded$("SLIPCUTS"), _Embedded$("SLIPNOTES")
 shiftJobsAll = GIG_Bit%(gigN + 1) - 1
 cdQuote = 72.9 : cdLeast = 36.3
 Dim cdI As Integer, cdJ As Integer, cdK As Integer, cdG As Integer, cdN As Long, cdBad As Long, cdPay As Long, cdText As String, cdOk As Integer
