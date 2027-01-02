@@ -8,7 +8,7 @@
 #                      compiles are CPU-bound and hyperthreads mostly just contend)
 #   QB64_TEST_RUN_TIMEOUT=S  wall-clock limit per test run, seconds (default 600; needs `timeout`, absent on macOS)
 #   QB64_TEST_SHARD=I/N  run only shard I of N (1-based): every Nth test and tool,
-#                      http_queue_test in shard 1. CI splits the slow Windows suite (#341).
+#                      http_queue_test in shard 1. CI runs two shards per platform (#341, #635).
 #
 # Usage: qb64test.sh [--tools] [name-pattern ...]
 #   With no arguments the whole suite runs: every test, the dev tools (compile only) and
@@ -124,8 +124,10 @@ if [ -n "${QB64_TEST_SHARD:-}" ]; then
   fi
   # alternate down the longest-first lists so each shard gets a share of the slow tests
   pick_shard() { local i=0 x; for x in "$@"; do [ $((i++ % SHARD_N + 1)) -eq "$SHARD_I" ] && echo "$x"; done; return 0; }
-  mapfile -t TESTS < <(pick_shard "${TESTS[@]}")
-  mapfile -t TOOLS < <(pick_shard "${TOOLS[@]}")
+  # no mapfile: macOS bash is 3.2
+  ALL_TESTS=("${TESTS[@]}"); ALL_TOOLS=("${TOOLS[@]}"); TESTS=(); TOOLS=()
+  while IFS= read -r name; do TESTS+=("$name"); done < <(pick_shard "${ALL_TESTS[@]}")
+  while IFS= read -r name; do TOOLS+=("$name"); done < <(pick_shard "${ALL_TOOLS[@]}")
   [ "$SHARD_I" -eq 1 ] || RUN_HTTP=0
   echo "==> Shard $QB64_TEST_SHARD: ${#TESTS[@]} tests, ${#TOOLS[@]} tools$([ "$RUN_HTTP" = 1 ] && echo ', http_queue_test')"
 fi

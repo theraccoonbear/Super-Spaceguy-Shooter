@@ -52,6 +52,8 @@ A compiled QB64-PE program that hits an unhandled runtime error prints `Continue
 
 ## Pull requests
 - Every PR body must include `Closes #N` (or `Fixes #N`) for each GitHub issue the PR resolves. Without it the issue will not auto-close on merge.
+- Every PR branches from master, never from another open PR's branch. If B needs A, merge A first or make them one PR.
+- Refresh a branch from master only when it has a real conflict; being behind does not block merging.
 - After every commit on a PR branch, push immediately. The user tests from a separate working copy and cannot see local commits.
 - When a PR asks the owner to play-test by hand, add the `playtest` label so a browser preview is built (see [`docs/testing.md`](docs/testing.md) "Browser preview").
 - Each step in "How to test (by hand)" gives a copy-paste `tools/dev run <flags>` command, e.g. `tools/dev run --scene playing4 --god`, never a bare `builds/sss`: the owner plays through the container, and `tools/dev run` rebuilds if stale. The steps start with `git fetch origin && git checkout <branch>`. When the PR has the `playtest` label, the step also links the PR preview with the same flags, e.g. `https://theraccoonbear.github.io/Super-Spaceguy-Shooter/pr-<N>/?args=--scene+playing4+--god`.
@@ -61,13 +63,13 @@ A compiled QB64-PE program that hits an unhandled runtime error prints `Continue
 - One-time per clone: `git config core.hooksPath tools/git-hooks` (git does not auto-discover a tracked hooks directory).
 
 ## Checklist and PR order
-The branch goes up as a draft PR as soon as it builds, so it can be pulled and played while CI runs the full suite on all platforms. Before each push the full local test suite and the affected render scenes must pass.
+The branch goes up as a draft PR as soon as it builds, so it can be pulled and played while CI runs the full suite on all platforms. Before each push the build, the affected tests (step 3) and the affected render scenes must pass locally; CI is the gate.
 
 1. **Build**: `tools/dev build` (natively: `./tools/buildqb sss.bas`) — must complete with no errors
 2. **Smoke test**: `tools/dev build` runs `builds/sss --version` itself (natively: run it by hand) — must print the version and exit 0
    - Steps 1 and 2 must pass before every push. Then commit, push, and open the PR as a **draft** (`gh pr create --draft`) with `Closes #N` and its "How to test (by hand)" section.
-   - Steps 3 and 4 must pass locally before every push (below): the full test suite plus the affected render scenes. CI then runs steps 3 to 6 on all platforms on every push. Fix what it finds and push again. Mark the PR ready (`gh pr ready`) as soon as CI is green.
-3. **All automated tests (required before every push)**: `tools/dev test` (natively: `tools/test`), with no arguments, must pass locally before every push. It builds and runs every test in `tests/` in parallel, exactly as CI does on Linux, macOS and Windows (`.github/scripts/qb64test.sh`), then prints each test's output and a pass/fail summary. Filtered runs (`tools/dev test <names>`) are for fast iteration while developing; they do not replace the full run before a push. CI still runs the suite on all platforms.
+   - Steps 3 and 4 (below) must pass locally before every push for the affected tests and render scenes only. CI then runs steps 3 to 6 on all platforms on every push. Fix what it finds and push again. Mark the PR ready (`gh pr ready`) as soon as CI is green.
+3. **Automated tests (affected tests required before every push)**: `tools/dev test <names>` (natively: `tools/test <names>`) with every new or changed test, plus every test in `tests/` that `$INCLUDE`s a changed source file directly or through another included file (find them with `grep`, not by judgement). If the change touches shared state that most tests include (e.g. `src/sys/dims.bas`, `src/sys/rng.bas`, `src/engine3d.bi`), run the full suite; otherwise the full local run is optional. `tools/dev test` with no arguments is the full suite: it builds and runs every test in `tests/` in parallel, exactly as CI does on Linux, macOS and Windows (`.github/scripts/qb64test.sh`), then prints each test's output and a pass/fail summary. CI runs the full suite on all platforms and is the gate.
    - **Adding a test:** add its name on a new line in `tests/list.txt` (`merge=union`, so parallel PRs adding tests do not conflict; a duplicate line fails `tools/dev test`) and make it print `=== <name> ===` first. The runner rejects a binary that doesn't print its own banner, which is how it catches parallel-build mix-ups.
    - **Never run two native QB64-PE builds at once on one install** (e.g. two agents, or `tools/buildqb` in two terminals). On Linux and macOS qb64pe claims its temp folder without a lock, so concurrent compiles can silently produce each other's binaries (#239). `qb64test.sh` gives each worker its own QB64-PE copy; parallel agents should build through `tools/dev`, which runs each build in its own container.
 4. **Render tests (affected scenes required before every push)**: `tools/dev render <scenes>` (natively on Linux: `tests/render/run.sh`) for the scenes the change can affect, plus any scene whose golden is added or re-blessed, must pass before every push. Without arguments it replays all seeded scenes in `tests/render/scenes/` and compares their screenshots with the goldens in `tests/render/golden/`; the full render run is optional locally. CI runs everything on the Linux job.
@@ -78,7 +80,7 @@ The branch goes up as a draft PR as soon as it builds, so it can be pulled and p
 > **Tests include the real shared state.** A test that needs game state starts with `src/sys/rng.bas`, `src/engine3d.bi` and `src/sys/dims.bas` (see `tests/dock_test.bas`) and stubs only collaborator Subs it cannot include; the sequencer tests share theirs in `tests/seq_stubs.bi`. Never copy a `Dim Shared` or `Const` from `dims.bas` into a test: `tools/check_test_dims` (run first by `qb64test.sh`) fails the suite and names the test and the variable. A new module only needs a stub if a test includes code that calls it.
 
 ## Definition of done — a task is NOT complete until ALL of these are true
-1. Build and smoke test passed before each push (checklist steps 1 and 2), and the full test suite plus the affected render scenes (steps 3 and 4) passed locally before each push; the speech dict is baked when its inputs changed
+1. Build and smoke test passed before each push (checklist steps 1 and 2), and the affected tests and render scenes (steps 3 and 4) passed locally before each push; the speech dict is baked when its inputs changed
 2. All changes are committed and pushed to the PR branch
 3. A PR is open against master with `Closes #N`, and marked ready (no longer a draft)
 4. **CI is green** — check with `gh pr checks <number>` and wait for all checks to pass before reporting the task complete to the user
