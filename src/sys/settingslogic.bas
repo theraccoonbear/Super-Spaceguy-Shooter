@@ -22,6 +22,7 @@ Function SETTINGS_Serialize$ ()
     If Len(telemPlayerID) > 0 Then ssOut = ssOut + "player_id=" + telemPlayerID + ssNl
     If Len(leaderboardPlayerID) > 0 Then ssOut = ssOut + "lb_player_id=" + leaderboardPlayerID + ssNl
     If Len(telemPlayerName) > 0 Then ssOut = ssOut + "player_name=" + telemPlayerName + ssNl
+    If Len(slipDecks) > 0 Then ssOut = ssOut + "slip_decks=" + slipDecks + ssNl
     If telemConsent Then ssOut = ssOut + "telem_consent=1" + ssNl
     If camF.angleLocked Then
         ssOut = ssOut + "cam_phi=" + LTrim$(Str$(camF.orbitPhi)) + ssNl
@@ -65,6 +66,8 @@ Sub SETTINGS_Parse (spText As String)
                     If Len(spRaw) >= 32 Then leaderboardPlayerID = spRaw
                 Case "player_name"
                     If Len(spRaw) > 0 And Len(spRaw) <= UN_MAX_LEN Then telemPlayerName = spRaw
+                Case "slip_decks"
+                    slipDecks = spRaw   ' GIG_ReadDecks starts new ones if it makes no sense
                 Case "telem_consent"
                     telemConsent = Int(spVal + 0.5)
                 Case "cam_phi"

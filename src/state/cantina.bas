@@ -129,6 +129,7 @@ Sub CAN_JobSounds
                 Case DISH_EV_FASTER : SND_PupChime 3
                 Case DISH_EV_DONE : SND_PupChime 2
             End Select
+        Case "ride" : RIDE_Sounds canEv
     End Select
 End Sub
 
@@ -151,6 +152,7 @@ Sub CAN_Draw
     End If
     If canPhase = CAN_SLIP Then CAN_DrawSlip
     If canAsk Then CAN_DrawAsk
+    If canPhase = CAN_ROOM And canList Then CAN_DrawList
     If canPhase = CAN_JOB Then cddShake = CAN_ShakeX%
     _Dest 0
     If cddShake <> 0 Then Line (0, 0)-(scrW - 1, scrH - 1), _RGB(0, 0, 5), BF
@@ -160,6 +162,7 @@ End Sub
 Sub CAN_DrawJob
     Select Case gigId(canGig)
         Case "dishes" : CAN_DrawDishes
+        Case "ride" : RIDE_Draw
     End Select
 End Sub
 
@@ -184,6 +187,7 @@ End Function
 Function CAN_ShakeX%
     Dim cdkAge As Long
     CAN_ShakeX% = 0
+    If gigId(canGig) = "ride" Then CAN_ShakeX% = RIDE_ShakeX%
     If gigId(canGig) <> "dishes" Then Exit Function
     cdkAge = CAN_SmashAge&
     If cdkAge < 6 Then CAN_ShakeX% = (1 - 2 * (cdkAge Mod 2)) * (3 - cdkAge \ 2)
@@ -543,12 +547,13 @@ Sub CAN_DrawSlip
     Dim cdsI As Integer, cdsY As Integer, cdsPal As Integer, cdsAmt As String, cdsTxt As String
     Line (0, 0)-(scrW - 1, scrH - 1), _RGBA(0, 0, 8, 150), BF
     UI_DrawPanel 12, 4, 307, 235, "PAYSLIP: " + gigTitle(canGig)
-    UI_TextCentered 8, LTrim$(Str$(canTotal)) + " PLATES  " + LTrim$(Str$(canTotal - canBad)) + " CLEAN  " + LTrim$(Str$(canBad)) + " BROKEN", 27, 255
-    cdsY = 47
+    If gigId(canGig) = "ride" Then RIDE_DrawTotals 24 Else UI_TextCentered 8, LTrim$(Str$(canTotal)) + " PLATES  " + LTrim$(Str$(canTotal - canBad)) + " CLEAN  " + LTrim$(Str$(canBad)) + " BROKEN", 24, 255
+    cdsY = 40
     For cdsI = 1 To CAN_SlipLines%
         cdsPal = 9
         If cdsI = 1 Then cdsPal = 15
         If cdsI = gigSlipN - 1 And canBad > 0 Then cdsPal = 12
+        If gigWhyN > 0 And cdsI < gigSlipN And cdsI >= gigSlipN - gigWhyN Then If gigSlipAmt(cdsI) < 0 Then cdsPal = 12 Else cdsPal = 9
         If cdsI = gigSlipN Then
             cdsPal = 14 : cdsY = cdsY + 4
             Line (22, cdsY - 2)-(297, cdsY - 2), _RGB(0, 130, 210)
@@ -558,11 +563,13 @@ Sub CAN_DrawSlip
         cdsTxt = gigSlipTxt(cdsI)
         UI_Text cdsPal, cdsTxt, 22, cdsY, 255
         UI_Text cdsPal, cdsAmt, 298 - Len(cdsAmt) * 8, cdsY, 255
-        cdsY = cdsY + 15
+        cdsY = cdsY + 12
     Next cdsI
     If CAN_SlipReady% = 0 Then Exit Sub
-    UI_TextCentered 11, GIG_Grade$(canBad, canTotal), 160, 255
-    If canPay > GIG_NormalPay&(canGig, canBad) Then UI_TextCentered 10, "FUEL GAP COVERED, PLUS A TIP", 175, 255
+    If gigId(canGig) = "ride" Then RIDE_DrawRating 132 Else UI_TextCentered 11, GTEXT_Render$(GIG_Grade$(canBad, canTotal)), 132, 255
+    If canPay > GIG_NormalPay&(canGig, canBad) Then UI_TextCentered 10, "FUEL GAP COVERED, PLUS A TIP", 146, 255
+    UI_TextCentered 8, gigNote(1), 163, 255
+    UI_TextCentered 8, gigNote(2), 175, 255
     If canFromRoom Then
         UI_MenuRow 78, 241, 204
         UI_TextCentered 15, "BACK TO THE CANTINA", 204, 255
@@ -574,6 +581,33 @@ Sub CAN_DrawSlip
         If cdsI = 0 Then cdsTxt = "LEAVE" Else cdsTxt = "ANOTHER SHIFT"
         UI_TextCentered cdsPal, cdsTxt, 195 + cdsI * 18, 255
     Next cdsI
+End Sub
+
+' The jobs with their best pay here, or that they are done.
+Sub CAN_DrawList
+    Dim cdlY As Integer, cdlI As Integer, cdlPal As Integer, cdlTxt As String, cdlPay As String
+    cdlY = UI_DrawDialog%(112, CAN_ListRows%, 18, 0, CFG_Get$(cfgGigs, "list_title"))
+    UI_MenuRow scrW \ 2 - 102, scrW \ 2 + 101, cdlY + canListSel * 18
+    For cdlI = 0 To CAN_ListRows% - 1
+        If cdlI = canListSel Then cdlPal = 15 Else cdlPal = 9
+        cdlPay = ""
+        If cdlI < gigN Then
+            cdlTxt = gigTitle(cdlI + 1)
+            If CAN_JobOpen%(cdlI + 1) Then
+                cdlPay = "$" + LTrim$(Str$(GIG_Pay&(cdlI + 1, 0, canGap)))
+            Else
+                cdlPay = CFG_Get$(cfgGigs, "list_done")
+                If cdlI <> canListSel Then cdlPal = 8
+            End If
+        ElseIf cdlI = gigN Then
+            cdlTxt = CFG_Get$(cfgGigs, "list_talk")
+        Else
+            cdlTxt = CFG_Get$(cfgGigs, "list_back")
+        End If
+        UI_Text cdlPal, cdlTxt, scrW \ 2 - 94, cdlY + cdlI * 18, 255
+        If Left$(cdlPay, 1) = "$" And cdlPal = 9 Then cdlPal = 14
+        UI_Text cdlPal, cdlPay, scrW \ 2 + 94 - Len(cdlPay) * 8, cdlY + cdlI * 18, 255
+    Next cdlI
 End Sub
 
 Sub CAN_DrawAsk

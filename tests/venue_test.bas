@@ -66,12 +66,15 @@ End Function
 '$INCLUDE:'../src/2d/backdrop.bas'
 '$INCLUDE:'../src/gameplay/giglogic.bas'
 '$INCLUDE:'../src/gameplay/dishlogic.bas'
+'$INCLUDE:'../src/gameplay/ridelogic.bas'
 '$INCLUDE:'../src/state/venuelogic.bas'
 '$INCLUDE:'../src/state/cantinalogic.bas'
 Dim Shared vtGap As Long, vtBack As Integer, vtPaid As Long
 Function SUP_GapCredits& : SUP_GapCredits& = vtGap : End Function
-Function CR_PayShift% (vtpN As Long, vtpDock As Integer) : shiftPaidDock = vtpDock : CR_PayShift% = -1 : End Function
-Sub TELEM_ShiftEnd (vtsEnd As String, vtsJob As String, vtsFrom As String, vtsFrames As Long, vtsTotal As Integer, vtsBroken As Integer, vtsGap As Long, vtsPay As Long) : End Sub
+Function CR_PayShift% (vtpN As Long, vtpDock As Integer, vtpJob As Integer) : shiftPaidDock = vtpDock : CR_PayShift% = -1 : End Function
+Function CR_ShiftJobs% (vtjDock As Integer) : CR_ShiftJobs% = 0 : End Function
+Function CR_WorkLeft% (vtwDock As Integer) : CR_WorkLeft% = -1 : End Function
+Sub TELEM_ShiftEnd (vtsEnd As String, vtsJob As String, vtsFrom As String, vtsFrames As Long, vtsTotal As Integer, vtsBroken As Integer, vtsGap As Long, vtsPay As Long, vtsMore As String) : End Sub
 Sub GAME_StoryShiftPaid (vtsPay As Long) : End Sub
 Sub DOCK_Resume (vtrPaid As Long) : vtBack = vtBack + 1 : vtPaid = vtrPaid : End Sub
 '$INCLUDE:'../src/state/cantinadock.bas'
@@ -86,6 +89,7 @@ Sub OPTS_OpenFromPause (vtS As Integer) : End Sub
 Sub RMP_Open (vtS As Integer) : End Sub
 Sub PAUSE_Draw : End Sub
 '$INCLUDE:'../src/state/cantina.bas'
+'$INCLUDE:'../src/state/ride.bas'
 '$INCLUDE:'../src/state/cantinamouth.bas'
 '$INCLUDE:'../src/state/cantinaroom.bas'
 '$INCLUDE:'../src/state/cantinaclose.bas'
@@ -177,7 +181,7 @@ Sub VT_Run (vtrKey As String, vtrN As Integer)
 End Sub
 
 ' Grows by one for every image in use: the furthest handle once more images than there can be freed
-' handles to reuse are made (a venue has at most 36).
+' handles to reuse are made (a venue has at most 45).
 Function VT_Images&
     Dim vthImg(1 To 100) As Long, vthI As Integer, vthMin As Long
     For vthI = 1 To 100
@@ -220,7 +224,7 @@ For vtI = 1 To PLANET_COUNT
 Next vtI
 VT_Assert vtLog = "", "every planet has a venue"
 VEN_Use "oilspell"
-VT_Assert vtHome = "oilspell" And venStageN = 5 And venPatronN = 3 And venPieceId(venSinger) = "leader" And venPieceN = 13, "the default is Oil Spell's: a band of four with a banner, a singer, three patrons"
+VT_Assert vtHome = "oilspell" And venStageN = 5 And venPatronN = 3 And venPieceId(venSinger) = "leader" And venPieceN = 13 + VEN_RIDE_N, "the default is Oil Spell's: a band of four with a banner, a singer, three patrons"
 
 Print "--- planet to venue ---"
 vtOk = VT_Load%("[planets]|planet2=moonbar|planet4=nowhere|[moonbar]|cue=title|stage=banner,sax,drums|sax=10,40,48,64|singer=none|patrons=none|table=none")
@@ -247,7 +251,7 @@ VT_Assert venPiece(VEN_Find%("drums")).x = 59 And venPiece(VEN_COOK).w = 48, "wh
 VT_Assert venPiece(VEN_TABLE).w = 0, "none: no table"
 vtOk = VT_Load%("[empty]|stage=none|patrons=none|singer=none|lights=none|bar=none|table=none")
 VEN_Use "empty"
-VT_Assert venStageN = 0 And venPatronN = 0 And venPieceN = VEN_COOK And vtLog = "", "nobody but the cook"
+VT_Assert venStageN = 0 And venPatronN = 0 And venPieceN = VEN_COOK + VEN_RIDE_N And vtLog = "", "nobody but the cook"
 vtOk = VT_Load%("[full]|stage=a1,a2,a3,a4,a5,a6,a7,a8,a9|patrons=b1,b2,b3,b4,b5,b6,b7,b8,b9|singer=a8|a1=0,0,48,64|a2=0,0,48,64|a3=0,0,48,64|a4=0,0,48,64|a5=0,0,48,64|a6=0,0,48,64|a7=0,0,48,64|a8=0,0,48,64|a9=0,0,48,64|b1=0,0,32,52|b2=0,0,32,52|b3=0,0,32,52|b4=0,0,32,52|b5=0,0,32,52|b6=0,0,32,52|b7=0,0,32,52|b8=0,0,32,52|b9=0,0,32,52")
 VEN_Use "full"
 VT_Assert venStageN = VEN_BAND_MAX And venPatronN = VEN_PATRON_MAX And venPieceN = VEN_PIECE_MAX And venPieceId(venSinger) = "a8", "eight in the band and eight patrons"
@@ -264,7 +268,7 @@ vtI = VEN_Find%("sax")
 VT_Assert VEN_Pose%(vtI, 0) = 0 And VEN_Pose%(vtI, 0.5) = 1 And VEN_Pose%(vtI, 2.5) = 3 And VEN_Pose%(vtI, 3.5) = 0, "four poses, one a beat, half a beat late"
 
 Print "--- the song and the lines ---"
-vtOk = VT_Load%("[planets]|planet2=moonbar|planet3=fast|[moonbar]|cue=title|singer=none|cook_lines=none|cook_name=THE MIXER|[fast]|cue=title|shift_cues=title,dock,boss")
+vtOk = VT_Load%("[planets]|planet2=moonbar|planet3=fast|[moonbar]|cue=title|singer=none|cook_lines=none|[fast]|cue=title|shift_cues=title,dock,boss")
 CAN_OpenRoom vtG, 1, 0
 VT_Assert CAN_CueWanted$ = "cantina" And CAN_JobCues$ = gigCue(vtG), "the default: its song, and the job's versions of it"
 CAN_OpenRoom vtG, 3, 0
@@ -275,7 +279,7 @@ VT_Assert canSayKey = "" And CAN_SayText$ = "", "no singer: nobody greets"
 CAN_Say CAN_SAY_COOK
 VT_Assert canSayKey = "", "a cook with no lines says nothing"
 CAN_Say CAN_SAY_DONE
-VT_Assert canSayKey = "cantina_done1" And VEN_Key$("cook_name") = "THE MIXER", "his other lines are the default's, under his own name"
+VT_Assert canSayKey = "cantina_done1" And InStr(CAN_SpotText$, "{") = 0 And GTEXT_Var$("cook_name") = "GLARPINI", "his other lines are the default's; his name is the same everywhere"
 
 Print "--- pictures ---"
 VT_NoFiles
@@ -376,7 +380,7 @@ For vtI = 1 To 60
     VT_Run "", 3
     If canArtVenue <> VEN_ForPlanet$(levelNum) Then vtOk = 0
     ' every other visit is a stranded shift, clocked out of
-    If vtGap > 0 Then VT_Run "PAD_Y", 2 : VT_Run "DOWN", 2 : VT_Run "ENTER", 2
+    If vtGap > 0 Then VT_Run "ENTER", 2 : VT_Run "PAD_Y", 2 : VT_Run "DOWN", 2 : VT_Run "ENTER", 2
     VT_Run "PAD_B", 2
     If gameState <> GS_DOCK Or musCueN$(musCurCue) <> "dock" Then vtOk = 0
 Next vtI
@@ -385,6 +389,7 @@ VT_Assert VT_Images& = vtWas, "and no picture is left behind"
 MUS_SetCue "dock"
 levelNum = 1 : vtGap = 76 : shiftPaidDock = 0
 CAN_EnterFromDock -1
+VT_Run "ENTER", 2
 vtI = 0
 Do While canPhase = CAN_JOB And vtI < 6000
     vtI = vtI + 1

@@ -17,7 +17,8 @@
 '   v$ = VEN_OwnKey$(key$)      a setting of the venue in use, "" when it leaves it out: the close-up's
 '                               settings are places on its own picture, so the default venue's don't fit
 ' A piece is one picture file: a row of cells of the same size. Pieces VEN_ROOM to VEN_COOK are always
-' there (w = 0 for a bar or table of "none"); the band and the patrons follow.
+' there (w = 0 for a bar or table of "none"); the band and the patrons follow, then the VEN_RIDE_N pieces
+' of the delivery ride (#624), number venRide + VEN_R_*.
 ' Local variable prefix: ve*
 
 Const VEN_ROOM       = 1
@@ -28,7 +29,17 @@ Const VEN_TABLE      = 5
 Const VEN_COOK       = 6
 Const VEN_BAND_MAX   = 8     ' fixed tables: more than this is a warning, and the rest are left out
 Const VEN_PATRON_MAX = 8
-Const VEN_PIECE_MAX  = 22    ' VEN_COOK + the two above
+Const VEN_R_STREET   = 0
+Const VEN_R_BIKE     = 1
+Const VEN_R_FORKLIFT = 2
+Const VEN_R_TUG      = 3
+Const VEN_R_CART     = 4
+Const VEN_R_SLICK    = 5
+Const VEN_R_PICKET   = 6
+Const VEN_R_CUSTOMER = 7
+Const VEN_R_FOOD     = 8
+Const VEN_RIDE_N     = 9
+Const VEN_PIECE_MAX  = 31    ' VEN_COOK + the band, the patrons and the ride's
 Const VEN_CELL_MAX   = 8
 Const VEN_CAST_MIN   = 12    ' px: the smallest mouth cell must fit on the singer
 Const VEN_W          = 320
@@ -40,7 +51,7 @@ Const VEN_CLOSE_HEADS = "closeuppatrons"
 Const VEN_SPEAKERS   = 4
 Const VEN_LAMP_MAX   = 4
 Const VEN_HEAD_MAX   = 8
-Const VEN_TAKEN      = " room kitchen plates bar table cook mouth banner none "   ' names no character may have, nor one that starts with closeup
+Const VEN_TAKEN      = " room kitchen plates bar table cook mouth banner none street bike forklift tug cart slick picket customer food "   ' names no character may have, nor one that starts with closeup
 
 Type VEN_PieceT
     x As Integer
@@ -59,6 +70,7 @@ Dim Shared venPiece(1 To VEN_PIECE_MAX) As VEN_PieceT
 Dim Shared venPieceId(1 To VEN_PIECE_MAX) As String
 Dim Shared venStageN As Integer, venStage(1 To VEN_BAND_MAX + 1) As Integer   ' back to front; 0 is the banner
 Dim Shared venPatronN As Integer, venPatron(1 To VEN_PATRON_MAX) As Integer
+Dim Shared venRide As Integer        ' the ride's first piece
 Dim Shared venSinger As Integer                                              ' his piece, 0 for none
 Dim Shared venMouthX As Integer, venMouthY As Integer, venMouthPx As Integer
 Dim Shared venLightX As Integer, venLightY As Integer, venLightW As Integer, venLightH As Integer
@@ -239,6 +251,17 @@ Sub VEN_Use (veuId As String)
             If veuP > 0 Then venPatronN = venPatronN + 1 : venPatron(venPatronN) = veuP
         End If
     Next veuI
+
+    venRide = venPieceN + 1
+    veuP = VEN_Add%("street", "0,0,320,240", 1)
+    veuP = VEN_Add%("bike", "0,0,24,32", 5)
+    veuP = VEN_Add%("forklift", "0,0,32,28", 2)
+    veuP = VEN_Add%("tug", "0,0,24,26", 1)
+    veuP = VEN_Add%("cart", "0,0,24,24", 1)
+    veuP = VEN_Add%("slick", "0,0,48,20", 1)
+    veuP = VEN_Add%("picket", "0,0,20,28", 2)
+    veuP = VEN_Add%("customer", "0,0,48,64", 3)
+    veuP = VEN_Add%("food", "0,0,12,12", 2)
 
     venMouthX = 0 : venMouthY = 0 : venMouthPx = VEN_CAST_MIN
     If venSinger > 0 Then

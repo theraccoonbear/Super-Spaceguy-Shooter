@@ -13,6 +13,8 @@ Option _Explicit
 $CONSOLE:ONLY
 '$INCLUDE:'../src/sys/failfast.bi'
 $EMBED:'assets/config/gigs.ini':'CFGGIGS'
+$EMBED:'assets/payslip_deductions.txt':'SLIPCUTS'
+$EMBED:'assets/payslip_smallprint.txt':'SLIPNOTES'
 $EMBED:'assets/config/difficulty.ini':'CFGDIFFICULTY'
 
 Sub DBG_Print (dtDbg As String) : End Sub
@@ -29,6 +31,7 @@ Sub DBG_Print (dtDbg As String) : End Sub
 '$INCLUDE:'../src/2d/backdrop.bas'
 '$INCLUDE:'../src/gameplay/giglogic.bas'
 '$INCLUDE:'../src/gameplay/dishlogic.bas'
+'$INCLUDE:'../src/gameplay/ridelogic.bas'
 '$INCLUDE:'../src/state/venuelogic.bas'
 '$INCLUDE:'../src/state/cantinalogic.bas'
 
@@ -140,6 +143,7 @@ cfgGigs = CFG_Parse$(_EMBEDDED$("CFGGIGS"))
 DT_Assert DLV_Load% <> 0, "difficulty levels load"
 DLV_Use "normal"
 DT_Assert GIG_Load% <> 0, "gigs.ini loads (" + gigLoadErr + ")"
+GIG_LoadLists _Embedded$("SLIPCUTS"), _Embedded$("SLIPNOTES")
 DT_Assert DISH_Load% <> 0, "its dish_* keys load (" + dishLoadErr + ")"
 dtG = GIG_Find%("dishes")
 dtFirstX = dishFirstX

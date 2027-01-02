@@ -253,7 +253,7 @@ Sub DOCK_Draw
         ElseIf dkdI = DOCK_CANTINA Then
             If dkdI = dockSel Then dkdPal = 15 Else dkdPal = 9
             UI_Text dkdPal, "CANTINA", DOCK_PX1 + 8, dkdY, 255
-            If shiftPaidDock = levelNum Then dkdPal = 8 : dkdPrice = "SHIFT DONE" Else dkdPal = 14 : dkdPrice = "HELP WANTED"
+            If CR_WorkLeft%(levelNum) = 0 Then dkdPal = 8 : dkdPrice = "SHIFT DONE" Else dkdPal = 14 : dkdPrice = "HELP WANTED"
             UI_Text dkdPal, dkdPrice, DOCK_PX2 - 7 - Len(dkdPrice) * FONT_CHAR_W, dkdY, 255
         ElseIf DOCK_SupplyOf%(dkdI) > 0 Then
             DOCK_DrawSupplyRow dkdI, dkdY
@@ -295,7 +295,7 @@ Sub DOCK_Draw
         UI_Text dkdPal, DOCK_LaunchText$, DOCK_PX1 + 8, dkdY + 16, 255
     ElseIf dockSel = DOCK_CANTINA Then
         UI_Text 15, CFG_Get$(cfgGigs, "dock_info"), DOCK_PX1 + 8, dkdY, 255
-        If shiftPaidDock = levelNum Then dkdPal = 8 Else dkdPal = 14
+        If CR_WorkLeft%(levelNum) = 0 Then dkdPal = 8 Else dkdPal = 14
         UI_Text dkdPal, CAN_DockText$, DOCK_PX1 + 8, dkdY + 16, 255
     ElseIf DOCK_SupplyOf%(dockSel) > 0 Then
         DOCK_DrawSupplyInfo DOCK_SupplyOf%(dockSel), dkdY

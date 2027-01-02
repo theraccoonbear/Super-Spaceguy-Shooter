@@ -1,0 +1,12 @@
+; The small print at the bottom of a payslip (#630), one entry per line, one of them on each slip. At most
+; 37 characters; a | starts the second and last line. Add a line anywhere: nothing else needs to change.
+; slip_pair in assets/config/gigs.ini ties one entry to a deduction. Lines that start with ; are comments.
+
+YOU DID NOT USE THE LIKENESS.|WE CHECKED.
+A GLARPINI LICENSING PRODUCT.|ALL RIGHTS RESERVED. YOURS TOO.
+KEEP THIS SLIP. IT IS WORTH MORE|THAN YOU EARNED.
+QUESTIONS ABOUT THIS SLIP|ARE BILLED BY THE MINUTE.
+THANK YOU FOR YOUR SERVICE.|YOUR SERVICE WAS ADEQUATE.
+THIS SLIP IS A LEGAL DOCUMENT|IN FOUR SYSTEMS. NOT THIS ONE.
+THE ORIGINAL NEVER PAID ANYONE.|YOU ARE MAKING HISTORY.
+PLEASE RATE YOUR EMPLOYMENT.|RATINGS BELOW FIVE ARE DEDUCTED.

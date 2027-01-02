@@ -261,7 +261,7 @@ DT_Telem
 TC_Assert InStr(telemBatch, "|flags=god,fuel,script") > 0, "9.01  flags= carries the list"
 telemFlags = ""
 DT_Telem
-TC_Assert InStr(telemBatch, "|flags=|scene=|start=new|mode=arcade|attempt=0|resumed_from=0|tv=8") > 0, "9.02  no flags: the field is empty"
+TC_Assert InStr(telemBatch, "|flags=|scene=|start=new|mode=arcade|attempt=0|resumed_from=0|tv=9") > 0, "9.02  no flags: the field is empty"
 TELEM_SessionEnd
 Print ""
 
@@ -424,9 +424,11 @@ DT_Shape "phase_end/slingshot", "phase_end"
 TELEM_ShipBurned 2, 10.6, 62.2, 147, 2
 DT_Shape "ship_burned", "ship_burned"
 TC_Assert InStr(DT_Data$("ship_burned"), "chapter=2|fuel=10|need=") = 1 And InStr(DT_Data$("ship_burned"), "|credits=147|ships_left=2") > 0, "14.09  ship_burned carries the burned ship's fuel and the ships left (" + DT_Data$("ship_burned") + ")"
-TELEM_ShiftEnd "done", "dishes", "stranded", 3290, 46, 12, 76, 89
+TELEM_ShiftEnd "done", "dishes", "stranded", 3290, 46, 12, 76, 89, ""
 DT_Shape "shift_end", "shift_end"
 TC_Assert InStr(DT_Data$("shift_end"), "|job=dishes|from=stranded|end=done|secs=54|handled=46|broken=12|gap=76|pay=89|credits=") > 0, "14.14  shift_end carries the shift and its pay (#611: " + DT_Data$("shift_end") + ")"
+TELEM_ShiftEnd "done", "ride", "board", 3300, 6, 2, 0, 120, "|warm=31|crashes=1|skids=0|late=0|stars=3"
+DT_Shape "shift_end/ride", "shift_end"
 TELEM_RunFlag "wormhole_1up", 5
 DT_Shape "run_flag", "run_flag"
 TC_Assert InStr(DT_Data$("run_flag"), "reason=wormhole_1up|loops=5|score=") = 1, "14.10  run_flag says why and on which wormhole loop (#378: " + DT_Data$("run_flag") + ")"
@@ -465,7 +467,7 @@ TELEM_SessionEnd
 DT_Shape "session_end/quit", "session_end"
 TC_Assert Right$(DT_Data$("session_end"), 6) = "|egg=1", "14.12  session_end of an easter-egg run ends egg=1 (#378)"
 runEgg = 0
-TC_Assert InStr(DT_AllRows$, "|start=new|mode=arcade|attempt=0|resumed_from=0|tv=8") > 0, "14.08  session_start carries the schema version tv=8"
+TC_Assert InStr(DT_AllRows$, "|start=new|mode=arcade|attempt=0|resumed_from=0|tv=9") > 0, "14.08  session_start carries the schema version tv=9"
 Print ""
 
 Print "--- 15. starved frames and episodes come from PLAYER_Fire (#387) ---"
@@ -713,7 +715,7 @@ TELEM_EnemyKilled
 TELEM_BossReached
 TC_Assert Len(telemSession) = 14, "22.01  a --scene start has a real id (" + telemSession + ")"
 TC_Assert InStr(telemBatch, "event:session_start,") > 0 And InStr(telemBatch, "event:session_start,") < InStr(telemBatch, "event:enemy_killed,"), "22.02  session_start comes before the scene's first row"
-TC_Assert InStr(DT_Data$("session_start"), "|flags=scene,boss|scene=boss6|start=scene|mode=arcade|attempt=0|resumed_from=0|tv=8") > 0, "22.03  session_start names the scene and how it began (" + DT_Data$("session_start") + ")"
+TC_Assert InStr(DT_Data$("session_start"), "|flags=scene,boss|scene=boss6|start=scene|mode=arcade|attempt=0|resumed_from=0|tv=9") > 0, "22.03  session_start names the scene and how it began (" + DT_Data$("session_start") + ")"
 TC_Assert DT_Count&(telemBatch, "session:,") = 0, "22.04  no row in the batch has an empty session"
 TC_Assert DT_CsvFirst$(telemCsvBuf) = "session_start" And DT_CsvBlank&(telemCsvBuf) = 0, "22.05  the CSV starts with session_start and no line has an empty session"
 telemCsvBuf = "" : telemCsvDir = ""
@@ -738,14 +740,14 @@ dtBatchN = 0 : dtEnds = 0 : telemCsvDir = "unused" : telemCsvBuf = "" : gameFram
 TELEM_EnemyKilled
 TC_Assert Len(telemSession) = 14 And telemStart = "lazy", "22.09  a row with no session opens one (lazy)"
 TC_Assert InStr(telemBatch, "event:session_start,") > 0 And InStr(telemBatch, "event:session_start,") < InStr(telemBatch, "event:enemy_killed,"), "22.10  the lazy session_start comes before the row that opened it"
-TC_Assert InStr(DT_Data$("session_start"), "|scene=|start=lazy|mode=arcade|attempt=0|resumed_from=0|tv=8") > 0, "22.11  and says it began lazily (" + DT_Data$("session_start") + ")"
+TC_Assert InStr(DT_Data$("session_start"), "|scene=|start=lazy|mode=arcade|attempt=0|resumed_from=0|tv=9") > 0, "22.11  and says it began lazily (" + DT_Data$("session_start") + ")"
 TC_Assert DT_Count&(telemBatch, "session:,") = 0 And DT_CsvBlank&(telemCsvBuf) = 0 And DT_CsvFirst$(telemCsvBuf) = "session_start", "22.12  no empty session in the batch or the CSV"
 TC_Assert telemT0 = 5000, "22.13  its elapsed time counts from the row that opened it"
 telemCsvBuf = "" : telemCsvDir = ""
 TELEM_EndOpen "restart"   ' what GAME_NewGame does first
 TC_Assert dtEnds = 1 And dtScorePosts = 0 And InStr(DT_Data$("session_end"), "exit=restart|") = 1, "22.14  the next New Game ends it as exit=restart, with no score post"
 TELEM_SessionStart
-TC_Assert telemStart = "new" And InStr(DT_Data$("session_start"), "|scene=|start=new|mode=arcade|attempt=0|resumed_from=0|tv=8") > 0, "22.15  a New Game session says start=new and no scene"
+TC_Assert telemStart = "new" And InStr(DT_Data$("session_start"), "|scene=|start=new|mode=arcade|attempt=0|resumed_from=0|tv=9") > 0, "22.15  a New Game session says start=new and no scene"
 telemExitReason = "quit" : TELEM_SessionEnd
 telemOn = 0 : ioReadOnly = 0
 Print ""
@@ -822,7 +824,7 @@ Print ""
 Print "--- 25. Story mode: session_start says so, story_saved, and no score post (#559) ---"
 runMode = MODE_STORY : runAttempt = 3 : runResumedFrom = 2
 DT_NewGame 1
-TC_Assert InStr(DT_Data$("session_start"), "|start=new|mode=story|attempt=3|resumed_from=2|tv=8") > 0, "25.01  a resumed Story attempt: mode=story|attempt=3|resumed_from=2 (" + DT_Data$("session_start") + ")"
+TC_Assert InStr(DT_Data$("session_start"), "|start=new|mode=story|attempt=3|resumed_from=2|tv=9") > 0, "25.01  a resumed Story attempt: mode=story|attempt=3|resumed_from=2 (" + DT_Data$("session_start") + ")"
 TELEM_StorySaved 3, 450, 12000, 61.7, 80, "1,0,2,0,0,0,0,0,0,0,0"
 DT_Shape "story_saved", "story_saved"
 TC_Assert DT_Data$("story_saved") = "chapter=3|credits=450|score=12000|fuel=61|shields=80|lv=1,0,2,0,0,0,0,0,0,0,0", "25.02  story_saved carries the snapshot (" + DT_Data$("story_saved") + ")"

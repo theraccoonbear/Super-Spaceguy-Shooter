@@ -4,7 +4,10 @@
 ' them). The balance itself (credits, creditsEarned, creditsSpent) is in dims.bas.
 '   CR_Add n                       earn n credits
 '   CR_StageClear                  a stage-clear's worth (crStage)
-'   ok = CR_PayShift%(n, dock)     a cantina shift's wages (#611): n credits, once per dock (shiftPaidDock)
+'   ok = CR_PayShift%(n, dock, job)  a cantina shift's wages (#611): n credits, once per job and dock (#624);
+'                                  job is its GIG_Bit%
+'   j = CR_ShiftJobs%(dock)        the jobs that dock has paid (shiftPaidDock, shiftPaidJobs)
+'   ok = CR_WorkLeft%(dock)        it has a job left to pay
 '   w = CR_WagesLeft&              the wages still in the balance: other credits are spent first
 '   pts = CR_BonusPoints&(c, rate) leftover credits -> score points, rounded down
 '   CR_CashOut                     end of a run (win or death): add the bonus to score once, for the credits
@@ -46,9 +49,19 @@ Function CR_WagesLeft&
     If creditsWages > credits Then CR_WagesLeft& = credits
 End Function
 
-Function CR_PayShift% (crpsN As Long, crpsDock As Integer)
+Function CR_ShiftJobs% (crsjDock As Integer)
+    CR_ShiftJobs% = 0
+    If crsjDock = shiftPaidDock Then CR_ShiftJobs% = shiftPaidJobs
+End Function
+
+Function CR_WorkLeft% (crwkDock As Integer)
+    CR_WorkLeft% = ((CR_ShiftJobs%(crwkDock) And shiftJobsAll) <> shiftJobsAll)
+End Function
+
+Function CR_PayShift% (crpsN As Long, crpsDock As Integer, crpsJob As Integer)
     CR_PayShift% = 0
-    If crpsDock = shiftPaidDock Then Exit Function
+    If CR_ShiftJobs%(crpsDock) And crpsJob Then Exit Function
+    shiftPaidJobs = CR_ShiftJobs%(crpsDock) Or crpsJob
     shiftPaidDock = crpsDock
     CR_Add crpsN
     creditsWages = creditsWages + crpsN
@@ -103,7 +116,7 @@ Sub CR_ResetRun
     crBonusDone = 0 : crBonusCredits = 0 : crBonusPts = 0 : crTallyTimer = 0 : crTallyLen = 0
     crShipDone = 0 : crShipCount = 0 : crShipPts = 0
     runEgg = 0
-    creditsWages = 0 : shiftPaidDock = 0
+    creditsWages = 0 : shiftPaidDock = 0 : shiftPaidJobs = 0
 End Sub
 
 ' --credits <n>: a whole number 0..999999999. 0 (and crpN untouched) if it isn't one.

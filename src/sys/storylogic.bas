@@ -9,8 +9,10 @@
 '   story_difficulty=normal                    locked at STORY_New; not a difficulty.ini level = no save
 '   story_attempts=3  story_deaths=7  story_done=0
 '   story_dock2=credits,score,fuel,shields,u1,...,u11   the loadout on arriving at dock 2 (upgrades in UPG_* order)
-'   story_shift2=1,150                         dock 2 has paid its cantina shift (1 or 0), and how many of
-'                                              its credits are wages (#611); left out when both are 0
+'   story_shift2=1,150                         the cantina jobs dock 2 has paid, added up: 1 for job1 of
+'                                              gigs.ini, 2 for job2, 4 for job3 (#624; before it 1 was "has
+'                                              paid", which was always job1), and how many of its credits
+'                                              are wages (#611); left out when both are 0
 '   story_last_mode=story                      only written for STORY (ARCADE is the default)
 '
 ' Values are clamped on load: credits and score 0 to STORY_MAX_NUM, upgrade levels 0 to upgMax, fuel
@@ -30,6 +32,7 @@
 '   ok = STORY_Commit%          write the held snapshot into its dock (on launch from that dock)
 '   ok = STORY_KeepShift%(pay)  a paid shift at the held dock: its wages go into the snapshot, which is
 '                               written now and stays held, so a resume has the pay and no second shift
+'                               of that job (CR_PayShift% has marked it)
 '   ok = STORY_Apply%(lvl)      load dock lvl's snapshot into the live loadout (on resume)
 '   lvl = STORY_Furthest%       highest saved dock that exists, 0 = none
 '   STORY_SetDockExists lvl, f  mark a dock as present in sequence.txt or not (all present until told)
@@ -43,6 +46,7 @@ Const STORY_VERSION = 1
 Const STORY_MAX_DOCKS = 9
 Const STORY_MAX_NUM = 999999999
 Const STORY_MAX_COUNT = 999999
+Const STORY_MAX_JOBS = 255          ' eight jobs, GIG_MAX
 
 Dim Shared storyActive As Integer        ' -1 = a story exists (NEW STORY was chosen, or a valid save loaded)
 Dim Shared storyDifficulty As String
@@ -185,7 +189,7 @@ Sub STORY_ParseShift (styI As Integer, styRaw As String)
     styAt = InStr(styRaw, ",")
     If styAt = 0 Then Exit Sub
     If STORY_IsNum%(Left$(styRaw, styAt - 1)) = 0 Or STORY_IsNum%(Mid$(styRaw, styAt + 1)) = 0 Then Exit Sub
-    storyShift(styI) = (Val(Left$(styRaw, styAt - 1)) <> 0)
+    storyShift(styI) = STORY_ClampL&(Val(Left$(styRaw, styAt - 1)), 0, STORY_MAX_JOBS)
     storyWages(styI) = STORY_ClampL&(Val(Mid$(styRaw, styAt + 1)), 0, STORY_MAX_NUM)
 End Sub
 
@@ -253,7 +257,7 @@ Function STORY_Lines$ ()
                     stylLine = stylLine + "," + LTrim$(Str$(storyUpg(stylI, stylU)))
                 Next stylU
                 stylOut = stylOut + "story_dock" + LTrim$(Str$(stylI)) + "=" + stylLine + stylNl
-                If storyShift(stylI) Or storyWages(stylI) > 0 Then stylOut = stylOut + "story_shift" + LTrim$(Str$(stylI)) + "=" + LTrim$(Str$(Abs(storyShift(stylI) <> 0))) + "," + LTrim$(Str$(storyWages(stylI))) + stylNl
+                If storyShift(stylI) Or storyWages(stylI) > 0 Then stylOut = stylOut + "story_shift" + LTrim$(Str$(stylI)) + "=" + LTrim$(Str$(storyShift(stylI))) + "," + LTrim$(Str$(storyWages(stylI))) + stylNl
             End If
         Next stylI
     End If
@@ -282,7 +286,7 @@ Sub STORY_Capture (stycLvl As Integer)
     storyPendLvl = stycLvl
     storyPendCredits = credits : storyPendScore = score
     storyPendFuel = fuelLevel : storyPendShields = lives
-    storyPendShift = (shiftPaidDock = stycLvl) : storyPendWages = CR_WagesLeft&
+    storyPendShift = CR_ShiftJobs%(stycLvl) : storyPendWages = CR_WagesLeft&
     For stycU = 1 To UPG_COUNT : storyPendUpg(stycU) = upgLevel(stycU) : Next stycU
 End Sub
 
@@ -308,7 +312,7 @@ Function STORY_KeepShift% (styksPay As Long)
     If storyPendLvl = 0 Then Exit Function
     styksLvl = storyPendLvl
     storyPendCredits = storyPendCredits + styksPay : storyPendWages = storyPendWages + styksPay
-    storyPendShift = -1
+    storyPendShift = CR_ShiftJobs%(styksLvl)
     STORY_KeepShift% = STORY_Commit%
     storyPendLvl = styksLvl
 End Function
@@ -321,7 +325,7 @@ Function STORY_Apply% (styaLvl As Integer)
     If styaLvl < 1 Or styaLvl > STORY_MAX_DOCKS Then Exit Function
     If storyHas(styaLvl) = 0 Then Exit Function
     credits = storyCredits(styaLvl) : score = storyScore(styaLvl)
-    creditsWages = storyWages(styaLvl) : shiftPaidDock = 0
+    creditsWages = storyWages(styaLvl) : shiftPaidDock = 0 : shiftPaidJobs = storyShift(styaLvl)
     If storyShift(styaLvl) Then shiftPaidDock = styaLvl
     For styaU = 1 To UPG_COUNT : upgLevel(styaU) = storyUpg(styaLvl, styaU) : Next styaU
     UPG_Apply

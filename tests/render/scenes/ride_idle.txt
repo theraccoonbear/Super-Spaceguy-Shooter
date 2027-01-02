@@ -1,0 +1,11 @@
+# The delivery ride (#624) on a pad at dock 3, stranded 220 credits short (--gig-gap): the brake is held all
+# the way; pad Y opens CLOCK OUT? on KEEP WORKING (315) and A keeps riding; the clock runs out and the
+# customer has a word (3920); the payslip has the least pay with the gap and a tip, 230 (4290). The seed
+# deals the longest small print (#630).
+#! group: ui
+#! seed: 10
+#! args: --no-telem --scene ride3 --gig-gap 220
+#! shots: 315,3920,4290
+245 3850 PAD_DPAD_DOWN
+300 300 PAD_Y
+330 330 PAD_A
